@@ -40,6 +40,11 @@ for pack in CollectionDeck.themed {
     print("\(pack.name): \(cards.count)/\(targetPerPack) source-linked cards")
 }
 print("Themed pack progress: \(totalTowardTarget)/\(targetPerPack * CollectionDeck.themed.count)")
+// Every government card must be reachable from exactly one of the five unit lists.
+let government = inputs[CollectionDeck.government.id]!
+let units = (1...5).map { number in government.filter { $0.note.hasPrefix("AP \(number).") } }
+precondition(units.allSatisfy { !$0.isEmpty } && units.joined().count == government.count)
+let civics = CollectionDeck.combine(["apgov", "america", "court"], saved: [])!
 let wisconsin = CollectionDeck.allWisconsin
 precondition(Set(wisconsin.components.map(\.id)) == ["wisconsin", "packers", "madison", "badgers", "brewers", "bucks"])
 precondition(CollectionDeck.combine(["classic"], saved: []) == nil)
@@ -47,7 +52,7 @@ precondition(CollectionDeck.resolve(combine.id, saved: []) == combine && combine
 precondition(CollectionDeck.resolve("mix:classic+missing", saved: []) == .classic)
 let everything = CollectionDeck.combine(Set(inputs.keys), saved: [])!
 precondition(combine.scoresKey(.standard) != everything.scoresKey(.standard))
-for mix in [wisconsin, combine, everything] {
+for mix in [wisconsin, combine, civics, everything] {
     let sources = mix.components.map { inputs[$0.id]! }
     let full = mix.mixedEvents(mode: .longPlay) { inputs[$0.id]! }
     _ = try Round(deck: full, mode: .longPlay)

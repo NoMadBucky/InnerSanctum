@@ -8,8 +8,82 @@ struct StartupNewsreel: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
-    @State private var demonstration: Round?
     private var bypass: Bool { !explicitReplay && (reduceMotion || voiceOver) }
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Edition.ink.ignoresSafeArea()
+            if let player {
+                TimelineView(.animation(minimumInterval: 1/30, paused: scenePhase != .active)) { _ in
+                    let t = player.currentTime().seconds
+                    GeometryReader { frame in
+                        let size = frame.size
+                        ZStack {
+                            // Follow the horizon from the desert to the skyline and
+                            // into the star atlas. All three shots are pack artwork.
+                            panorama("world-1", at: t, start: 0)
+                            panorama("america-3", at: t, start: 1.43)
+                            panorama("classic", at: t, start: 3.16)
+                            LinearGradient(colors: [.clear, .clear, Edition.ink.opacity(0.95)],
+                                           startPoint: .top, endPoint: .bottom)
+                            VStack(spacing: 10) {
+                                Text("BLONIEN PRODUCTIONS").font(.headline.bold()).tracking(3)
+                                Text("presents").font(.system(.title2, design: .serif).italic())
+                            }.opacity(min(1, max(0, min(t, 3.5-t)/0.52)))
+                                .shadow(color: .black, radius: 5)
+                                .offset(y: size.height * 0.32)
+                            Masthead(size: min(size.width * 0.17, size.height * 0.14))
+                                .padding(.horizontal, 20)
+                                .opacity(min(1, max(0, (t-3.64)/0.68)))
+                                .offset(y: size.height * 0.32)
+                        }
+                        .frame(width: size.width, height: size.height)
+                    }.ignoresSafeArea()
+                }
+                .allowsHitTesting(false)
+                .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime,
+                                                                  object: player.currentItem)) { _ in finish() }
+                .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime,
+                                                                  object: player.currentItem)) { _ in finish() }
+            }
+            Button("Skip Intro", systemImage: "forward.end.fill", action: finish)
+                .buttonStyle(.plain).font(.subheadline.bold())
+                .padding(.horizontal, 16).frame(height: 44)
+                .background(.black.opacity(0.65), in: Capsule())
+                .padding(.horizontal, 14).padding(.top, 4)
+        }
+        .foregroundStyle(Edition.cream)
+        .preferredColorScheme(.dark)
+        .task {
+            guard !bypass, let url = Bundle.main.url(forResource: "Opening", withExtension: "m4a") else {
+                finish()
+                return
+            }
+            let intro = AVPlayer(url: url)
+            player = intro
+            if scenePhase == .active { intro.play() }
+        }
+        .onChange(of: bypass) { _, skip in if skip { finish() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && !bypass { player?.play() } else { player?.pause() }
+        }
+        .onDisappear { player?.pause() }
+    }
+
+    private func panorama(_ art: String, at t: Double, start: Double) -> some View {
+        Color.clear.overlay {
+            Image(art).resizable().scaledToFill()
+                .scaleEffect(reduceMotion ? 1 : 1.14 - 0.025 * max(0, t - start))
+        }.clipped().opacity(start == 0 ? 1 : max(0, min(1, (t-start)/0.75)))
+    }
+}
+
+struct HowToPlay: View {
+    let finish: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var player: AVPlayer?
+    @State private var paused = false
+    @State private var demonstration: Round?
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -21,7 +95,7 @@ struct StartupNewsreel: View {
                         GeometryReader { bounds in
                             let aspect = bounds.size.height / max(1, bounds.size.width)
                             // Open full bleed. Pull back to keep both landing legs in frame.
-                            let zoom = max(0, min(1, (6.6 - t) / 1.4))
+                            let zoom = max(0, min(1, (3.2 - t) / 1.4))
                             FilmPlate(player: player)
                                 .scaleEffect(1 + max(0, aspect - 1) * zoom * zoom * (3 - 2 * zoom))
                         }.ignoresSafeArea()
@@ -34,18 +108,23 @@ struct StartupNewsreel: View {
                 .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime,
                                                                   object: player.currentItem)) { _ in finish() }
             }
-            Button(action: finish) {
-                Label("Skip Intro", systemImage: "forward.end.fill")
-                    .font(.subheadline.bold()).padding(.horizontal, 14).frame(height: 44)
-                    .background(.black.opacity(0.5), in: Capsule())
-                    .overlay { Capsule().strokeBorder(Edition.gold.opacity(0.6)) }
-            }.buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 4)
+            HStack(spacing: 4) {
+                Button {
+                    paused.toggle()
+                    if paused { player?.pause() } else { player?.play() }
+                } label: {
+                    Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 44, height: 44)
+                }.accessibilityLabel(paused ? "Resume film" : "Pause film")
+                Button("Done", action: finish).frame(minWidth: 58, minHeight: 44)
+            }.buttonStyle(.plain).font(.subheadline.bold()).padding(.horizontal, 6)
+                .background(.black.opacity(0.65), in: Capsule())
+                .padding(.horizontal, 14).padding(.top, 4)
         }
         .foregroundStyle(Edition.cream)
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .task {
-            guard !bypass, let url = Bundle.main.url(forResource: "MilestonesNewsreel", withExtension: "mp4"),
+            guard let url = Bundle.main.url(forResource: "HowToPlay", withExtension: "mp4"),
                   let round = try? Self.sampleRound() else {
                 finish()
                 return
@@ -55,9 +134,8 @@ struct StartupNewsreel: View {
             player = reel
             if scenePhase == .active { reel.play() }
         }
-        .onChange(of: bypass) { _, skip in if skip { finish() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && !bypass { player?.play() } else { player?.pause() }
+            if phase == .active && !paused { player?.play() } else { player?.pause() }
         }
         .onDisappear { player?.pause() }
     }
@@ -66,7 +144,7 @@ struct StartupNewsreel: View {
     // already on the rail. This round is local to the reel.
     private static func sampleRound() throws -> Round {
         let deck = try CollectionDeck.classic.events(mode: .standard)
-        let ids = ["Wright_Flyer", "Fall_of_the_Berlin_Wall", "Apollo_11"]
+        let ids = ["Wright_Flyer", "Fall_of_the_Berlin_Wall", "Apollo_11", "Sputnik_1"]
         let opening = ids.compactMap { id in deck.first { $0.id == id } }
         guard opening.count == ids.count else { throw DeckError.insufficientCards }
         var round = try Round(deck: opening + deck.filter { !ids.contains($0.id) }, shuffle: false)
@@ -78,44 +156,28 @@ struct StartupNewsreel: View {
     private func sequence(at t: Double, round: Round) -> some View {
         GeometryReader { bounds in
             let size = bounds.size
-            let title = min(112, size.width * 0.165)
             ZStack {
-                // Extend the final navy frame through the portrait letterbox.
-                if t >= 10 { Edition.ink.ignoresSafeArea() }
-                if t < 3.3 {
-                    VStack(spacing: 8) {
-                        Text("BLONIEN PRODUCTIONS").font(.headline).tracking(3)
-                        Text("presents").font(.system(.title3, design: .serif).italic())
-                    }.shadow(radius: 5).offset(y: size.height * 0.28)
-                        .opacity(fade(t, from: 0.65, to: 3.25))
-                } else if t < 6.5 {
-                    Masthead(size: title).padding(.horizontal, 22)
-                        .scaleEffect(reduceMotion ? 1 : 0.92 + 0.04 * (t - 3.3))
-                        .opacity(fade(t, from: 3.3, to: 6.35))
-                } else if t < 9.3 {
+                if t < 3.2 {
+                    VStack(spacing: 12) {
+                        Text("HOW TO PLAY").font(.headline.bold()).tracking(4).foregroundStyle(Edition.gold)
+                        Masthead(size: min(100, size.width * 0.165))
+                    }.padding(.horizontal, 22).shadow(radius: 8)
+                        .opacity(fade(t, from: 0.25, to: 3.2))
+                } else if t >= 25 && t < 28.45 {
                     VStack(spacing: 7) {
                         Text("APOLLO 11").font(.headline.bold()).tracking(4).foregroundStyle(Edition.gold)
                         Text("The Moon landing").font(.system(.title, design: .serif).bold())
                     }.offset(y: min(size.width * 0.34, size.height * 0.32))
-                        .opacity(fade(t, from: 6.5, to: 9.12))
+                        .opacity(fade(t, from: 25, to: 28.45))
                 }
-                if t >= 8.92 && t < 21.88 {
+                if (2.8..<25.25).contains(t) || t >= 51.65 {
+                    LessonSlide(time: t, anchor: round.table[0])
+                        .opacity(t < 26 ? fade(t, from: 2.8, to: 25.25) : fade(t, from: 51.65, to: 61))
+                }
+                if t >= 28.0 && t < 52 {
                     GameView(round: round, collection: .classic, demo: DemoStep(time: t), restart: {})
                         .accessibilityHidden(true)
-                        .overlay(alignment: .topLeading) {
-                            Label("Gameplay demo", systemImage: "film")
-                                .font(.subheadline.bold()).foregroundStyle(Edition.gold)
-                                .frame(height: 52).padding(.leading, 18)
-                        }
-                        .opacity(fade(t, from: 8.92, to: 21.88))
-                }
-                if t >= 21.48 {
-                    VStack(spacing: 0) {
-                        TitleArt(height: min(340, size.height * 0.44))
-                        Masthead(size: title).padding(.horizontal, 22)
-                        Text("Find your place in history.")
-                            .font(.system(.title2, design: .serif).italic()).padding(.top, 24)
-                    }.opacity(fade(t, from: 21.48, to: 25))
+                        .opacity(fade(t, from: 28, to: 52))
                 }
             }.frame(width: size.width, height: size.height)
         }
@@ -127,23 +189,28 @@ struct StartupNewsreel: View {
 }
 
 enum DemoStep {
-    case watch, slide, between, press, place
+    case watch, slide, between, press, place, next, wrongGap, miss
 
     init(time: Double) {
         switch time {
-        case ..<10.5: self = .watch
-        case ..<11.65: self = .slide
-        case ..<16.3: self = .between
-        case ..<17.72: self = .press
-        default: self = .place
+        case ..<29.5: self = .watch
+        case ..<30.65: self = .slide
+        case ..<36.3: self = .between
+        case ..<37.72: self = .press
+        case ..<41.9: self = .place
+        case ..<44.6: self = .next
+        case ..<46.18: self = .wrongGap
+        default: self = .miss
         }
     }
 
     var caption: String {
         switch self {
-        case .watch, .slide: "SLIDING THE TIMELINE"
+        case .watch, .slide: "SLIDE BY YEAR"
         case .between: "BETWEEN 1903 AND 1989"
         case .press, .place: "PLACING THE CARD"
+        case .next: "DRAW NEXT CARD"
+        case .wrongGap, .miss: "A MISSED PLACEMENT"
         }
     }
 }

@@ -20,14 +20,19 @@ Card or See Results when the reveal settles and you return from reading.
 Reduce Motion uses a steady outline. A perfect round has eleven cards.
 High Scores keeps the best five finished rounds per mode on this device.
 Ties favor the newest score. If you make the board, See Results invites you
-to sign with three initials. Skipping keeps the score unsigned.
-The illustrated home screen puts the selected collection beside the title
-in wide windows and underneath it in narrow windows.
+to sign with three initials. Tap the letters on the iPad score sheet or
+type in the initials field. You can skip and reopen Add Initials on the
+results screen. The score stays unsigned if you leave without saving.
+
+The wide iPad home screen pairs the selected collection with two mode
+cards. Collections opens a full-screen gallery. During a round, the
+illustration and clue share a wide card above the timeline. Earlier and
+Later flank the placement button. Rotating preserves the selected gap.
 
 ## Collections
 
 Tap the illustrated pack on the welcome screen. **Classic Mix** is the
-original 322-card game. Eleven themed collections each have at least 52 source-linked
+original 322-card game. Twelve themed collections each have at least 52 source-linked
 cards. Each built-in pack shuffles four illustrations
 independently of the clues and keeps separate scores for each mode.
 
@@ -47,6 +52,19 @@ distinct years, the game randomly chooses 11 of them for that round.
 Long Play uses all distinct years.
 See the [source guide and roadmap](Design/Collections.md).
 
+### AP U.S. Government and Politics
+
+Choose the [60-card collection](Chronology/Collections/apgov.csv) or tap
+**Subject materials** on its cover in Collections or on the home screen.
+The [regular exam](https://apcentral.collegeboard.org/courses/ap-united-states-government-and-politics/exam)
+is **Tuesday, May 4, 2027, Session 1**. The guide links to the College
+Board’s 2026–27 framework, changes, released questions with scoring
+guidelines and Bluebook practice. Expand a unit to review its milestones
+and explanations offline. In a game, only the year counts. Topic numbers,
+related readings and decisions appear with the dated material.
+
+### Make your own collection
+
 To make a pack, open the `…` menu on a themed collection and choose
 **Download CSV**, or get the blank CSV at the bottom of Collections. Open it
 in Numbers or Excel with Date set to **text**. Use `YYYY`, `YYYY-MM` or
@@ -59,20 +77,23 @@ placement. Save as UTF-8 CSV, choose **Import CSV**, review and add it.
 Select your pack to play. Its menu lets you change style, export or delete
 the local copy. The style and scores stay on your device.
 
-## Opening film
+## Opening film and How to Play
 
-The 25-second newsreel plays once per launch. Skip Intro opens the home
-screen immediately; Replay Intro starts over. With VoiceOver or Reduce
-Motion enabled, startup goes straight to the menu. Replay remains available.
+The eight-second opening moves from the desert to the Golden Gate Bridge
+and the hourglass, using three of the pack illustrations. Skip Intro opens
+the home screen immediately; Replay Intro starts over. With VoiceOver or
+Reduce Motion enabled, startup goes straight to the menu.
 
-The app layers titles and a scripted Classic Mix turn over the film and
-its soundtrack. Watch the gold marker line up between the first flight
-and the opening of the Berlin Wall, then see Apollo 11 placed in 1969.
-The demonstration uses the same rail, grading and reveal as a real round.
-It ignores touches on the board and never records a score. To preview the
-complete sequence, run the app; the MP4 alone lacks the SwiftUI layers.
+**How to Play** opens a separate one-minute lesson from home or Rules.
+It covers Collections, Combine, both modes, drawing, placing, scoring,
+misses, Learn More and initials. The example places Apollo 11 between
+the first flight and the opening of the Berlin Wall, then deliberately
+misplaces Sputnik to show how a missed card returns to its proper gap.
+The demonstration uses the real rail, grading and reveal without saving a
+score. Pause or close the lesson at any time. To preview it, run the app;
+the MP4 alone lacks the SwiftUI titles, lesson slides and board.
 
-The opening uses the app icon and NASA’s [lunar module Eagle in orbit](https://commons.wikimedia.org/wiki/File:Apollo_11_Lunar_Module_Eagle_in_landing_configuration_in_lunar_orbit_from_the_Command_and_Service_Module_Columbia.jpg).
+The tutorial uses the app icon and NASA’s [lunar module Eagle in orbit](https://commons.wikimedia.org/wiki/File:Apollo_11_Lunar_Module_Eagle_in_landing_configuration_in_lunar_orbit_from_the_Command_and_Service_Module_Columbia.jpg).
 The announcer uses Kokoro’s British voice Lewis (`bm_lewis`).
 The stereo score uses recorded French horn, bowed and plucked cellos, and
 timpani from [Versilian Studios Community Edition](https://github.com/sgossner/VSCO-2-CE)
@@ -83,8 +104,9 @@ To rebuild on macOS, save the NASA photograph as `Eagle.jpg` alongside
 [Kokoro ONNX model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0).
 Install FFmpeg and Python packages `kokoro-onnx==0.4.9`, `soundfile`,
 `opencv-python-headless`, and `Pillow`, then run
-`python3 Tools/build_newsreel.py /path/to/originals`. Keep the timings in
-`StartupNewsreel.swift` in sync when changing the narration.
+`python3 Tools/build_newsreel.py /path/to/originals`. This produces
+`Opening.m4a` and `HowToPlay.mp4`. Keep the timings in `StartupNewsreel.swift`
+and `LessonSlide.swift` in sync when changing the narration.
 
 ## Classic Mix sources
 
@@ -105,8 +127,10 @@ needed to start a round. Only the drawn hand enters the timeline.
 ## Playtest
 
 Use Product > Test in Xcode with an iPhone simulator. On iPad, also run
-`testTabletRotationKeepsSelectedGap` to check both landscape orientations
-and a rotation during a round. `TimelineTests` starts
+`testTabletRotationKeepsSelectedGap` and `testTabletSignsScoreWithoutKeyboard`
+to check rotation and signing a score by touch. On either device,
+`testGovernmentStudyMaterialsAndRound` checks the exam date, review by
+unit and dealing a round. `testMissAcrossFullTable` starts
 at guess ten with ten dated cards, swipes toward the far end, jumps to Last,
 submits a miss and checks the ghost at the beginning and the final score.
 On a small phone, also try a slow swipe and a fast flick, revisit the reveal

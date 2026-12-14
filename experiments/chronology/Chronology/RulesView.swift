@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RulesView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var teaching = false
     private let sand = Color(red: 0.97, green: 0.81, blue: 0.52)
 
     var body: some View {
@@ -12,21 +13,23 @@ struct RulesView: View {
                         .font(.caption.bold()).tracking(1).foregroundStyle(sand)
                     Text("Where does your card belong?")
                         .font(.system(.largeTitle, design: .serif).bold())
-                    step("01", "Draw", "Your first card is dated. Draw another event with its date hidden.")
-                    step("02", "Find the slot", "Slide the cards beneath the gold marker or use the arrows. An empty slot can come before, between, or after the dated cards. Only the year counts. Tap Place Here to commit.")
-                    step("03", "See the date", "A checkmark earns one point and adds the card to your timeline. On a miss, the card returns in gold to show its correct slot. Tap a dated card to learn more. When you’re ready, tap Draw Next Card.")
+                    Button("Watch How to Play", systemImage: "play.rectangle") { teaching = true }
+                        .buttonStyle(Edition.Action())
+                    step("01", "Choose a collection", "Tap the illustrated pack on the home screen. Pick one topic or choose Combine, select at least two packs and tap Use Packs. Each year appears once. Personal cards take priority when years overlap.")
+                    step("02", "Choose a mode", "Standard gives you ten guesses. Long Play continues without repeats until your third miss or the last card. Select a mode, then tap New Game.")
+                    step("03", "Draw", "Your dated starting card is free. Tap Draw First Card to see an event with its date hidden. The illustrations shuffle independently of the clues.")
+                    step("04", "Find the slot", "Slide the timeline beneath the gold marker or use the arrows. Pick a slot before, between or after the dated cards. Only the year counts. Tap Place Here to commit.")
+                    step("05", "See the date", "A checkmark earns one point and adds the card to your timeline. A miss returns in gold to show the correct slot, then leaves the table. Tap a dated card to learn more. Tap Draw Next Card to continue.")
+                    step("06", "See Results", "The top five scores are saved on this device for each pack or combination and mode. If you qualify, type three initials or tap the letter keys on iPad, then save. You can reopen Add Initials before leaving the results.")
                     Divider()
-                    Text("Two ways to play").font(.system(.title2, design: .serif).bold())
-                    Text("**Standard** · Ten guesses. How many can you place?")
-                    Text("**Long Play** · Keep drawing without repeats until your third miss or the deck runs out.")
-                    Text("**Collections** · Tap the pack on the home screen to switch topics. Use a pack’s menu to download a CSV example. Import your own CSV and choose its style from the same menu. Scores are kept separately for each pack and mode.")
-                    Text("**Combine** · Pick two or more collections to play together. Only one event per year makes the mix. The artwork shuffles independently of the clues.")
+                    Text("**Your own collection** · Use a pack’s menu to download a CSV example. Import your own CSV with at least 11 distinct years and choose its style from the menu.")
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color(red: 0.035, green: 0.105, blue: 0.11))
             .navigationTitle("Rules").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }.preferredColorScheme(.dark)
+            .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
     }
 
     private func step(_ number: String, _ heading: String, _ text: String) -> some View {

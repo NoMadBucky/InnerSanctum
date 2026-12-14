@@ -7,7 +7,7 @@ complete histories. Classic Mix retains its separate Wikipedia credits.
 
 ## Collection targets
 
-Aim for **52 source-linked cards in each of the eleven themed packs**,
+Aim for **52 source-linked cards in each of the twelve themed packs**,
 the size of a playing-card deck. Keep strong additions beyond 52. Surplus
 cards in one pack do not fill gaps in another.
 Count a card when its clue names one event, the link supports the stated
@@ -21,6 +21,7 @@ target. The engine checks report the current counts from the actual CSVs.
 | U.S. History | 53 | Colonial America, Revolution, Civil War, Reconstruction, early 1900s, both world wars, Black Tuesday, Vietnam and Gulf War |
 | Green Bay Packers | 52 | Teams, championships, standout draft picks and quarterback transitions |
 | U.S. Supreme Court | 52 | Landmark cases, reversals and judicial oaths |
+| [AP U.S. Government and Politics](../Chronology/Collections/apgov.csv) | 60 | All five units of the 2026–27 course, including required texts and decisions |
 | Movie History | 52 | Film openings, premieres and Best Picture winners |
 | Wisconsin History | 52 | Tribal histories, labor, politics, weather and culture |
 | UW–Madison History | 52 | Research, student life, campus landmarks and traditions |
@@ -28,13 +29,44 @@ target. The engine checks report the current counts from the actual CSVs.
 | Milwaukee Brewers | 52 | The move to Milwaukee, club records, ballparks and postseason runs |
 | Milwaukee Bucks | 52 | Franchise origins, trades, draft picks, individual awards and championships |
 | Star Lake | 52 | Star Lake and Vilas County |
-| **Total** | **573** | **Eleven complete packs** |
+| **Total** | **633** | **Twelve complete packs** |
 
 Keep the most prominent event for a given year within the pack. A second
 story can enrich the reveal: the first Super Bowl is the Packers’ 1967 clue,
 with the Ice Bowl in the note. Standard needs 11 distinct years.
 Rodgers’s first start on September 8, 2008 is the Packers’ clue; Favre’s
 last Green Bay game on January 20 appears in the reveal. Count playoffs.
+
+## AP U.S. Government and Politics
+
+The [College Board exam page](https://apcentral.collegeboard.org/courses/ap-united-states-government-and-politics/exam)
+lists **Tuesday, May 4, 2027, Session 1** for the regular administration.
+Use the [Course and Exam Description effective Fall 2026](https://apcentral.collegeboard.org/media/pdf/ap-us-government-and-politics-course-and-exam-description.pdf),
+especially the unit outline (pp. 18–19), required documents (p. 25)
+and required cases (p. 30). The [2026–27 update](https://apcentral.collegeboard.org/media/pdf/ap-us-government-and-politics-course-and-exam-description-clarifications.pdf)
+adds Federalist No. 39, the Emancipation Proclamation, the Gettysburg
+Address and core principles from Adam Smith’s *The Wealth of Nations*.
+The pack’s **Subject materials** also links to [released questions and scoring](https://apcentral.collegeboard.org/courses/ap-united-states-government-and-politics/exam/past-exam-questions)
+and [Bluebook practice](https://bluebook.collegeboard.org/students/practice).
+
+| Unit | Cards | Example connections |
+| --- | ---: | --- |
+| 1. Foundations of American Democracy | 10 | Factions, federalism, the commerce power and federal grants |
+| 2. Interactions Among Branches of Government | 20 | Congressional procedure, presidential power, judicial review and agency discretion |
+| 3. Civil Liberties and Civil Rights | 12 | Incorporation, student speech, religious liberty and equal protection |
+| 4. American Political Ideologies and Beliefs | 6 | Polling bias, free enterprise, fiscal and monetary policy |
+| 5. Political Participation | 12 | Suffrage, the Electoral College, third parties, media and campaign finance |
+
+Start each Details field with the topic and a separator, e.g. `AP 1.1 ·`.
+The study view
+groups the playable CSV by that prefix. All 13 foundational readings and
+14 required cases appear in clues or explanations. The links in Source
+support the dated event. Use **Companion texts and decisions** for the
+related material: e.g., Baker and Engel share 1962; Citizens United and
+McDonald share 2010. For Baker use the [March 26, 1962 decision](https://www.courtlistener.com/opinion/106366/baker-v-carr/),
+not the argument year. The 1788 clue names the particular newspaper
+printing of [Federalist No. 51](https://avalon.law.yale.edu/18th_century/fed51.asp).
+Keep the exam date in the study guide, outside the playable timeline.
 
 ## Combinations and artwork
 
@@ -139,7 +171,7 @@ article, attribution and CC BY-SA link.
 ## Future design work
 
 - **Returning players:** explore whether they should land on their last
-  pack immediately after watching the [opening film](../README.md#opening-film)
+  pack immediately after watching the [opening film](../README.md#opening-film-and-how-to-play)
   once. Keep Skip, Replay, VoiceOver and Reduce Motion paths.
 - **Creation:** generate a draft from a topic with citations and a review
   step. Explore native Excel import, same-year precision and

@@ -7,32 +7,30 @@ struct WelcomeView: View {
     var showingScores = false
     @State private var credits = false
     @State private var replaying = false
+    @State private var teaching = false
     @State private var rules = false
     @State private var library = false
 
     var body: some View {
         GeometryReader { frame in
             let wide = frame.size.width >= 830 && frame.size.width > frame.size.height
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 30))
-            let artHeight = wide ? min(370, frame.size.height * 0.50) : min(320, max(138, frame.size.height - 595))
             ScrollView {
-                layout {
+                if wide {
+                    landscape(frame.size)
+                } else {
+                    let artHeight = min(320, max(134, frame.size.height - 600))
                     VStack(spacing: 0) {
-                        TitleArt(height: artHeight, animate: !showingScores && !credits && !replaying && !rules && !library)
-                        Masthead(size: wide ? 105 : min(96, frame.size.width * 0.167))
+                        TitleArt(height: artHeight, animate: animateTitle)
+                        Masthead(size: min(96, frame.size.width * 0.167))
                             .padding(.horizontal, 24).padding(.top, -artHeight * 0.1)
-                        if wide || frame.size.height > 920 {
+                        if frame.size.height > 920 {
                             Text("Find your place in history.").font(.system(.title2, design: .serif).italic())
                                 .padding(.top, 24)
                         }
-                    }.frame(maxWidth: 680)
-                    controls
-                        .frame(maxWidth: wide ? 445 : 480)
-                        .padding(.horizontal, wide ? 38 : 24)
+                        controls.frame(maxWidth: 480).padding(.horizontal, 24).padding(.top, 24)
+                    }.padding(.vertical, 16).frame(minHeight: frame.size.height)
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.vertical, wide ? 40 : 16)
-                .frame(maxWidth: 1250, minHeight: frame.size.height)
-                .frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }
         .foregroundStyle(Edition.cream)
@@ -41,7 +39,8 @@ struct WelcomeView: View {
                            center: .topLeading, startRadius: 0, endRadius: 1000).ignoresSafeArea()
             Image("classic-1").resizable().scaledToFill().opacity(0.055).ignoresSafeArea()
         }
-        .sheet(isPresented: $library) { CollectionLibrary(selected: $collection) }
+        .fullScreenCover(isPresented: $library) { CollectionLibrary(selected: $collection) }
+        .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
             StartupNewsreel(explicitReplay: true) { replaying = false }
@@ -66,11 +65,60 @@ struct WelcomeView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private var controls: some View {
-        VStack(spacing: 20) {
-            Button { library = true } label: {
+    private var animateTitle: Bool {
+        !showingScores && !credits && !replaying && !teaching && !rules && !library
+    }
+
+    private func landscape(_ size: CGSize) -> some View {
+        let inset = size.width * 0.045
+        let height = max(200, size.height * 0.435)
+        return VStack(spacing: 0) {
+            ZStack(alignment: .leading) {
+                TitleArt(height: height * 1.18, animate: animateTitle)
+                    .frame(width: size.width * 0.78)
+                    .offset(x: size.width * 0.32)
+                VStack(spacing: 14) {
+                    Masthead(size: size.width * 0.093)
+                    Text("Find your place in history.")
+                        .font(.custom("IowanOldStyle-Italic", size: size.width * 0.023))
+                }.frame(width: size.width * 0.455).padding(.leading, inset)
+            }.frame(width: size.width, height: height, alignment: .leading).clipped()
+            HStack(alignment: .top, spacing: inset) {
+                VStack(spacing: 14) {
+                    HStack {
+                        Text("Your collection").font(.system(.title2, design: .serif).bold())
+                        Spacer()
+                        Button("Browse all", systemImage: "square.grid.2x2") { library = true }
+                            .foregroundStyle(Edition.gold)
+                    }
+                    pack
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Choose your mode").font(.system(.title2, design: .serif).bold())
+                    HStack(spacing: 16) {
+                        ForEach(GameMode.allCases, id: \.self) { option in
+                            Button { mode = option } label: {
+                                ModeCard(option: option, active: mode == option)
+                            }
+                            .buttonStyle(.plain).accessibilityLabel(option.rawValue)
+                            .accessibilityAddTraits(mode == option ? .isSelected : [])
+                        }
+                    }
+                    newGame
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, inset).padding(.vertical, 18)
+            Spacer(minLength: 12)
+            shortcuts.padding(.vertical, 14)
+                .background(Edition.ink.opacity(0.7))
+                .overlay(alignment: .top) { Rectangle().fill(Edition.gold.opacity(0.35)).frame(height: 1) }
+        }.frame(minHeight: size.height)
+    }
+
+    private var pack: some View {
+        Button { library = true } label: {
                 VStack(spacing: 0) {
-                    Color.clear.aspectRatio(3.2, contentMode: .fit)
+                    Color.clear.aspectRatio(3.2, contentMode: .fit).frame(maxWidth: .infinity)
                         .overlay { Image(collection == .classic ? "classic-2" : collection.cover).resizable().scaledToFill() }
                         .clipped()
                     HStack(spacing: 12) {
@@ -95,6 +143,14 @@ struct WelcomeView: View {
             }.buttonStyle(.plain).accessibilityLabel("Collections")
                 .accessibilityValue(collection.name + " " + collection.packNames)
                 .accessibilityHint("Choose, combine, or import a pack")
+                .overlay(alignment: .topTrailing) {
+                    if collection == .government { GovernmentMaterialsButton() }
+                }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 20) {
+            pack
             VStack(spacing: 10) {
                 HStack(spacing: 4) {
                     ForEach(GameMode.allCases, id: \.self) { option in
@@ -112,14 +168,23 @@ struct WelcomeView: View {
                 Text(mode == .standard ? "Ten guesses to build your timeline." : "Play until three misses or the last card.")
                     .font(.subheadline).multilineTextAlignment(.center)
             }
-            Button(action: start) {
-                Label("New Game", systemImage: "play.fill").padding(.vertical, 8)
-            }.buttonStyle(Edition.Action())
-            HStack(spacing: 0) {
-                shortcut("Rules", "book") { rules = true }
-                shortcut("High Scores", "trophy", action: scores)
-                shortcut("Replay Intro", "film") { replaying = true }
-            }
+            newGame
+            shortcuts
+        }
+    }
+
+    private var newGame: some View {
+        Button(action: start) {
+            Label("New Game", systemImage: "play.fill").padding(.vertical, 8)
+        }.buttonStyle(Edition.Action())
+    }
+
+    private var shortcuts: some View {
+        HStack(spacing: 0) {
+            shortcut("How to Play", "play.rectangle") { teaching = true }
+            shortcut("Rules", "book") { rules = true }
+            shortcut("High Scores", "trophy", action: scores)
+            shortcut("Replay Intro", "film") { replaying = true }
         }
     }
 
@@ -127,9 +192,31 @@ struct WelcomeView: View {
         Button(action: action) {
             VStack(spacing: 7) {
                 Image(systemName: icon).font(.title3).foregroundStyle(Edition.gold)
-                Text(name).font(.footnote.weight(.medium))
+                Text(name).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.74)
             }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(name)
+    }
+}
+
+struct ModeCard: View {
+    let option: GameMode
+    let active: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: option == .standard ? "10.circle" : "infinity")
+                    .font(.title).frame(height: 36)
+                Spacer()
+                Image(systemName: active ? "checkmark.circle.fill" : "circle")
+            }
+            Text(option.rawValue).font(.system(.title2, design: .serif).bold())
+            Text(option == .standard ? "Ten guesses to build your timeline." : "Until three misses or the last card.")
+                .font(.subheadline).lineLimit(3, reservesSpace: true)
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(active ? Edition.ink : Edition.cream)
+        .background(active ? Edition.cream : Edition.panel, in: .rect(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Edition.gold.opacity(active ? 1 : 0.4)) }
     }
 }
 

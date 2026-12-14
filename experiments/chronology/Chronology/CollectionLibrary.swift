@@ -8,6 +8,7 @@ extension CollectionDeck {
         case "america": Color(red: 0.15, green: 0.19, blue: 0.39)
         case "packers": Color(red: 0.025, green: 0.29, blue: 0.21)
         case "court": Color(red: 0.26, green: 0.20, blue: 0.32)
+        case "apgov": Color(red: 0.06, green: 0.22, blue: 0.33)
         case "cinema": Color(red: 0.37, green: 0.10, blue: 0.23)
         case "wisconsin": Color(red: 0.09, green: 0.30, blue: 0.38)
         case "madison": Color(red: 0.32, green: 0.13, blue: 0.16)
@@ -93,7 +94,9 @@ struct CollectionLibrary: View {
                         }.background(Edition.panel, in: .rect(cornerRadius: 14))
                             .clipShape(.rect(cornerRadius: 14))
                     }.accessibilityLabel("Combine")
-                    ForEach(saved + CollectionDeck.library) { deck in cover(deck) }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 18)], spacing: 18) {
+                        ForEach(saved + CollectionDeck.library) { deck in cover(deck) }
+                    }
                     Text("Make your own").font(.system(.title2, design: .serif).bold())
                     Text("Download an example from a collection’s menu or start with a blank CSV. Use at least 11 different years. Keep Date as text: YYYY, YYYY-MM or YYYY-MM-DD. For ancient dates, try 0044-03-15 BCE or c. 2560 BCE. Only Date and Milestone are required.")
                         .foregroundStyle(.secondary).font(.callout)
@@ -220,11 +223,14 @@ struct CollectionLibrary: View {
         }
             .background {
                 Image(deck.cover).resizable().scaledToFill()
-                    .overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.93)],
+                    .overlay { LinearGradient(colors: [.clear, .black.opacity(0.32), .black.opacity(0.93)],
                                               startPoint: .top, endPoint: .bottom) }
                     .allowsHitTesting(false)
             }.clipShape(.rect(cornerRadius: 18))
             .overlay { RoundedRectangle(cornerRadius: 18).stroke(selected == deck ? Edition.gold : .white.opacity(0.18)) }
+            .overlay(alignment: .topTrailing) {
+                if deck == .government { GovernmentMaterialsButton() }
+            }
     }
 
     private func download(_ deck: CollectionDeck?) {

@@ -1,6 +1,120 @@
 import XCTest
 
 final class TimelineTests: XCTestCase {
+    private func capture(_ name: String) {
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    func testGovernmentStudyMaterialsAndRound() {
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
+        app.buttons["Skip Intro"].tap()
+        app.buttons["Collections"].tap()
+        let pack = app.buttons["AP U.S. Government and Politics"]
+        if !tablet { app.swipeUp() }
+        XCTAssertTrue(pack.waitForExistence(timeout: 3))
+        app.buttons["Options for AP U.S. Government and Politics"].tap()
+        XCTAssertTrue(app.buttons["Download CSV"].waitForExistence(timeout: 3))
+        pack.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)).tap()
+        pack.tap()
+        let materials = app.buttons["Subject materials"]
+        XCTAssertTrue(materials.waitForExistence(timeout: 3))
+        capture("Government home")
+        materials.tap()
+        XCTAssertTrue(app.staticTexts["Tuesday, May 4, 2027"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["Exam guide and schedule"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Past questions, scoring and sample responses"].exists)
+        capture("Government materials")
+        let firstUnit = app.buttons["1. Foundations of American Democracy"]
+        if !firstUnit.isHittable { app.swipeUp() }
+        firstUnit.tap()
+        let independence = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Declaration of Independence'")).firstMatch
+        if !independence.isHittable { app.swipeUp() }
+        independence.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Wealth of Nations'")).firstMatch.waitForExistence(timeout: 3))
+        app.navigationBars["Learn More"].buttons["Done"].tap()
+        app.navigationBars["Subject materials"].buttons["Done"].tap()
+        app.buttons["New Game"].tap()
+        XCTAssertTrue(app.buttons["Draw First Card"].waitForExistence(timeout: 3))
+        capture("Government starting card")
+        app.buttons["Draw First Card"].tap()
+        XCTAssertTrue(app.buttons["Place Here"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES 'AP [1-5][.].*'")).firstMatch.exists)
+        app.buttons["Leave game"].tap()
+        app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
+        app.buttons["Collections"].tap()
+        app.buttons["Classic Mix"].tap()
+    }
+
+    func testHowToPlayReturnsToMenu() {
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        app.buttons["Skip Intro"].tap()
+        app.buttons["Long Play"].tap()
+        app.buttons["How to Play"].tap()
+        XCTAssertTrue(app.staticTexts["Combine packs"].waitForExistence(timeout: 10))
+        capture("Lesson combine")
+        XCTAssertTrue(app.staticTexts["Choose a mode"].waitForExistence(timeout: 8))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["Pause film"].tap()
+            capture("Lesson modes")
+            app.buttons["Resume film"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Your first card"].waitForExistence(timeout: 13))
+        XCTAssertTrue(app.staticTexts["The Moon landing"].waitForExistence(timeout: 9))
+        XCTAssertTrue(app.staticTexts["Explore the story"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["See Results"].waitForExistence(timeout: 7))
+        // The home view may still exist behind the film's full-screen cover.
+        XCTAssertTrue(app.buttons["Pause film"].waitForNonExistence(timeout: 9))
+        XCTAssertTrue(app.buttons["New Game"].wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertTrue(app.buttons["Long Play"].isSelected)
+    }
+
+    func testTabletSignsScoreWithoutKeyboard() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad")
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastGuessFixture"]
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        let rail = app.scrollViews["timeline"]
+        let first = rail.buttons["tableCard.Fall_of_Constantinople"]
+        XCTAssertEqual(first.frame.midX - rail.frame.midX, 133, accuracy: 1)
+        capture("Long timeline")
+        app.buttons["Place Here"].tap()
+        let results = app.buttons["See Results"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: results)
+        waitForExpectations(timeout: 5)
+        results.tap()
+        XCTAssertTrue(app.buttons["A"].waitForExistence(timeout: 4))
+        app.buttons["A"].tap()
+        app.buttons["B"].tap()
+        app.buttons["Delete letter"].tap()
+        app.buttons["C"].tap()
+        XCTAssertFalse(app.buttons["Save Initials"].isEnabled)
+        app.buttons["E"].tap()
+        capture("Sign your score")
+        app.buttons["Save Initials"].tap()
+        XCTAssertTrue(app.staticTexts["10 of 10 placed correctly"].waitForExistence(timeout: 3))
+        app.terminate()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["High Scores"].tap()
+        XCTAssertTrue(app.staticTexts["ACE"].firstMatch.waitForExistence(timeout: 3))
+    }
+
     func testTabletRotationKeepsSelectedGap() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad")
         let app = XCUIApplication()
@@ -11,11 +125,12 @@ final class TimelineTests: XCTestCase {
         app.buttons["Skip Intro"].tap()
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.buttons["Replay Intro"].isHittable)
-        XCTAssertLessThan(app.buttons["Collections"].frame.maxY, app.buttons["New Game"].frame.minY)
-        let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        home.name = "Home landscape"
-        home.lifetime = .keepAlways
-        add(home)
+        XCTAssertLessThan(app.buttons["Collections"].frame.maxX, app.buttons["New Game"].frame.minX)
+        capture("Home landscape")
+        app.buttons["Collections"].tap()
+        XCTAssertTrue(app.buttons["Milwaukee Brewers"].waitForExistence(timeout: 3))
+        capture("Library landscape")
+        app.buttons["Close"].tap()
         app.buttons["New Game"].tap()
         app.buttons["Later"].tap()
         let middle = app.staticTexts["Between 1215 and 1600"]
@@ -28,10 +143,7 @@ final class TimelineTests: XCTestCase {
         app.buttons["Place Here"].tap()
         XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Draw Next Card"].isHittable)
-        let game = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        game.name = "Placement landscape"
-        game.lifetime = .keepAlways
-        add(game)
+        capture("Placement landscape")
     }
 
     func testStarLakePatentDrawings() {
@@ -64,9 +176,13 @@ final class TimelineTests: XCTestCase {
         app.buttons["Deselect all"].tap()
         XCTAssertFalse(app.buttons["Use 0 packs"].isEnabled)
         app.buttons["Select all"].tap()
-        XCTAssertTrue(app.buttons["Use 12 packs"].isEnabled)
+        XCTAssertTrue(app.buttons["Use 13 packs"].isEnabled)
+        XCTAssertTrue(app.buttons["AP U.S. Government and Politics"].isSelected)
+        // The list creates the lower rows only as they scroll into view.
+        app.swipeUp()
         XCTAssertTrue(app.buttons["UW–Madison History"].isSelected)
         XCTAssertTrue(app.buttons["Badgers Sports History"].isSelected)
+        app.swipeDown()
         app.buttons["Deselect all"].tap()
         app.swipeUp()
         let brewers = app.buttons["Milwaukee Brewers"]

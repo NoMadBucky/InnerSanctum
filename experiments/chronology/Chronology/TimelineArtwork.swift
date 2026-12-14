@@ -71,6 +71,65 @@ struct Exhibit: View {
     }
 }
 
+// A single illustrated spread across the wide table. The seam stays in the
+// middle, over the rail's gold pointer, through the reveal.
+struct PanoramaCard<Badge: View>: View {
+    let cover: String
+    let event: Event
+    let starting, dated: Bool
+    let read: () -> Void
+    @ViewBuilder let badge: () -> Badge
+
+    var body: some View {
+        GeometryReader { frame in
+            let width = frame.size.width
+            HStack(spacing: 0) {
+                Color.clear
+                    .overlay { Image(cover).resizable().scaledToFill() }.clipped()
+                    .overlay(alignment: .bottomLeading) {
+                        badge().font(.subheadline.bold()).tracking(1.4).foregroundStyle(Edition.gold)
+                            .padding(.horizontal, 18).padding(.vertical, 11)
+                            .background(Edition.ink.opacity(0.94), in: Capsule()).padding(22)
+                    }
+                    .frame(width: width * 0.51)
+                ViewThatFits(in: .vertical) {
+                    copy(width)
+                    ScrollView { copy(width) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Edition.cream)
+                .overlay(alignment: .leading) { Rectangle().fill(Edition.gold).frame(width: 3) }
+            }
+            .frame(width: width, height: frame.size.height)
+            .clipShape(.rect(cornerRadius: 24))
+            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Edition.gold.opacity(0.92), lineWidth: 1.5) }
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        }
+    }
+
+    private func copy(_ width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if dated {
+                Text(event.date).font(.system(.title2, design: .serif).bold())
+                    .foregroundStyle(Color(red: 0.48, green: 0.26, blue: 0.05))
+            }
+            Text(event.title).font(.custom("IowanOldStyle-Bold", size: min(width * 0.033, 46)))
+                .minimumScaleFactor(0.69).fixedSize(horizontal: false, vertical: true)
+            if starting && !event.note.isEmpty {
+                Text(event.note).font(.title3).fixedSize(horizontal: false, vertical: true)
+            }
+            if dated {
+                Button(action: read) {
+                    Label("Learn More", systemImage: "book").font(.headline)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Edition.ink.opacity(0.09), in: Capsule())
+                }.buttonStyle(.plain)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 32).padding(.vertical, 18).foregroundStyle(Edition.ink)
+    }
+}
+
 struct Gauge: View {
     let pitch: CGFloat
     var body: some View {

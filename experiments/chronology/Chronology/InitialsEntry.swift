@@ -5,7 +5,6 @@ struct InitialsEntry: View {
     let score: Int
     let save: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var widthClass
     @State private var initials = ""
     @FocusState private var typing: Bool
 
@@ -27,7 +26,8 @@ struct InitialsEntry: View {
                         .frame(width: 200, height: 64)
                         .background(.white.opacity(0.1), in: .rect(cornerRadius: 14))
                         .overlay { RoundedRectangle(cornerRadius: 14).stroke(Edition.gold).allowsHitTesting(false) }
-                    if widthClass == .regular {
+                    // An iPad form sheet reports compact width even in landscape.
+                    if UIDevice.current.userInterfaceIdiom == .pad {
                         keypad
                     }
                     Button("Save Initials", action: sign)

@@ -180,8 +180,8 @@ struct GameView: View {
                             .foregroundStyle(sand).padding(.horizontal, 12).padding(.vertical, 6)
                             .background(.black.opacity(0.26), in: Capsule())
                         Spacer()
-                        if hasDrawn || round.turn > 1 {
-                            progress.frame(width: 300)
+                        if !round.finished && (hasDrawn || round.turn > 1) {
+                            progress(wide: true).frame(width: 260)
                             Spacer()
                             Label("\(round.score) correct", systemImage: "checkmark.seal.fill")
                                 .font(.headline).foregroundStyle(teal)
@@ -195,7 +195,9 @@ struct GameView: View {
                     .padding(.vertical, wide ? 5 : 0)
                     .background(wide ? Edition.ink.opacity(0.54) : .clear)
             } else {
-                Color.clear.frame(height: 52)
+                Label("Gameplay demo", systemImage: "film")
+                    .font(.subheadline.bold()).foregroundStyle(Edition.gold)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.leading, 18)
             }
             if !hasDrawn && round.turn == 1 {
                 if wide {
@@ -228,7 +230,7 @@ struct GameView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
                         .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
                 } else {
-                    progress
+                    progress(wide: false)
                     Spacer(minLength: 0)
                     ViewThatFits(in: .vertical) {
                         drawCard(event, compact: compact)
@@ -319,6 +321,69 @@ struct GameView: View {
         }
     }
 
+    private var firstDraw: some View {
+        Button("Draw First Card") {
+            artwork.advance()
+            hasDrawn = true
+        }.buttonStyle(Edition.Action()).frame(maxWidth: 530)
+    }
+
+    @ViewBuilder private func progress(wide: Bool) -> some View {
+        if round.mode == .standard {
+            VStack(spacing: 6) {
+                let guess = "Guess \(round.turn) of \(Round.guesses)"
+                Text(wide ? guess : "\(guess)  ·  \(round.score) correct")
+                    .font(.subheadline.monospacedDigit())
+                HStack(spacing: 5) {
+                    ForEach(1...Round.guesses, id: \.self) { i in
+                        Capsule().fill(i < round.turn ? teal : i == round.turn ? sand : Color.white.opacity(0.18))
+                            .frame(height: 3)
+                    }
+                }.frame(maxWidth: 600).padding(.horizontal, 24).accessibilityHidden(true)
+            }
+        } else {
+            let remaining = Round.missLimit - round.misses
+            HStack {
+                if !wide {
+                    Text("\(round.score) correct")
+                    Spacer()
+                }
+                Text(remaining == 1 ? "1 miss left" : "\(remaining) misses left")
+                    .foregroundStyle(remaining == 1 ? Edition.coral : Edition.cream)
+            }.font(.subheadline.bold().monospacedDigit()).frame(maxWidth: 680).padding(.horizontal)
+        }
+    }
+
+    @ViewBuilder private var nextAction: some View {
+        if round.reveal == nil {
+            Button("Place Here", action: place)
+                .disabled(scrolling || !centered)
+                .accessibilityValue(gapDescription)
+                .buttonStyle(Edition.Action()).frame(maxWidth: 530)
+                .overlay { if demo == .press { DemoTouch() } }
+        } else {
+            Button(action: advance) {
+                Label(round.isFinalReveal ? "See Results" : "Draw Next Card",
+                      systemImage: round.isFinalReveal ? "rosette" : "rectangle.stack.badge.plus")
+            }
+            .buttonStyle(Edition.Action()).frame(maxWidth: 530)
+            .modifier(NextActionCue(active: demo == nil && phase == .revealed && !scrolling
+                                    && reading == nil && !showScores && !confirmExit))
+            .disabled(phase != .revealed || scrolling)
+        }
+    }
+
+    private func advance() {
+        if let reveal = round.reveal, reveal.correct, gap > reveal.actual {
+            centerGap(gap + 1)
+        }
+        phase = .choosing
+        burn = 0
+        round.advance()
+        if !round.finished { artwork.advance() }
+        enteringInitials = round.finished && qualifyingScore != nil
+    }
+
     private var startingCard: some View {
         let anchor = round.table[0]
         return VStack(spacing: 8) {
@@ -384,16 +449,20 @@ struct GameView: View {
         return "\(left), \(right)"
     }
 
+    @ViewBuilder private var verdict: some View {
+        if let reveal = round.reveal, phase != .flying {
+            Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
+                  systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
+                .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
+        } else {
+            Text(demo?.caption ?? "WHERE DOES IT BELONG?")
+                .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
+        }
+    }
+
     private func drawCard(_ event: Event, compact: Bool) -> some View {
         VStack(spacing: 9) {
-            if let reveal = round.reveal, phase != .flying {
-                Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
-                      systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
-                    .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
-            } else {
-                Text(demo?.caption ?? "WHERE DOES IT BELONG?")
-                    .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
-            }
+            verdict
             Exhibit(event: event, cover: artwork.current, dated: phase == .revealed, compact: compact)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
                 .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
@@ -405,24 +474,26 @@ struct GameView: View {
 
     private func centerGap(_ index: Int) {
         // Gap zero starts at the viewport center; each following gap is one pitch away.
-        timelinePosition.scrollTo(x: CGFloat(index) * TimelineSnap.pitch)
+        timelinePosition.scrollTo(x: CGFloat(index) * pitch)
     }
 
-    private func jump(_ title: String, _ icon: String, _ index: Int, edge: Bool = false) -> some View {
+    private func jump(_ title: String, _ icon: String, _ index: Int, edge: Bool = false, wide: Bool = false) -> some View {
         Button { withAnimation(motion) { centerGap(index) } } label: {
-            Image(systemName: icon)
-                .foregroundStyle(edge ? Color.secondary : teal)
-                .frame(minWidth: 44, minHeight: 44)
-                .background(teal.opacity(edge ? 0 : 0.10), in: RoundedRectangle(cornerRadius: 10))
+            HStack {
+                Image(systemName: icon)
+                if wide { Text(title).font(.headline) }
+            }
+                .foregroundStyle(edge ? Edition.cream : teal)
+                .frame(minWidth: 44, maxWidth: wide ? .infinity : 44, minHeight: wide ? 52 : 44)
+                .background(teal.opacity(edge ? 0 : 0.10), in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityLabel(title)
-            .disabled(!(0...railCards.count).contains(index) || gap == index)
+            .disabled(!(0...railCards.count).contains(index) || gap == index || (phase != .choosing && phase != .revealed))
     }
 
     private func timeline(_ event: Event) -> some View {
-        let pitch = TimelineSnap.pitch
-        let slot: CGFloat = 92
+        let slot: CGFloat = tablet ? 106 : 92
         let cards = railCards
         return VStack(spacing: 6) {
             if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
@@ -448,11 +519,15 @@ struct GameView: View {
                                 card(cards[index]).frame(width: pitch - slot)
                             }
                         }
+                        // Identical widths prevent LazyHStack from estimating the
+                        // off-screen last pocket as another card on long rails.
+                        .frame(width: pitch, alignment: .leading)
                         .padding(.top, 22)
                         .overlay(alignment: .topLeading) { Gauge(pitch: pitch).frame(height: 14) }
                     }
                 }
-                .frame(height: 156)
+                .frame(height: railHeight)
+                .padding(.trailing, slot - pitch)
                 // Half a viewport of breathing room lets both end gaps reach the cursor.
                 .containerRelativeFrame(.horizontal, alignment: .center) { width, _ in
                     width + CGFloat(cards.count) * pitch
@@ -461,7 +536,7 @@ struct GameView: View {
             .accessibilityIdentifier("timeline")
             .scrollPosition($timelinePosition)
             .scrollIndicators(.hidden)
-            .scrollTargetBehavior(TimelineSnap())
+            .scrollTargetBehavior(TimelineSnap(pitch: pitch))
             .onScrollGeometryChange(for: RailPosition.self) { geometry in
                 RailPosition(offset: geometry.contentOffset.x, pitch: pitch)
             } action: { _, position in
@@ -469,7 +544,7 @@ struct GameView: View {
                 centered = position.centered
             }
             .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
-            .frame(height: 156)
+            .frame(height: railHeight)
             .overlay { if demo == .slide { DemoTouch(swipe: true) } }
             .allowsHitTesting(phase == .choosing || phase == .revealed)
             .overlay(alignment: .top) {
@@ -515,7 +590,7 @@ struct GameView: View {
                     .onTapGesture { withAnimation(motion) { centerGap(index) } }
                     .accessibilityHidden(true)
             }
-        }.frame(width: 80, height: 118)
+        }.frame(width: 80, height: 118).scaleEffect(tablet ? 1.16 : 1)
     }
 
     private var positionCaption: String {
@@ -530,12 +605,12 @@ struct GameView: View {
         let detail = event.date == year ? "" : String(event.date.dropLast(year.count)).trimmingCharacters(in: .whitespaces)
         return Button { reading = event } label: {
             VStack(spacing: 3) {
-                Text(year).font(.system(.title2, design: .serif).bold().monospacedDigit()).foregroundStyle(Edition.ink)
+                Text(year).font(.system(tablet ? .title : .title2, design: .serif).bold().monospacedDigit()).foregroundStyle(Edition.ink)
                     .lineLimit(1).minimumScaleFactor(0.55)
                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
-                Text(event.title).font(.caption.weight(.medium)).lineLimit(4)
+                Text(event.title).font((tablet ? Font.subheadline : .caption).weight(.medium)).lineLimit(4)
             }.multilineTextAlignment(.center)
-                .padding(7).frame(maxWidth: .infinity).frame(height: 118)
+                .padding(7).frame(maxWidth: .infinity).frame(height: tablet ? 138 : 118)
                 .foregroundStyle(Edition.ink)
                 .background(Edition.cream, in: .rect(cornerRadius: 12))
                 .overlay { RoundedRectangle(cornerRadius: 9).inset(by: 4).stroke(Edition.ink.opacity(0.24)) }
@@ -550,7 +625,7 @@ struct GameView: View {
     private var finalTable: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top) {
-                ForEach(round.table) { card($0).frame(width: TimelineSnap.pitch) }
+                ForEach(round.table) { card($0).frame(width: tablet ? 218 : 190) }
             }.padding(.horizontal)
         }.fixedSize(horizontal: false, vertical: true)
     }
@@ -558,9 +633,9 @@ struct GameView: View {
 
 // Quantize only the projected resting offset. Native drag and momentum remain continuous.
 private struct TimelineSnap: ScrollTargetBehavior {
-    static let pitch: CGFloat = 210
+    let pitch: CGFloat
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let projected = (target.rect.minX / Self.pitch).rounded() * Self.pitch
+        let projected = (target.rect.minX / pitch).rounded() * pitch
         target.rect.origin.x = min(max(0, projected), max(0, context.contentSize.width - context.containerSize.width))
     }
 }

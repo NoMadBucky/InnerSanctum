@@ -45,10 +45,12 @@ struct CollectionDeck: Identifiable, Equatable {
     }
 
     static let classic = Self(id: "classic", name: "Classic Mix")
+    static let government = Self(id: "apgov", name: "AP U.S. Government and Politics")
     static let themed: [Self] = [
         Self(id: "world", name: "World History"),
         Self(id: "america", name: "U.S. History"), Self(id: "packers", name: "Green Bay Packers"),
-        Self(id: "court", name: "U.S. Supreme Court"), Self(id: "cinema", name: "Movie History"),
+        Self(id: "court", name: "U.S. Supreme Court"), government,
+        Self(id: "cinema", name: "Movie History"),
         Self(id: "wisconsin", name: "Wisconsin History"),
         Self(id: "madison", name: "UW–Madison History"),
         Self(id: "badgers", name: "Badgers Sports History"),
@@ -142,7 +144,7 @@ struct CollectionDeck: Identifiable, Equatable {
         1939: ["cinema", "packers"], 1945: ["america"], 1950: ["wisconsin"], 1951: ["madison"],
         1954: ["court", "wisconsin"],
         1957: ["world", "classic", "packers"], 1959: ["packers"], 1960: ["classic"],
-        1961: ["world", "classic", "wisconsin"], 1963: ["america"], 1967: ["packers"],
+        1961: ["world", "classic", "wisconsin"], 1962: ["apgov"], 1963: ["america"], 1967: ["packers"],
         1968: ["america", "classic", "packers"], 1969: ["world", "classic", "bucks"],
         1970: ["wisconsin", "brewers"], 1971: ["court", "bucks"], 1972: ["cinema", "bucks"],
         1973: ["court", "america"], 1974: ["court", "brewers"], 1975: ["america", "cinema"],
@@ -150,15 +152,15 @@ struct CollectionDeck: Identifiable, Equatable {
         1980: ["classic"], 1981: ["court", "brewers"], 1982: ["cinema", "brewers"],
         1983: ["classic", "badgers"], 1985: ["classic", "bucks"], 1987: ["cinema", "brewers"],
         1988: ["bucks"], 1989: ["world", "brewers"],
-        1990: ["world", "america", "classic", "badgers"], 1994: ["world", "classic", "badgers"],
+        1990: ["world", "america", "classic", "badgers"], 1993: ["apgov"], 1994: ["world", "classic", "badgers"],
         1995: ["cinema", "badgers"], 1998: ["madison"], 1999: ["badgers"], 2000: ["court", "badgers"],
         2001: ["classic", "cinema", "brewers"], 2005: ["classic"], 2006: ["badgers"],
-        2008: ["classic", "packers"], 2009: ["court", "badgers"], 2013: ["court", "bucks"],
+        2008: ["classic", "packers"], 2009: ["court", "badgers"], 2010: ["apgov"], 2013: ["court", "bucks"],
         2014: ["badgers"], 2015: ["court", "badgers"], 2018: ["classic", "brewers"],
         2019: ["cinema", "bucks", "badgers"], 2021: ["bucks", "badgers"],
         2024: ["court", "bucks"]
     ]
-    private static let priority = ["world", "america", "court", "cinema", "wisconsin", "packers",
+    private static let priority = ["world", "america", "court", "apgov", "cinema", "wisconsin", "packers",
                                    "badgers", "madison", "brewers", "bucks", "starlake", "classic"]
 
     func mixedEvents(mode: GameMode, load: (Self) throws -> [Event]) rethrows -> [Event] {
