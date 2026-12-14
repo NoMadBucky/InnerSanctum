@@ -2,38 +2,67 @@ import SwiftUI
 
 struct WelcomeView: View {
     @Binding var mode: GameMode
+    @Binding var collection: CollectionDeck
     let start, scores: () -> Void
     var showingScores = false
     @State private var credits = false
     @State private var replaying = false
     @State private var rules = false
+    @State private var library = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            VStack(spacing: 4) {
-                Text("Milestones").font(.system(.largeTitle, design: .serif).bold())
-                Text("A Snap History Game").font(.subheadline).foregroundStyle(.secondary)
-            }.accessibilityElement(children: .combine)
-            Text("Find your place in history.").bold().multilineTextAlignment(.center)
-            Spacer()
-            ModePicker(mode: $mode)
-            Text(mode == .standard ? "Ten guesses to build your timeline." :
-                    "Draw without repeats until three misses or the deck runs out.")
-                .font(.subheadline).multilineTextAlignment(.center)
-            HStack {
-                Button("New Game", action: start).buttonStyle(.borderedProminent)
-                Button { rules = true } label: { Label("Rules", systemImage: "book.pages") }
-                    .buttonStyle(.bordered)
-            }.controlSize(.large)
-            HStack(spacing: 24) {
-                Button("High Scores", action: scores)
-                Button("Replay Intro") { replaying = true }
+        GeometryReader { frame in
+            ScrollView {
+                VStack(spacing: 16) {
+                    Spacer(minLength: 34)
+                    VStack(spacing: 8) {
+                        Label("A SNAP HISTORY GAME", systemImage: "hourglass")
+                            .font(.caption.bold()).tracking(2).foregroundStyle(Edition.gold)
+                        Text("Milestones").font(.system(size: 54, weight: .bold, design: .serif))
+                            .tracking(-2).minimumScaleFactor(0.7).lineLimit(1)
+                        Text("Find your place in history.").font(.system(.title3, design: .serif).italic())
+                    }.shadow(radius: 5).accessibilityElement(children: .combine)
+                    Spacer(minLength: 18)
+                    Button { library = true } label: {
+                        HStack(spacing: 14) {
+                            Image(collection.cover).resizable().scaledToFill()
+                                .frame(width: 86, height: 76).clipped().accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("COLLECTIONS").font(.caption2.bold()).tracking(1.6).foregroundStyle(Edition.gold)
+                                Text(collection.name).font(.system(.headline, design: .serif))
+                                    .lineLimit(2).multilineTextAlignment(.leading)
+                                if !collection.components.isEmpty {
+                                    Text(collection.packNames).font(.caption2).foregroundStyle(Edition.cream)
+                                        .multilineTextAlignment(.leading).lineLimit(2)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").padding(.trailing, 16)
+                        }.background(Edition.panel, in: .rect(cornerRadius: 16))
+                            .clipShape(.rect(cornerRadius: 16))
+                            .overlay { RoundedRectangle(cornerRadius: 16).stroke(Edition.gold.opacity(0.5)) }
+                    }.buttonStyle(.plain).accessibilityLabel("Collections")
+                        .accessibilityValue(collection.name + " " + collection.packNames)
+                    ModePicker(mode: $mode)
+                    Text(mode == .standard ? "Ten guesses to build your timeline." :
+                            "Keep playing until three misses or the last card.")
+                        .font(.subheadline).multilineTextAlignment(.center)
+                    Button("New Game", action: start).buttonStyle(Edition.Action())
+                    HStack(spacing: 20) {
+                        Button("Rules") { rules = true }
+                        Button("High Scores", action: scores)
+                        Button("Replay Intro") { replaying = true }
+                    }.font(.subheadline.weight(.medium)).tint(Edition.cream)
+                        .frame(minHeight: 44)
+                }.padding(.horizontal, 22).frame(minHeight: frame.size.height)
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { IntroBackdrop(visible: !showingScores && !credits && !replaying && !rules) }
+        .background {
+            IntroBackdrop(visible: !showingScores && !credits && !replaying && !rules && !library)
+            LinearGradient(colors: [Edition.ink.opacity(0.35), .clear, Edition.ink, Edition.ink],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        }
+        .sheet(isPresented: $library) { CollectionLibrary(selected: $collection) }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
             StartupNewsreel(explicitReplay: true) { replaying = false }
@@ -70,13 +99,22 @@ private struct ModePicker: View {
 
 struct ScoreBoard: View {
     @State var mode: GameMode
-    @AppStorage(GameMode.standard.scoresKey) private var standardScores = Data()
-    @AppStorage(GameMode.longPlay.scoresKey) private var longScores = Data()
+    let collection: CollectionDeck
+    @AppStorage private var standardScores: Data
+    @AppStorage private var longScores: Data
+    init(mode: GameMode, collection: CollectionDeck) {
+        self.collection = collection
+        _mode = State(initialValue: mode)
+        _standardScores = AppStorage(wrappedValue: Data(), collection.scoresKey(.standard))
+        _longScores = AppStorage(wrappedValue: Data(), collection.scoresKey(.longPlay))
+    }
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             let entries = ScoreHistory.entries(mode == .standard ? standardScores : longScores)
             List {
+                Text(collection.name).font(.system(.title2, design: .serif).bold())
+                if !collection.components.isEmpty { Text(collection.packNames).font(.subheadline) }
                 ModePicker(mode: $mode)
                 if entries.isEmpty {
                     ContentUnavailableView("No scores yet", systemImage: "rosette",

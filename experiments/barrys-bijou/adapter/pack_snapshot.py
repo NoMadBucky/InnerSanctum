@@ -8,7 +8,7 @@ import re
 import stat
 from tempfile import TemporaryDirectory
 
-from home import cache_covers
+from home import cache_cover
 from innersanctum import bijou, writer
 from innersanctum.schema import Refused, document
 
@@ -44,13 +44,16 @@ def pack(snapshot, output, art_hosts=()):
         entries, _, _ = bijou.parse_order(bijou.source(root, path), "bho:" + bijou.RANK_PATH.fullmatch(path)[1])
         revision = original[path]
     library = "snapshot-" + writer.digest(writer.json_bytes(original))
-    catalog = bijou.catalog_rows(root, library, revision, entries, all_movies=True)
+    sources = {}
+    catalog = bijou.catalog_rows(root, library, revision, entries, all_movies=True, poster_sources=sources)
     with TemporaryDirectory(dir=parent) as scratch:
         folder = Path(scratch)
-        cache_covers(root, folder, art_hosts)
         covers = {}
         total = 0
-        for file in folder.glob("*.jpg"):
+        for url in sources.values():
+            file = cache_cover(root, folder, art_hosts, url)
+            if not file:
+                continue
             if not re.fullmatch("[0-9a-f]{64}", file.stem):
                 raise Refused("Unexpected thumbnail.")
             data = writer.read_file(file)

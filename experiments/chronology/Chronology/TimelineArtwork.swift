@@ -1,0 +1,139 @@
+import SwiftUI
+
+enum PlacementPhase { case choosing, flying, burning, guiding, revealed }
+
+struct RailPosition: Equatable {
+    let nearest: Int
+    let centered: Bool
+    init(offset: CGFloat, pitch: CGFloat) {
+        nearest = Int((offset / pitch).rounded())
+        centered = abs(offset - CGFloat(nearest) * pitch) < 1
+    }
+}
+
+struct Exhibit: View {
+    let event: Event
+    let cover: String
+    let dated: Bool
+    var expanded = false
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: expanded ? 164 : dated ? 76 : 112)
+                .overlay { Image(cover).resizable().scaledToFill() }.clipped()
+                .accessibilityHidden(true)
+            VStack(spacing: 10) {
+                if dated {
+                    Text(event.date).font(.system(.title3, design: .serif).bold())
+                        .foregroundStyle(Color(red: 0.49, green: 0.27, blue: 0.05))
+                }
+                Text(event.title).font(.system(.title2, design: .serif).bold())
+                if expanded && !event.note.isEmpty { Text(event.note).font(.callout) }
+            }.padding(18).frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center).foregroundStyle(Edition.ink)
+        }
+        .background(Edition.cream)
+        .clipShape(.rect(cornerRadius: 19))
+        .overlay { RoundedRectangle(cornerRadius: 19).stroke(Edition.gold.opacity(0.75)) }
+        .shadow(color: .black.opacity(0.22), radius: 9, y: 5)
+    }
+}
+
+struct Gauge: View {
+    let pitch: CGFloat
+    var body: some View {
+        Canvas { context, size in
+            for tick in 0..<20 {
+                let x = CGFloat(tick) * pitch / 20
+                guard x < size.width else { break }
+                let major = tick.isMultiple(of: 5)
+                let rect = CGRect(x: x, y: 0, width: major ? 1.5 : 1, height: major ? 12 : 6)
+                context.fill(Path(rect), with: .color(Edition.gold.opacity(major ? 0.8 : 0.38)))
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+struct TicketBack: View {
+    let cover: String
+    var body: some View {
+        Image(cover).resizable().scaledToFill()
+            .frame(width: 80, height: 118).clipped()
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).stroke(Edition.gold, lineWidth: 2) }
+    }
+}
+
+struct RestoredTicket: View {
+    let event: Event
+    let cover: String
+    let correct: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var burst = false
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(cover).resizable().scaledToFill().frame(width: 80, height: 42).clipped()
+            Text(event.yearLabel).font(.system(.title3, design: .serif).bold())
+                .lineLimit(1).minimumScaleFactor(0.5)
+            Image(systemName: correct ? "checkmark.seal.fill" : "arrow.down.to.line")
+                .font(.title3)
+            Spacer(minLength: 0)
+        }.foregroundStyle(Edition.ink).frame(width: 80, height: 118)
+            .background(correct ? Edition.mint : Edition.gold)
+            .clipShape(.rect(cornerRadius: 12))
+            .shadow(color: (correct ? Edition.mint : Edition.gold).opacity(0.42), radius: 7)
+            .overlay {
+                if !reduceMotion && correct {
+                    ZStack {
+                        ForEach(0..<16) { i in
+                            Capsule().fill(Edition.gold).frame(width: 3, height: 12)
+                                .offset(y: burst ? -98 : -33)
+                                .rotationEffect(.degrees(Double(i) * 22.5))
+                        }
+                    }.opacity(burst ? 0 : 1).allowsHitTesting(false)
+                }
+            }.onAppear { withAnimation(.easeOut(duration: 0.62)) { burst = true } }
+    }
+}
+
+struct BurningTicket: View, Animatable {
+    let cover: String
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            guard let ticket = context.resolveSymbol(id: 1) else { return }
+            let edge = size.height + 12 - progress * (size.height + 28)
+            var seam = Path()
+            for i in 0...40 {
+                let x = CGFloat(i) * size.width / 40
+                let y = edge + sin(x * 0.35 + progress * 24) * 3 + sin(x * 0.17) * 5
+                if i == 0 { seam.move(to: CGPoint(x: x, y: y)) }
+                else { seam.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            var mask = seam
+            mask.addLine(to: CGPoint(x: size.width, y: 0))
+            mask.addLine(to: .zero)
+            mask.closeSubpath()
+            context.drawLayer { layer in
+                layer.clip(to: mask)
+                layer.draw(ticket, at: .zero, anchor: .topLeading)
+            }
+            context.opacity = min(1, progress * 10, (1 - progress) * 6)
+            context.stroke(seam, with: .color(.orange), lineWidth: 6)
+            context.stroke(seam, with: .color(.yellow), lineWidth: 2)
+            for i in 0..<32 {
+                let age = (progress * 2 + CGFloat(i) * 0.618).truncatingRemainder(dividingBy: 1)
+                let x = CGFloat(i * 31 % 80) + cos(CGFloat(i)) * age * 13
+                let y = edge - age * 40
+                let spark = CGRect(x: x, y: y, width: 3 * (1 - age), height: 6 * (1 - age))
+                context.fill(Path(ellipseIn: spark), with: .color(i.isMultiple(of: 2) ? .orange : .yellow))
+            }
+        } symbols: {
+            TicketBack(cover: cover).tag(1)
+        }.accessibilityHidden(true)
+    }
+}

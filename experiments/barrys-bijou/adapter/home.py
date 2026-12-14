@@ -17,13 +17,12 @@ import socket
 import sqlite3
 import ssl
 import subprocess
-import threading
 import time
 from urllib.parse import urlencode, urlsplit
 import urllib.request
 
 from innersanctum import bijou, handover, reaction_filing, writer
-from innersanctum.schema import Refused, document
+from innersanctum.schema import Refused
 
 
 def hashed(s):
@@ -40,6 +39,22 @@ def tmdb_search(payload):
                          "overview": r.get("overview") or "",
                          **({"poster": poster} if (poster := bijou.poster_url(r)) else {})} for r in data["results"]],
             "pages": min(data["total_pages"], 500)}
+
+
+def tmdb_videos(payload):
+    mid = payload.get("id")
+    if set(payload) != {"id"} or type(mid) is not int or not 0 < mid < 2**31:
+        raise ValueError("Invalid TMDb movie.")
+    data = tmdb_get(f"movie/{mid}/videos")
+    if not isinstance(data, dict) or data.get("id") != mid or not isinstance(data.get("results"), list):
+        raise Refused("TMDb could not confirm the movie previews.")
+    videos = []
+    for row in data["results"]:
+        if (isinstance(row, dict) and row.get("type") in ("Trailer", "Teaser")
+                and row.get("site") in ("YouTube", "Vimeo") and isinstance(row.get("key"), str)):
+            videos.append({"site": row["site"], "type": row["type"], "key": row["key"],
+                           "official": row.get("official") is True})
+    return {"id": mid, "results": videos}
 
 
 def tmdb_token():
@@ -65,10 +80,10 @@ def tmdb_get(path, cred=None):
         if err.code in (401, 403):
             raise Refused("TMDb rejected the Mac’s read token.") from None
         if err.code == 429:
-            raise Refused("TMDb is receiving too many searches. Try again shortly.") from None
-        raise Refused("TMDb search is unavailable. Try again later.") from None
+            raise Refused("TMDb is receiving too many requests. Try again shortly.") from None
+        raise Refused("TMDb is unavailable. Try again later.") from None
     except (OSError, ValueError, KeyError, TypeError):
-        raise Refused("The Mac could not get search results from TMDb.") from None
+        raise Refused("The Mac could not get a response from TMDb.") from None
 
 
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # No 0/O or 1/I/L.
@@ -91,6 +106,8 @@ class Home:
         self.prepare_state(root)
 
     def prepare_state(self, root):
+        self.art_hosts = ()
+        self.poster_sources = {}
         self.state.mkdir(mode=0o700, exist_ok=True)
         writer.validate_state(root, self.state)
         self.db = self.state / "devices.sqlite"
@@ -156,11 +173,21 @@ class Home:
         with closing(sqlite3.connect(self.db)) as con:
             return con.execute("SELECT 1 FROM devices WHERE token=?", (hashed(token),)).fetchone() is not None
 
-    def cache_covers(self, allowed):
-        cache_covers(self.root, self.state, allowed)
+    def read_catalog(self, root, successor=None, *, all_movies):
+        sources = {}
+        catalog = bijou.catalog(root, successor, all_movies=all_movies, poster_sources=sources)
+        # Keys are immutable URL hashes. A watched-only sync must not evict
+        # watchlist artwork another client is still downloading.
+        self.poster_sources.update(sources)
+        return catalog
+
+    def cover(self, key):
+        url = self.poster_sources.get(key)
+        if url:
+            return cache_cover(self.root, self.state, self.art_hosts, url)
 
     def catalog(self, *, all_movies=False):
-        catalog = bijou.catalog(self.root, all_movies=all_movies)
+        catalog = self.read_catalog(self.root, all_movies=all_movies)
         if (self.root / "Documents/reactions/index.md").exists():
             catalog["fixtureReactionFiling"] = True
             if all_movies:
@@ -212,7 +239,7 @@ class PersonalHome(Home):
 
     def catalog(self, *, all_movies=False):
         with self.target() as (root, successor):
-            catalog = bijou.catalog(root, successor, all_movies=all_movies)
+            catalog = self.read_catalog(root, successor, all_movies=all_movies)
             if self.source_pin and all_movies:
                 _, store, *_ = reaction_filing.personal_binding(root, successor, self.source_pin)
                 catalog["personalReactionFiling"] = True
@@ -251,10 +278,7 @@ class PersonalHome(Home):
         if details.get("unavailable") or details.get("id") != mid:
             raise Refused("TMDb returned a different movie.")
         with self.target() as (root, successor):
-            reply = bijou.add_watchlist(root, library, details, reviewed, "human:barry", successor)
-            if "film" in reply and bijou.poster_url(details):
-                cache_covers(root, self.state, self.art_hosts, only=reply["film"]["path"])
-            return reply
+            return bijou.add_watchlist(root, library, details, reviewed, "human:barry", successor)
 
     def watch(self, payload):
         with self.target() as (root, successor):
@@ -278,42 +302,38 @@ class ArtworkRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def cache_covers(root, directory, allowed, *, only=None):
-    """Fetch only approved HTTPS artwork, including every redirect hop."""
-    policy = ArtworkRedirects(allowed)
-    opener = urllib.request.build_opener(policy)
-    files = [(only, writer.safe_target(root, only))] if only else writer.visible_files(root)
-    for name, file in files:
-        if not bijou.MOVIE_PATH.fullmatch(name):
-            continue
-        data, _, _ = document(writer.read_file(file).decode())
-        url = data.get("poster")
-        if not bijou.movie(data) or not isinstance(url, str):
-            continue
-        dest = directory / (hashed(url) + ".jpg")
-        if dest.exists():
-            continue
-        scratch = directory / ("art-" + secrets.token_hex(8))
-        output = scratch.with_suffix(".jpg")
-        try:
-            if re.fullmatch(r"/Art/[0-9]+\.png", url):
-                raw = writer.read_file(writer.safe_target(root, url[1:]))
-            else:
-                if not policy.permits(url):
-                    continue
-                with opener.open(url, timeout=5) as response:
-                    raw = response.read(8 * 1024 * 1024 + 1)
-                if len(raw) > 8 * 1024 * 1024:
-                    continue
-            scratch.write_bytes(raw)
-            subprocess.run(["/usr/bin/sips", "-Z", "400", "-s", "format", "jpeg", scratch, "--out", output],
-                           check=True, capture_output=True, timeout=12)
-            os.replace(output, dest)
-        except (ValueError, OSError, Refused, subprocess.SubprocessError):
-            continue
-        finally:
-            scratch.unlink(missing_ok=True)
-            output.unlink(missing_ok=True)
+def cache_cover(root, directory, allowed, url):
+    """Prepare a catalog thumbnail on demand, outside the OKF snapshot lock."""
+    dest = directory / (hashed(url) + ".jpg")
+    if dest.is_file():
+        return dest
+    scratch = directory / ("art-" + secrets.token_hex(8))
+    output = scratch.with_suffix(".jpg")
+    try:
+        if re.fullmatch(r"/Art/[0-9]+\.png", url):
+            raw = writer.read_file(writer.safe_target(root, url[1:]))
+        else:
+            policy = ArtworkRedirects(allowed)
+            if not policy.permits(url):
+                return None
+            # Original TMDb prints can exceed the download limit. Keep the
+            # recorded URL as the cache key, but request a poster-sized copy.
+            if re.fullmatch(r"https://(?:image\.tmdb\.org|media\.themoviedb\.org)/t/p/original/[\w-]+\.(?:jpg|png)", url):
+                url = url.replace("/original/", "/w342/")
+            with urllib.request.build_opener(policy).open(url, timeout=5) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                return None
+        scratch.write_bytes(raw)
+        subprocess.run(["/usr/bin/sips", "-Z", "400", "-s", "format", "jpeg", scratch, "--out", output],
+                       check=True, capture_output=True, timeout=12)
+        os.replace(output, dest)
+        return dest
+    except (ValueError, OSError, Refused, subprocess.SubprocessError):
+        return None
+    finally:
+        scratch.unlink(missing_ok=True)
+        output.unlink(missing_ok=True)
 
 
 def handler(home):
@@ -395,11 +415,12 @@ def handler(home):
                     return self.reply(200, home.watch(payload))
                 if self.command == "POST" and self.path == "/tmdb/search" and isinstance(home, PersonalHome):
                     return self.reply(200, tmdb_search(payload))
+                if self.command == "POST" and self.path == "/tmdb/videos" and isinstance(home, PersonalHome):
+                    return self.reply(200, tmdb_videos(payload))
                 if self.command == "POST" and self.path == "/watchlist/add" and isinstance(home, PersonalHome):
                     return self.reply(200, home.add_movie(payload))
                 if self.command == "GET" and (m := re.fullmatch(r"/covers/([0-9a-f]{64})", self.path)):
-                    p = home.state / (m[1] + ".jpg")
-                    if p.is_file():
+                    if p := home.cover(m[1]):
                         return self.reply(200, writer.read_file(p), "image/jpeg")
                 return self.reply(404, {"error": "Unavailable."})
             except bijou.Conflict as err:
@@ -485,7 +506,6 @@ def main():
             p.error("Choose the Mac’s home-network address, or 127.0.0.1 for a Mac-only trial.")
         with advertise(address, port, personal=bool(args.live_checkout)):
             print(f"Mac address: https://{address}:{port}\nPairing code (one use, ten minutes): {home.invitation()}", flush=True)
-            threading.Thread(target=home.cache_covers, args=(args.art_host,), daemon=True).start()
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

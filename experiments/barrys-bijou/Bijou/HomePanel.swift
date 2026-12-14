@@ -34,6 +34,7 @@ struct HomePanel: View {
     @State private var exporting = false
     @State private var importing = false
     @State private var pairExpanded = false
+    @State private var replaying = false
     var body: some View {
         let form = draft.check(nearby: nearby.macs.map(\.url))
         ScrollView {
@@ -47,19 +48,32 @@ struct HomePanel: View {
                     Picker("House lights", selection: $lights) {
                         ForEach(["Automatic", "Working Hours", "After Hours"], id: \.self) { Text($0) }
                     }
-                }
-                settingsSection("Movie discovery", icon: "magnifyingglass") {
-                    DiscoverySettings()
+                    Button { replaying = true } label: { Label("Replay opening reel", systemImage: "film") }
+                    #if os(iOS)
+                        .fullScreenCover(isPresented: $replaying) { OpeningReel { replaying = false } }
+                    #else
+                        .sheet(isPresented: $replaying) {
+                            OpeningReel { replaying = false }.frame(minWidth: 640, minHeight: 550)
+                        }
+                    #endif
                 }
                 settingsSection("Library & sync", icon: "arrow.triangle.2.circlepath") {
                     if let j = studio.journal {
                         Text(studio.isSample ? "Sample screening room" : studio.isSnapshot ? "Private screening copy" :
                                 j.base.origin == "personal" ? "Personal OKF library" : "Paired home library").font(.headline)
-                        Text(studio.isSample
-                             ? "These fictional films are yours to try offline. Sample placements stay on this device."
-                             : studio.isSnapshot ? "Rankings on this copy stay on this device. You can export them as Markdown."
-                             : "\(studio.status) · \(j.pending.count) pending placement\(j.pending.count == 1 ? "" : "s")")
-                        if !studio.isSample && !studio.isSnapshot {
+                        if studio.isSample || studio.isSnapshot {
+                            Text(studio.isSample ? "These fictional films are stored on this device."
+                                 : "Rankings on this copy stay on this device. You can export them as Markdown.")
+                            if studio.credentials != nil {
+                                Button(studio.syncing ? "Opening library…" : "Open paired library") {
+                                    Task { await studio.showHome() }
+                                }.disabled(studio.syncing)
+                            } else {
+                                Text("To see your own films, pair this device under Mac connection below.")
+                            }
+                        } else {
+                            Text("\(j.base.films.count) movies in All Movies · \(j.base.films.filter(\.isInLibrary).count) in Library")
+                            Text("\(studio.status) · \(j.pending.count) pending placement\(j.pending.count == 1 ? "" : "s")")
                             Button(studio.syncing ? "Syncing…" : "Sync now") { Task { await studio.sync(manual: true) } }
                                 .disabled(studio.syncing)
                         }
@@ -84,7 +98,13 @@ struct HomePanel: View {
                     if let message = studio.notice { Text(message).font(.callout).textSelection(.enabled) }
                 }
                 settingsSection("Mac connection", icon: "desktopcomputer") {
-                    DisclosureGroup("Pair with a Mac", isExpanded: $pairExpanded) {
+                    if let credentials = studio.credentials {
+                        Label("Paired with \(credentials.url.host ?? "your Mac")", systemImage: "checkmark.circle")
+                    } else {
+                        Text("This device is not paired yet.").font(.headline)
+                        Text("Finding a nearby Mac is the first step. Each device needs its own one-time code.")
+                    }
+                    DisclosureGroup(studio.credentials == nil ? "Pair with a Mac" : "Change pairing", isExpanded: $pairExpanded) {
                         VStack(alignment: .leading, spacing: 12) {
                             if let problem = nearby.problem {
                                 Text(problem.message).font(.callout)
@@ -118,11 +138,11 @@ struct HomePanel: View {
                                         ForEach(nearby.macs) { mac in Text("\(mac.name) (\(mac.url.host ?? ""))").tag(mac.id) }
                                     }.focused($pairingFocus, equals: .mac)
                                 } else if let mac = nearby.macs.first {
-                                    Label(mac.name, systemImage: "desktopcomputer")
+                                    Label("Nearby: \(mac.name)", systemImage: "desktopcomputer")
                                 }
                                 Button("Enter Mac address manually") { draft.manual = true; pairingFocus = .address }
                             }
-                            Text("Type the seven-character code shown in Terminal on your Mac.").font(.subheadline)
+                            Text("For Personal, open New Pairing Code.command on your Mac. Enter the seven characters shown in Terminal.").font(.subheadline)
                             TextField("7-character code", text: $draft.code)
                                 .textFieldStyle(.roundedBorder).font(.body.monospaced()).autocorrectionDisabled()
                                 .focused($pairingFocus, equals: .code)
@@ -140,10 +160,10 @@ struct HomePanel: View {
                         }.padding(.top, 8)
                     }
                 }
+                settingsSection("Movie discovery", icon: "magnifyingglass") {
+                    DiscoverySettings()
+                }
                 settingsSection("Screening copies & exports", icon: "folder") {
-                    if studio.credentials != nil && (studio.isSample || studio.isSnapshot) {
-                        Button("Open paired library") { Task { await studio.showHome() } }.disabled(studio.syncing)
-                    }
                     if !studio.isSample { Button("Visit sample screening room") { studio.showSample() }.disabled(studio.syncing) }
                     Button("Open screening copy…") { importing = true }.disabled(studio.syncing)
                     if studio.journal != nil {
@@ -198,7 +218,10 @@ struct HomePanel: View {
             let submitted = draft.code
             Task {
                 defer { pairing = false }
-                if await studio.pair(entry, at: dest), draft.code == submitted { draft.code = "" }
+                if await studio.pair(entry, at: dest), draft.code == submitted {
+                    draft.code = ""
+                    pairExpanded = false
+                }
             }
         }
     }

@@ -3,9 +3,21 @@ import SwiftUI
 struct QuizScoreboard: View {
     let score: Int?
     let round: UUID
-    @AppStorage("quizHighScores.v1") private var saved = Data()
+    @AppStorage private var saved: Data
     @State private var initials = ""
     @State private var skipped = false
+
+    init(program: FilmQuiz.Program, score: Int?, round: UUID) {
+        self.score = score
+        self.round = round
+        let key: String
+        switch program {
+        case .watched: key = "quizHighScores.v1"
+        case .blockbusters: key = "quizHighScores.blockbusters.v1"
+        case .recent: key = "quizHighScores.recent.v1"
+        }
+        _saved = AppStorage(wrappedValue: Data(), key)
+    }
 
     private var board: QuizHighScores {
         (try? JSONDecoder().decode(QuizHighScores.self, from: saved)) ?? QuizHighScores()

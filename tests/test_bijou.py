@@ -113,6 +113,44 @@ def test_watchlist_date_is_saved_without_ranking_or_duplicate_log(root):
     assert canonical(root) == after
 
 
+def test_rewatch_replaces_only_the_expected_date_on_a_ranked_movie(root):
+    snap = bijou.catalog(root)
+    film = next(f for f in snap["films"] if f["watched"])
+    ref, old = film["ref"], film["watched"]
+    path = root / ref["path"]
+    path.write_text(path.read_text().replace('video_status: "watched"', 'video_status: watched  # keep')
+                    .replace(f'date_watched: "{old}"', f'date_watched: {old}  # latest viewing'))
+    bijou.place(root, move(snap, ref), "human:tester")
+    ranked = bijou.catalog(root)
+    before = canonical(root)
+    request = dict(library=snap["library"], film=ref, expectedDay=old, day="2026-12-14")
+    with pytest.raises(Refused):
+        bijou.mark_watched(root, {**request, "expectedDay": "2026-02-29"}, "human:tester")
+    assert canonical(root) == before
+    assert bijou.mark_watched(root, request, "human:tester") == {"day": "2026-12-14"}
+    after = canonical(root)
+    assert {p for p in before if before[p] != after[p]} == {ref["path"], "log.md"}
+    assert after[ref["path"]] == before[ref["path"]].replace(
+        f"date_watched: {old}".encode(), b'date_watched: "2026-12-14"')
+    fresh = bijou.catalog(root)
+    assert fresh["revision"] == ranked["revision"] and fresh["order"] == [ref] and not fresh["issues"]
+    bijou.mark_watched(root, request, "human:tester")  # Lost acknowledgment.
+    with pytest.raises(bijou.Conflict):
+        bijou.mark_watched(root, {**request, "day": "2026-12-13"}, "human:tester")
+    assert canonical(root) == after
+
+
+def test_undated_watched_movie_can_receive_its_first_date(root):
+    snap = bijou.catalog(root)
+    ref = next(f["ref"] for f in snap["films"] if f["watched"] is None)
+    request = dict(library=snap["library"], film=ref, day="2026-12-14")
+    with pytest.raises(bijou.Conflict):
+        bijou.mark_watched(root, {**request, "expectedDay": "2026-12-01"}, "human:tester")
+    bijou.mark_watched(root, request, "human:tester")
+    saved = next(f for f in bijou.catalog(root)["films"] if f["ref"] == ref)
+    assert saved["watched"] == request["day"] and saved["viewed"]
+
+
 def test_tmdb_search_encodes_titles_and_returns_only_movie_fields(monkeypatch):
     import io
     from types import SimpleNamespace
@@ -129,6 +167,28 @@ def test_tmdb_search_encodes_titles_and_returns_only_movie_fields(monkeypatch):
         "results": [{"id": 22, "title": "A & B", "year": "", "overview": ""}], "pages": 500}
 
 
+def test_tmdb_previews_bind_to_one_movie_and_return_only_player_fields(monkeypatch):
+    home = adapter("home")
+    calls = []
+    trailer = {"type": "Trailer", "site": "YouTube", "key": "abc_DEF-123", "official": True}
+    teaser = {"type": "Teaser", "site": "Vimeo", "key": "123"}
+
+    def fetch(path):
+        calls.append(path)
+        return {"id": 42, "results": [{**trailer, "name": "Not needed"}, teaser, {**teaser, "type": "Clip"},
+                                      {**trailer, "site": "Other"}, None]}
+
+    monkeypatch.setattr(home, "tmdb_get", fetch)
+    for payload in ({}, {"id": True}, {"id": 0}, {"id": 2**31}, {"id": "42/other"}, {"id": 42, "url": "other"}):
+        with pytest.raises(ValueError):
+            home.tmdb_videos(payload)
+    assert not calls
+    assert home.tmdb_videos({"id": 42}) == {"id": 42, "results": [trailer, {**teaser, "official": False}]}
+    assert calls == ["movie/42/videos"]
+    with pytest.raises(Refused, match="confirm"):
+        home.tmdb_videos({"id": 43})
+
+
 def test_quiz_cache_uses_only_labeled_prose_or_exact_tmdb_overviews(tmp_path, monkeypatch):
     quiz = adapter("quiz_clues")
     clue = "A former orchestra conductor returns to the town where she grew up."
@@ -141,12 +201,15 @@ def test_quiz_cache_uses_only_labeled_prose_or_exact_tmdb_overviews(tmp_path, mo
     calls = []
     def fetch(path, credential):
         calls.append(path)
-        return {"id": 91, "overview": clue}
+        return {"id": 91, "overview": clue, "genres": [{"id": 18, "name": "Drama"}],
+                "title": "Final Concert", "original_title": "Dernier concert"}
     cache = quiz.QuizCache(tmp_path, fetch, lambda: "mock")
     monkeypatch.setattr(quiz.threading.Thread, "start", lambda t: t.run())
     cache.attach([film, other, unseen])
     cache.attach([film, other, unseen])
     assert calls == ["movie/91"] and film["quizClue"] == other["quizClue"] == clue and "quizClue" not in unseen
+    assert other["quizGenres"] == ["Drama"] and other["quizTitles"] == ["Final Concert", "Dernier concert"]
+    assert "quizGenres" not in unseen
 
 
 def test_artwork_redirects_check_every_hop():
@@ -160,6 +223,53 @@ def test_artwork_redirects_check_every_hop():
     for disallowed in ("http://image.tmdb.org/poster.jpg", "https://other.example/poster.jpg",
                        "https://user@image.tmdb.org/poster.jpg", "https://image.tmdb.org:8000/poster.jpg"):
         assert redirects.redirect_request(next_request, None, 302, "Found", {}, disallowed) is None
+
+
+def test_sync_discovers_external_posters_and_retries_cache_misses(root, monkeypatch):
+    import io
+    from types import SimpleNamespace
+
+    server = adapter("home")
+    home = server.Home(root)
+    home.art_hosts = ["image.tmdb.org"]
+    initial = home.catalog(all_movies=True)
+    calls = []
+
+    def fetch(url, timeout):
+        calls.append(url)
+        if len(calls) == 1:
+            raise TimeoutError
+        return io.BytesIO(b"art")
+
+    def convert(args, **kwargs):
+        assert Path(args[6]).read_bytes() == b"art"
+        Path(args[-1]).write_bytes(b"\xff\xd8thumbnail")
+
+    monkeypatch.setattr(server.urllib.request, "build_opener", lambda *_: SimpleNamespace(open=fetch))
+    monkeypatch.setattr(server.subprocess, "run", convert)
+    film = root / bijou.MOVIES / "8100009.md"
+
+    def sync(url):
+        film.write_text("---\nid: bho:8100009\ntype: Video\nvideo_type: Movie\ntitle: Premiere\n"
+                        f"video_status: watchlist\nposter: {url}\n---\n")
+        snapshot = home.catalog(all_movies=True)
+        assert snapshot["revision"] == initial["revision"] and url not in json.dumps(snapshot)
+        return next(f["posterKey"] for f in snapshot["films"] if f["title"] == "Premiere")
+
+    url = "https://image.tmdb.org/t/p/original/new.jpg"
+    assert home.cover(server.hashed(url)) is None
+    key = sync(url)
+    before = canonical(root)
+    home.catalog()  # A second device requests just Watched.
+    assert key == server.hashed(url) and not calls
+    assert home.cover(key) is None
+    assert home.cover(key).read_bytes() == b"\xff\xd8thumbnail"
+    assert home.cover(key).is_file() and canonical(root) == before
+    assert calls == ["https://image.tmdb.org/t/p/w342/new.jpg"] * 2
+    replacement = sync("https://image.tmdb.org/t/p/w342/replacement.jpg")
+    assert replacement != key and home.cover(replacement).is_file()
+    assert home.cover(sync("https://blocked.example/poster.jpg")) is None
+    assert len(calls) == 3
 
 
 def move(snap, film, **gap):

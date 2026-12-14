@@ -82,7 +82,7 @@ def tmdb_entry(data, links, body):
     return "https://www.themoviedb.org/movie/" + ids.pop() if len(ids) == 1 else None
 
 
-def catalog_rows(root, library, revision, entries, *, all_movies=False):
+def catalog_rows(root, library, revision, entries, *, all_movies=False, poster_sources=None):
     movies, issues, refs = [], [], {}
     for path, file in w.visible_files(root):
         match = MOVIE_PATH.fullmatch(path)
@@ -108,6 +108,10 @@ def catalog_rows(root, library, revision, entries, *, all_movies=False):
         if not links and data.get("url"):
             links = [{"title": "Film reference", "address": data["url"]}]
         poster = data.get("poster")
+        key = w.digest(poster.encode()) if isinstance(poster, str) and poster else None
+        if key and poster_sources is not None:
+            # Keep the adapter's URL lookup on the same snapshot as the public keys.
+            poster_sources[key] = poster
         movies.append({"ref": ref, "title": data["title"], "watched": str(day)[:10] if date_value(day) else None,
                        "viewed": watched(data), "watchlist": data.get("video_status") == "watchlist",
                        "inLibrary": data.get("in_library") is True, "tmdb": tmdb_entry(data, links, body),
@@ -115,7 +119,7 @@ def catalog_rows(root, library, revision, entries, *, all_movies=False):
                        "body": body.strip(), "sources": links, "description": data.get("description"),
                        "metadata": {k: str(data[k]) for k in ("id", "video_type", "video_status", "date_watched",
                                                               "release_date", "in_library", "tags") if k in data},
-                       "posterKey": w.digest(poster.encode()) if isinstance(poster, str) and poster else None})
+                       "posterKey": key})
     for path in entries.keys() - refs.keys():
         issues.append(f"Ranked film is unavailable: {path}")
     order = [refs.get(p, movie_ref(p, "bho:" + MOVIE_PATH.fullmatch(p)[1])) for p in entries]
@@ -124,17 +128,18 @@ def catalog_rows(root, library, revision, entries, *, all_movies=False):
             "issues": sorted(issues)}
 
 
-def inspect_catalog(root, cfg, *, all_movies=False):
+def inspect_catalog(root, cfg, *, all_movies=False, poster_sources=None):
     text = source(root, cfg["path"])
     entries, _, _ = parse_order(text, cfg["id"])
-    return catalog_rows(root, cfg["library"], w.digest(text.encode()), entries, all_movies=all_movies)
+    return catalog_rows(root, cfg["library"], w.digest(text.encode()), entries,
+                        all_movies=all_movies, poster_sources=poster_sources)
 
 
-def catalog(root, successor=None, *, all_movies=False):
+def catalog(root, successor=None, *, all_movies=False, poster_sources=None):
     cfg = personal_config(root, successor) if successor else binding(root)
     with w.locked(root, successor):
         w.require_idle(root)
-        snapshot = inspect_catalog(root, cfg, all_movies=all_movies)
+        snapshot = inspect_catalog(root, cfg, all_movies=all_movies, poster_sources=poster_sources)
         if successor:
             snapshot["origin"] = "personal"
         return snapshot
@@ -204,7 +209,9 @@ def mark_watched(root, command, actor, successor=None):
     """Update just this movie's viewing fields through the revision-checked concept writer."""
     from . import concept
     cfg = personal_config(root, successor) if successor else binding(root)
-    if set(command) != {"library", "film", "day"} or command["library"] != cfg["library"] or not date_value(command["day"]):
+    if (not isinstance(command, dict) or set(command) - {"expectedDay"} != {"library", "film", "day"}
+            or command["library"] != cfg["library"] or not date_value(command["day"])
+            or "expectedDay" in command and not date_value(command["expectedDay"])):
         raise Refused("Expected this library and a valid watched date.")
     ref, day = command["film"], command["day"]
     if (not isinstance(ref, dict) or not isinstance(ref.get("path"), str)
@@ -214,12 +221,22 @@ def mark_watched(root, command, actor, successor=None):
     fields, body, end = document(old["markdown"])
     if old["id"] != ref["personalID"] or not movie(fields):
         raise Conflict("The movie has changed.")
-    if watched(fields):
-        if str(fields.get("date_watched")) == day:
-            return {"day": day}
-        raise Conflict("Already marked watched. Sync to see the current date.")
+    # The catalog revision tracks rankings, not viewing dates. Compare the
+    # day the viewer saw; first-watch requests can only fill an empty date.
+    current = fields.get("date_watched")
+    if current is not None:
+        if not date_value(current):
+            raise Refused("The existing watched date needs review.")
+        current = str(current)
+    if current == day:
+        return {"day": day}
+    if current != command.get("expectedDay"):
+        raise Conflict("The watched date changed on the Mac. Sync and reopen the film before saving.")
+    updates = {"date_watched": day}
+    if not watched(fields):
+        updates["video_status"] = "watched"
     lines, nl = w.lines_for(old["markdown"])
-    for key, value in (("video_status", "watched"), ("date_watched", day)):
+    for key, value in updates.items():
         if key not in fields:
             lines.insert(1, f'{key}: "{value}"')
             end += 1
@@ -232,7 +249,7 @@ def mark_watched(root, command, actor, successor=None):
             lines[i] = f'{key}: "{value}"' + (comment[0] if comment else "")
     replacement = nl.join(lines)
     after, after_body, _ = document(replacement)
-    if after_body != body or not same(after, {**fields, "video_status": "watched", "date_watched": day}):
+    if after_body != body or not same(after, {**fields, **updates}):
         raise Refused("Viewing edit would change unrelated content.")
     concept.change(root, ref["personalID"], old["revision"], actor, replacement=replacement.encode(),
                    successor=successor, expected_path=ref["path"])

@@ -147,6 +147,22 @@ final class HomeRoundTripTests: XCTestCase {
         XCTAssertEqual(local.order, readback.order); XCTAssertTrue(local.pending.isEmpty)
         XCTAssertEqual(readback.fixtureReactionFiling, true)
         try await exerciseFiling(phone, library: initial.library, film: a, directory: tmp)
+
+        let film = sorted[0]
+        try await phone.markWatched(film, day: "2026-11-26", library: initial.library)
+        try await phone.markWatched(film, day: "2026-11-26", library: initial.library)
+        do {
+            try await mac.markWatched(film, day: "2026-11-27", library: initial.library)
+            XCTFail("A stale date editor overwrote the rewatch.")
+        } catch let error as HomeResponse { XCTAssertEqual(error.status, 409) }
+        let refreshed = try await mac.catalog()
+        let rewatched = try XCTUnwrap(refreshed.films.first { $0.ref == a })
+        XCTAssertEqual(rewatched.watched, "2026-11-26")
+        XCTAssertEqual(rewatched.archivedReactions?.first?.viewingDate, "2026-11-25")
+        XCTAssertEqual(refreshed.order, readback.order)
+        XCTAssertEqual(refreshed.revision, readback.revision)
+        // Correct the day from the second device; the rehearsal checks the original movie bytes.
+        try await mac.markWatched(rewatched, day: XCTUnwrap(film.watched), library: initial.library)
     }
 
     private func exerciseFiling(_ client: HomeClient, library: String, film: FilmRef, directory: URL) async throws {

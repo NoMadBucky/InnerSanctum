@@ -1,4 +1,4 @@
-// The Bijou streetcar rag, performed on the macOS General MIDI acoustic piano.
+// Last car to the Bijou, performed on the macOS General MIDI acoustic piano.
 // Built with the animator and its cue sheet by Tools/render_opening_reel.sh.
 import AVFoundation
 import Foundation
@@ -14,48 +14,32 @@ func renderPiano(to url: URL) throws {
     func chord(_ time: Double, _ pitches: [Int], _ duration: Double, _ velocity: Int) {
         for (i, key) in pitches.enumerated() { strike(time+Double(i)*0.008, key, duration, velocity) }
     }
-    chord(0.015, [48,67,72], 0.55, 55)
-    chord(2*beat+0.015, [52,67,76], 0.55, 58)
-    chord(4*beat+0.015, [43,65,71], 0.62, 60)
-
-    let bass = [48,52,53,42,43,45,50,43]
-    let voicings = [[64,67,69],[62,67,71],[60,65,69],[60,63,69],
-                    [60,64,67],[61,64,67],[60,65,69],[59,65,67]]
-    let tune = [[76,79,81],[79,76,74],[77,81,84],[81,78,75],
-                [76,79,84],[85,82,79],[81,77,74],[71,74,77]]
-    for bar in bass.indices {
-        let t = ReelCue.streetCut + Double(2*bar)*beat
-        if bar == 2 {
-            // Brake to a clipped F; leave the sliding doors a breath of silence.
-            chord(ReelCue.carStop, [41,60,65,69], 0.19, 65)
-            chord(ReelCue.doorsOpen, [60,65,69,81], 0.13, 74)
-            strike(ReelCue.doorsOpen+beat/2, 84, 0.15, 70)
-            continue
-        }
-        if bar == 6 {
-            // Hand the high-stepping tune to the departing car for a beat.
-            strike(ReelCue.departure, 50, 0.35, 68)
-            for (j, key) in [74,77,81,84].enumerated() {
-                strike(t+Double(j)*beat/2, key, 0.17, 64+j*3)
-            }
-            chord(t+beat, [60,65,69], 0.18, 54)
-            continue
-        }
-        if bar == 7 {
-            // A clipped dominant seventh and a B pickup leave space for the tonic.
-            chord(ReelCue.title, [43,55,65,71,79], 0.27, 70)
-            chord(ReelCue.title+beat, [55,65,71,86], 0.17, 73)
-            strike(ReelCue.title+1.5*beat, 83, 0.13, 78)
-            continue
-        }
-        strike(t, bass[bar], 0.31, 61)
-        chord(t+beat, voicings[bar], 0.23, 53)
-        strike(t, tune[bar][0], 0.29, 76)
-        strike(t+0.36, tune[bar][1], 0.27, 70)
-        strike(t+0.76, tune[bar][2], 0.19, 67)
+    // Unfurl the studio credit, then tumble down the skyline in triplets.
+    for (i, key) in [36,55,64,69,74,79,84].enumerated() {
+        strike(0.02 + Double(i)*beat/6, key, 1.08, 48 + 4*i)
     }
-    // Bass octaves and a rolled C-major triad; let the high C ring into black.
-    chord(ReelCue.lastChord, [36,48,55,64,67,72,84], 0.76, 80)
+    chord(2*beat, [41,56,62,65,80], 0.8, 58)
+    strike(3.5*beat, 79, 0.19, 65)
+    chord(ReelCue.tilt, [40,55,59], 0.78, 63)
+    for (i, key) in [83,79,76,74,71,67,64,61,58].enumerated() {
+        strike(ReelCue.tilt + Double(i)*beat/3, key, 0.19, 72-i*2)
+    }
+    // Two bars of stride as the streetcar rolls through.
+    for (i, bass) in [38,43].enumerated() {
+        let t = ReelCue.street + Double(i)*2*beat
+        strike(t, bass, 0.32, 68)
+        chord(t+beat, i == 0 ? [53,60,65] : [53,59,65], 0.22, 58)
+        let tune = i == 0 ? [69,72,74] : [71,74,77]
+        strike(t, tune[0], 0.29, 76)
+        strike(t+0.34, tune[1], 0.25, 70)
+        strike(t+0.75, tune[2], 0.18, 67)
+    }
+    // Five notes, five letters. A high pickup catches the glint on the crown.
+    for (i, keys) in [[36,55,64,76],[60,67,79],[41,57,65,81],[42,60,69,84],[43,59,65,86]].enumerated() {
+        chord(ReelCue.title + Double(i)*beat, keys, 0.36, 66 + 2*i)
+    }
+    strike(ReelCue.lastChord - beat/2, 83, 0.16, 73)
+    chord(ReelCue.lastChord, [36,48,55,64,69,72,84,91], 0.85, 76)
     notes.sort { $0.frame < $1.frame }
 
     let engine = AVAudioEngine(), piano = AVAudioUnitSampler()

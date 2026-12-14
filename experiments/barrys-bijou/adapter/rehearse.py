@@ -28,7 +28,6 @@ def main():
         assert whole == {f.relative_to(root): f.read_bytes() for f in root.rglob("*") if f.is_file()}
         home = Home(root)
         home.identity()
-        home.cache_covers([])
         with ThreadingHTTPServer(("127.0.0.1", 0), handler(home)) as server:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(home.cert, home.key)

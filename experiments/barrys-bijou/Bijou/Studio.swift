@@ -75,19 +75,20 @@ final class Studio: ObservableObject {
         if !isSample && !isSnapshot { Task { await sync() } }
     }
 
-    func markWatched(_ film: FilmRef, date: Date) async throws {
+    func markWatched(_ film: Film, day: String) async throws {
         guard !syncing, let creds = credentials, let j = journal, j.base.library == creds.library,
-              j.frozen == nil else { throw BijouError("Finish syncing your paired library and try again.") }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
+              j.pending.isEmpty, j.base.films.contains(where: { $0.ref == film.ref }) else {
+            throw BijouError("Finish syncing your paired library and try again.")
+        }
         syncing = true; defer { syncing = false }
         let client = HomeClient(creds)
-        try await client.markWatched(film, day: formatter.string(from: date), library: creds.library)
+        try await client.markWatched(film, day: day, library: creds.library)
         let fresh = try await client.catalog()
         try mutate { try $0.receive(fresh) }
+        cache(fresh, client: client)
+        guard fresh.films.first(where: { $0.ref == film.ref })?.watched == day else {
+            throw BijouError("The watched date changed. Reopen the film to review it.")
+        }
     }
 
     func addMovie(_ id: Int, library: String, distinctFrom: [String]) async throws -> HomeClient.WatchlistReply {
@@ -121,31 +122,40 @@ final class Studio: ObservableObject {
     func pair(_ code: PairCode, at address: URL) async -> Bool {
         guard !syncing else { return false }
         syncing = true; defer { syncing = false }
+        let next: Credentials
         do {
-            let next = try await HomeClient.pair(code, at: address)
+            next = try await HomeClient.pair(code, at: address)
             if let old = credentials, old.library != next.library,
                let saved = try storage?.load(old.library), !saved.pending.isEmpty {
                 throw BijouError("The previous home library has saved moves. Sync those before changing libraries.")
             }
             try Keyring.store(next)
             credentials = next
-            try await loadHome(next)
-            notice = nil
-            return true
         } catch { notice = error.localizedDescription; return false }
+        // Enrollment consumed the code. A failed download must retry with the
+        // saved credentials rather than sending the user back through pairing.
+        await loadHome(next)
+        return true
     }
 
-    private func loadHome(_ creds: Credentials) async throws {
-        if let saved = try storage?.load(creds.library) {
-            try install(saved)
-        } else {
-            let remote = try await HomeClient(creds).catalog()
-            guard remote.library == creds.library else { throw BijouError("The Mac returned a different library.") }
-            try install(Journal(remote))
+    private func loadHome(_ creds: Credentials) async {
+        do {
+            if let saved = try storage?.load(creds.library) {
+                try install(saved)
+                Task { await sync() }
+            } else {
+                let client = HomeClient(creds)
+                let remote = try await client.catalog()
+                guard remote.library == creds.library else { throw BijouError("The Mac returned a different library.") }
+                try install(Journal(remote))
+                cache(remote, client: client)
+            }
+            UserDefaults.standard.set(false, forKey: "preferSample")
+            UserDefaults.standard.removeObject(forKey: "activeScreeningCopy")
+            notice = nil
+        } catch {
+            notice = "Paired, but the library did not open. \(error.localizedDescription) Tap Open paired library to retry."
         }
-        UserDefaults.standard.set(false, forKey: "preferSample")
-        UserDefaults.standard.removeObject(forKey: "activeScreeningCopy")
-        Task { await sync() }
     }
 
     func importScreeningCopy(_ url: URL) async {
@@ -170,14 +180,19 @@ final class Studio: ObservableObject {
 
     func showHome() async {
         guard !syncing, let credentials else { return }
-        syncing = true
-        do { try await loadHome(credentials); notice = nil } catch { notice = error.localizedDescription }
-        syncing = false
+        syncing = true; defer { syncing = false }
+        await loadHome(credentials)
     }
 
     func sync(manual: Bool = false) async {
-        guard !syncing, !isSample, !isSnapshot, let creds = credentials,
-              let j = journal, j.base.library == creds.library else { return }
+        guard !syncing, !isSnapshot, let creds = credentials, let j = journal else { return }
+        if isSample && !UserDefaults.standard.bool(forKey: "preferSample") {
+            // Relaunch after an interrupted first download. An explicitly
+            // selected sample or screening copy stays offline.
+            await showHome()
+            return
+        }
+        guard j.base.library == creds.library else { return }
         syncing = true; defer { syncing = false }
         let client = HomeClient(creds)
         do {
@@ -212,14 +227,16 @@ final class Studio: ObservableObject {
         return storage?.directory.appendingPathComponent("Covers").appendingPathComponent("\(scope)-\(key).jpg")
     }
     private func cache(_ fresh: Catalog, client: HomeClient) {
-        guard coverJob == nil, let dir = storage?.directory.appendingPathComponent("Covers") else { return }
+        guard let dir = storage?.directory.appendingPathComponent("Covers") else { return }
+        // A newer catalog can add or replace posters while a previous batch runs.
+        coverJob?.cancel()
         coverJob = Task {
-            defer { coverJob = nil }
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             for key in Set(fresh.films.compactMap(\.posterKey)) {
                 guard !Task.isCancelled else { return }
                 guard let path = coverURL(key, library: fresh.library), !FileManager.default.fileExists(atPath: path.path) else { continue }
-                if let bytes = try? await client.cover(key), bytes.count <= 1024 * 1024,
+                if let bytes = try? await client.cover(key), !Task.isCancelled,
+                   bytes.count <= 1024 * 1024, bytes.starts(with: [0xff, 0xd8]),
                    (try? bytes.write(to: path, options: .atomic)) != nil { coverGeneration += 1 }
             }
         }

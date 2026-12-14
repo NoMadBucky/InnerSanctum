@@ -7,6 +7,13 @@ struct Event: Codable, Identifiable, Equatable {
     let source: URL?
     let attribution: String?
     var article: URL { URL(string: "https://en.wikipedia.org/wiki/")!.appendingPathComponent(id) }
+    var yearLabel: String {
+        let label = year < 0 ? "\(-year) BCE" : String(year)
+        return date.hasPrefix("c. ") ? "c. \(label)" : label
+    }
+
+    // Historical dates go directly from 1 BCE to 1 CE.
+    var yearIndex: Int { year < 0 ? year + 1 : year }
 }
 
 enum DeckError: Error { case insufficientCards, duplicateYear, duplicateID }
@@ -68,8 +75,8 @@ struct Round {
         let actual = table.firstIndex { $0.year > drawn.year } ?? table.count
         // A guess is an interval, not a year. Measure to its nearest crossed boundary.
         let yearsOutside: Int
-        if gap < actual { yearsOutside = drawn.year - table[gap].year }
-        else if gap > actual { yearsOutside = table[gap - 1].year - drawn.year }
+        if gap < actual { yearsOutside = drawn.yearIndex - table[gap].yearIndex }
+        else if gap > actual { yearsOutside = table[gap - 1].yearIndex - drawn.yearIndex }
         else { yearsOutside = 0 }
         reveal = Reveal(chosen: gap, actual: actual, yearsOutsideGap: yearsOutside)
         if gap == actual { table.insert(drawn, at: gap) } else { misses += 1 }

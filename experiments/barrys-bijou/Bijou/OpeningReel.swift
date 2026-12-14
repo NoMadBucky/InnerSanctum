@@ -82,23 +82,25 @@ struct OpeningReel: View {
     }
 
     var body: some View {
-        ZStack {
-            Color(white: 0.045).ignoresSafeArea()
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
             ReelScreen(player: projection.player)
-                .aspectRatio(4.0 / 3, contentMode: .fit).frame(maxWidth: 720).padding(12)
+                .aspectRatio(4.0 / 3, contentMode: .fit).frame(maxWidth: 1080)
                 .allowsHitTesting(false).accessibilityHidden(true)
-            VStack {
-                Spacer()
-                HStack {
-                    Button { muted.toggle() } label: {
-                        Label(muted ? "Unmute piano" : "Mute piano",
-                              systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").labelStyle(.iconOnly)
-                    }
-                    Button("Skip intro", action: leave)
-                        .keyboardShortcut(.cancelAction).accessibilityIdentifier("skip-intro")
-                }.buttonStyle(.bordered).foregroundStyle(.white)
-            }.padding(20)
+            Spacer(minLength: 0)
+            HStack(spacing: 14) {
+                Button { muted.toggle() } label: {
+                    Label(muted ? "Unmute piano" : "Mute piano",
+                          systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").labelStyle(.iconOnly)
+                }
+                Button("Skip intro", action: leave)
+                    .keyboardShortcut(.cancelAction).accessibilityIdentifier("skip-intro")
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            .foregroundStyle(MarqueeFinish.ivory).padding(.vertical, 14)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 6/255, green: 19/255, blue: 33/255).ignoresSafeArea())
         .onAppear {
             projection.start(muted: muted, finish: leave)
             if phase == .active { projection.player.play() }

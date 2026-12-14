@@ -36,12 +36,29 @@ struct NameThatFilm: View {
     @State private var index = 0
     @State private var roundID = UUID()
     @State private var showingNarration = false
-    private var pool: FilmQuiz { FilmQuiz(films: studio.journal?.base.films ?? []) }
+    @State private var program = FilmQuiz.Program.blockbusters
+    @State private var watched = FilmQuiz(films: [])
+
+    private var pool: FilmQuiz {
+        switch program {
+        case .blockbusters: .blockbusters
+        case .recent: .recent
+        case .watched: watched
+        }
+    }
+
     private func start() {
+        voice.stop()
         let round = pool.round()
         questions = round; index = 0; answers = []; roundID = UUID()
         if !muted, let first = round.first { voice.read(first.clue, using: voiceID) }
     }
+
+    private func chooseProgram() {
+        voice.stop()
+        questions = []; index = 0; answers = []; roundID = UUID()
+    }
+
     var body: some View {
         ScrollViewReader { reader in
         ScrollView {
@@ -61,30 +78,21 @@ struct NameThatFilm: View {
                     Button("Done") { voice.stop(); dismiss() }
                 }.id("quiz-top")
                 if questions.isEmpty {
-                    Text("Ten clues from Watched. Four choices each. No timer.")
-                    let available = pool.eligible.count
-                    Text("\(available) films with eligible clues").font(.caption)
-                    if available >= FilmQuiz.length {
-                        Button("Start round", action: start).buttonStyle(JournalActionStyle())
-                    } else {
-                        Text("You need 10 distinct clues. Sync with the updated Personal adapter; the Mac caches missing TMDb overviews in the background.")
-                        Button("Sync clues") { Task { await studio.sync(manual: true) } }
-                            .disabled(studio.syncing || studio.isSample || studio.isSnapshot)
-                    }
-                    QuizScoreboard(score: nil, round: roundID)
+                    programPicker
                 } else if questions.indices.contains(index) {
                     questionView(questions[index])
                 } else {
                     let missed = questions.indices.filter { answers[$0] != questions[$0].film.id }
-                    Text("Final score").font(.headline)
+                    Text("\(program.rawValue) · Final score").font(.headline)
                     Text("\(questions.count - missed.count) / \(questions.count)").font(.largeTitle.bold())
-                    QuizScoreboard(score: questions.count - missed.count, round: roundID).id(roundID)
+                    QuizScoreboard(program: program, score: questions.count - missed.count, round: roundID).id(roundID)
                     if missed.isEmpty { Text("A perfect round!") }
                     else {
                         Text("Films you missed").font(.headline)
                         ForEach(missed, id: \.self) { i in Text("\(i + 1). \(FilmQuiz.label(questions[i].film))") }
                     }
                     Button("Play again", action: start).buttonStyle(JournalActionStyle())
+                    Button("Choose another program", action: chooseProgram)
                 }
             }.frame(maxWidth: 600, alignment: .leading).padding(24).frame(maxWidth: .infinity)
         }
@@ -97,6 +105,9 @@ struct NameThatFilm: View {
         .onChange(of: roundID) { _, _ in reader.scrollTo("quiz-top", anchor: .top) }
         }.background(House(scheme).paper).foregroundStyle(House(scheme).ink)
         .onAppear { voice.refresh() }
+        .onReceive(studio.$journal) { journal in
+            watched = FilmQuiz(films: journal?.base.films ?? [])
+        }
         .onChange(of: voiceID) { _, id in
             if !muted, questions.indices.contains(index), answers.count == index { voice.read(questions[index].clue, using: id) }
             else { voice.stop() }
@@ -107,6 +118,35 @@ struct NameThatFilm: View {
         .frame(minWidth: 440, minHeight: 520)
         #endif
     }
+
+    private var programPicker: some View {
+        let available = pool.eligible.count
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Ten clues. Four choices each. No timer.")
+            Picker("Program", selection: $program) {
+                ForEach(FilmQuiz.Program.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            switch program {
+            case .blockbusters:
+                Text("\(available) big-screen hits from the ’80s through 2025. Play offline.")
+            case .recent:
+                Text("\(available) crowd favorites released since 2019. Play offline.")
+            case .watched:
+                Text("\(available) films with clues from your Watched list.")
+            }
+            if available >= FilmQuiz.length {
+                Button("Start round", action: start).buttonStyle(JournalActionStyle())
+            } else {
+                Text("Watched needs 10 distinct clues. You can play either of the other programs right away.")
+                if !studio.isSample && !studio.isSnapshot {
+                    Button("Sync clues") { Task { await studio.sync(manual: true) } }.disabled(studio.syncing)
+                }
+            }
+            Divider()
+            QuizScoreboard(program: program, score: nil, round: roundID).id(program)
+        }
+    }
+
     private var narrationControls: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack { Text("Narration").font(.headline); Spacer(); Button("Done") { showingNarration = false } }
@@ -131,7 +171,7 @@ struct NameThatFilm: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 12) {
-                Poster(film: question.film, width: 32)
+                if program == .watched { Poster(film: question.film, width: 32) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(answers[index] == question.film.id ? "Correct!" : "The answer was").font(.caption.weight(.semibold))
                     Text(FilmQuiz.label(question.film)).font(.headline).lineLimit(2)
@@ -154,8 +194,10 @@ struct NameThatFilm: View {
         }.frame(maxWidth: .infinity).background(House(scheme).paper)
     }
     @ViewBuilder private func questionView(_ q: FilmQuiz.Question) -> some View {
-        let answered = answers.count > index
-        Text("Question \(index + 1) of \(questions.count)").font(.subheadline.weight(.semibold)).foregroundStyle(House(scheme).brass)
+        let selected = answers.indices.contains(index) ? answers[index] : nil
+        let answered = selected != nil
+        Text("\(program.rawValue) · Question \(index + 1) of \(questions.count)")
+            .font(.subheadline.weight(.semibold)).foregroundStyle(House(scheme).brass)
         Text(q.clue).font(.system(.title3, design: .serif))
         if !muted && !answered {
             HStack {
@@ -168,7 +210,15 @@ struct NameThatFilm: View {
                 guard answers.count == index else { return }
                 voice.stop(); answers.append(film.id)
             } label: {
-                Text(FilmQuiz.label(film)).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                HStack {
+                    Text(q.optionLabel(film)).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if answered && film.id == q.film.id {
+                        Image(systemName: "checkmark.circle.fill").accessibilityLabel("Correct answer")
+                    } else if film.id == selected {
+                        Image(systemName: "xmark.circle").accessibilityLabel("Your answer")
+                    }
+                }.padding(.vertical, 6)
             }.buttonStyle(.bordered).disabled(answered)
         }
     }

@@ -5,6 +5,85 @@ let clock = ContinuousClock()
 let start = clock.now
 let bytes = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
 let deck = try JSONDecoder().decode([Event].self, from: bytes)
+let collectionFolder = URL(fileURLWithPath: CommandLine.arguments[1])
+    .deletingLastPathComponent().appendingPathComponent("Collections")
+let targetPerPack = 52
+var totalTowardTarget = 0
+let assets = collectionFolder.deletingLastPathComponent().appendingPathComponent("Assets.xcassets")
+let combine = CollectionDeck.combine(["classic", "starlake"], saved: [])!
+for pack in CollectionDeck.library + [combine] {
+    var artwork = CardArtwork(theme: pack.cover)
+    var previous: String?
+    for _ in 0..<10 {
+        var designs = Set<String>()
+        for _ in 0..<4 {
+            let name = artwork.current
+            let unique = designs.insert(name).inserted
+            precondition(name != previous && unique)
+            precondition(FileManager.default.fileExists(atPath: assets.appendingPathComponent("\(name).imageset/\(name).jpg").path))
+            previous = name
+            artwork.advance()
+        }
+        precondition(designs.contains(pack.cover))
+    }
+}
+var inputs = ["classic": deck]
+for pack in CollectionDeck.themed {
+    let file = collectionFolder.appendingPathComponent("\(pack.id).csv")
+    let cards = try DeckCSV.read(Data(contentsOf: file))
+    inputs[pack.id] = cards
+    _ = try Round(deck: cards)
+    precondition(cards.count >= targetPerPack, "\(pack.name) needs at least \(targetPerPack) distinct years")
+    precondition(cards.allSatisfy { $0.source?.host != nil && !$0.note.isEmpty })
+    precondition(pack.scoresKey(.standard) != GameMode.standard.scoresKey)
+    totalTowardTarget += min(cards.count, targetPerPack)
+    print("\(pack.name): \(cards.count)/\(targetPerPack) source-linked cards")
+}
+print("Themed pack progress: \(totalTowardTarget)/\(targetPerPack * CollectionDeck.themed.count)")
+let wisconsin = CollectionDeck.allWisconsin
+precondition(Set(wisconsin.components.map(\.id)) == ["wisconsin", "packers", "madison", "badgers", "brewers", "bucks"])
+precondition(CollectionDeck.combine(["classic"], saved: []) == nil)
+precondition(CollectionDeck.resolve(combine.id, saved: []) == combine && combine.cover == "tiedye")
+precondition(CollectionDeck.resolve("mix:classic+missing", saved: []) == .classic)
+let everything = CollectionDeck.combine(Set(inputs.keys), saved: [])!
+precondition(combine.scoresKey(.standard) != everything.scoresKey(.standard))
+for mix in [wisconsin, combine, everything] {
+    let sources = mix.components.map { inputs[$0.id]! }
+    let full = mix.mixedEvents(mode: .longPlay) { inputs[$0.id]! }
+    _ = try Round(deck: full, mode: .longPlay)
+    precondition(Set(full.map(\.year)) == Set(sources.joined().map(\.year)))
+    let hand = mix.mixedEvents(mode: .standard) { inputs[$0.id]! }
+    _ = try Round(deck: hand)
+    precondition(hand.count == Round.guesses + 1 && hand.allSatisfy(full.contains))
+    let represented = sources.filter { source in hand.contains(where: source.contains) }
+    precondition(represented.count == min(hand.count, sources.count))
+    if mix == wisconsin {
+        precondition(full.first { $0.year == 1848 }?.title == "Wisconsin becomes a state")
+        precondition(full.first { $0.year == 1967 }?.title == "The Packers win the first Super Bowl")
+        precondition(full.first { $0.year == 1982 }?.date == "10 October 1982")
+        precondition(full.first { $0.year == 2021 }?.date == "20 July 2021")
+        let handoff = full.first { $0.year == 2008 }
+        precondition(handoff?.date == "8 September 2008" && handoff?.note.contains("January 20, 2008") == true)
+    }
+    print("\(mix.name): \(full.count) distinct years")
+}
+let csv = "\u{feff}Date,Milestone\r\n1848,\"Madison, Wisconsin\"\r\n1924-04,Hospital\r\n"
+    + (2000...2008).map { "\($0)-01-15,Event \($0)\r\n" }.joined()
+let imported = try DeckCSV.read(Data(csv.utf8))
+precondition(imported[0].title == "Madison, Wisconsin" && imported[0].date == "1848")
+precondition(imported[1].date == "April 1924" && imported[2].date == "15 January 2000")
+let ancient = try DeckCSV.read(Data((csv + "c. 2560 BCE,Pyramid\n0044-03-15 BCE,Caesar\n0044,CE\n").utf8))
+precondition(ancient.suffix(3).map(\.year) == [-2560, -44, 44])
+precondition(ancient.suffix(3).map(\.yearLabel) == ["c. 2560 BCE", "44 BCE", "44"])
+precondition(ancient.dropLast().last?.date == "15 March 44 BCE")
+for line in ["1848-06-01,Repeated", "1900-02-29,Invalid", "1911-04-31,Invalid", "1934,",
+             "0000 BCE,Invalid", "0000,Invalid", "c. 0044 BCE,First\n0044 BCE,Repeated"] {
+    do {
+        _ = try DeckCSV.read(Data((csv + line).utf8))
+        fatalError("Accepted \(line)")
+    } catch is DeckCSV.Problem {}
+}
+precondition(CollectionDeck.classic.scoresKey(.standard) == GameMode.standard.scoresKey)
 _ = try Round(deck: deck)
 print("Read \(bytes.count) bytes, decoded \(deck.count) events and dealt a round in \(start.duration(to: clock.now)).")
 let sorted = deck.sorted { $0.year < $1.year }
@@ -81,6 +160,8 @@ func verdict(_ years: [Int], guess: Int) throws -> Round.Reveal {
     return game.reveal!
 }
 let near = try verdict([1000, 1500], guess: 0)
+let acrossEras = try verdict([-1, 1], guess: 0)
+precondition(acrossEras.yearsOutsideGap == 1 && acrossEras.actual == 1)
 let far = try verdict([1501, 1000], guess: 1)
 precondition(near.yearsOutsideGap == 500 && near.verdict == "Almost!")
 precondition(far.yearsOutsideGap == 501 && far.verdict != near.verdict)

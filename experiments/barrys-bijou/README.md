@@ -29,14 +29,33 @@ physical sign. Open [BijouMetal.icon](Bijou/BijouMetal.icon/) in Icon Composer
 to adjust the lighting on the brushed-brass marquee and raised, inlaid **B**
 separately. The lobby and classic Mac icon use the [vector marquee](Bijou/Assets.xcassets/LobbyMarquee.imageset/Marquee.svg).
 
+In the [opening reel](Bijou/BijouOpening.mp4), follow the last streetcar
+past the theater as the marquee lights up to the piano. To see it again,
+choose **Settings → Appearance → Replay opening reel**.
+
+## Name That Film
+
+Choose **Blockbusters** for 108 handpicked hits or **Recent hits** for
+the 60 released since 2019. Both programs work offline, even with the sample
+library. Their [original clues](Bijou/Core/BoxOffice.swift) draw from ten
+different themes per round. All four choices belong to the same theme.
+
+**Watched** uses the active library. Bijou skips clues that mention the
+title, a known alternate title or a distinctive title word. It favors
+alternatives with similar genres, tags, synopsis words and release years.
+The narrator reads the same clue you see. Years appear after the guess
+unless needed to distinguish identical titles. Each program has its own
+high scores on the device.
+
 ## Watched list and film detail
 
 * Read Personal `Video` concepts from `Resources/videos/`. Show the title
   and the year from `release_date` when present. Film detail shows the
   Markdown body, including notes, and the recorded source references.
-* Use the `poster` frontmatter URL. The Mac caches thumbnails for the
-  Watched list and sends them to the phone during home sync. A missing or
-  unavailable image gets a placeholder without delaying browsing or ranking.
+* Each sync picks up new and changed `poster` frontmatter URLs, including
+  movies added outside Bijou. The Mac makes missing thumbnails on request
+  and the device caches them for offline use. A missing or unavailable
+  image gets a placeholder without delaying browsing or ranking.
 * Include only `video_type: Movie` concepts with a `date_watched` or
   `video_status: watched`. Sort by the recorded calendar day, newest first;
   watched films without a date go last. Neither `in_library` nor OKF
@@ -45,8 +64,10 @@ separately. The lobby and classic Mac icon use the [vector marquee](Bijou/Assets
   There is no standalone Ranked view in the first prototype; the ranked
   posters appear when choosing a placement. Use the concept’s bundle-relative
   path and check its Personal ID when available; don’t match on title.
-* Watchlist and watched-date editing are later features. Watch state and rank
-  are independent: ranking a film does not change its watched date.
+* In a paired library, choose **Mark as watched** for a first viewing or
+  **Update watched date** for a rewatch. The date defaults to today.
+  Saving replaces the movie’s single `date_watched` and keeps its ranking
+  and the viewing dates on earlier reactions.
 
 ## Record an audio reaction
 

@@ -49,20 +49,56 @@ cellular or Wi-Fi, without pairing or a running Mac. Without a device token,
 a paired Personal library can still search through its Mac at home.
 **Add to Watchlist via Mac** requires the Personal adapter on the home network.
 
+### Watch a preview
+
+In **Film Journal → Search TMDb**, search for a title and choose **Watch
+trailer** below a result. Press Play in the embedded YouTube or Vimeo player.
+Bijou looks up videos only for the selected movie, preferring official
+trailers and falling back to teasers. If playback is restricted, choose
+**Next preview** when available or open the video on its provider’s site.
+**Close preview** returns to browsing. Opening another result closes the
+first player.
+
+Preview lookup uses the same device token or paired Mac as search. For
+Mac-assisted lookup, restart Personal Sync with the updated adapter. Playback
+streams directly from the video provider and requires an internet connection.
+
+### Update a watched date
+
+With the paired Mac available, open the film in **Film Journal**. Under
+the current date, choose **Update watched date**. Leave today selected for
+a rewatch or pick an earlier day to correct the date. Choose **Save**, then
+**Done** or **Record reaction**. For a first viewing, use **Mark as watched**.
+
+The film stores one last watched date. A rewatch keeps the film’s place in
+the rankings and the dates on existing reactions. If another device has
+changed the date, use **Settings → Library & sync → Sync now** and reopen
+the film to review it before saving.
+
 ### The opening print
 
-The [12-second opening reel](Bijou/BijouOpening.mp4) is a local 4:3 movie
-with the original piano rag on the same timeline. **Mute piano** silences
+The [nine-second opening reel](Bijou/BijouOpening.mp4) is a local 4:3 movie
+with an original piano score on the same timeline. **Mute piano** silences
 the score without moving the picture; **Skip intro** goes straight to the
-lobby. Reduce Motion bypasses the reel.
+lobby. Reduce Motion bypasses automatic playback. Choose **Settings →
+Appearance → Replay opening reel** to watch it on demand.
 
-The [animation master](Tools/OpeningReel/main.swift) is cut to the half-second
-beat in [the score](Tools/render_reel_piano.swift). The street scene enters
-at 3 seconds, the trolley stops at 5, the first passengers step out at 5½,
-and the trolley leaves at 9. The end title holds through the closing chord at 11.
+The [animation master](Tools/OpeningReel/main.swift) and
+[piano score](Tools/render_reel_piano.swift) share a [cue sheet](Tools/OpeningReel/Timing.swift).
+The camera descends from the skyline at 2 seconds. The streetcar passes
+at 3½ and the five letters light up on successive beats starting at 5½.
 To rebuild the print, run `bash Tools/render_opening_reel.sh` from the
 Bijou project on a Mac with Xcode and FFmpeg. The print is bundled in the
 app; no rendering tools are needed for playback.
+
+### Try the quiz
+
+Open **Name That Film** and select **Blockbusters** or **Recent hits**.
+Each round has ten questions and four choices per question. Neither program
+needs pairing or a TMDb token. **Watched** requires ten distinct eligible
+clues. Personal Sync uses labeled synopsis paragraphs or cached TMDb
+overviews. As the Mac fills its cache, a later sync brings over additional
+clues, genres and alternate titles.
 
 ### Use Personal as the main library
 
@@ -80,6 +116,13 @@ private pairing database, certificate and thumbnail cache are outside OKF.
 **Stop Personal Sync.command** stops access without reverting records. Use
 **Start Personal Sync.command** on the Mac after logging in again or
 after stopping the job. Keep the Mac awake while syncing.
+
+For a movie filed outside the app, use **Settings → Library & sync → Sync
+now**. The updated adapter reads the `poster` URL on each catalog sync.
+The device requests missing thumbnails after the text arrives. If the
+poster is unavailable, sync again to retry. The URL must use HTTPS and an
+approved artwork host, including any redirects. No change to the film's
+ranking or viewing date is needed.
 
 ### Try the sample
 
@@ -158,8 +201,8 @@ credentials. For a new pairing, use the short code from the restarted Mac.
    Enter the new code on the other device. If a code expires or too many
    incorrect entries are made, this command issues a fresh one. Each
    paired app should now say **Paired home library**. Text arrives
-   first; the Mac prepares thumbnails and the clients keep them for offline
-   use. If a poster was still being prepared, **Sync now** retries it.
+   first; the Mac prepares thumbnails on request and the clients keep them
+   for offline use. **Sync now** retries unavailable posters.
 5. **Try a conflict.** Sync both devices. Disconnect the phone, move a film
    and relaunch. Add a different film on the Mac. Reconnect the phone and
    tap **Sync now**. **Settings** shows both orders and lets you place the

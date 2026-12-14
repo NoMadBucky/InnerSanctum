@@ -103,6 +103,15 @@ final class HomeClient {
             throw BijouError("Restart the updated Personal Sync adapter on your Mac to enable TMDb search.")
         }
     }
+    func previews(for movieID: Int) async throws -> [MoviePreview] {
+        do {
+            let body = try JSONEncoder().encode(["id": movieID])
+            let data = try await send("tmdb/videos", data: body, timeout: 40)
+            return try MoviePreview.decode(data, for: movieID)
+        } catch let error as HomeResponse where error.status == 404 {
+            throw BijouError("Restart the updated Personal Sync adapter on your Mac to enable trailers.")
+        }
+    }
     let url: URL
     private let token: String?
     private let session: URLSession
@@ -167,23 +176,28 @@ final class HomeClient {
         return Credentials(url: url, fingerprint: fingerprint, device: r.device, token: r.token, library: r.library)
     }
     func catalog() async throws -> Catalog {
-        do { return try await JSONDecoder().decode(Catalog.self, from: send("catalog/all")) }
+        // A full catalog can take longer to assemble than a placement or pairing response.
+        do { return try await JSONDecoder().decode(Catalog.self, from: send("catalog/all", timeout: 40)) }
         catch let error as HomeResponse where error.status == 404 {
-            return try await JSONDecoder().decode(Catalog.self, from: send("catalog"))
+            return try await JSONDecoder().decode(Catalog.self, from: send("catalog", timeout: 40))
         }
     }
     func place(_ p: Placement) async throws -> Receipt {
         try await JSONDecoder().decode(Receipt.self, from: send("place", data: JSONEncoder().encode(p)))
     }
-    func markWatched(_ film: FilmRef, day: String, library: String) async throws {
-        struct Watch: Encodable { let film: FilmRef; let day, library: String }
-        let data = try JSONEncoder().encode(Watch(film: film, day: day, library: library))
-        do { _ = try await send("watched", data: data) }
-        catch let error as HomeResponse where error.status == 404 {
+    func markWatched(_ film: Film, day: String, library: String) async throws {
+        struct Watch: Encodable { let film: FilmRef; let day, library: String; let expectedDay: String? }
+        let request = Watch(film: film.ref, day: day, library: library, expectedDay: film.watched)
+        do {
+            let data = try await send("watched", data: JSONEncoder().encode(request), timeout: 40)
+            guard try JSONDecoder().decode([String: String].self, from: data)["day"] == day else {
+                throw BijouError("The Mac did not confirm the watched date. Sync to check it.")
+            }
+        } catch let error as HomeResponse where error.status == 404 {
             throw BijouError("Restart the updated Bijou sync adapter on your Mac, then try again.")
         }
     }
-    func cover(_ key: String) async throws -> Data { try await send("covers/\(key)") }
+    func cover(_ key: String) async throws -> Data { try await send("covers/\(key)", timeout: 20) }
     func archivedAudio(_ id: UUID) async throws -> Data {
         try await send("reactions/\(id.uuidString.lowercased())/audio", timeout: 40)
     }

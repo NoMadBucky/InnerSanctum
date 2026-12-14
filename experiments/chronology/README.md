@@ -21,6 +21,41 @@ to sign with three initials. Skipping keeps the score unsigned.
 The welcome screen plays a silent, bundled montage. Reduce Motion
 shows a still; the player stops when the welcome screen is covered or inactive.
 
+## Collections
+
+Tap the illustrated pack on the welcome screen. **Classic Mix** is the
+original 322-card game. Eleven themed collections each have at least 52 source-linked
+cards. Each built-in pack shuffles four illustrations
+independently of the clues and keeps separate scores for each mode.
+
+**All Things Wisconsin** mixes Wisconsin History, Green Bay Packers,
+UW–Madison History, Badgers Sports History, Milwaukee Brewers and
+Milwaukee Bucks. **Star Lake** includes
+Vilas County. Open Learn More on the snowmobile patent card to inspect
+Carl Eliason’s four original drawing sheets, even offline.
+For your own mix, choose **Collections → Combine**. Start with **Select all**
+or **Deselect all**, adjust individual packs and tap **Use … packs** with
+at least two selected. Star Lake and personal imports can join any mix.
+Tie-dye illustrations hide which pack supplied a card. Each year gets one
+event; a personal card takes priority over a preset. The game remembers the
+last selection and scores each combination separately. Standard has room
+for 11 cards including the opening card. If more than 11 packs contribute
+distinct years, the game randomly chooses 11 of them for that round.
+Long Play uses all distinct years.
+See the [source guide and roadmap](Design/Collections.md).
+
+To make a pack, open the `…` menu on a themed collection and choose
+**Download CSV**, or get the blank CSV at the bottom of Collections. Open it
+in Numbers or Excel with Date set to **text**. Use `YYYY`, `YYYY-MM` or
+`YYYY-MM-DD`, one event per year, for at least 11 years. Keep four digits
+for early years: `0079`, `0044-03-15 BCE`. Prefix approximate years with
+`c.` as in `c. 0550 BCE`. The game uses that estimate for placement and
+goes straight from 1 BCE to 1 CE. Only Date and
+Milestone are required. Details and an optional Source URL appear after
+placement. Save as UTF-8 CSV, choose **Import CSV**, review and add it.
+Select your pack to play. Its menu lets you change style, export or delete
+the local copy. The style and scores stay on your device.
+
 ## Intro montage
 
 Before the welcome screen, a separate newsreel plays once per app
@@ -75,7 +110,7 @@ To rebuild the H.264 video and matching still, download the originals under
 their linked filenames and run `python3 Tools/build_intro.py /path/to/originals`
 from this directory with Pillow and FFmpeg installed.
 
-`Chronology/events.json` holds the offline deck. Each clue names one event;
+`Chronology/events.json` holds Classic Mix. Each clue names one event;
 `date` preserves the source's date precision and `year` controls grading.
 Each `id` is the corresponding Wikipedia article key. When no separate source
 is specified, that article is the source. Learn More optionally requests an
@@ -100,11 +135,13 @@ after Learn More, and repeat with VoiceOver and Reduce Motion.
 To run the engine checks from this directory without an iPhone runtime:
 
 ```sh
-swiftc Chronology/{Round,ScoreHistory}.swift Tests/main.swift -o "$TMPDIR/chronology-tests"
+swiftc Chronology/{Round,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o "$TMPDIR/chronology-tests"
 "$TMPDIR/chronology-tests" Chronology/events.json
 ```
 
 ## After the prototype
 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
-regions, eras and disciplines before choosing cards for custom artwork.
+regions, eras and disciplines.
+See the [collection roadmap](Design/Collections.md#future-design-work)
+for the opening sequence, social play and sharing.

@@ -1,6 +1,91 @@
 import XCTest
 
 final class TimelineTests: XCTestCase {
+    func testStarLakePatentDrawings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-patentFixture"]
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        app.buttons["Learn More"].tap()
+        XCTAssertTrue(app.staticTexts["22 November 1927"].waitForExistence(timeout: 3))
+        let patent = app.buttons["Open original patent"]
+        XCTAssertTrue(patent.waitForExistence(timeout: 5))
+        let details = XCTAttachment(screenshot: app.screenshot())
+        details.name = "Snowmobile"
+        details.lifetime = .keepAlways
+        add(details)
+        patent.tap()
+        XCTAssertTrue(app.navigationBars["US 1,650,334"].waitForExistence(timeout: 4))
+        app.navigationBars["US 1,650,334"].buttons["Done"].tap()
+        XCTAssertTrue(patent.waitForExistence(timeout: 3))
+    }
+
+    func testCombinePacks() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["Collections"].tap()
+        app.buttons["Combine"].tap()
+        XCTAssertTrue(app.navigationBars["Combine"].waitForExistence(timeout: 3))
+        app.buttons["Deselect all"].tap()
+        XCTAssertFalse(app.buttons["Use 0 packs"].isEnabled)
+        app.buttons["Select all"].tap()
+        XCTAssertTrue(app.buttons["Use 12 packs"].isEnabled)
+        XCTAssertTrue(app.buttons["UW–Madison History"].isSelected)
+        XCTAssertTrue(app.buttons["Badgers Sports History"].isSelected)
+        app.buttons["Deselect all"].tap()
+        app.swipeUp()
+        let brewers = app.buttons["Milwaukee Brewers"]
+        XCTAssertTrue(brewers.waitForExistence(timeout: 3))
+        brewers.tap()
+        XCTAssertFalse(app.buttons["Use 1 pack"].isEnabled)
+        app.buttons["Milwaukee Bucks"].tap()
+        app.buttons["Use 2 packs"].tap()
+        XCTAssertTrue(app.staticTexts["Combined · 2 packs"].waitForExistence(timeout: 3)
+                      || app.buttons["Collections"].value as? String == "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
+        app.buttons["New Game"].tap()
+        XCTAssertTrue(app.buttons["Draw First Card"].waitForExistence(timeout: 3))
+        app.buttons["Leave game"].tap()
+        app.sheets.buttons["Leave game"].tap()
+        app.buttons["Collections"].tap()
+        app.buttons["Classic Mix"].tap()
+    }
+
+    func testPackHasItsOwnTimelineAndSource() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["Collections"].tap()
+        let pack = app.buttons["Green Bay Packers"]
+        if !pack.isHittable { app.swipeUp() }
+        XCTAssertTrue(pack.waitForExistence(timeout: 3))
+        app.buttons["Options for Green Bay Packers"].tap()
+        XCTAssertTrue(app.buttons["Download CSV"].waitForExistence(timeout: 3))
+        pack.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)).tap()
+        pack.tap()
+        XCTAssertTrue(app.buttons["New Game"].waitForExistence(timeout: 3))
+        app.buttons["New Game"].tap()
+        XCTAssertTrue(app.staticTexts["Green Bay Packers"].waitForExistence(timeout: 3))
+        app.buttons["Learn More"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Historical source"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Wikipedia"].exists)
+        app.buttons["Done"].tap()
+        app.buttons["Draw First Card"].tap()
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].exists)
+        app.buttons["Later"].tap()
+        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 3))
+        app.buttons["Place Here"].tap()
+        let next = app.buttons["Draw Next"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: next)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(app.staticTexts["ghost"].exists || app.staticTexts["Added to your timeline"].exists)
+        app.buttons["Leave game"].tap()
+        app.sheets.buttons["Leave game"].tap()
+        app.buttons["Collections"].tap()
+        app.buttons["Classic Mix"].tap()
+    }
+
     func testReplayingIntroReturnsToSelectedMode() {
         let app = XCUIApplication()
         app.launch()

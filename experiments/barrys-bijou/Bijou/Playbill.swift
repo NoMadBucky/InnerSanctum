@@ -8,7 +8,7 @@ enum MarqueeFinish {
     static let ivory = Color(red: 0.99, green: 0.95, blue: 0.85)
 }
 
-/// Use the lobby lettering on both the playbill and the theatre in the reel.
+/// Lobby playbill lettering.
 enum BijouWordmark {
     static let font = Font.system(.largeTitle, design: .serif).weight(.medium)
     static let text = Text("Bijou").font(font)

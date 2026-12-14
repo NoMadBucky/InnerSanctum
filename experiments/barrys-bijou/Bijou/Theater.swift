@@ -234,7 +234,7 @@ private struct TheaterLobby: View {
                     VStack(spacing: 10) {
                         destination("Film Journal", "Browse your library and record reactions.", "books.vertical", enter)
                             .accessibilityIdentifier("enter-theater")
-                        destination("Name That Film", "Play a quiz from your watched films.", "questionmark.diamond", play)
+                        destination("Name That Film", "Blockbusters, recent hits or your watched films.", "questionmark.diamond", play)
                     }
                     Button(action: settings) { Label("Settings", systemImage: "gearshape") }
                         .buttonStyle(.plain).foregroundStyle(MarqueeFinish.gold).frame(minHeight: 44)
@@ -289,7 +289,7 @@ struct FilmDetail: View {
     @Environment(\.colorScheme) private var scheme
     @State private var placing = false
     @State private var posterOpen = false
-    @State private var dating = false
+    @State private var dating: Film?
     @State private var recordAfterDismiss = false
     @State private var recordRequest: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -312,6 +312,12 @@ struct FilmDetail: View {
                                 Text(f.title).font(.system(.title, design: .serif).weight(.medium))
                                 if let year = f.year { Text(year).font(.headline) }
                                 Text(f.viewingLabel).font(.subheadline)
+                                if studio.credentials?.library == j.base.library {
+                                    Button { dating = f } label: {
+                                        Label(f.isViewed ? "Update watched date" : "Mark as watched",
+                                              systemImage: "calendar.badge.checkmark")
+                                    }.buttonStyle(.bordered).tint(h.brass).accessibilityIdentifier("watched-date")
+                                }
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         if let store = studio.reactionStore(library: j.base.library, film: ref) {
@@ -347,9 +353,6 @@ struct FilmDetail: View {
                         if f.isViewed {
                             Button(rank == nil ? "Rank" : "Rerank") { placing = true }
                                 .buttonStyle(.borderedProminent).disabled(j.needsReview).accessibilityIdentifier("rank-action")
-                        } else if studio.credentials?.library == j.base.library {
-                            Button { dating = true } label: { Label("Mark as watched", systemImage: "calendar.badge.checkmark") }
-                                .buttonStyle(JournalActionStyle())
                         }
                         if j.needsReview { Text("Open Home Sync to review the ranking.").font(.caption) }
                         Divider()
@@ -378,15 +381,15 @@ struct FilmDetail: View {
                     }.frame(maxWidth: 700, alignment: .leading).padding(22).frame(maxWidth: .infinity)
                 } else { Text("This film is no longer in the catalog.") }
             }.background(h.paper).foregroundStyle(h.ink)
-            .sheet(isPresented: $dating, onDismiss: {
+            .sheet(item: $dating, onDismiss: {
                 guard recordAfterDismiss else { return }
                 recordAfterDismiss = false
                 if let library = studio.journal?.base.library, let store = studio.reactionStore(library: library, film: ref) {
                     reader.scrollTo(store.directory, anchor: .top)
                     recordRequest = UUID()
                 }
-            }) {
-                WatchedDateSheet(film: ref) { recordAfterDismiss = true }
+            }) { film in
+                WatchedDateSheet(film: film) { recordAfterDismiss = true }
             }
             .sheet(isPresented: $placing) {
                 if let j = studio.journal { PlacementEditor(film: ref, catalog: j.base, order: j.order, review: false) }
@@ -421,7 +424,8 @@ struct FilmDetail: View {
 }
 
 private struct WatchedDateSheet: View {
-    let film: FilmRef
+    // Keep the day shown when the sheet opened, even if a sync arrives during editing.
+    let film: Film
     let recordReaction: () -> Void
     @EnvironmentObject private var studio: Studio
     @Environment(\.dismiss) private var dismiss
@@ -429,12 +433,19 @@ private struct WatchedDateSheet: View {
     @State private var saving = false
     @State private var issue: String?
     @State private var saved = false
+    private var day: String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
+    private var title: String {
+        if film.isViewed { return saved ? "Watched date updated" : "Update watched date" }
+        return saved ? "Marked as watched" : "Mark as watched"
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(saved ? "Marked as watched" : "Mark as watched").font(.system(.title, design: .serif))
-            Text(studio.journal?.base.title(film) ?? "Film").font(.headline)
+            Text(title).font(.system(.title, design: .serif))
+            Text(film.title).font(.headline)
             if saved {
-                Text("Watched \(date.formatted(date: .abbreviated, time: .omitted)). Record a first impression?")
+                Text("Watched \(date.formatted(date: .abbreviated, time: .omitted)). Record a reaction?")
                 Button {
                     recordReaction()
                     dismiss()
@@ -442,7 +453,11 @@ private struct WatchedDateSheet: View {
                 .buttonStyle(JournalActionStyle())
                 Button("Done") { dismiss() }
             } else {
+                if let previous = film.watched {
+                    Text("Saving replaces the last watched date of \(previous).").font(.callout)
+                }
                 DatePicker("Watched date", selection: $date, in: ...Date(), displayedComponents: .date)
+                if day == film.watched { Text("This date is already recorded.").font(.callout) }
                 if let issue { Text(issue).font(.callout) }
                 HStack {
                     Button("Cancel") { dismiss() }
@@ -451,10 +466,10 @@ private struct WatchedDateSheet: View {
                         saving = true
                         Task {
                             defer { saving = false }
-                            do { try await studio.markWatched(film, date: date); saved = true }
+                            do { try await studio.markWatched(film, day: day); saved = true }
                             catch { issue = error.localizedDescription }
                         }
-                    }.buttonStyle(JournalActionStyle()).disabled(studio.syncing)
+                    }.buttonStyle(JournalActionStyle()).disabled(studio.syncing || day == film.watched)
                 }
             }
         }.padding(24).disabled(saving).interactiveDismissDisabled(saving)

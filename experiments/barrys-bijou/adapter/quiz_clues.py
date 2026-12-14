@@ -1,5 +1,6 @@
-"""Quiz-only, noncanonical synopsis cache for Personal Sync."""
+"""Quiz-only, noncanonical synopsis and genre cache for Personal Sync."""
 
+import json
 import re
 import sqlite3
 import threading
@@ -46,17 +47,22 @@ class QuizCache:
     def attach(self, films):
         with sqlite3.connect(self.db) as db:
             db.execute("CREATE TABLE IF NOT EXISTS overviews (id TEXT PRIMARY KEY, text TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS quiz_info (id TEXT PRIMARY KEY, details TEXT NOT NULL)")
             saved = dict(db.execute("SELECT id,text FROM overviews"))
+            info = {mid: json.loads(data) for mid, data in db.execute("SELECT id,details FROM quiz_info")}
         missing = set()
         for film in films:
             if not film["viewed"]:
                 continue
             mid = (film.get("tmdb") or "").rsplit("/", 1)[-1]
             clue = local_clue(film)
-            if not clue and mid.isascii() and mid.isdigit():
-                if mid in saved:
-                    clue = usable(film["title"], saved[mid])
-                else:
+            if mid.isascii() and mid.isdigit():
+                if not clue:
+                    # An older overview remains playable while its genre data warms.
+                    clue = usable(film["title"], saved.get(mid))
+                if mid in info:
+                    film.update(info[mid])
+                elif mid in saved or not clue:
                     missing.add(mid)
             if clue:
                 film["quizClue"] = clue
@@ -70,7 +76,12 @@ class QuizCache:
                 for mid in ids:
                     movie = self.fetch(f"movie/{mid}", credential)
                     if movie.get("id") == int(mid):
+                        details = {
+                            "quizGenres": [g["name"] for g in movie.get("genres") or [] if isinstance(g.get("name"), str)],
+                            "quizTitles": [movie[k] for k in ("title", "original_title") if isinstance(movie.get(k), str)],
+                        }
                         db.execute("INSERT OR REPLACE INTO overviews VALUES (?,?)", (mid, movie.get("overview") or ""))
+                        db.execute("INSERT OR REPLACE INTO quiz_info VALUES (?,?)", (mid, json.dumps(details)))
                         db.commit()  # A subsequent sync can use a partially filled cache.
                     time.sleep(0.12)
         except Exception:
