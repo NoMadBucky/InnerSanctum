@@ -2,6 +2,32 @@ import SwiftUI
 
 enum PlacementPhase { case choosing, flying, burning, guiding, revealed }
 
+struct NextActionCue: ViewModifier {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if active && scenePhase == .active {
+                let outline = RoundedRectangle(cornerRadius: 20)
+                    .stroke(Edition.gold, lineWidth: 2).padding(-4)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                if reduceMotion {
+                    outline
+                } else {
+                    outline.phaseAnimator([false, true]) { ring, bright in
+                        ring.opacity(bright ? 0.95 : 0.10)
+                            .shadow(color: Edition.gold.opacity(bright ? 0.9 : 0), radius: 6)
+                    } animation: { bright in
+                        .easeInOut(duration: 0.85).delay(bright ? 0.55 : 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct RailPosition: Equatable {
     let nearest: Int
     let centered: Bool
@@ -16,9 +42,16 @@ struct Exhibit: View {
     let cover: String
     let dated: Bool
     var expanded = false
+    var compact = false
+    @Environment(\.horizontalSizeClass) private var widthClass
+    private var illustrationHeight: CGFloat {
+        if expanded { return widthClass == .regular ? 210 : 164 }
+        if widthClass == .regular && !compact { return dated ? 114 : 150 }
+        return dated ? 76 : 112
+    }
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: expanded ? 164 : dated ? 76 : 112)
+            Color.clear.frame(height: illustrationHeight)
                 .overlay { Image(cover).resizable().scaledToFill() }.clipped()
                 .accessibilityHidden(true)
             VStack(spacing: 10) {

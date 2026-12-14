@@ -138,10 +138,9 @@ article, attribution and CC BY-SA link.
 
 ## Future design work
 
-- **Opening sequence:** storyboard the newsreel and the separate welcome
-  montage as a pair. Explore whether a returning player should reach the last
-  pack sooner. Keep Skip, Replay, VoiceOver and Reduce Motion paths. Review
-  timing, rights and sound before changing the films.
+- **Returning players:** explore whether they should land on their last
+  pack immediately after watching the [opening film](../README.md#opening-film)
+  once. Keep Skip, Replay, VoiceOver and Reduce Motion paths.
 - **Creation:** generate a draft from a topic with citations and a review
   step. Explore native Excel import, same-year precision and
   historical calendars. Avoid inventing exact days from approximate dates.

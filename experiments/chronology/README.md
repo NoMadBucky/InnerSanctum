@@ -2,8 +2,9 @@
 
 **Find your place in history.**
 
-Open `Chronology.xcodeproj`, select the Chronology scheme and run on a portrait
-iPhone (iOS 18 or later). Choose New Game to inspect the dated opening card,
+Open `Chronology.xcodeproj`, select the Chronology scheme and run on an iPhone
+in portrait or an iPad in either orientation (iOS or iPadOS 18 or later).
+Choose New Game to inspect the dated opening card,
 then Draw First Card to begin. Standard gives you ten scored guesses.
 Choose Long Play before New Game to play without repeats until your third
 miss or the last card in the deck. Each correct placement earns one point;
@@ -14,12 +15,14 @@ caption identify the proposed insertion gap. First, Earlier, Later and Last
 also move the timeline.
 Only Place Here commits. A correct guess grows the table; a miss shows the
 correct gap. You can keep browsing after either result. Tap any dated card
-to read about it, even on the final table. A perfect round has eleven cards.
-High Scores keeps the best five finished rounds per mode on this iPhone.
+to read about it, even on the final table. A gold pulse highlights Draw Next
+Card or See Results when the reveal settles and you return from reading.
+Reduce Motion uses a steady outline. A perfect round has eleven cards.
+High Scores keeps the best five finished rounds per mode on this device.
 Ties favor the newest score. If you make the board, See Results invites you
 to sign with three initials. Skipping keeps the score unsigned.
-The welcome screen plays a silent, bundled montage. Reduce Motion
-shows a still; the player stops when the welcome screen is covered or inactive.
+The illustrated home screen puts the selected collection beside the title
+in wide windows and underneath it in narrow windows.
 
 ## Collections
 
@@ -56,59 +59,34 @@ placement. Save as UTF-8 CSV, choose **Import CSV**, review and add it.
 Select your pack to play. Its menu lets you change style, export or delete
 the local copy. The style and scores stay on your device.
 
-## Intro montage
+## Opening film
 
-Before the welcome screen, a separate newsreel plays once per app
-launch. Replay Intro on the welcome screen plays it again from the beginning.
-Skip Intro opens the menu immediately. Rules beside New Game opens the field
-guide. With VoiceOver or Reduce Motion enabled, startup goes straight to the
-menu; Replay Intro is still available. The Blonien Productions
-newsreel pairs its narrated question with these public-domain sources:
+The 25-second newsreel plays once per launch. Skip Intro opens the home
+screen immediately; Replay Intro starts over. With VoiceOver or Reduce
+Motion enabled, startup goes straight to the menu. Replay remains available.
 
-- [San Francisco earthquake aftermath](https://commons.wikimedia.org/wiki/File:San_Francisco_Earthquake_aftermath,_1906.ogv),
-  Market Street after the 1906 earthquake, Prelinger Archives (`quake.ogv`).
-- [The first Wright Flyer flight](https://commons.wikimedia.org/wiki/File:Wrightflyer.jpg),
-  John T. Daniels’s photograph of Orville Wright piloting the Flyer (`Wrightflyer.jpg`).
+The app layers titles and a scripted Classic Mix turn over the film and
+its soundtrack. Watch the gold marker line up between the first flight
+and the opening of the Berlin Wall, then see Apollo 11 placed in 1969.
+The demonstration uses the same rail, grading and reveal as a real round.
+It ignores touches on the board and never records a score. To preview the
+complete sequence, run the app; the MP4 alone lacks the SwiftUI layers.
 
-The announcer uses Kokoro's British male voice Lewis (`bm_lewis`) with British
-phonemes for “Blah-nee-in,” second-syllable stress on *presents*, and a
-midrange lift for the vintage newsreel sound.
-Shots follow the recorded phrases without stretching or accelerating the voice.
-The borderless hourglass opens in silence for 1.75 seconds. The fanfare then
-plays for three seconds before the announcer enters. The gold frame fades in
-with “A Snap History Game,” and the music ducks beneath the narration.
+The opening uses the app icon and NASA’s [lunar module Eagle in orbit](https://commons.wikimedia.org/wiki/File:Apollo_11_Lunar_Module_Eagle_in_landing_configuration_in_lunar_orbit_from_the_Command_and_Service_Module_Columbia.jpg).
+The announcer uses Kokoro’s British voice Lewis (`bm_lewis`).
 The stereo score uses recorded French horn, bowed and plucked cellos, and
 timpani from [Versilian Studios Community Edition](https://github.com/sgossner/VSCO-2-CE)
 (CC0). The first rebuild downloads the selected WAVs into `vsco/` beside the
 source footage; subsequent builds use the cached samples.
-The opening and closing titles fade in on their spoken cues. A question mark
-holds for three seconds before the answer compares the Wright flight (1903)
-with the earthquake (1906). The closing card stays up for the horn's decay.
-Speech is rendered when building the film; the app only plays the audio track.
-To rebuild on macOS, place the two source files named above together with
+To rebuild on macOS, save the NASA photograph as `Eagle.jpg` alongside
 `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` from the
 [Kokoro ONNX model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0).
 Install FFmpeg and Python packages `kokoro-onnx==0.4.9`, `soundfile`,
 `opencv-python-headless`, and `Pillow`, then run
-`python3 Tools/build_newsreel.py /path/to/originals`.
+`python3 Tools/build_newsreel.py /path/to/originals`. Keep the timings in
+`StartupNewsreel.swift` in sync when changing the narration.
 
-The 14.5-second, 60 fps loop dissolves between five images:
-
-- [Diamond Sutra frontispiece](https://commons.wikimedia.org/wiki/File:Diamond_sutra.jpg),
-  868; International Dunhuang Project, public domain.
-- [Under the Wave off Kanagawa](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg),
-  Katsushika Hokusai, early 1830s.
-- [First flight of the Wright Flyer](https://commons.wikimedia.org/wiki/File:Wrightflyer.jpg),
-  John T. Daniels, 1903.
-- [Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg),
-  William Anders / NASA, Apollo 8, 1968.
-- [Mandela voting in 1994](https://commons.wikimedia.org/wiki/File:Mandela_voting_in_1994.jpg),
-  Paul Weinberg. The photograph is cropped, panned and dissolved in the film.
-  The montage is released under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-
-To rebuild the H.264 video and matching still, download the originals under
-their linked filenames and run `python3 Tools/build_intro.py /path/to/originals`
-from this directory with Pillow and FFmpeg installed.
+## Classic Mix sources
 
 `Chronology/events.json` holds Classic Mix. Each clue names one event;
 `date` preserves the source's date precision and `year` controls grading.
@@ -126,7 +104,9 @@ needed to start a round. Only the drawn hand enters the timeline.
 
 ## Playtest
 
-Use Product > Test in Xcode with an iPhone simulator. `TimelineTests` starts
+Use Product > Test in Xcode with an iPhone simulator. On iPad, also run
+`testTabletRotationKeepsSelectedGap` to check both landscape orientations
+and a rotation during a round. `TimelineTests` starts
 at guess ten with ten dated cards, swipes toward the far end, jumps to Last,
 submits a miss and checks the ghost at the beginning and the final score.
 On a small phone, also try a slow swipe and a fast flick, revisit the reveal
@@ -144,4 +124,4 @@ swiftc Chronology/{Round,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
 regions, eras and disciplines.
 See the [collection roadmap](Design/Collections.md#future-design-work)
-for the opening sequence, social play and sharing.
+for social play and sharing.

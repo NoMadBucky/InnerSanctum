@@ -1,6 +1,39 @@
 import XCTest
 
 final class TimelineTests: XCTestCase {
+    func testTabletRotationKeepsSelectedGap() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad")
+        let app = XCUIApplication()
+        app.launchArguments = ["-interiorMissFixture"]
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.buttons["Skip Intro"].tap()
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertTrue(app.buttons["Replay Intro"].isHittable)
+        XCTAssertLessThan(app.buttons["Collections"].frame.maxY, app.buttons["New Game"].frame.minY)
+        let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        home.name = "Home landscape"
+        home.lifetime = .keepAlways
+        add(home)
+        app.buttons["New Game"].tap()
+        app.buttons["Later"].tap()
+        let middle = app.staticTexts["Between 1215 and 1600"]
+        XCTAssertTrue(middle.waitForExistence(timeout: 3))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertGreaterThan(app.frame.height, app.frame.width)
+        XCTAssertTrue(middle.isHittable)
+        XCUIDevice.shared.orientation = .landscapeRight
+        XCTAssertTrue(middle.isHittable)
+        app.buttons["Place Here"].tap()
+        XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Draw Next Card"].isHittable)
+        let game = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        game.name = "Placement landscape"
+        game.lifetime = .keepAlways
+        add(game)
+    }
+
     func testStarLakePatentDrawings() {
         let app = XCUIApplication()
         app.launchArguments = ["-patentFixture"]
@@ -76,7 +109,7 @@ final class TimelineTests: XCTestCase {
         app.buttons["Later"].tap()
         XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 3))
         app.buttons["Place Here"].tap()
-        let next = app.buttons["Draw Next"]
+        let next = app.buttons["Draw Next Card"]
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: next)
         waitForExpectations(timeout: 5)
         XCTAssertTrue(app.staticTexts["ghost"].exists || app.staticTexts["Added to your timeline"].exists)
@@ -133,7 +166,7 @@ final class TimelineTests: XCTestCase {
         app.buttons["Done"].tap()
         app.buttons["Draw First Card"].tap()
         app.buttons["Place Here"].tap()
-        let next = app.buttons["Draw Next"]
+        let next = app.buttons["Draw Next Card"]
         XCTAssertTrue(next.waitForExistence(timeout: 3))
         XCTAssertTrue(next.isEnabled)
         let table = app.scrollViews["timeline"]

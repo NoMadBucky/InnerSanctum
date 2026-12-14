@@ -14,7 +14,7 @@ struct RulesView: View {
                         .font(.system(.largeTitle, design: .serif).bold())
                     step("01", "Draw", "Your first card is dated. Draw another event with its date hidden.")
                     step("02", "Find the slot", "Slide the cards beneath the gold marker or use the arrows. An empty slot can come before, between, or after the dated cards. Only the year counts. Tap Place Here to commit.")
-                    step("03", "See the date", "A checkmark earns one point and adds the card to your timeline. On a miss, the card returns in gold to show its correct slot until your next draw. Tap a dated card to learn more.")
+                    step("03", "See the date", "A checkmark earns one point and adds the card to your timeline. On a miss, the card returns in gold to show its correct slot. Tap a dated card to learn more. When you’re ready, tap Draw Next Card.")
                     Divider()
                     Text("Two ways to play").font(.system(.title2, design: .serif).bold())
                     Text("**Standard** · Ten guesses. How many can you place?")

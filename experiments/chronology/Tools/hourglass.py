@@ -53,11 +53,12 @@ class HourglassShot:
         close = 1 - np.clip(t/music, 0, 1)
         close = close*close*(3-2*close)
         scale += 2.15*close
-        transform = np.array([[scale, 0, 320-512*scale],
-                              [0, scale, 355+94*ease-(517+115*close)*scale]])
+        scale *= self.size[0]/960
+        transform = np.array([[scale, 0, self.size[0]/2-512*scale],
+                              [0, scale, self.size[1]*.5-(517+115*close)*scale]])
         shot = cv2.warpAffine(photo, transform, self.size, flags=cv2.INTER_CUBIC,
                               borderMode=cv2.BORDER_REPLICATE)
         if ease > .01:
-            shot = cv2.GaussianBlur(shot, (0, 0), .1+2.3*ease)
-        shot = shot*self.vignette*(.96-.52*ease)
+            shot = cv2.GaussianBlur(shot, (0, 0), .1+4*ease)
+        shot = shot*self.vignette*(.96-.63*ease)
         return Image.fromarray(shot.astype("uint8")).convert("RGBA")

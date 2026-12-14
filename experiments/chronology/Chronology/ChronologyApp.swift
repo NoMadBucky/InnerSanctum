@@ -8,7 +8,7 @@ struct ChronologyApp: App {
     var body: some Scene {
         WindowGroup {
             if showNewsreel {
-                StartupNewsreel { showNewsreel = false }
+                StartupNewsreel { withAnimation(.easeOut(duration: 0.32)) { showNewsreel = false } }
             } else {
                 GameLoader { session = UUID() }.id(session)
             }
@@ -89,11 +89,12 @@ private struct GameLoader: View {
     }
 }
 
-private struct GameView: View {
+struct GameView: View {
     @State var round: Round
     let collection: CollectionDeck
     @State private var artwork: CardArtwork
     let restart: () -> Void
+    let demo: DemoStep?
     @State private var gap = 0
     @State private var timelinePosition = ScrollPosition(x: 0)
     @State private var scrolling = false
@@ -107,14 +108,14 @@ private struct GameView: View {
     @State private var hasDrawn = false
     @State private var qualifyingScore: ScoreEntry?
     @State private var enteringInitials = false
-    @State private var initials = ""
     @State private var showScores = false
     @AppStorage private var scores: Data
 
-    init(round: Round, collection: CollectionDeck, restart: @escaping () -> Void) {
+    init(round: Round, collection: CollectionDeck, demo: DemoStep? = nil, restart: @escaping () -> Void) {
         _round = State(initialValue: round)
         _artwork = State(initialValue: CardArtwork(theme: collection.cover))
         self.collection = collection
+        self.demo = demo
         _scores = AppStorage(wrappedValue: Data(), collection.scoresKey(round.mode))
         self.restart = restart
     }
@@ -122,134 +123,179 @@ private struct GameView: View {
     private var sand: Color { Edition.gold }
     private var teal: Color { Edition.mint }
     private var motion: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.35) }
+    // Keep the pitch constant across rotation, even when the window changes size.
+    private let tablet = UIDevice.current.userInterfaceIdiom == .pad
+    private var pitch: CGFloat { tablet ? 266 : 210 }
+    private var railHeight: CGFloat { tablet ? 182 : 156 }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Button { confirmExit = true } label: {
-                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
-                }.accessibilityLabel("Leave game")
-                Spacer()
-                Text(collection.name).font(.system(.headline, design: .serif)).lineLimit(1)
-                Spacer()
-                Button { showScores = true } label: {
-                    Image(systemName: "trophy").frame(width: 44, height: 44)
-                }.accessibilityLabel("Scoreboard")
-            }.padding(.horizontal, 10).tint(sand)
-            if !hasDrawn && round.turn == 1 {
-                Spacer()
-                Text("YOUR STARTING CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
-                ScrollView {
-                    let anchor = round.table[0]
-                    Button { reading = anchor } label: {
-                        Exhibit(event: anchor, cover: artwork.current, dated: true, expanded: true)
-                    }.buttonStyle(.plain).accessibilityIdentifier("tableCard.\(anchor.id)")
-                    Button("Learn More") { reading = anchor }.tint(sand).padding()
-                    Text("Use this date to place your first draw.").foregroundStyle(.secondary)
-                }.scrollBounceBehavior(.basedOnSize).padding(.horizontal, 20)
-                Spacer()
-                Button("Draw First Card") {
-                    artwork.advance()
-                    hasDrawn = true
-                }.buttonStyle(Edition.Action()).padding(.horizontal, 20)
-            } else if let event = round.drawn {
-                if round.mode == .standard {
-                    Text("Guess \(round.turn) of \(Round.guesses)  ·  \(round.score) correct")
-                        .font(.subheadline.monospacedDigit())
-                } else {
-                    let remaining = Round.missLimit - round.misses
-                    HStack {
-                        Text("\(round.score) correct")
-                        Spacer()
-                        Text(remaining == 1 ? "1 miss left" : "\(remaining) misses left")
-                            .foregroundStyle(remaining == 1 ? Edition.coral : Edition.cream)
-                    }.font(.subheadline.bold().monospacedDigit()).padding(.horizontal)
+        GeometryReader { bounds in
+            let wide = bounds.size.width >= 830 && bounds.size.width > bounds.size.height && bounds.size.height >= 550
+            board(compact: bounds.size.height < 750, wide: wide)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    if wide {
+                        Image(artwork.current).resizable().scaledToFill().opacity(0.17)
+                            .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
+                            .ignoresSafeArea().accessibilityHidden(true)
+                    }
                 }
-                if round.mode == .standard {
-                    HStack(spacing: 5) {
-                        ForEach(1...Round.guesses, id: \.self) { i in
-                            Capsule().fill(i < round.turn ? teal : i == round.turn ? sand : Color.white.opacity(0.18))
-                                .frame(height: 3)
-                        }
-                    }.padding(.horizontal, 24).accessibilityHidden(true)
-                }
-                Spacer(minLength: 0)
-                ViewThatFits(in: .vertical) {
-                    drawCard(event)
-                    ScrollView { drawCard(event) }
-                }
-                Spacer(minLength: 0)
-                timeline(event)
-                HStack {
-                    jump("First", "backward.end", 0, edge: true)
-                    Spacer()
-                    jump("Earlier", "chevron.left", gap - 1)
-                    jump("Later", "chevron.right", gap + 1)
-                    Spacer()
-                    jump("Last", "forward.end", railCards.count, edge: true)
-                }.padding(.horizontal).disabled(phase != .choosing && phase != .revealed)
-                if round.reveal == nil {
-                    Button("Place Here", action: place)
-                        .disabled(scrolling || !centered)
-                        .accessibilityValue(gapDescription)
-                        .buttonStyle(Edition.Action()).padding(.horizontal, 20)
-                } else {
-                    Button(round.isFinalReveal ? "See Results" : "Draw Next") {
-                        if let reveal = round.reveal, reveal.correct, gap > reveal.actual {
-                            centerGap(gap + 1)
-                        }
-                        phase = .choosing
-                        burn = 0
-                        round.advance()
-                        if !round.finished { artwork.advance() }
-                        enteringInitials = round.finished && qualifyingScore != nil
-                    }.buttonStyle(Edition.Action()).padding(.horizontal, 20)
-                        .disabled(phase != .revealed || scrolling)
-                }
-            } else {
-                Spacer()
-                Image(systemName: "rosette").font(.system(size: 64)).foregroundStyle(sand)
-                if round.mode == .longPlay {
-                    Text(round.misses == Round.missLimit ? "Long Play · Three misses" : "Long Play · Deck completed")
-                }
-                Text("\(round.score) of \(round.score + round.misses) placed correctly").font(.title2.bold())
-                Text("Your final table · Tap a card to explore").font(.caption)
-                finalTable
-                Button("High Scores") { showScores = true }
-                Button("Back to New Game", action: restart).buttonStyle(Edition.Action()).padding(.horizontal, 20)
-                Spacer()
-            }
         }
-        .padding(.bottom, 12)
         .background(LinearGradient(colors: [collection.tableColor, Edition.ink, Edition.ink],
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .preferredColorScheme(.dark)
         .tint(sand)
+        .onChange(of: demo, initial: true) { _, step in
+            switch step {
+            case .slide:
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { centerGap(1) }
+            case .next:
+                if phase == .revealed { advance() }
+            case .wrongGap:
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { centerGap(railCards.count) }
+            default: break
+            }
+        }
+        .onChange(of: demoReady) { _, ready in
+            if ready { place() }
+        }
+    }
+
+    private var demoReady: Bool {
+        guard !scrolling, centered, phase == .choosing else { return false }
+        return (demo == .place && gap == 1) || (demo == .miss && gap == 3)
+    }
+
+    private func board(compact: Bool, wide: Bool) -> some View {
+        VStack(spacing: compact ? 4 : wide ? 15 : 8) {
+            if demo == nil {
+                HStack {
+                    Button { confirmExit = true } label: {
+                        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Leave game")
+                    Spacer()
+                    Text(collection.name).font(.system(wide ? .title2 : .headline, design: .serif).bold()).lineLimit(1)
+                    if wide {
+                        Text(round.mode.rawValue).font(.callout.weight(.semibold))
+                            .foregroundStyle(sand).padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.black.opacity(0.26), in: Capsule())
+                        Spacer()
+                        if hasDrawn || round.turn > 1 {
+                            progress.frame(width: 300)
+                            Spacer()
+                            Label("\(round.score) correct", systemImage: "checkmark.seal.fill")
+                                .font(.headline).foregroundStyle(teal)
+                        }
+                    }
+                    Spacer()
+                    Button { showScores = true } label: {
+                        Image(systemName: "trophy").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Scoreboard")
+                }.padding(.horizontal, wide ? 28 : 10).tint(sand)
+                    .padding(.vertical, wide ? 5 : 0)
+                    .background(wide ? Edition.ink.opacity(0.54) : .clear)
+            } else {
+                Color.clear.frame(height: 52)
+            }
+            if !hasDrawn && round.turn == 1 {
+                if wide {
+                    PanoramaCard(cover: artwork.current, event: round.table[0], starting: true,
+                                 dated: true, read: { reading = round.table[0] }) {
+                        Text("YOUR STARTING CARD")
+                    }.padding(.horizontal, 40).padding(.vertical, 16)
+                    HStack {
+                        Label("Use this date to place your first draw.", systemImage: "calendar")
+                            .font(.title3.weight(.medium))
+                        Spacer()
+                        firstDraw
+                    }.padding(.horizontal, 40).padding(.bottom, 10)
+                } else {
+                    Spacer()
+                    Text("YOUR STARTING CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
+                    ViewThatFits(in: .vertical) {
+                        startingCard
+                        ScrollView { startingCard }
+                    }.padding(.horizontal, 20)
+                    Spacer()
+                    firstDraw.padding(.horizontal, 20)
+                }
+            } else if let event = round.drawn {
+                if wide {
+                    PanoramaCard(cover: artwork.current, event: event, starting: false,
+                                 dated: phase == .revealed, read: { reading = event }) {
+                        verdict
+                    }.padding(.horizontal, 40)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
+                        .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
+                } else {
+                    progress
+                    Spacer(minLength: 0)
+                    ViewThatFits(in: .vertical) {
+                        drawCard(event, compact: compact)
+                        ScrollView { drawCard(event, compact: compact) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                timeline(event)
+                if wide {
+                    HStack(spacing: 20) {
+                        jump("First", "backward.end", 0, edge: true, wide: true)
+                        jump("Earlier", "chevron.left", gap - 1, wide: true)
+                        nextAction
+                        jump("Later", "chevron.right", gap + 1, wide: true)
+                        jump("Last", "forward.end", railCards.count, edge: true, wide: true)
+                    }.padding(.horizontal, 40).padding(.bottom, 8)
+                } else {
+                    HStack {
+                        jump("First", "backward.end", 0, edge: true)
+                        Spacer()
+                        jump("Earlier", "chevron.left", gap - 1)
+                        jump("Later", "chevron.right", gap + 1)
+                        Spacer()
+                        jump("Last", "forward.end", railCards.count, edge: true)
+                    }.frame(maxWidth: 530).padding(.horizontal)
+                    nextAction.padding(.horizontal, 20)
+                }
+            } else {
+                Spacer()
+                if wide {
+                    Color.clear.frame(height: compact ? 128 : 210)
+                        .overlay { Image(artwork.current).resizable().scaledToFill() }.clipped()
+                        .overlay { Image(systemName: "rosette").font(.system(size: 68)).foregroundStyle(sand)
+                            .padding(18).background(Edition.ink.opacity(0.92), in: Circle()) }
+                } else {
+                    Image(systemName: "rosette").font(.system(size: 64)).foregroundStyle(sand)
+                }
+                if round.mode == .longPlay {
+                    Text(round.misses == Round.missLimit ? "Long Play · Three misses" : "Long Play · Deck completed")
+                }
+                Text("\(round.score) of \(round.score + round.misses) placed correctly")
+                    .font(.system(wide ? .largeTitle : .title2, design: .serif).bold())
+                Text("Your final table · Tap a card to explore").font(.caption)
+                finalTable
+                HStack(spacing: 32) {
+                    if qualifyingScore != nil {
+                        Button("Add Initials") { enteringInitials = true }
+                    }
+                    Button("High Scores") { showScores = true }
+                }.frame(minHeight: 44)
+                Button("Back to New Game", action: restart).buttonStyle(Edition.Action()).frame(maxWidth: 530).padding(.horizontal, 20)
+                Spacer()
+            }
+        }
+        .padding(.bottom, 12)
         .confirmationDialog("Leave this round?", isPresented: $confirmExit, titleVisibility: .visible) {
             Button("Leave game", role: .destructive, action: restart)
         }
         .sheet(item: $reading) { EventReader(event: $0) }
         .sheet(isPresented: $showScores) { ScoreBoard(mode: round.mode, collection: collection) }
         .sheet(isPresented: $enteringInitials) {
-            VStack(spacing: 20) {
-                Label("You made the board!", systemImage: "trophy.fill").font(.title2.bold())
-                Text("Enter three initials for your \(round.mode.rawValue) score.")
-                TextField("AAA", text: $initials)
-                    .accessibilityLabel("Three initials")
-                    .font(.system(.largeTitle, design: .monospaced).bold())
-                    .multilineTextAlignment(.center)
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .onChange(of: initials) { _, value in initials = ScoreHistory.letters(value) }
-                Button("Save Initials") {
-                    if let entry = qualifyingScore {
-                        scores = ScoreHistory.sign(entry.id, with: initials, in: scores)
-                    }
-                    enteringInitials = false
-                }.buttonStyle(.borderedProminent).disabled(ScoreHistory.letters(initials).count != 3)
-                Button("Skip") { enteringInitials = false }
-            }.padding().presentationDetents([.medium, .large])
+            InitialsEntry(mode: round.mode, score: round.score) { initials in
+                if let entry = qualifyingScore {
+                    scores = ScoreHistory.sign(entry.id, with: initials, in: scores)
+                    qualifyingScore = nil
+                }
+            }
         }
         .coordinateSpace(name: "game")
         .overlay {
@@ -264,19 +310,31 @@ private struct GameView: View {
         }
         .task(id: phase) { await animatePlacement() }
         .onChange(of: readyToRestore) { _, ready in if ready { revealCard() } }
-        .sensoryFeedback(.selection, trigger: gap) { _, _ in phase == .choosing }
+        .sensoryFeedback(.selection, trigger: gap) { _, _ in demo == nil && phase == .choosing }
         .sensoryFeedback(trigger: phase) { _, new in
+            if demo != nil { return nil }
             if new == .burning { return .error }
             if new == .revealed && round.reveal?.correct == true { return .success }
             return nil
         }
     }
 
+    private var startingCard: some View {
+        let anchor = round.table[0]
+        return VStack(spacing: 8) {
+            Button { reading = anchor } label: {
+                Exhibit(event: anchor, cover: artwork.current, dated: true, expanded: true)
+            }.buttonStyle(.plain).accessibilityIdentifier("tableCard.\(anchor.id)")
+            Button("Learn More") { reading = anchor }.tint(sand).padding()
+            Text("Use this date to place your first draw.").foregroundStyle(.secondary)
+        }.frame(maxWidth: 640)
+    }
+
     private func place() {
         guard !scrolling, centered, phase == .choosing, round.reveal == nil else { return }
         // Grade exactly once, independently of presentation timing.
         round.place(at: gap)
-        if round.isFinalReveal {
+        if demo == nil && round.isFinalReveal {
             let entry = ScoreEntry(id: UUID(), score: round.score, date: Date())
             if let updated = ScoreHistory.record(entry, in: scores) {
                 scores = updated
@@ -326,22 +384,23 @@ private struct GameView: View {
         return "\(left), \(right)"
     }
 
-    private func drawCard(_ event: Event) -> some View {
+    private func drawCard(_ event: Event, compact: Bool) -> some View {
         VStack(spacing: 9) {
             if let reveal = round.reveal, phase != .flying {
                 Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
                       systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
                     .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
             } else {
-                Text("WHERE DOES IT BELONG?").font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
+                Text(demo?.caption ?? "WHERE DOES IT BELONG?")
+                    .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
             }
-            Exhibit(event: event, cover: artwork.current, dated: phase == .revealed)
+            Exhibit(event: event, cover: artwork.current, dated: phase == .revealed, compact: compact)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
                 .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
             if phase == .revealed {
                 Button("Learn More") { reading = event }.font(.subheadline.bold())
             }
-        }.padding(.horizontal, 20).padding(.vertical, 5)
+        }.frame(maxWidth: 600).padding(.horizontal, 20).padding(.vertical, 5)
     }
 
     private func centerGap(_ index: Int) {
@@ -411,6 +470,7 @@ private struct GameView: View {
             }
             .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
             .frame(height: 156)
+            .overlay { if demo == .slide { DemoTouch(swipe: true) } }
             .allowsHitTesting(phase == .choosing || phase == .revealed)
             .overlay(alignment: .top) {
                 Image(systemName: "arrowtriangle.down.fill").foregroundStyle(sand)
