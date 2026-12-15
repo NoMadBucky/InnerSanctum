@@ -319,7 +319,9 @@ final class TimelineTests: XCTestCase {
         let card = app.descendants(matching: .any)["drawnCard"]
         let rail = app.scrollViews["timeline"]
         let place = app.buttons["Place Here"]
+        let ticket = rail.buttons["Confirm placement"]
         XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertFalse(ticket.exists)
         let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
         let middle = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
         let next = middle.withOffset(CGVector(dx: tablet ? 266 : rail.frame.width * 0.42, dy: 0))
@@ -327,6 +329,8 @@ final class TimelineTests: XCTestCase {
         let between = app.staticTexts["Between 1215 and 1600"]
         XCTAssertTrue(between.waitForExistence(timeout: 3))
         XCTAssertTrue(place.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        ticket.tap()
+        XCTAssertTrue(place.isEnabled)
         XCTAssertFalse(app.buttons["Draw Next Card"].exists)
         XCTAssertFalse(rail.buttons["tableCard.Fall_of_Constantinople"].exists)
         capture("Unconfirmed drop")
@@ -339,9 +343,10 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Beginning · Before 1215"].isHittable)
         start.press(forDuration: 0.1, thenDragTo: next)
         XCTAssertTrue(between.waitForExistence(timeout: 3))
-        place.tap()
+        ticket.doubleTap()
         XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 3))
         app.buttons["Draw Next Card"].tap()
+        XCTAssertFalse(ticket.exists)
         XCTAssertTrue(app.buttons["Place Here"].isEnabled)
 
         // This draw belongs at the end. Drop in the current pocket to

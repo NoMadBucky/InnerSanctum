@@ -16,7 +16,8 @@ right edge to scroll, then release over the timeline to select the highlighted
 gap. Release outside the timeline to cancel. The question mark keeps the
 date hidden while you check the neighboring years. Drag again, slide the
 timeline or use First, Earlier, Later and Last to adjust your choice.
-Only Place Here commits. A correct guess grows the table; a miss shows the
+Tap **Place Here** to confirm, or double-tap the **?** card after a drop.
+A correct guess grows the table; a miss shows the
 correct gap. You can keep browsing after either result. Tap any dated card
 to read about it, even on the final table. A gold pulse highlights Draw Next
 Card or See Results when the reveal settles and you return from reading.
@@ -149,7 +150,8 @@ to check rotation and signing a score by touch. On either device,
 a game after relaunch. `testCombinePacks` checks returning to the latest mix.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by
 unit and dealing a round. `testDragSelectsGapUntilConfirmed` checks that a
-drop can be revised before scoring. `testHoldingCardAtEdgeScrollsToHiddenGaps`
+single tap leaves a drop editable and a double-tap confirms it.
+`testHoldingCardAtEdgeScrollsToHiddenGaps`
 checks both directions, and `testPartialSlideSettlesOnAPocket` checks alignment
 after a slow release. `testMissAcrossFullTable` starts
 at guess ten with ten dated cards, swipes toward the far end, jumps to Last,

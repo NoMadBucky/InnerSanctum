@@ -481,7 +481,7 @@ struct GameView: View {
                 .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
         } else {
             Label(drag != nil ? "Hold near either edge to scroll" :
-                    staged ? "Tap Place Here to confirm" : "Drag the card or slide the timeline",
+                    staged ? "Double-tap “?” or tap Place Here" : "Drag the card or slide the timeline",
                   systemImage: drag != nil ? "arrow.left.and.right" : staged ? "hand.tap" : "hand.draw")
                 .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(sand)
         }
@@ -657,8 +657,14 @@ struct GameView: View {
                 BurningTicket(cover: artwork.current, progress: burn)
             } else if phase == .choosing && active && staged && drag == nil {
                 UndatedTicket(cover: artwork.current)
+                    .contentShape(.rect(cornerRadius: 12))
+                    .onTapGesture(count: 2, perform: place)
+                    .accessibilityRepresentation {
+                        Button("Confirm placement", action: place)
+                            .accessibilityValue(gapDescription)
+                            .disabled(!readyToPlace)
+                    }
                     .transition(reduceMotion ? .identity : .scale(scale: 0.9).combined(with: .opacity))
-                    .accessibilityHidden(true)
             } else {
                 let targeted = hoverGap == index
                 RoundedRectangle(cornerRadius: 12)
