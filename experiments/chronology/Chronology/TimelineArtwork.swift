@@ -28,15 +28,6 @@ struct NextActionCue: ViewModifier {
     }
 }
 
-struct RailPosition: Equatable {
-    let nearest: Int
-    let centered: Bool
-    init(offset: CGFloat, pitch: CGFloat) {
-        nearest = Int((offset / pitch).rounded())
-        centered = abs(offset - CGFloat(nearest) * pitch) < 1
-    }
-}
-
 struct Exhibit: View {
     let event: Event
     let cover: String
@@ -152,6 +143,66 @@ struct TicketBack: View {
             .frame(width: 80, height: 118).clipped()
             .clipShape(.rect(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).stroke(Edition.gold, lineWidth: 2) }
+    }
+}
+
+struct UndatedTicket: View {
+    let cover: String
+
+    var body: some View {
+        Color.clear
+            .overlay { Image(cover).resizable().scaledToFill() }
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Edition.gold, lineWidth: 2) }
+            .overlay {
+                Image(systemName: "questionmark").font(.title3.bold()).foregroundStyle(Edition.gold)
+                    .frame(width: 36, height: 36).background(Edition.ink.opacity(0.92), in: Circle())
+            }
+            .shadow(color: Edition.gold.opacity(0.35), radius: 7)
+    }
+}
+
+struct LiftedCard<Face: View>: View {
+    let drag: DragGesture.Value
+    let source, rail: CGRect
+    let tablet: Bool
+    let target: CGPoint?
+    let cover: String
+    @ViewBuilder let face: () -> Face
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // Preserve the grab point at pickup, then bring the ticket under
+        // the finger. Moving back up reverses the same transformation.
+        let distance = max(64, rail.minY - drag.startLocation.y)
+        let t = min(1, max(0, drag.translation.height / distance))
+        let progress = reduceMotion ? 1 : t * t * (3 - 2 * t)
+        let scale: CGFloat = tablet ? 1.16 : 1
+        let width = source.width * (1 - progress) + 80 * scale * progress
+        let height = source.height * (1 - progress) + 118 * scale * progress
+        let x = drag.location.x + (source.midX - drag.startLocation.x) * (1 - progress)
+        let y = drag.location.y + (source.midY - drag.startLocation.y) * (1 - progress)
+        let turn = min(1, max(0, (progress - 0.22) * 2.5))
+        ZStack {
+            if turn < 1 {
+                face()
+                    .frame(width: source.width, height: source.height)
+                    .scaleEffect(width / max(1, source.width))
+                    .opacity(1 - turn)
+            }
+            UndatedTicket(cover: cover).frame(width: width, height: height).opacity(turn)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
+        .position(x: min(rail.maxX - width / 2, max(rail.minX + width / 2, attracted(x, to: target?.x))),
+                  y: attracted(y, to: target?.y))
+    }
+
+    // Ease into a nearby pocket without jumping across a dated card at
+    // the boundary between targets or pulling away from the user's finger.
+    private func attracted(_ value: CGFloat, to center: CGFloat?) -> CGFloat {
+        guard let center else { return value }
+        let delta = center - value
+        return value + delta * max(0, min(1, (90 - abs(delta)) / 48))
     }
 }
 

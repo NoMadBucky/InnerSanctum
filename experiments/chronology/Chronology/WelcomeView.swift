@@ -3,6 +3,8 @@ import SwiftUI
 struct WelcomeView: View {
     @Binding var mode: GameMode
     @Binding var collection: CollectionDeck
+    @Binding var saved: [CollectionDeck]
+    @AppStorage("chronology.lastMix") private var lastMixID = ""
     let start, scores: () -> Void
     var showingScores = false
     @State private var credits = false
@@ -39,7 +41,7 @@ struct WelcomeView: View {
                            center: .topLeading, startRadius: 0, endRadius: 1000).ignoresSafeArea()
             Image("classic-1").resizable().scaledToFill().opacity(0.055).ignoresSafeArea()
         }
-        .fullScreenCover(isPresented: $library) { CollectionLibrary(selected: $collection) }
+        .fullScreenCover(isPresented: $library) { CollectionLibrary(selected: $collection, saved: $saved) }
         .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
@@ -116,36 +118,14 @@ struct WelcomeView: View {
     }
 
     private var pack: some View {
-        Button { library = true } label: {
-                VStack(spacing: 0) {
-                    Color.clear.aspectRatio(3.2, contentMode: .fit).frame(maxWidth: .infinity)
-                        .overlay { Image(collection == .classic ? "classic-2" : collection.cover).resizable().scaledToFill() }
-                        .clipped()
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("COLLECTIONS").font(.caption2.bold()).tracking(1.8).foregroundStyle(.secondary)
-                            Text(collection.name).font(.system(.title2, design: .serif).bold())
-                                .lineLimit(2).minimumScaleFactor(0.8)
-                            if !collection.components.isEmpty {
-                                Text(collection.packNames).font(.caption).lineLimit(2)
-                            }
-                        }.multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: "rectangle.stack").font(.title3)
-                        Image(systemName: "chevron.right").font(.caption.bold())
-                    }.padding(.horizontal, 18).padding(.vertical, 12)
-                }
-                .foregroundStyle(Edition.ink).background(Edition.cream)
-                .clipShape(.rect(cornerRadius: 18))
-                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Edition.gold.opacity(0.68)) }
-                .background { RoundedRectangle(cornerRadius: 18).fill(Edition.gold.opacity(0.6)).padding(.horizontal, 6).offset(y: 4) }
-                .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
-            }.buttonStyle(.plain).accessibilityLabel("Collections")
-                .accessibilityValue(collection.name + " " + collection.packNames)
-                .accessibilityHint("Choose, combine, or import a pack")
-                .overlay(alignment: .topTrailing) {
-                    if collection == .government { GovernmentMaterialsButton() }
-                }
+        // A player's mix isn't a library entry. Keep its page when swiping
+        // away, resolving the source IDs again after edits to imported packs.
+        let mix = collection.isMix ? collection : CollectionDeck.resolve(lastMixID, saved: saved)
+        let packs = (mix.isMix ? [mix] : []) + saved + CollectionDeck.library
+        return CollectionPager(selected: $collection, packs: packs) { library = true }
+            .onChange(of: collection.id, initial: true) {
+                if collection.isMix { lastMixID = collection.id }
+            }
     }
 
     private var controls: some View {
@@ -195,6 +175,87 @@ struct WelcomeView: View {
                 Text(name).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.74)
             }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(name)
+    }
+}
+
+private struct CollectionPager: View {
+    @Binding var selected: CollectionDeck
+    let packs: [CollectionDeck]
+    let browse: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .title2) private var captionHeight: CGFloat = 86
+
+    var body: some View {
+        let index = packs.firstIndex(of: selected) ?? 0
+        Color.clear.aspectRatio(3.2, contentMode: .fit)
+            .padding(.bottom, captionHeight)
+            .overlay {
+                TabView(selection: $selected) {
+                    ForEach(Array(packs.enumerated()), id: \.element.id) { offset, pack in
+                        page(pack, number: offset + 1).tag(pack)
+                    }
+                }.tabViewStyle(.page(indexDisplayMode: .never))
+            }
+            .background(Edition.cream)
+            .overlay(alignment: .bottom) {
+                HStack {
+                    arrow(from: index, step: -1)
+                    Spacer()
+                    arrow(from: index, step: 1)
+                }.padding(.horizontal, 6).frame(height: captionHeight)
+            }
+            .clipShape(.rect(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Edition.gold.opacity(0.68)) }
+            .foregroundStyle(Edition.ink)
+            .background { RoundedRectangle(cornerRadius: 18).fill(Edition.gold.opacity(0.6)).padding(.horizontal, 6).offset(y: 4) }
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
+    }
+
+    private func page(_ pack: CollectionDeck, number: Int) -> some View {
+        Button(action: browse) {
+            VStack(spacing: 0) {
+                Color.clear.overlay {
+                    Image(pack == .classic ? "classic-2" : pack.cover).resizable().scaledToFill()
+                }.clipped()
+                VStack(spacing: 3) {
+                    Label("COLLECTIONS  ·  \(number) OF \(packs.count)", systemImage: "square.grid.2x2.fill")
+                        .font(.caption2.bold()).tracking(1).foregroundStyle(Edition.panel)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(pack.name).font(.system(.title2, design: .serif).bold())
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                    if !pack.components.isEmpty {
+                        Text(pack.packNames).font(.caption).lineLimit(2)
+                    }
+                }.multilineTextAlignment(.center)
+                    .padding(.horizontal, 52).frame(maxWidth: .infinity).frame(height: captionHeight)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Collections")
+            .accessibilityValue(pack.components.isEmpty ? pack.name : "\(pack.name) \(pack.packNames)")
+            .accessibilityHint("Browse all collections, combine packs or import a pack")
+            .overlay(alignment: .topTrailing) {
+                if pack == .government { GovernmentMaterialsButton() }
+            }
+    }
+
+    private func arrow(from index: Int, step: Int) -> some View {
+        let forward = step > 0
+        let enabled = packs.indices.contains(index + step)
+        return Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { selected = packs[index + step] }
+        } label: {
+            Image(systemName: forward ? "chevron.right" : "chevron.left")
+                .font(.headline.bold()).frame(width: 34, height: 34)
+                .background(Edition.ink.opacity(0.09), in: Circle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(forward ? "Next collection" : "Previous collection")
+            .disabled(!enabled).opacity(enabled ? 1 : 0.28)
+            .background {
+                // Fade moving titles underneath the stationary arrows.
+                LinearGradient(stops: [.init(color: Edition.cream, location: 0.8),
+                                       .init(color: Edition.cream.opacity(0), location: 1)],
+                               startPoint: forward ? .trailing : .leading, endPoint: forward ? .leading : .trailing)
+                    .frame(width: 56, height: captionHeight).allowsHitTesting(false)
+            }
     }
 }
 

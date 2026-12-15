@@ -36,10 +36,8 @@ private struct GameLoader: View {
 
     var body: some View {
         if !started {
-            WelcomeView(mode: $mode, collection: Binding(get: { collection }, set: {
-                saved = CollectionDeck.saved()
-                collectionID = $0.id
-            }), start: { started = true }, scores: { showScores = true },
+            WelcomeView(mode: $mode, collection: Binding(get: { collection }, set: { collectionID = $0.id }),
+                        saved: $saved, start: { started = true }, scores: { showScores = true },
                         showingScores: showScores)
                 .sheet(isPresented: $showScores) { ScoreBoard(mode: mode, collection: collection) }
         } else if let round {
@@ -95,15 +93,13 @@ struct GameView: View {
     @State private var artwork: CardArtwork
     let restart: () -> Void
     let demo: DemoStep?
-    @State private var gap = 0
-    @State private var timelinePosition = ScrollPosition(x: 0)
-    @State private var scrolling = false
+    @State private var rail = TimelineRail(pitch: UIDevice.current.userInterfaceIdiom == .pad ? 266 : 210)
+    @State private var handFrame = CGRect.zero
+    @GestureState private var drag: DragGesture.Value?
+    @State private var staged = false
     @State private var phase = PlacementPhase.choosing
     @State private var burn: CGFloat = 0
-    @State private var centered = true
     @State private var confirmExit = false
-    @State private var handY: CGFloat = 0
-    @State private var slotY: CGFloat = 0
     @State private var reading: Event?
     @State private var hasDrawn = false
     @State private var qualifyingScore: ScoreEntry?
@@ -123,10 +119,25 @@ struct GameView: View {
     private var sand: Color { Edition.gold }
     private var teal: Color { Edition.mint }
     private var motion: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.35) }
-    // Keep the pitch constant across rotation, even when the window changes size.
     private let tablet = UIDevice.current.userInterfaceIdiom == .pad
-    private var pitch: CGFloat { tablet ? 266 : 210 }
     private var railHeight: CGFloat { tablet ? 182 : 156 }
+    private var snap: Animation? { reduceMotion ? nil : .easeOut(duration: 0.2) }
+    private var scrolling: Bool { rail.phase != .idle }
+    private var hoverGap: Int? {
+        drag.flatMap { rail.dropGap(at: $0.location, last: round.table.count) }
+    }
+    private var gap: Int { hoverGap ?? rail.gap }
+    private var dragEdge: Int? {
+        guard let drag, hoverGap != nil else { return nil }
+        return rail.edge(at: drag.location)
+    }
+    private var handOpacity: Double {
+        if drag != nil { return hoverGap == nil ? 0.16 : 0.72 }
+        return phase == .flying || phase == .burning ? 0.38 : 1
+    }
+    private var readyToPlace: Bool {
+        phase == .choosing && round.reveal == nil && drag == nil && !scrolling && rail.centered
+    }
 
     var body: some View {
         GeometryReader { bounds in
@@ -148,11 +159,11 @@ struct GameView: View {
         .onChange(of: demo, initial: true) { _, step in
             switch step {
             case .slide:
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { centerGap(1) }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { rail.center(1) }
             case .next:
                 if phase == .revealed { advance() }
             case .wrongGap:
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { centerGap(railCards.count) }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.96)) { rail.center(railCards.count) }
             default: break
             }
         }
@@ -162,7 +173,7 @@ struct GameView: View {
     }
 
     private var demoReady: Bool {
-        guard !scrolling, centered, phase == .choosing else { return false }
+        guard readyToPlace else { return false }
         return (demo == .place && gap == 1) || (demo == .miss && gap == 3)
     }
 
@@ -223,12 +234,7 @@ struct GameView: View {
                 }
             } else if let event = round.drawn {
                 if wide {
-                    PanoramaCard(cover: artwork.current, event: event, starting: false,
-                                 dated: phase == .revealed, read: { reading = event }) {
-                        verdict
-                    }.padding(.horizontal, 40)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
-                        .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
+                    hand(event, compact: compact, wide: true).padding(.horizontal, 40)
                 } else {
                     progress(wide: false)
                     Spacer(minLength: 0)
@@ -301,15 +307,26 @@ struct GameView: View {
         }
         .coordinateSpace(name: "game")
         .overlay {
-            if phase == .flying {
+            if let drag, let event = round.drawn {
+                LiftedCard(drag: drag, source: handFrame, rail: rail.frame, tablet: tablet,
+                           target: hoverGap.map(rail.slotCenter), cover: artwork.current) {
+                    face(event, compact: compact, wide: wide)
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+            } else if phase == .flying {
                 TicketBack(cover: artwork.current)
-                    .frame(width: 82, height: 118)
-                    .position(x: 0, y: slotY)
-                    .frame(width: 0)
-                    .transition(.asymmetric(insertion: .offset(y: handY - slotY), removal: .identity))
+                    .scaleEffect(tablet ? 1.16 : 1)
+                    .position(x: rail.frame.midX, y: rail.slotY)
+                    .transition(.asymmetric(insertion: .offset(y: handFrame.midY - rail.slotY), removal: .identity))
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+        .onChange(of: drag != nil) { _, dragging in
+            // GestureState resets on cancellation too. Only a valid drop
+            // changes rail.gap, so a cancelled edge scroll returns to it.
+            if !dragging || scrolling { withAnimation(snap) { rail.center(rail.gap) } }
+        }
+        .task(id: dragEdge) { await scrollAtEdge() }
         .task(id: phase) { await animatePlacement() }
         .onChange(of: readyToRestore) { _, ready in if ready { revealCard() } }
         .sensoryFeedback(.selection, trigger: gap) { _, _ in demo == nil && phase == .choosing }
@@ -357,7 +374,7 @@ struct GameView: View {
     @ViewBuilder private var nextAction: some View {
         if round.reveal == nil {
             Button("Place Here", action: place)
-                .disabled(scrolling || !centered)
+                .disabled(!readyToPlace)
                 .accessibilityValue(gapDescription)
                 .buttonStyle(Edition.Action()).frame(maxWidth: 530)
                 .overlay { if demo == .press { DemoTouch() } }
@@ -375,9 +392,10 @@ struct GameView: View {
 
     private func advance() {
         if let reveal = round.reveal, reveal.correct, gap > reveal.actual {
-            centerGap(gap + 1)
+            rail.center(gap + 1)
         }
         phase = .choosing
+        staged = false
         burn = 0
         round.advance()
         if !round.finished { artwork.advance() }
@@ -396,7 +414,7 @@ struct GameView: View {
     }
 
     private func place() {
-        guard !scrolling, centered, phase == .choosing, round.reveal == nil else { return }
+        guard readyToPlace else { return }
         // Grade exactly once, independently of presentation timing.
         round.place(at: gap)
         if demo == nil && round.isFinalReveal {
@@ -407,8 +425,12 @@ struct GameView: View {
             }
         }
         if reduceMotion {
-            if let reveal = round.reveal { centerGap(reveal.actual) }
+            if let reveal = round.reveal { rail.center(reveal.actual) }
             phase = .revealed
+        } else if staged {
+            // The ticket is already in the pocket; reveal it in place.
+            if round.reveal?.correct == true { revealCard() }
+            else { phase = .burning }
         } else {
             withAnimation(.smooth(duration: 0.36)) { phase = .flying }
         }
@@ -427,7 +449,7 @@ struct GameView: View {
                 withAnimation(.linear(duration: 0.58)) { burn = 1 }
                 try await Task.sleep(for: .milliseconds(610))
                 phase = .guiding
-                withAnimation(motion) { centerGap(reveal.actual) }
+                withAnimation(motion) { rail.center(reveal.actual) }
             default: break
             }
         } catch { return } // The round left the screen.
@@ -435,7 +457,7 @@ struct GameView: View {
 
     // A fast flick and a ten-slot correction may settle at different times.
     private var readyToRestore: Bool {
-        phase == .guiding && !scrolling && centered && gap == round.reveal?.actual
+        phase == .guiding && !scrolling && rail.centered && gap == round.reveal?.actual
     }
 
     private func revealCard() {
@@ -454,31 +476,80 @@ struct GameView: View {
             Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
                   systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
                 .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
-        } else {
-            Text(demo?.caption ?? "WHERE DOES IT BELONG?")
+        } else if let demo {
+            Text(demo.caption)
                 .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
+        } else {
+            Label(drag != nil ? "Hold near either edge to scroll" :
+                    staged ? "Tap Place Here to confirm" : "Drag the card or slide the timeline",
+                  systemImage: drag != nil ? "arrow.left.and.right" : staged ? "hand.tap" : "hand.draw")
+                .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(sand)
         }
     }
 
     private func drawCard(_ event: Event, compact: Bool) -> some View {
         VStack(spacing: 9) {
             verdict
-            Exhibit(event: event, cover: artwork.current, dated: phase == .revealed, compact: compact)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY } action: { handY = $0 }
-                .opacity(phase == .flying || phase == .burning ? 0.38 : 1)
+            hand(event, compact: compact, wide: false)
             if phase == .revealed {
                 Button("Learn More") { reading = event }.font(.subheadline.bold())
             }
         }.frame(maxWidth: 600).padding(.horizontal, 20).padding(.vertical, 5)
     }
 
-    private func centerGap(_ index: Int) {
-        // Gap zero starts at the viewport center; each following gap is one pitch away.
-        timelinePosition.scrollTo(x: CGFloat(index) * pitch)
+    @ViewBuilder private func face(_ event: Event, compact: Bool, wide: Bool) -> some View {
+        if wide {
+            PanoramaCard(cover: artwork.current, event: event, starting: false,
+                         dated: phase == .revealed, read: { reading = event }) {
+                verdict
+            }
+        } else {
+            Exhibit(event: event, cover: artwork.current, dated: phase == .revealed, compact: compact)
+        }
+    }
+
+    private func hand(_ event: Event, compact: Bool, wide: Bool) -> some View {
+        face(event, compact: compact, wide: wide)
+            .contentShape(Rectangle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { handFrame = $0 }
+            .opacity(handOpacity)
+            .animation(snap, value: hoverGap != nil)
+            .gesture(cardDrag, isEnabled: demo == nil && phase == .choosing)
+            .accessibilityElement(children: phase == .choosing ? .combine : .contain)
+            .accessibilityIdentifier("drawnCard")
+    }
+
+    private var cardDrag: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .named("game"))
+            .updating($drag) { value, state, _ in state = value }
+            .onEnded { value in
+                guard phase == .choosing, let index = rail.dropGap(at: value.location, last: round.table.count) else { return }
+                rail.gap = index
+                staged = true
+            }
+    }
+
+    private func scrollAtEdge() async {
+        guard let direction = dragEdge, var index = hoverGap else { return }
+        let last = round.table.count
+        // Expose a clipped target first. Dwell before advancing so a quick
+        // drop on the outermost visible gap never skips it.
+        let start = rail.edgeOffset(for: index, direction: direction, last: last)
+        if CGFloat(direction) * (start - rail.offset) > 1 {
+            withAnimation(snap) { rail.position.scrollTo(x: start) }
+        }
+        while (0...last).contains(index + direction) {
+            do { try await Task.sleep(for: .milliseconds(530)) }
+            catch { return }
+            guard dragEdge == direction else { return }
+            index += direction
+            let x = rail.edgeOffset(for: index, direction: direction, last: last)
+            withAnimation(snap) { rail.position.scrollTo(x: x) }
+        }
     }
 
     private func jump(_ title: String, _ icon: String, _ index: Int, edge: Bool = false, wide: Bool = false) -> some View {
-        Button { withAnimation(motion) { centerGap(index) } } label: {
+        Button { withAnimation(snap) { rail.center(index) } } label: {
             HStack {
                 Image(systemName: icon)
                 if wide { Text(title).font(.headline) }
@@ -489,11 +560,12 @@ struct GameView: View {
                 .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityLabel(title)
-            .disabled(!(0...railCards.count).contains(index) || gap == index || (phase != .choosing && phase != .revealed))
+            .disabled(drag != nil || !(0...railCards.count).contains(index) || gap == index || (phase != .choosing && phase != .revealed))
     }
 
     private func timeline(_ event: Event) -> some View {
         let slot: CGFloat = tablet ? 106 : 92
+        let pitch = rail.pitch
         let cards = railCards
         return VStack(spacing: 6) {
             if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
@@ -534,25 +606,30 @@ struct GameView: View {
                 }
             }
             .accessibilityIdentifier("timeline")
-            .scrollPosition($timelinePosition)
+            .scrollPosition($rail.position)
             .scrollIndicators(.hidden)
-            .scrollTargetBehavior(TimelineSnap(pitch: pitch))
-            .onScrollGeometryChange(for: RailPosition.self) { geometry in
-                RailPosition(offset: geometry.contentOffset.x, pitch: pitch)
-            } action: { _, position in
-                gap = min(max(position.nearest, 0), cards.count)
-                centered = position.centered
+            .scrollTargetBehavior(TimelineSnap(pitch: pitch, draggingCard: drag != nil))
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, offset in
+                rail.track(offset, last: cards.count, draggingCard: drag != nil)
             }
-            .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
+            .onScrollPhaseChange { previous, current, context in
+                rail.phase = current
+                guard current == .idle, drag == nil else { return }
+                rail.settle(at: context.geometry.contentOffset.x, last: cards.count, from: previous)
+                // A stopped flick or interrupted animation can bypass the
+                // projected scroll target. Always finish on a real pocket.
+                if !rail.centered { withAnimation(snap) { rail.center(rail.gap) } }
+            }
             .frame(height: railHeight)
             .overlay { if demo == .slide { DemoTouch(swipe: true) } }
-            .allowsHitTesting(phase == .choosing || phase == .revealed)
+            .allowsHitTesting(drag == nil && (phase == .choosing || phase == .revealed))
             .overlay(alignment: .top) {
                 Image(systemName: "arrowtriangle.down.fill").foregroundStyle(sand)
+                    .offset(x: hoverGap.map { rail.slotCenter($0).x - rail.frame.midX } ?? 0)
                     .shadow(color: sand.opacity(0.65), radius: 5).accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("game")).midY + 11 } action: { slotY = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { rail.frame = $0 }
             Text(positionCaption)
                 .font(.subheadline.bold()).monospacedDigit().foregroundStyle(sand)
         }
@@ -578,16 +655,22 @@ struct GameView: View {
                     .transition(reduceMotion ? .identity : .scale(scale: 0.28).combined(with: .opacity))
             } else if phase == .burning, index == round.reveal?.chosen {
                 BurningTicket(cover: artwork.current, progress: burn)
+            } else if phase == .choosing && active && staged && drag == nil {
+                UndatedTicket(cover: artwork.current)
+                    .transition(reduceMotion ? .identity : .scale(scale: 0.9).combined(with: .opacity))
+                    .accessibilityHidden(true)
             } else {
+                let targeted = hoverGap == index
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(sand.opacity(active ? 0.095 : 0.025))
-                    .strokeBorder(sand.opacity(active ? 1 : 0.32), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .fill(sand.opacity(targeted ? 0.32 : active ? 0.095 : 0.025))
+                    .strokeBorder(sand.opacity(active ? 1 : 0.32),
+                                  style: StrokeStyle(lineWidth: targeted ? 3 : 1.5, dash: targeted ? [] : [5, 4]))
                     .overlay {
-                        Image(systemName: "plus").font(.title3.weight(.medium))
+                        Image(systemName: targeted ? "arrow.down.to.line" : "plus").font(.title3.weight(.medium))
                             .foregroundStyle(sand.opacity(active ? 1 : 0.4))
                     }.scaleEffect(active ? 1 : 0.80)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: active)
-                    .onTapGesture { withAnimation(motion) { centerGap(index) } }
+                    .onTapGesture { withAnimation(snap) { rail.center(index) } }
                     .accessibilityHidden(true)
             }
         }.frame(width: 80, height: 118).scaleEffect(tablet ? 1.16 : 1)
@@ -628,14 +711,5 @@ struct GameView: View {
                 ForEach(round.table) { card($0).frame(width: tablet ? 218 : 190) }
             }.padding(.horizontal)
         }.fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-// Quantize only the projected resting offset. Native drag and momentum remain continuous.
-private struct TimelineSnap: ScrollTargetBehavior {
-    let pitch: CGFloat
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let projected = (target.rect.minX / pitch).rounded() * pitch
-        target.rect.origin.x = min(max(0, projected), max(0, context.contentSize.width - context.containerSize.width))
     }
 }

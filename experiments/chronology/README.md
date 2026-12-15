@@ -9,10 +9,13 @@ then Draw First Card to begin. Standard gives you ten scored guesses.
 Choose Long Play before New Game to play without repeats until your third
 miss or the last card in the deck. Each correct placement earns one point;
 the opening anchor is free. Both modes let you inspect the final reveal.
-Slide the continuous row of dated cards under the fixed center marker.
-A flick coasts across multiple cards; when it settles, the marker and year
-caption identify the proposed insertion gap. First, Earlier, Later and Last
-also move the timeline.
+Slide the timeline to snap a gap under the gold marker. A flick can cross
+several cards. You can also drag the large clue card down into a gap.
+It shrinks to fit as you approach the timeline. Hold it near the left or
+right edge to scroll, then release over the timeline to select the highlighted
+gap. Release outside the timeline to cancel. The question mark keeps the
+date hidden while you check the neighboring years. Drag again, slide the
+timeline or use First, Earlier, Later and Last to adjust your choice.
 Only Place Here commits. A correct guess grows the table; a miss shows the
 correct gap. You can keep browsing after either result. Tap any dated card
 to read about it, even on the final table. A gold pulse highlights Draw Next
@@ -31,10 +34,15 @@ Later flank the placement button. Rotating preserves the selected gap.
 
 ## Collections
 
-Tap the illustrated pack on the welcome screen. **Classic Mix** is the
-original 322-card game. Twelve themed collections each have at least 52 source-linked
-cards. Each built-in pack shuffles four illustrations
-independently of the clues and keeps separate scores for each mode.
+Swipe the illustrated pack on the home screen or tap its arrows. The pack
+in view is selected for **New Game** and **High Scores**. You can page
+through imported packs and your most recent combination, too. Tap the
+cover to open **Collections** for the full gallery, Combine and Import CSV.
+
+**Classic Mix** is the original 322-card game. Twelve themed collections
+each have at least 52 source-linked cards. Each built-in pack shuffles
+four illustrations independently of the clues and keeps separate scores
+for each mode.
 
 **All Things Wisconsin** mixes Wisconsin History, Green Bay Packers,
 UW–Madison History, Badgers Sports History, Milwaukee Brewers and
@@ -84,6 +92,14 @@ and the hourglass, using three of the pack illustrations. Skip Intro opens
 the home screen immediately; Replay Intro starts over. With VoiceOver or
 Reduce Motion enabled, startup goes straight to the menu.
 
+On the home screen, the engraved dials turn as sand falls through the
+hourglass. A swirl of gold carries it from the lower bulb back into the
+upper one. The silent loop pauses when the
+menu is covered or the app is inactive. Reduce Motion shows the original
+illustration. To regenerate `Hourglass.mp4` from the Classic Mix artwork,
+install FFmpeg and run
+`uv run --no-project --with opencv-python-headless python Tools/build_title.py`.
+
 **How to Play** opens a separate one-minute lesson from home or Rules.
 It covers Collections, Combine, both modes, drawing, placing, scoring,
 misses, Learn More and initials. The example places Apollo 11 between
@@ -129,8 +145,13 @@ needed to start a round. Only the drawn hand enters the timeline.
 Use Product > Test in Xcode with an iPhone simulator. On iPad, also run
 `testTabletRotationKeepsSelectedGap` and `testTabletSignsScoreWithoutKeyboard`
 to check rotation and signing a score by touch. On either device,
+`testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
+a game after relaunch. `testCombinePacks` checks returning to the latest mix.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by
-unit and dealing a round. `testMissAcrossFullTable` starts
+unit and dealing a round. `testDragSelectsGapUntilConfirmed` checks that a
+drop can be revised before scoring. `testHoldingCardAtEdgeScrollsToHiddenGaps`
+checks both directions, and `testPartialSlideSettlesOnAPocket` checks alignment
+after a slow release. `testMissAcrossFullTable` starts
 at guess ten with ten dated cards, swipes toward the far end, jumps to Last,
 submits a miss and checks the ghost at the beginning and the final score.
 On a small phone, also try a slow swipe and a fast flick, revisit the reveal
@@ -148,4 +169,4 @@ swiftc Chronology/{Round,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
 regions, eras and disciplines.
 See the [collection roadmap](Design/Collections.md#future-design-work)
-for social play and sharing.
+for multiplayer, academic trivia packs and sharing.

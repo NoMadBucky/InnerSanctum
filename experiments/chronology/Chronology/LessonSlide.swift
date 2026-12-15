@@ -52,9 +52,9 @@ struct LessonSlide: View {
 
     private var explanation: String {
         switch chapter {
-        case 1: time < 6.25 ? "Open Collections to pick a topic." : "Select two or more packs, then tap Use Packs. Each year appears once."
+        case 1: time < 6.25 ? "Swipe through packs on the home screen, or tap to open Collections." : "Select two or more packs, then tap Use Packs. Each year appears once."
         case 2: time < 14.55 ? "Standard gives you ten guesses. Each correct placement earns one point." : "Long Play ends after three misses or when the deck runs out."
-        case 3: "Your dated starting card is free. Draw a card and find its place before, between or after the dates."
+        case 3: "Your dated starting card is free. Drag your next card into a gap or slide the timeline, then tap Place Here."
         case 4: "Tap any dated card or Learn More to read the details. A miss shows the correct gap but adds no card."
         default: "Scores are separate for each pack and mode. Finish in the top five to sign with three initials."
         }

@@ -234,7 +234,7 @@ struct DemoTouch: View {
     }
 }
 
-private struct FilmPlate: UIViewRepresentable {
+struct FilmPlate: UIViewRepresentable {
     let player: AVPlayer
     final class Surface: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }

@@ -54,8 +54,8 @@ private struct CSVDocument: FileDocument {
 
 struct CollectionLibrary: View {
     @Binding var selected: CollectionDeck
+    @Binding var saved: [CollectionDeck]
     @Environment(\.dismiss) private var dismiss
-    @State private var saved = CollectionDeck.saved()
     @State private var importing = false
     @State private var export: CSVDocument?
     @State private var filename = ""
@@ -142,8 +142,9 @@ struct CollectionLibrary: View {
                                 Button("Add collection") {
                                     pending = nil
                                     do {
-                                        selected = try .save(preview.data, named: preview.name)
-                                        saved.insert(selected, at: 0)
+                                        let deck = try CollectionDeck.save(preview.data, named: preview.name)
+                                        saved.insert(deck, at: 0)
+                                        selected = deck
                                     } catch { problem = error.localizedDescription }
                                 }
                             }
@@ -182,8 +183,8 @@ struct CollectionLibrary: View {
                 Button("Delete \(deck.name)", role: .destructive) {
                     do {
                         try deck.remove()
-                        saved.removeAll { $0 == deck }
                         if selected == deck || selected.components.contains(deck) { selected = .classic }
+                        saved.removeAll { $0 == deck }
                     } catch { problem = error.localizedDescription }
                 }
             }

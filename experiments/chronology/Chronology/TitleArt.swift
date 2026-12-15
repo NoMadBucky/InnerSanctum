@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct TitleArt: View {
@@ -5,29 +6,14 @@ struct TitleArt: View {
     var animate = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var player: AVQueuePlayer?
+    @State private var looper: AVPlayerLooper?
 
     var body: some View {
         Color.clear.frame(height: height)
             .overlay {
                 Image("classic").resizable().scaledToFill()
-                TimelineView(.animation(minimumInterval: 1/30,
-                                        paused: !animate || reduceMotion || scenePhase != .active)) { clock in
-                    let seconds = clock.date.timeIntervalSinceReferenceDate
-                    Canvas { context, size in
-                        let center = CGPoint(x: size.width/2, y: size.height/2)
-                        // Glints travel along the engraved dial in the Classic Mix illustration.
-                        for i in 0..<3 {
-                            let radius = size.height * [0.34, 0.41, 0.52][i]
-                            let angle = seconds * [0.12, -0.08, 0.06][i] + Double(i)*2
-                            let x = center.x + cos(angle)*radius, y = center.y + sin(angle)*radius
-                            let p = CGPoint(x: x, y: y)
-                            let glow = Gradient(colors: [Edition.gold.opacity(0.95), Edition.gold.opacity(0)])
-                            context.fill(Path(ellipseIn: CGRect(x: x-10, y: y-10, width: 20, height: 20)),
-                                         with: .radialGradient(glow, center: p, startRadius: 0, endRadius: 10))
-                            context.fill(Path(ellipseIn: CGRect(x: x-2, y: y-2, width: 4, height: 4)), with: .color(.white))
-                        }
-                    }
-                }
+                if let player, !reduceMotion { FilmPlate(player: player) }
             }
             .clipped()
             .mask {
@@ -40,7 +26,18 @@ struct TitleArt: View {
                                    startPoint: .leading, endPoint: .trailing)
                 }
             }
-            .accessibilityHidden(true)
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .onChange(of: animate && !reduceMotion && scenePhase == .active, initial: true) { _, playing in
+                guard playing else { player?.pause(); return }
+                if player == nil, let url = Bundle.main.url(forResource: "Hourglass", withExtension: "mp4") {
+                    let queue = AVQueuePlayer()
+                    queue.isMuted = true
+                    looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+                    player = queue
+                }
+                player?.play()
+            }
+            .onDisappear { player?.pause() }
     }
 }
 

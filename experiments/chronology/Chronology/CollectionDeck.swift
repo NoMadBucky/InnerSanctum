@@ -25,15 +25,16 @@ struct CardArtwork {
     }
 }
 
-struct CollectionDeck: Identifiable, Equatable {
+struct CollectionDeck: Identifiable, Hashable {
     let id: String
     let name: String
     var components: [Self] = []
     var isCustom: Bool { UUID(uuidString: id) != nil }
+    var isMix: Bool { id.hasPrefix("mix:") }
     var style: String?
     var cover: String {
         if isCustom { return style ?? "personal" }
-        return id.hasPrefix("mix:") ? "tiedye" : id
+        return isMix ? "tiedye" : id
     }
     var packNames: String { components.map(\.name).joined(separator: " · ") }
     private var styleKey: String { "chronology.style.\(id)" }

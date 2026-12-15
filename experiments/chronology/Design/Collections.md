@@ -176,9 +176,16 @@ article, attribution and CC BY-SA link.
 - **Creation:** generate a draft from a topic with citations and a review
   step. Explore native Excel import, same-year precision and
   historical calendars. Avoid inventing exact days from approximate dates.
-- **Play with friends:** try a shared shuffled hand with private guesses
-  and a joint reveal, then a cooperative timeline. Compare invitation links
-  and optional Bluesky sign-in. Keep offline play available without an account.
+- **Multiplayer:** start with pass-and-play. Deal the same card to each
+  player, hide their choices until everyone confirms, then reveal the year
+  and award points together. Try a cooperative timeline next. For remote
+  games, compare invitation links and optional Bluesky sign-in. Keep offline
+  play available without an account.
+- **Academic trivia games:** try a subject pack that pairs timeline cards
+  with a set of quiz questions. Pilot it with AP U.S. Government: after
+  placing a court decision, ask which constitutional principle it illustrates.
+  Include the answer, a short explanation and a source. Let players choose
+  timeline, quiz or mixed rounds and keep their scores separate.
 - **Community packs:** explore opt-in publishing, private links, credit,
   corrections and versioning. Preview content, sources and style before
   importing. Keep local packs private unless the creator chooses to share.

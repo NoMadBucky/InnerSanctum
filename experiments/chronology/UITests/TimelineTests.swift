@@ -8,6 +8,43 @@ final class TimelineTests: XCTestCase {
         add(image)
     }
 
+    func testBrowseCollectionsFromHome() {
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
+        app.buttons["Skip Intro"].tap()
+        let pack = app.buttons["Collections"]
+        if pack.value as? String != "Classic Mix" {
+            pack.tap()
+            app.buttons["Classic Mix"].tap()
+        }
+        pack.swipeLeft()
+        XCTAssertEqual(pack.value as? String, "World History")
+        capture("World History at home")
+        pack.swipeRight()
+        XCTAssertEqual(pack.value as? String, "Classic Mix")
+        app.buttons["Next collection"].tap()
+        app.buttons["Next collection"].tap()
+        XCTAssertEqual(pack.value as? String, "U.S. History")
+        app.buttons["Previous collection"].tap()
+        if tablet { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertEqual(pack.value as? String, "World History")
+        app.buttons["High Scores"].tap()
+        XCTAssertTrue(app.staticTexts["World History"].waitForExistence(timeout: 3))
+        app.terminate()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        XCTAssertEqual(pack.value as? String, "World History")
+        app.buttons["New Game"].tap()
+        XCTAssertTrue(app.staticTexts["World History"].waitForExistence(timeout: 3))
+        app.buttons["Leave game"].tap()
+        app.sheets.buttons["Leave game"].tap()
+        pack.swipeRight()
+        XCTAssertEqual(pack.value as? String, "Classic Mix")
+    }
+
     func testGovernmentStudyMaterialsAndRound() {
         let app = XCUIApplication()
         app.launch()
@@ -191,8 +228,12 @@ final class TimelineTests: XCTestCase {
         XCTAssertFalse(app.buttons["Use 1 pack"].isEnabled)
         app.buttons["Milwaukee Bucks"].tap()
         app.buttons["Use 2 packs"].tap()
-        XCTAssertTrue(app.staticTexts["Combined · 2 packs"].waitForExistence(timeout: 3)
-                      || app.buttons["Collections"].value as? String == "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
+        let home = app.buttons["Collections"]
+        XCTAssertEqual(home.value as? String, "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
+        home.swipeLeft()
+        XCTAssertEqual(home.value as? String, "Classic Mix")
+        home.swipeRight()
+        XCTAssertEqual(home.value as? String, "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
         app.buttons["New Game"].tap()
         XCTAssertTrue(app.buttons["Draw First Card"].waitForExistence(timeout: 3))
         app.buttons["Leave game"].tap()
@@ -266,6 +307,91 @@ final class TimelineTests: XCTestCase {
         waitForExpectations(timeout: 4)
     }
 
+    func testDragSelectsGapUntilConfirmed() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-interiorMissFixture"]
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        let card = app.descendants(matching: .any)["drawnCard"]
+        let rail = app.scrollViews["timeline"]
+        let place = app.buttons["Place Here"]
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+        let middle = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        let next = middle.withOffset(CGVector(dx: tablet ? 266 : rail.frame.width * 0.42, dy: 0))
+        start.press(forDuration: 0.1, thenDragTo: next)
+        let between = app.staticTexts["Between 1215 and 1600"]
+        XCTAssertTrue(between.waitForExistence(timeout: 3))
+        XCTAssertTrue(place.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        XCTAssertFalse(app.buttons["Draw Next Card"].exists)
+        XCTAssertFalse(rail.buttons["tableCard.Fall_of_Constantinople"].exists)
+        capture("Unconfirmed drop")
+
+        // A second drag released outside the timeline cancels. Both
+        // selection methods still work before the score is committed.
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 65, dy: 20)))
+        XCTAssertTrue(between.isHittable)
+        app.buttons["Earlier"].tap()
+        XCTAssertTrue(app.staticTexts["Beginning · Before 1215"].isHittable)
+        start.press(forDuration: 0.1, thenDragTo: next)
+        XCTAssertTrue(between.waitForExistence(timeout: 3))
+        place.tap()
+        XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 3))
+        app.buttons["Draw Next Card"].tap()
+        XCTAssertTrue(app.buttons["Place Here"].isEnabled)
+
+        // This draw belongs at the end. Drop in the current pocket to
+        // verify the in-place miss still guides us to the correct gap.
+        start.press(forDuration: 0.1, thenDragTo: middle)
+        place.tap()
+        XCTAssertTrue(app.staticTexts["ghost"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["End · After 1600"].isHittable)
+    }
+
+    func testHoldingCardAtEdgeScrollsToHiddenGaps() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastGuessFixture"]
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        let rail = app.scrollViews["timeline"]
+        let card = app.descendants(matching: .any)["drawnCard"]
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let right = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.55))
+        start.press(forDuration: 0.1, thenDragTo: right, withVelocity: .default, thenHoldForDuration: 1.5)
+        XCTAssertTrue(app.buttons["Place Here"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        XCTAssertTrue(app.buttons["First"].isEnabled)
+        let first = rail.buttons["tableCard.Fall_of_Constantinople"]
+        XCTAssertTrue(!first.exists || first.frame.maxX <= rail.frame.minX)
+        capture("Scrolled during drag")
+        let left = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.55))
+        start.press(forDuration: 0.1, thenDragTo: left, withVelocity: .default, thenHoldForDuration: 2.5)
+        XCTAssertTrue(app.staticTexts["Beginning · Before 1453"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Place Here"].isEnabled)
+        XCTAssertFalse(app.buttons["First"].isEnabled)
+    }
+
+    func testPartialSlideSettlesOnAPocket() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-interiorMissFixture"]
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        let rail = app.scrollViews["timeline"]
+        let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: -160, dy: 0))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertTrue(app.buttons["Place Here"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        XCTAssertTrue(app.staticTexts["Between 1215 and 1600"].isHittable)
+        let left = rail.buttons["tableCard.Magna_Carta"]
+        let right = rail.buttons["tableCard.Battle_of_Sekigahara"]
+        XCTAssertEqual((left.frame.maxX + right.frame.minX) / 2, rail.frame.midX, accuracy: 1)
+    }
+
     func testFirstCorrectPlacementAllowsNextDraw() {
         let app = XCUIApplication()
         app.launchArguments = ["-firstGuessFixture"]
@@ -310,6 +436,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.buttons["First"].isEnabled)
         app.buttons["Last"].tap()
         XCTAssertTrue(app.staticTexts["Gap 11 of 11"].isHittable)
+        XCTAssertTrue(app.buttons["Place Here"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
         app.buttons["Place Here"].tap()
         let ghost = app.staticTexts["ghost"]
         XCTAssertTrue(ghost.waitForExistence(timeout: 4))
