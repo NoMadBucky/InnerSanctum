@@ -40,19 +40,30 @@ struct Exhibit: View {
         if widthClass == .regular && !compact { return dated ? 114 : 150 }
         return dated ? 76 : 112
     }
+
     var body: some View {
+        let fullBand = cover.hasPrefix("badgers")
+        let shortReveal = fullBand && dated && !expanded && widthClass == .compact
         VStack(spacing: 0) {
-            Color.clear.frame(height: illustrationHeight)
-                .overlay { Image(cover).resizable().scaledToFill() }.clipped()
-                .accessibilityHidden(true)
-            VStack(spacing: 10) {
+            let illustration = PackArt(cover: cover, animate: true)
+            if fullBand {
+                // The sheet music, crest and dancer need the full central band even on a reveal.
+                Color.clear.aspectRatio(3.2, contentMode: .fit)
+                    .frame(maxWidth: .infinity, minHeight: illustrationHeight)
+                    .overlay { illustration }
+            } else {
+                illustration.frame(height: illustrationHeight)
+            }
+            VStack(spacing: shortReveal ? 6 : 10) {
                 if dated {
                     Text(event.date).font(.system(.title3, design: .serif).bold())
                         .foregroundStyle(Color(red: 0.49, green: 0.27, blue: 0.05))
                 }
                 Text(event.title).font(.system(.title2, design: .serif).bold())
+                    .fixedSize(horizontal: false, vertical: true)
                 if expanded && !event.note.isEmpty { Text(event.note).font(.callout) }
-            }.padding(18).frame(maxWidth: .infinity)
+            }.padding(.horizontal, 18).padding(.vertical, shortReveal ? 10 : 18)
+                .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center).foregroundStyle(Edition.ink)
         }
         .background(Edition.cream)
@@ -75,8 +86,7 @@ struct PanoramaCard<Badge: View>: View {
         GeometryReader { frame in
             let width = frame.size.width
             HStack(spacing: 0) {
-                Color.clear
-                    .overlay { Image(cover).resizable().scaledToFill() }.clipped()
+                PackArt(cover: cover, animate: true)
                     .overlay(alignment: .bottomLeading) {
                         badge().font(.subheadline.bold()).tracking(1.4).foregroundStyle(Edition.gold)
                             .padding(.horizontal, 18).padding(.vertical, 11)
@@ -139,8 +149,7 @@ struct Gauge: View {
 struct TicketBack: View {
     let cover: String
     var body: some View {
-        Image(cover).resizable().scaledToFill()
-            .frame(width: 80, height: 118).clipped()
+        PackArt(cover: cover).frame(width: 80, height: 118)
             .clipShape(.rect(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).stroke(Edition.gold, lineWidth: 2) }
     }
@@ -150,6 +159,7 @@ struct UndatedTicket: View {
     let cover: String
 
     var body: some View {
+        // The question mark takes the dancer's place in the center of its banner.
         Color.clear
             .overlay { Image(cover).resizable().scaledToFill() }
             .clipShape(.rect(cornerRadius: 12))
@@ -214,7 +224,7 @@ struct RestoredTicket: View {
     @State private var burst = false
     var body: some View {
         VStack(spacing: 4) {
-            Image(cover).resizable().scaledToFill().frame(width: 80, height: 42).clipped()
+            PackArt(cover: cover).frame(width: 80, height: 42)
             Text(event.yearLabel).font(.system(.title3, design: .serif).bold())
                 .lineLimit(1).minimumScaleFactor(0.5)
             Image(systemName: correct ? "checkmark.seal.fill" : "arrow.down.to.line")

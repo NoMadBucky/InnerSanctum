@@ -163,8 +163,8 @@ struct CollectionLibrary: View {
                                 styling = nil
                             } label: {
                                 HStack {
-                                    Image(cover).resizable().frame(width: 110, height: 44)
-                                        .clipShape(.rect(cornerRadius: 7)).accessibilityHidden(true)
+                                    PackArt(cover: cover).frame(width: 110, height: 44)
+                                        .clipShape(.rect(cornerRadius: 7))
                                     Text(CollectionDeck.library.first { $0.cover == cover }?.name ?? "Twilight")
                                     Spacer()
                                     if cover == deck.cover { Image(systemName: "checkmark") }
@@ -223,7 +223,7 @@ struct CollectionLibrary: View {
             }
         }
             .background {
-                Image(deck.cover).resizable().scaledToFill()
+                PackArt(cover: deck.cover)
                     .overlay { LinearGradient(colors: [.clear, .black.opacity(0.32), .black.opacity(0.93)],
                                               startPoint: .top, endPoint: .bottom) }
                     .allowsHitTesting(false)
@@ -271,8 +271,8 @@ private struct CombinePacks: View {
                         if !ids.insert(pack.id).inserted { ids.remove(pack.id) }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(pack.cover).resizable().scaledToFill().frame(width: 64, height: 44)
-                                .clipped().clipShape(.rect(cornerRadius: 7)).accessibilityHidden(true)
+                            PackArt(cover: pack.cover).frame(width: 64, height: 44)
+                                .clipShape(.rect(cornerRadius: 7))
                             Text(pack.name).foregroundStyle(Edition.cream)
                             Spacer()
                             Image(systemName: ids.contains(pack.id) ? "checkmark.circle.fill" : "circle")

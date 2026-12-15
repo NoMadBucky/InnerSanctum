@@ -95,6 +95,30 @@ clues concern the Moon. All Things Wisconsin uses landscapes and wildlife;
 custom combinations use four tie-dye patterns. Never choose art or spoken
 labels from the source pack, event or era of a hidden card.
 
+### Badgers Sports History artwork
+
+The four designs use the same shuffle as the other packs. The dates on
+the originals stay off the cards.
+
+- **Dancing badger.** The dancer at the front right of the supplied
+  `Badgers_Badgers.gif` comes from [Badgers](https://weebls-stuff.com/toons/badgers/)
+  by Jonti Picking (Mr Weebl). The transparent
+  `badger-dance` strip holds four poses. [PackArt](../Chronology/PackArt.swift)
+  plays the original 450 ms loop on the selected cover and large cards.
+  Thumbnails and Reduce Motion use the arms-up pose.
+- **Field House.** The supplied photograph shows the terra-cotta W on
+  the Wisconsin Field House. The two letters flanking the dancer were
+  traced from that photograph. UW’s
+  [history of the crest](https://onwisconsin.uwalumni.com/creating-the-badger-brand/)
+  describes the architectural detail and the later academic logo.
+- **On, Wisconsin!** The lettering, runner and credits come from the
+  supplied march song cover (words by Carl Beck, music by W. T. Purdy).
+  The title and runner sit side by side to fit the landscape cards.
+- **Wisconsin vs. Pittsburgh.** The players come from Norman Todhunter’s
+  [October 15, 1938 program cover](https://commons.wikimedia.org/wiki/File:Football_program_for_the_October_15,_1938_Wisconsin_versus_Pittsburgh_game.jpg).
+  Wikimedia Commons identifies the illustration as public domain in the
+  United States because the program was published without a copyright notice.
+
 ## Where to find and check dates
 
 | Pack | Recommended sources | Editorial rule |

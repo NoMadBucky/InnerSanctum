@@ -45,6 +45,11 @@ each have at least 52 source-linked cards. Each built-in pack shuffles
 four illustrations independently of the clues and keeps separate scores
 for each mode.
 
+In **Badgers Sports History**, a single badger dances between two Field
+House W’s on the cover and on one of the four card designs. Reduce Motion
+shows a still pose. Tap **Credits** on the home screen for the
+[artwork sources](Design/Collections.md#badgers-sports-history-artwork).
+
 **All Things Wisconsin** mixes Wisconsin History, Green Bay Packers,
 UW–Madison History, Badgers Sports History, Milwaukee Brewers and
 Milwaukee Bucks. **Star Lake** includes

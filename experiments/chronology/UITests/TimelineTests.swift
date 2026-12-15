@@ -174,13 +174,28 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(middle.waitForExistence(timeout: 3))
         XCUIDevice.shared.orientation = .portrait
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
-        XCTAssertTrue(middle.isHittable)
+        XCTAssertTrue(middle.wait(for: \.isHittable, toEqual: true, timeout: 3))
         XCUIDevice.shared.orientation = .landscapeRight
-        XCTAssertTrue(middle.isHittable)
+        XCTAssertTrue(middle.wait(for: \.isHittable, toEqual: true, timeout: 3))
         app.buttons["Place Here"].tap()
         XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Draw Next Card"].isHittable)
         capture("Placement landscape")
+
+        // At the trailing edge, widening the viewport can silently move the
+        // scroll offset one pocket back while the caption still says "End".
+        app.buttons["Draw Next Card"].tap()
+        app.buttons["Last"].tap()
+        let end = app.staticTexts["End · After 1600"]
+        XCTAssertTrue(end.waitForExistence(timeout: 3))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(end.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(end.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertTrue(app.buttons["Place Here"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        let rail = app.scrollViews["timeline"]
+        let last = rail.buttons["tableCard.Battle_of_Sekigahara"]
+        XCTAssertEqual(rail.frame.midX - last.frame.midX, 133, accuracy: 1)
     }
 
     func testStarLakePatentDrawings() {

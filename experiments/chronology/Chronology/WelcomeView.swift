@@ -22,7 +22,7 @@ struct WelcomeView: View {
                 } else {
                     let artHeight = min(320, max(134, frame.size.height - 600))
                     VStack(spacing: 0) {
-                        TitleArt(height: artHeight, animate: animateTitle)
+                        TitleArt(height: artHeight, animate: animateArtwork)
                         Masthead(size: min(96, frame.size.width * 0.167))
                             .padding(.horizontal, 24).padding(.top, -artHeight * 0.1)
                         if frame.size.height > 920 {
@@ -60,6 +60,15 @@ struct WelcomeView: View {
                     Text("Narration · Lewis / Kokoro")
                     Link("Orchestral samples · Versilian Studios Community Edition (CC0)",
                          destination: URL(string: "https://github.com/sgossner/VSCO-2-CE")!)
+                    Section("Badgers Sports History") {
+                        Link("Dancing badger · Adapted from Badgers by Jonti Picking (Mr Weebl)",
+                             destination: URL(string: "https://weebls-stuff.com/toons/badgers/")!)
+                        Link("Wisconsin Field House · History of the terra-cotta W",
+                             destination: URL(string: "https://onwisconsin.uwalumni.com/creating-the-badger-brand/")!)
+                        Text("On, Wisconsin! · March song cover, words by Carl Beck and music by W. T. Purdy")
+                        Link("Wisconsin vs. Pittsburgh · Program cover by Norman Todhunter",
+                             destination: URL(string: "https://commons.wikimedia.org/wiki/File:Football_program_for_the_October_15,_1938_Wisconsin_versus_Pittsburgh_game.jpg")!)
+                    }
                 }.navigationTitle("Credits")
                     .toolbar { Button("Done") { credits = false } }
             }
@@ -67,7 +76,7 @@ struct WelcomeView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private var animateTitle: Bool {
+    private var animateArtwork: Bool {
         !showingScores && !credits && !replaying && !teaching && !rules && !library
     }
 
@@ -76,7 +85,7 @@ struct WelcomeView: View {
         let height = max(200, size.height * 0.435)
         return VStack(spacing: 0) {
             ZStack(alignment: .leading) {
-                TitleArt(height: height * 1.18, animate: animateTitle)
+                TitleArt(height: height * 1.18, animate: animateArtwork)
                     .frame(width: size.width * 0.78)
                     .offset(x: size.width * 0.32)
                 VStack(spacing: 14) {
@@ -122,7 +131,7 @@ struct WelcomeView: View {
         // away, resolving the source IDs again after edits to imported packs.
         let mix = collection.isMix ? collection : CollectionDeck.resolve(lastMixID, saved: saved)
         let packs = (mix.isMix ? [mix] : []) + saved + CollectionDeck.library
-        return CollectionPager(selected: $collection, packs: packs) { library = true }
+        return CollectionPager(selected: $collection, packs: packs, animate: animateArtwork) { library = true }
             .onChange(of: collection.id, initial: true) {
                 if collection.isMix { lastMixID = collection.id }
             }
@@ -181,6 +190,7 @@ struct WelcomeView: View {
 private struct CollectionPager: View {
     @Binding var selected: CollectionDeck
     let packs: [CollectionDeck]
+    let animate: Bool
     let browse: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var captionHeight: CGFloat = 86
@@ -214,9 +224,7 @@ private struct CollectionPager: View {
     private func page(_ pack: CollectionDeck, number: Int) -> some View {
         Button(action: browse) {
             VStack(spacing: 0) {
-                Color.clear.overlay {
-                    Image(pack == .classic ? "classic-2" : pack.cover).resizable().scaledToFill()
-                }.clipped()
+                PackArt(cover: pack == .classic ? "classic-2" : pack.cover, animate: animate && selected == pack)
                 VStack(spacing: 3) {
                     Label("COLLECTIONS  ·  \(number) OF \(packs.count)", systemImage: "square.grid.2x2.fill")
                         .font(.caption2.bold()).tracking(1).foregroundStyle(Edition.panel)

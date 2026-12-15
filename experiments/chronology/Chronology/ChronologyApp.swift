@@ -611,6 +611,8 @@ struct GameView: View {
             .scrollTargetBehavior(TimelineSnap(pitch: pitch, draggingCard: drag != nil))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, offset in
                 rail.track(offset, last: cards.count, draggingCard: drag != nil)
+                // Rotation can shift an end pocket without changing the scroll phase.
+                if !scrolling, drag == nil, !rail.centered { rail.center(rail.gap) }
             }
             .onScrollPhaseChange { previous, current, context in
                 rail.phase = current
