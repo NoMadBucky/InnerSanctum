@@ -80,7 +80,7 @@ private struct GameLoader: View {
                         return
                     }
                     #endif
-                    round = try Round(deck: deck, mode: mode)
+                    round = try Round(deck: deck, mode: mode, featuredSource: collection.featuredSource)
                 } catch { failed = true }
             }
         }
@@ -185,7 +185,8 @@ struct GameView: View {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
                     }.accessibilityLabel("Leave game")
                     Spacer()
-                    Text(collection.name).font(.system(wide ? .title2 : .headline, design: .serif).bold()).lineLimit(1)
+                    Text(collection.name).font(.system(wide ? .title2 : .headline, design: .serif).bold())
+                        .lineLimit(1).minimumScaleFactor(0.75)
                     if wide {
                         Text(round.mode.rawValue).font(.callout.weight(.semibold))
                             .foregroundStyle(sand).padding(.horizontal, 12).padding(.vertical, 6)
@@ -488,13 +489,13 @@ struct GameView: View {
     }
 
     private func drawCard(_ event: Event, compact: Bool) -> some View {
-        VStack(spacing: 9) {
+        VStack(spacing: compact ? 4 : 9) {
             verdict
             hand(event, compact: compact, wide: false)
             if phase == .revealed {
                 Button("Learn More") { reading = event }.font(.subheadline.bold())
             }
-        }.frame(maxWidth: 600).padding(.horizontal, 20).padding(.vertical, 5)
+        }.frame(maxWidth: 600).padding(.horizontal, 20).padding(.vertical, compact ? 0 : 5)
     }
 
     @ViewBuilder private func face(_ event: Event, compact: Bool, wide: Bool) -> some View {

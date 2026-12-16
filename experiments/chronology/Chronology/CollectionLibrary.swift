@@ -10,6 +10,7 @@ extension CollectionDeck {
         case "court": Color(red: 0.26, green: 0.20, blue: 0.32)
         case "apgov": Color(red: 0.06, green: 0.22, blue: 0.33)
         case "cinema": Color(red: 0.37, green: 0.10, blue: 0.23)
+        case "synth": Color(red: 0.15, green: 0.10, blue: 0.34)
         case "wisconsin": Color(red: 0.09, green: 0.30, blue: 0.38)
         case "madison": Color(red: 0.32, green: 0.13, blue: 0.16)
         case "badgers": Color(red: 0.46, green: 0.055, blue: 0.105)

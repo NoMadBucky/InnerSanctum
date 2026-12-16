@@ -28,6 +28,7 @@ struct CardArtwork {
 struct CollectionDeck: Identifiable, Hashable {
     let id: String
     let name: String
+    var featuredSource: String?
     var components: [Self] = []
     var isCustom: Bool { UUID(uuidString: id) != nil }
     var isMix: Bool { id.hasPrefix("mix:") }
@@ -52,6 +53,8 @@ struct CollectionDeck: Identifiable, Hashable {
         Self(id: "america", name: "U.S. History"), Self(id: "packers", name: "Green Bay Packers"),
         Self(id: "court", name: "U.S. Supreme Court"), government,
         Self(id: "cinema", name: "Movie History"),
+        Self(id: "synth", name: "Electronic Music & Synth History",
+             featuredSource: "https://derrickwoods.bandcamp.com/track/loff"),
         Self(id: "wisconsin", name: "Wisconsin History"),
         Self(id: "madison", name: "UW–Madison History"),
         Self(id: "badgers", name: "Badgers Sports History"),
@@ -151,7 +154,7 @@ struct CollectionDeck: Identifiable, Hashable {
         1973: ["court", "america"], 1974: ["court", "brewers"], 1975: ["america", "cinema"],
         1976: ["classic", "brewers"], 1977: ["cinema", "badgers"], 1979: ["cinema", "bucks"],
         1980: ["classic"], 1981: ["court", "brewers"], 1982: ["cinema", "brewers"],
-        1983: ["classic", "badgers"], 1985: ["classic", "bucks"], 1987: ["cinema", "brewers"],
+        1983: ["synth", "classic", "badgers"], 1985: ["classic", "bucks"], 1987: ["cinema", "brewers"],
         1988: ["bucks"], 1989: ["world", "brewers"],
         1990: ["world", "america", "classic", "badgers"], 1993: ["apgov"], 1994: ["world", "classic", "badgers"],
         1995: ["cinema", "badgers"], 1998: ["madison"], 1999: ["badgers"], 2000: ["court", "badgers"],
@@ -161,7 +164,7 @@ struct CollectionDeck: Identifiable, Hashable {
         2019: ["cinema", "bucks", "badgers"], 2021: ["bucks", "badgers"],
         2024: ["court", "bucks"]
     ]
-    private static let priority = ["world", "america", "court", "apgov", "cinema", "wisconsin", "packers",
+    private static let priority = ["world", "america", "court", "apgov", "cinema", "synth", "wisconsin", "packers",
                                    "badgers", "madison", "brewers", "bucks", "starlake", "classic"]
 
     func mixedEvents(mode: GameMode, load: (Self) throws -> [Event]) rethrows -> [Event] {

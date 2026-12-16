@@ -84,6 +84,75 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3 misses left"].waitForExistence(timeout: 3))
     }
 
+    func testSynthPackFeaturedGuess() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        let gallery = app.buttons["View All Packs"]
+        XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        let name = "Electronic Music & Synth History"
+        let pack = app.buttons[name]
+        func browse() {
+            gallery.tap()
+            XCTAssertTrue(app.navigationBars["Collections"].waitForExistence(timeout: 3))
+            for _ in 0..<4 where !pack.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(pack.isHittable)
+        }
+        browse()
+        capture("Synth gallery")
+        pack.tap()
+        let home = app.buttons["Collections"]
+        XCTAssertTrue(home.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertEqual(home.value as? String, name)
+        capture("Synth home")
+        home.doubleTap()
+        let draw = app.buttons["Draw First Card"]
+        XCTAssertTrue(draw.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts[name].exists)
+        draw.tap()
+        let clue = app.descendants(matching: .any)["drawnCard"]
+        for turn in 1...10 {
+            let place = app.buttons["Place Here"]
+            XCTAssertTrue(place.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+            let featured = clue.label.contains("Derrick Woods")
+            if featured {
+                XCTAssertFalse(clue.label.contains("2019"))
+                capture("Loff clue")
+            }
+            place.tap()
+            if featured { break }
+            guard turn < 10 else { return XCTFail("The ten guesses did not include Derrick Woods") }
+            let next = app.buttons["Draw Next Card"]
+            XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+            next.tap()
+        }
+        let learn = app.buttons["Learn More"]
+        XCTAssertTrue(learn.waitForExistence(timeout: 5))
+        learn.tap()
+        XCTAssertTrue(app.staticTexts["23 December 2019"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["Historical source"].exists)
+        capture("Loff story")
+        app.buttons["Done"].tap()
+        app.buttons["Leave game"].tap()
+        app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
+        app.buttons["Long Play"].tap()
+        browse()
+        pack.doubleTap()
+        XCTAssertTrue(draw.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts[name].exists)
+        draw.tap()
+        XCTAssertTrue(app.staticTexts["3 misses left"].waitForExistence(timeout: 3))
+        capture("Synth Long Play")
+        app.buttons["Leave game"].tap()
+        app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
+        gallery.tap()
+        app.buttons["Classic Mix"].tap()
+    }
+
     func testGovernmentStudyMaterialsAndRound() {
         let app = XCUIApplication()
         app.launch()
@@ -267,10 +336,11 @@ final class TimelineTests: XCTestCase {
         app.buttons["Deselect all"].tap()
         XCTAssertFalse(app.buttons["Use 0 packs"].isEnabled)
         app.buttons["Select all"].tap()
-        XCTAssertTrue(app.buttons["Use 13 packs"].isEnabled)
+        XCTAssertTrue(app.buttons["Use 14 packs"].isEnabled)
         XCTAssertTrue(app.buttons["AP U.S. Government and Politics"].isSelected)
         // The list creates the lower rows only as they scroll into view.
         app.swipeUp()
+        XCTAssertTrue(app.buttons["Electronic Music & Synth History"].isSelected)
         XCTAssertTrue(app.buttons["UW–Madison History"].isSelected)
         XCTAssertTrue(app.buttons["Badgers Sports History"].isSelected)
         app.swipeDown()

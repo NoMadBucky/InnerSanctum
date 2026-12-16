@@ -35,15 +35,18 @@ struct Exhibit: View {
     var expanded = false
     var compact = false
     @Environment(\.horizontalSizeClass) private var widthClass
+    private var smallPhone: Bool { compact && widthClass == .compact }
     private var illustrationHeight: CGFloat {
         if expanded { return widthClass == .regular ? 210 : 164 }
+        // Leave room for a three-line clue above the rail on a short phone.
+        if smallPhone { return dated ? 50 : 96 }
         if widthClass == .regular && !compact { return dated ? 114 : 150 }
         return dated ? 76 : 112
     }
 
     var body: some View {
         let fullBand = cover.hasPrefix("badgers")
-        let shortReveal = fullBand && dated && !expanded && widthClass == .compact
+        let tight = smallPhone || (fullBand && dated && !expanded && widthClass == .compact)
         VStack(spacing: 0) {
             let illustration = PackArt(cover: cover, animate: true)
             if fullBand {
@@ -54,15 +57,15 @@ struct Exhibit: View {
             } else {
                 illustration.frame(height: illustrationHeight)
             }
-            VStack(spacing: shortReveal ? 6 : 10) {
+            VStack(spacing: tight ? 6 : 10) {
                 if dated {
                     Text(event.date).font(.system(.title3, design: .serif).bold())
                         .foregroundStyle(Color(red: 0.49, green: 0.27, blue: 0.05))
                 }
-                Text(event.title).font(.system(.title2, design: .serif).bold())
+                Text(event.title).font(.system(smallPhone ? .title3 : .title2, design: .serif).bold())
                     .fixedSize(horizontal: false, vertical: true)
                 if expanded && !event.note.isEmpty { Text(event.note).font(.callout) }
-            }.padding(.horizontal, 18).padding(.vertical, shortReveal ? 10 : 18)
+            }.padding(.horizontal, 18).padding(.vertical, tight ? 10 : 18)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center).foregroundStyle(Edition.ink)
         }

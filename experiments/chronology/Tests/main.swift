@@ -40,11 +40,40 @@ for pack in CollectionDeck.themed {
     print("\(pack.name): \(cards.count)/\(targetPerPack) source-linked cards")
 }
 print("Themed pack progress: \(totalTowardTarget)/\(targetPerPack * CollectionDeck.themed.count)")
+// Exercise every possible starting position, including the free anchor and
+// cards beyond the cut. Count guesses, not just cards present in the deck.
+let synth = CollectionDeck.resolve("synth", saved: [])
+let music = inputs[synth.id]!
+let loff = music.first { $0.source?.absoluteString == "https://derrickwoods.bandcamp.com/track/loff" }!
+precondition(loff.date == "23 December 2019" && loff.title.contains("Derrick Woods"))
+for start in music.indices {
+    var order = music
+    order.swapAt(start, order.firstIndex(of: loff)!)
+    var game = try Round(deck: order, shuffle: false, featuredSource: synth.featuredSource)
+    precondition(game.table[0] != loff)
+    var guesses: [Event] = []
+    while let guess = game.drawn {
+        guesses.append(guess)
+        game.place(at: 0)
+        game.advance()
+    }
+    precondition(guesses.count == 10 && guesses.filter { $0 == loff }.count == 1)
+    precondition(Set(guesses.map(\.year)).count == guesses.count)
+}
+var concert = try Round(deck: music, mode: .longPlay, shuffle: false, featuredSource: synth.featuredSource)
+for card in music.dropFirst() {
+    precondition(concert.drawn == card)
+    concert.place(at: concert.table.filter { $0.year < card.year }.count)
+    concert.advance()
+}
+precondition(concert.finished && concert.score == music.count - 1)
+print("Validated the featured Derrick Woods guess and full Electronic Music deck.")
 // Every government card must be reachable from exactly one of the five unit lists.
 let government = inputs[CollectionDeck.government.id]!
 let units = (1...5).map { number in government.filter { $0.note.hasPrefix("AP \(number).") } }
 precondition(units.allSatisfy { !$0.isEmpty } && units.joined().count == government.count)
 let civics = CollectionDeck.combine(["apgov", "america", "court"], saved: [])!
+let musicMix = CollectionDeck.combine(["synth", "cinema"], saved: [])!
 let wisconsin = CollectionDeck.allWisconsin
 precondition(Set(wisconsin.components.map(\.id)) == ["wisconsin", "packers", "madison", "badgers", "brewers", "bucks"])
 precondition(CollectionDeck.combine(["classic"], saved: []) == nil)
@@ -52,7 +81,7 @@ precondition(CollectionDeck.resolve(combine.id, saved: []) == combine && combine
 precondition(CollectionDeck.resolve("mix:classic+missing", saved: []) == .classic)
 let everything = CollectionDeck.combine(Set(inputs.keys), saved: [])!
 precondition(combine.scoresKey(.standard) != everything.scoresKey(.standard))
-for mix in [wisconsin, combine, civics, everything] {
+for mix in [wisconsin, combine, civics, musicMix, everything] {
     let sources = mix.components.map { inputs[$0.id]! }
     let full = mix.mixedEvents(mode: .longPlay) { inputs[$0.id]! }
     _ = try Round(deck: full, mode: .longPlay)
@@ -62,6 +91,11 @@ for mix in [wisconsin, combine, civics, everything] {
     precondition(hand.count == Round.guesses + 1 && hand.allSatisfy(full.contains))
     let represented = sources.filter { source in hand.contains(where: source.contains) }
     precondition(represented.count == min(hand.count, sources.count))
+    if mix == musicMix || mix == everything {
+        precondition(mix.featuredSource == nil)
+        precondition(full.first { $0.year == 2019 }?.title == "Parasite opens in South Korea")
+        precondition(full.first { $0.year == 1983 }?.title.contains("MIDI") == true)
+    }
     if mix == wisconsin {
         precondition(full.first { $0.year == 1848 }?.title == "Wisconsin becomes a state")
         precondition(full.first { $0.year == 1967 }?.title == "The Packers win the first Super Bowl")

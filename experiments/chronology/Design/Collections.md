@@ -1,13 +1,14 @@
 # Milestones collection guide
 
-Source review: 14 December 2026. The starter CSVs in
+Source review: 14 December 2026; Electronic Music & Synth History reviewed
+16 December 2026. The starter CSVs in
 [Collections](../Chronology/Collections/) are the files played and exported.
 Each row has a source for its date. These are small editorial samples, not
 complete histories. Classic Mix retains its separate Wikipedia credits.
 
 ## Collection targets
 
-Aim for **52 source-linked cards in each of the twelve themed packs**,
+Aim for **52 source-linked cards in each of the thirteen themed packs**,
 the size of a playing-card deck. Keep strong additions beyond 52. Surplus
 cards in one pack do not fill gaps in another.
 Count a card when its clue names one event, the link supports the stated
@@ -23,13 +24,14 @@ target. The engine checks report the current counts from the actual CSVs.
 | U.S. Supreme Court | 52 | Landmark cases, reversals and judicial oaths |
 | [AP U.S. Government and Politics](../Chronology/Collections/apgov.csv) | 60 | All five units of the 2026–27 course, including required texts and decisions |
 | Movie History | 52 | Film openings, premieres and Best Picture winners |
+| [Electronic Music & Synth History](../Chronology/Collections/synth.csv) | 52 | Musical telegraphs, tape experiments, synths, dance records and home studios |
 | Wisconsin History | 52 | Tribal histories, labor, politics, weather and culture |
 | UW–Madison History | 52 | Research, student life, campus landmarks and traditions |
 | Badgers Sports History | 52 | Team and individual achievements in men’s and women’s athletics |
 | Milwaukee Brewers | 52 | The move to Milwaukee, club records, ballparks and postseason runs |
 | Milwaukee Bucks | 52 | Franchise origins, trades, draft picks, individual awards and championships |
 | Star Lake | 52 | Star Lake and Vilas County |
-| **Total** | **633** | **Twelve complete packs** |
+| **Total** | **685** | **Thirteen complete packs** |
 
 Keep the most prominent event for a given year within the pack. A second
 story can enrich the reveal: the first Super Bowl is the Packers’ 1967 clue,
@@ -68,6 +70,23 @@ not the argument year. The 1788 clue names the particular newspaper
 printing of [Federalist No. 51](https://avalon.law.yale.edu/18th_century/fed51.asp).
 Keep the exam date in the study guide, outside the playable timeline.
 
+## Electronic Music & Synth History
+
+The 52 years run from Elisha Gray’s musical telegraph patent in 1876 to
+Berlin techno culture’s entry in Germany’s heritage inventory in 2024.
+The four original illustrations show a keyboard at sunset, headphones,
+interlocking waves and a patch panel. None identifies a particular model.
+
+The current Standard deal features Wisconsin musician Derrick Woods’s
+[“Loff”](https://derrickwoods.bandcamp.com/track/loff). Its card dates the
+Bandcamp release to 23 December 2019. Woods describes a live jam but gives
+no recording date. Only this preset sets `featuredSource` in
+[CollectionDeck](../Chronology/CollectionDeck.swift). The shuffle reserves
+one of the ten guesses for that source, leaving the opening card free for
+another event. Long Play uses the full shuffle. In combinations the usual
+year priorities apply: the MIDI demonstration wins 1983, and Movie History’s
+*Parasite* premiere wins 2019 when both packs are selected.
+
 ## Combinations and artwork
 
 **All Things Wisconsin** draws from Wisconsin History, Green Bay Packers,
@@ -75,7 +94,8 @@ UW–Madison History, Badgers Sports History, Milwaukee Brewers and
 Milwaukee Bucks (137 distinct years).
 Star Lake is a separate local topic. Players
 can add it explicitly in **Combine**, which also accepts personal packs and
-Classic Mix. The game stores source IDs rather than duplicating cards.
+Classic Mix. Selecting all 14 built-in singles yields 383 distinct years.
+The game stores source IDs rather than duplicating cards.
 
 Before dealing, keep one story per year. Review cross-pack conflicts in
 [CollectionDeck](../Chronology/CollectionDeck.swift) when adding events.
@@ -130,6 +150,7 @@ the originals stay off the cards.
 | Milwaukee Bucks | [Bucks history](https://www.nba.com/bucks/history), [Basketball Reference](https://www.basketball-reference.com/teams/MIL/) schedules, transactions and box scores. | Use the day of the game or deal. Season URLs use the closing year, including for games played the previous autumn. |
 | U.S. Supreme Court | [Supreme Court Database](https://scdb.la.psu.edu/data/) case-centered CSV by citation, modern and legacy, for discovery. Check [decision dates](https://scdb.la.psu.edu/online-codebook/date-of-decision/) against [U.S. Reports](https://www.supremecourt.gov/opinions/USReports.aspx) or scanned records. Use the [Court roster](https://www.supremecourt.gov/about/members_text.aspx) for justices. | Limit to this Court. Distinguish argument from announcement, confirmation from judicial oath, and an initial decision from a later remedy. Keep a reporter citation in the reveal. |
 | Movie History | Wikidata publication date (P577) with place (P291), e.g. [Inception](https://www.wikidata.org/wiki/Q25188); [Library of Congress film registry](https://www.loc.gov/programs/national-film-preservation-board/film-registry/complete-national-film-registry-listing/) for years and [Academy](https://www.oscars.org/oscars/ceremonies/1929) for ceremonies. | Name the market. Festival premiere, theatrical opening, award ceremony and registry induction can all differ. Check competing release claims before publication. |
+| Electronic Music & Synth History | [Bob Moog Foundation](https://moogfoundation.org/bob-moog-timeline/), [MIDI Association](https://midi.org/midi-history-chapter-6-midi-begins-1981-1983), artist discographies and label archives. | Distinguish patent grants, demonstrations and product launches. Date the original release in the named market, not a recording session or reissue. |
 | Wisconsin | [Wisconsin Historical Society](https://www.wisconsinhistory.org/about/our-story/), [Census Bureau](https://www.census.gov/geographies/reference-files/2010/geo/state-local-geo-guides-2010/wisconsin.html), [Senate](https://www.senate.gov/states/WI/timeline.htm) and [Menominee Indian Tribe of Wisconsin](https://www.menominee-nsn.gov/culturepages/briefhistory). | Use the record closest to the event, including tribal histories. Distinguish an article’s publication date from the event described. |
 | UW–Madison History | [UW–Madison timeline](https://www.wisc.edu/about/historical-timeline/). | Focus on campus and research. Include only exceptional athletics milestones with a wider university story. |
 | Badgers Sports History | [National championships](https://uwbadgers.com/sports/2017/11/21/GEN_20140101400), [women’s athletics](https://uwbadgers.com/sports/2015/08/21/GEN_20140101396), [bowl history](https://uwbadgers.com/sports/2018/7/16/football-bowl-central-history) and NCAA records. | Cover multiple sports. Use the competition date rather than a recap date or a season label. |

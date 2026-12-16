@@ -60,12 +60,18 @@ struct Round {
     var drawn: Event? { finished ? nil : hand[turn] }
     var score: Int { table.count - 1 }
 
-    init(deck: [Event], mode: GameMode = .standard, shuffle: Bool = true) throws {
+    init(deck: [Event], mode: GameMode = .standard, shuffle: Bool = true, featuredSource: String? = nil) throws {
         guard deck.count >= (mode == .standard ? Self.guesses + 1 : 2) else { throw DeckError.insufficientCards }
         guard Set(deck.map(\.year)).count == deck.count else { throw DeckError.duplicateYear }
         guard Set(deck.map(\.id)).count == deck.count else { throw DeckError.duplicateID }
         self.mode = mode
-        let ordered = shuffle ? deck.shuffled() : deck
+        var ordered = shuffle ? deck.shuffled() : deck
+        // Slot zero is the free anchor. Swap before trimming so the featured
+        // card is a scored guess even if it shuffled first or outside the hand.
+        if mode == .standard, let featuredSource,
+           let index = ordered.firstIndex(where: { $0.source?.absoluteString == featuredSource }) {
+            ordered.swapAt(index, Int.random(in: 1...Self.guesses))
+        }
         hand = mode == .longPlay ? ordered : Array(ordered.prefix(Self.guesses + 1))
         table = [hand[0]]
     }

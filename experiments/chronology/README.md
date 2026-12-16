@@ -43,10 +43,16 @@ or use its arrows. The pack in view is used for **New Game** and **High Scores**
 Double-tap a pack at home or in the gallery to start it immediately in the
 selected mode, **Standard** or **Long Play**.
 
-**Classic Mix** is the original 322-card game. Twelve themed collections
-each have at least 52 source-linked cards. Each built-in pack shuffles
+**Classic Mix** is the original 322-card game. Thirteen themed collections
+contain 685 source-linked cards, at least 52 per pack. Each built-in pack shuffles
 four illustrations independently of the clues and keeps separate scores
 for each mode.
+
+**[Electronic Music & Synth History](Chronology/Collections/synth.csv)** spans
+52 milestones, from a telegraph that played tunes to the dance floors of
+Berlin. Every Standard round of this pack includes Wisconsin musician
+Derrick Woods’s “Loff” as one of the ten guesses. After placing it, tap
+**Learn More → Historical source** to hear the live recording on Bandcamp.
 
 In **Badgers Sports History**, a single badger dances between two Field
 House W’s on the cover and on one of the four card designs. Reduce Motion
@@ -181,6 +187,8 @@ lets a replay finish with Long Play selected.
 `testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
 a game after relaunch. `testDoubleTapStartsPackInSelectedMode` checks starting
 from home and the gallery. `testCombinePacks` checks returning to the latest mix.
+`testSynthPackFeaturedGuess` plays through to the Derrick Woods clue,
+checks its dated source and starts the same pack in Long Play.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by
 unit and dealing a round. `testDragSelectsGapUntilConfirmed` checks that a
 single tap leaves a drop editable and a double-tap confirms it.
