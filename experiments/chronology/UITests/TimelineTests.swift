@@ -294,11 +294,18 @@ final class TimelineTests: XCTestCase {
     func testReplayingIntroReturnsToSelectedMode() {
         let app = XCUIApplication()
         app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
         app.buttons["Skip Intro"].tap()
         app.buttons["Long Play"].tap()
         app.buttons["Replay Intro"].tap()
-        app.buttons["Skip Intro"].tap()
-        XCTAssertTrue(app.buttons["New Game"].waitForExistence(timeout: 3))
+        // Exercise the film's end notification as well as the launch skip.
+        let skip = app.buttons["Skip Intro"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 3))
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 18))
+        XCTAssertTrue(app.buttons["New Game"].wait(for: \.isHittable, toEqual: true, timeout: 3))
         XCTAssertTrue(app.buttons["Long Play"].isSelected)
     }
 

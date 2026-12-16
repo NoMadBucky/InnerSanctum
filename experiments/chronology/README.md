@@ -93,10 +93,12 @@ the local copy. The style and scores stay on your device.
 
 ## Opening film and How to Play
 
-The eight-second opening moves from the desert to the Golden Gate Bridge
-and the hourglass, using three of the pack illustrations. Skip Intro opens
-the home screen immediately; Replay Intro starts over. With VoiceOver or
-Reduce Motion enabled, startup goes straight to the menu.
+The 15-second opening pulls back from falling grains of sand as a meditation
+bell rings. The credit and title appear over the hourglass. A train arrives
+at La Ciotat, a street scene passes in San Francisco, and film of the lunar
+module becomes a card that slips between 1903 and 1989. Skip Intro opens the
+home screen immediately; Replay Intro starts over. With VoiceOver or Reduce
+Motion enabled, startup goes straight to the menu.
 
 On the home screen, the engraved dials turn as sand falls through the
 hourglass. A swirl of gold carries it from the lower bulb back into the
@@ -112,22 +114,35 @@ misses, Learn More and initials. The example places Apollo 11 between
 the first flight and the opening of the Berlin Wall, then deliberately
 misplaces Sputnik to show how a missed card returns to its proper gap.
 The demonstration uses the real rail, grading and reveal without saving a
-score. Pause or close the lesson at any time. To preview it, run the app;
-the MP4 alone lacks the SwiftUI titles, lesson slides and board.
+score. Pause or close the lesson at any time. Preview both films in the app:
+SwiftUI adds the titles, cards and timeline during playback.
 
-The tutorial uses the app icon and NASA’s [lunar module Eagle in orbit](https://commons.wikimedia.org/wiki/File:Apollo_11_Lunar_Module_Eagle_in_landing_configuration_in_lunar_orbit_from_the_Command_and_Service_Module_Columbia.jpg).
+Both films use the hourglass from the app icon. Save these sources in the
+same directory to rebuild the films:
+
+- [Arrival of a Train at La Ciotat](https://commons.wikimedia.org/wiki/File:Arrival_of_a_Train_at_La_Ciotat_(The_Lumi%C3%A8re_Brothers,_1895).webm),
+  Lumière brothers (`train.webm`).
+- [San Francisco earthquake aftermath](https://commons.wikimedia.org/wiki/File:San_Francisco_Earthquake_aftermath,_1906.ogv),
+  Prelinger Archives (`quake.ogv`).
+- [Lunar module Eagle in orbit](https://commons.wikimedia.org/wiki/File:Apollo_11_Lunar_Module_Eagle_in_landing_configuration_in_lunar_orbit_from_the_Command_and_Service_Module_Columbia.jpg),
+  NASA (`Eagle.jpg`).
+- [Bell Meditation](https://freesound.org/people/fauxpress/sounds/42095/),
+  fauxpress, CC0 ([44.1 kHz MP3](https://cdn.freesound.org/previews/42/42095_317797-hq.mp3)
+  saved as `MeditationBell.mp3`). The opening tunes the strike to D and
+  lets it resonate under the narration through the final reveal.
+
 The announcer uses Kokoro’s British voice Lewis (`bm_lewis`).
 The stereo score uses recorded French horn, bowed and plucked cellos, and
 timpani from [Versilian Studios Community Edition](https://github.com/sgossner/VSCO-2-CE)
 (CC0). The first rebuild downloads the selected WAVs into `vsco/` beside the
 source footage; subsequent builds use the cached samples.
-To rebuild on macOS, save the NASA photograph as `Eagle.jpg` alongside
-`kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` from the
+Add `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` from the
 [Kokoro ONNX model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0).
 Install FFmpeg and Python packages `kokoro-onnx==0.4.9`, `soundfile`,
 `opencv-python-headless`, and `Pillow`, then run
 `python3 Tools/build_newsreel.py /path/to/originals`. This produces
-`Opening.m4a` and `HowToPlay.mp4`. Keep the timings in `StartupNewsreel.swift`
+`Opening.mp4` and `HowToPlay.mp4`. Append `--opening-only` for just the
+opening. Keep the timings in `OpeningSequence.swift`, `StartupNewsreel.swift`
 and `LessonSlide.swift` in sync when changing the narration.
 
 ## Classic Mix sources
@@ -151,6 +166,8 @@ needed to start a round. Only the drawn hand enters the timeline.
 Use Product > Test in Xcode with an iPhone simulator. On iPad, also run
 `testTabletRotationKeepsSelectedGap` and `testTabletSignsScoreWithoutKeyboard`
 to check rotation and signing a score by touch. On either device,
+`testReplayingIntroReturnsToSelectedMode` skips the opening at launch and
+lets a replay finish with Long Play selected.
 `testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
 a game after relaunch. `testCombinePacks` checks returning to the latest mix.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by

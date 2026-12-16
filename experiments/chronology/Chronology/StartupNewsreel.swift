@@ -15,30 +15,8 @@ struct StartupNewsreel: View {
             Edition.ink.ignoresSafeArea()
             if let player {
                 TimelineView(.animation(minimumInterval: 1/30, paused: scenePhase != .active)) { _ in
-                    let t = player.currentTime().seconds
-                    GeometryReader { frame in
-                        let size = frame.size
-                        ZStack {
-                            // Follow the horizon from the desert to the skyline and
-                            // into the star atlas. All three shots are pack artwork.
-                            panorama("world-1", at: t, start: 0)
-                            panorama("america-3", at: t, start: 1.43)
-                            panorama("classic", at: t, start: 3.16)
-                            LinearGradient(colors: [.clear, .clear, Edition.ink.opacity(0.95)],
-                                           startPoint: .top, endPoint: .bottom)
-                            VStack(spacing: 10) {
-                                Text("BLONIEN PRODUCTIONS").font(.headline.bold()).tracking(3)
-                                Text("presents").font(.system(.title2, design: .serif).italic())
-                            }.opacity(min(1, max(0, min(t, 3.5-t)/0.52)))
-                                .shadow(color: .black, radius: 5)
-                                .offset(y: size.height * 0.32)
-                            Masthead(size: min(size.width * 0.17, size.height * 0.14))
-                                .padding(.horizontal, 20)
-                                .opacity(min(1, max(0, (t-3.64)/0.68)))
-                                .offset(y: size.height * 0.32)
-                        }
-                        .frame(width: size.width, height: size.height)
-                    }.ignoresSafeArea()
+                    OpeningSequence(player: player, time: player.currentTime().seconds)
+                        .ignoresSafeArea()
                 }
                 .allowsHitTesting(false)
                 .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime,
@@ -55,7 +33,7 @@ struct StartupNewsreel: View {
         .foregroundStyle(Edition.cream)
         .preferredColorScheme(.dark)
         .task {
-            guard !bypass, let url = Bundle.main.url(forResource: "Opening", withExtension: "m4a") else {
+            guard !bypass, let url = Bundle.main.url(forResource: "Opening", withExtension: "mp4") else {
                 finish()
                 return
             }
@@ -68,13 +46,6 @@ struct StartupNewsreel: View {
             if phase == .active && !bypass { player?.play() } else { player?.pause() }
         }
         .onDisappear { player?.pause() }
-    }
-
-    private func panorama(_ art: String, at t: Double, start: Double) -> some View {
-        Color.clear.overlay {
-            Image(art).resizable().scaledToFill()
-                .scaleEffect(reduceMotion ? 1 : 1.14 - 0.025 * max(0, t - start))
-        }.clipped().opacity(start == 0 ? 1 : max(0, min(1, (t-start)/0.75)))
     }
 }
 

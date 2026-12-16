@@ -56,8 +56,12 @@ struct WelcomeView: View {
             NavigationStack {
                 List {
                     Text("Milestones\nA Blonien Productions game")
+                    Text("Arrival of a Train at La Ciotat · Lumière brothers")
+                    Text("San Francisco earthquake aftermath · Prelinger Archives")
                     Text("Lunar module Eagle in orbit · Apollo 11 / NASA")
                     Text("Narration · Lewis / Kokoro")
+                    Link("Bell Meditation · fauxpress (CC0)",
+                         destination: URL(string: "https://freesound.org/people/fauxpress/sounds/42095/")!)
                     Link("Orchestral samples · Versilian Studios Community Edition (CC0)",
                          destination: URL(string: "https://github.com/sgossner/VSCO-2-CE")!)
                     Section("Badgers Sports History") {

@@ -60,7 +60,8 @@ def render(seconds, reveal, impact, cache, rate=48000):
                  at, min(2.92, end-at), .12, shift, .12)
         play("Percussion/Timpani/Timpani1_Hit_v1_rr1_Sum.wav", begin, 1.65, .24)
 
-    play("Percussion/Anvil_Hit1_v1_Sum.wav", impact, 1.7, .29, pan=.10, release=.42)
+    if impact is not None:
+        play("Percussion/Anvil_Hit1_v1_Sum.wav", impact, 1.7, .29, pan=.10, release=.42)
 
     # Leave the final register to the horn. Give its release a stereo room tail
     # instead of playing a sustained sample right up to the last video frame.
