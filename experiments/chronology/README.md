@@ -4,9 +4,9 @@
 
 Open `Chronology.xcodeproj`, select the Chronology scheme and run on an iPhone
 in portrait or an iPad in either orientation (iOS or iPadOS 18 or later).
-Choose New Game to inspect the dated opening card,
+Tap **New Game** or double-tap a pack to inspect the dated opening card,
 then Draw First Card to begin. Standard gives you ten scored guesses.
-Choose Long Play before New Game to play without repeats until your third
+Choose Long Play before starting to play without repeats until your third
 miss or the last card in the deck. Each correct placement earns one point;
 the opening anchor is free. Both modes let you inspect the final reveal.
 Slide the timeline to snap a gap under the gold marker. A flick can cross
@@ -29,16 +29,19 @@ type in the initials field. You can skip and reopen Add Initials on the
 results screen. The score stays unsigned if you leave without saving.
 
 The wide iPad home screen pairs the selected collection with two mode
-cards. Collections opens a full-screen gallery. During a round, the
-illustration and clue share a wide card above the timeline. Earlier and
-Later flank the placement button. Rotating preserves the selected gap.
+cards. During a round, the illustration and clue share a wide card above
+the timeline. Earlier and Later flank the placement button. Rotating
+preserves the selected gap.
 
 ## Collections
 
-Swipe the illustrated pack on the home screen or tap its arrows. The pack
-in view is selected for **New Game** and **High Scores**. You can page
-through imported packs and your most recent combination, too. Tap the
-cover to open **Collections** for the full gallery, Combine and Import CSV.
+Tap **View All Packs** or the illustrated cover to open **Collections**.
+The gallery includes built-in packs, imports and your most recent combination.
+Tap a pack to select it and return home. You can also swipe the home card
+or use its arrows. The pack in view is used for **New Game** and **High Scores**.
+
+Double-tap a pack at home or in the gallery to start it immediately in the
+selected mode, **Standard** or **Long Play**.
 
 **Classic Mix** is the original 322-card game. Twelve themed collections
 each have at least 52 source-linked cards. Each built-in pack shuffles
@@ -176,7 +179,8 @@ to check rotation and signing a score by touch. On either device,
 `testReplayingIntroReturnsToSelectedMode` skips the opening at launch and
 lets a replay finish with Long Play selected.
 `testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
-a game after relaunch. `testCombinePacks` checks returning to the latest mix.
+a game after relaunch. `testDoubleTapStartsPackInSelectedMode` checks starting
+from home and the gallery. `testCombinePacks` checks returning to the latest mix.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by
 unit and dealing a round. `testDragSelectsGapUntilConfirmed` checks that a
 single tap leaves a drop editable and a double-tap confirms it.

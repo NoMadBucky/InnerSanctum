@@ -45,6 +45,45 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(pack.value as? String, "Classic Mix")
     }
 
+    func testDoubleTapStartsPackInSelectedMode() {
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        app.buttons["Skip Intro"].tap()
+        let gallery = app.buttons["View All Packs"]
+        let pack = app.buttons["Collections"]
+        let draw = app.buttons["Draw First Card"]
+        XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        capture("Choose a pack")
+        gallery.tap()
+        app.buttons["World History"].tap()
+        XCTAssertTrue(pack.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertEqual(pack.value as? String, "World History")
+        app.buttons["Standard"].tap()
+        pack.doubleTap()
+        XCTAssertTrue(draw.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["World History"].exists)
+        draw.tap()
+        let guess = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Guess 1 of 10'")).firstMatch
+        XCTAssertTrue(guess.waitForExistence(timeout: 3))
+        app.buttons["Leave game"].tap()
+        app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
+
+        app.buttons["Long Play"].tap()
+        gallery.tap()
+        let classic = app.buttons["Classic Mix"]
+        XCTAssertTrue(classic.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        capture("All packs in Long Play")
+        classic.doubleTap()
+        XCTAssertTrue(draw.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Classic Mix"].exists)
+        draw.tap()
+        XCTAssertTrue(app.staticTexts["3 misses left"].waitForExistence(timeout: 3))
+    }
+
     func testGovernmentStudyMaterialsAndRound() {
         let app = XCUIApplication()
         app.launch()
@@ -247,6 +286,9 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(home.value as? String, "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
         home.swipeLeft()
         XCTAssertEqual(home.value as? String, "Classic Mix")
+        app.buttons["View All Packs"].tap()
+        XCTAssertTrue(app.buttons["Combined · 2 packs"].waitForExistence(timeout: 3))
+        app.buttons["Close"].tap()
         home.swipeRight()
         XCTAssertEqual(home.value as? String, "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
         app.buttons["New Game"].tap()

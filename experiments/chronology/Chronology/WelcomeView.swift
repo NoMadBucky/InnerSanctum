@@ -20,17 +20,20 @@ struct WelcomeView: View {
                 if wide {
                     landscape(frame.size)
                 } else {
-                    let artHeight = min(320, max(134, frame.size.height - 600))
+                    let compact = frame.size.height < 720
+                    let artHeight = min(320, max(112, frame.size.height - 600))
                     VStack(spacing: 0) {
                         TitleArt(height: artHeight, animate: animateArtwork)
-                        Masthead(size: min(96, frame.size.width * 0.167))
+                            .frame(maxWidth: artHeight * 3)
+                        Masthead(size: min(96, frame.size.width * (compact ? 0.15 : 0.167)))
                             .padding(.horizontal, 24).padding(.top, -artHeight * 0.1)
                         if frame.size.height > 920 {
                             Text("Find your place in history.").font(.system(.title2, design: .serif).italic())
                                 .padding(.top, 24)
                         }
-                        controls.frame(maxWidth: 480).padding(.horizontal, 24).padding(.top, 24)
-                    }.padding(.vertical, 16).frame(minHeight: frame.size.height)
+                        controls(compact: compact).frame(maxWidth: 480)
+                            .padding(.horizontal, 24).padding(.top, compact ? 0 : 8)
+                    }.padding(.vertical, compact ? 4 : 12).frame(minHeight: frame.size.height)
                         .frame(maxWidth: .infinity)
                 }
             }.scrollBounceBehavior(.basedOnSize)
@@ -41,7 +44,9 @@ struct WelcomeView: View {
                            center: .topLeading, startRadius: 0, endRadius: 1000).ignoresSafeArea()
             Image("classic-1").resizable().scaledToFill().opacity(0.055).ignoresSafeArea()
         }
-        .fullScreenCover(isPresented: $library) { CollectionLibrary(selected: $collection, saved: $saved) }
+        .fullScreenCover(isPresented: $library) {
+            CollectionLibrary(selected: $collection, saved: $saved, packs: packs, mode: mode, start: start)
+        }
         .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
@@ -99,17 +104,10 @@ struct WelcomeView: View {
                 }.frame(width: size.width * 0.455).padding(.leading, inset)
             }.frame(width: size.width, height: height, alignment: .leading).clipped()
             HStack(alignment: .top, spacing: inset) {
-                VStack(spacing: 14) {
-                    HStack {
-                        Text("Your collection").font(.system(.title2, design: .serif).bold())
-                        Spacer()
-                        Button("Browse all", systemImage: "square.grid.2x2") { library = true }
-                            .foregroundStyle(Edition.gold)
-                    }
-                    pack
-                }
-                VStack(alignment: .leading, spacing: 16) {
+                pack
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Choose your mode").font(.system(.title2, design: .serif).bold())
+                        .frame(minHeight: 44)
                     HStack(spacing: 16) {
                         ForEach(GameMode.allCases, id: \.self) { option in
                             Button { mode = option } label: {
@@ -119,7 +117,7 @@ struct WelcomeView: View {
                             .accessibilityAddTraits(mode == option ? .isSelected : [])
                         }
                     }
-                    newGame
+                    newGame.padding(.top, 12)
                 }
             }.fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, inset).padding(.vertical, 18)
@@ -130,21 +128,35 @@ struct WelcomeView: View {
         }.frame(minHeight: size.height)
     }
 
-    private var pack: some View {
-        // A player's mix isn't a library entry. Keep its page when swiping
-        // away, resolving the source IDs again after edits to imported packs.
+    private var packs: [CollectionDeck] {
+        // Keep the last mix in both pickers, resolving its sources again after edits.
         let mix = collection.isMix ? collection : CollectionDeck.resolve(lastMixID, saved: saved)
-        let packs = (mix.isMix ? [mix] : []) + saved + CollectionDeck.library
-        return CollectionPager(selected: $collection, packs: packs, animate: animateArtwork) { library = true }
-            .onChange(of: collection.id, initial: true) {
-                if collection.isMix { lastMixID = collection.id }
-            }
+        return (mix.isMix ? [mix] : []) + saved + CollectionDeck.library
     }
 
-    private var controls: some View {
-        VStack(spacing: 20) {
+    private var pack: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text("Choose a pack").font(.system(.title2, design: .serif).bold())
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 8)
+                Button { library = true } label: {
+                    Label("View All Packs", systemImage: "square.grid.2x2")
+                        .font(.subheadline.bold()).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(Edition.gold).layoutPriority(1)
+            }
+            CollectionPager(selected: $collection, packs: packs, animate: animateArtwork,
+                            browse: { library = true }, start: start)
+                .onChange(of: collection.id, initial: true) {
+                    if collection.isMix { lastMixID = collection.id }
+                }
+        }
+    }
+
+    private func controls(compact: Bool) -> some View {
+        VStack(spacing: compact ? 8 : 16) {
             pack
-            VStack(spacing: 10) {
+            VStack(spacing: compact ? 6 : 10) {
                 HStack(spacing: 4) {
                     ForEach(GameMode.allCases, id: \.self) { option in
                         let active = option == mode
@@ -195,7 +207,7 @@ private struct CollectionPager: View {
     @Binding var selected: CollectionDeck
     let packs: [CollectionDeck]
     let animate: Bool
-    let browse: () -> Void
+    let browse, start: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var captionHeight: CGFloat = 86
 
@@ -230,8 +242,8 @@ private struct CollectionPager: View {
             VStack(spacing: 0) {
                 PackArt(cover: pack == .classic ? "classic-2" : pack.cover, animate: animate && selected == pack)
                 VStack(spacing: 3) {
-                    Label("COLLECTIONS  ·  \(number) OF \(packs.count)", systemImage: "square.grid.2x2.fill")
-                        .font(.caption2.bold()).tracking(1).foregroundStyle(Edition.panel)
+                    Text("\(number) of \(packs.count)  ·  Double-tap to play")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Edition.panel)
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Text(pack.name).font(.system(.title2, design: .serif).bold())
                         .lineLimit(2).minimumScaleFactor(0.8)
@@ -240,8 +252,12 @@ private struct CollectionPager: View {
                     }
                 }.multilineTextAlignment(.center)
                     .padding(.horizontal, 52).frame(maxWidth: .infinity).frame(height: captionHeight)
-            }.contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("Collections")
+            }
+        }.buttonStyle(PackButtonStyle {
+            selected = pack
+            start()
+        })
+            .accessibilityLabel("Collections")
             .accessibilityValue(pack.components.isEmpty ? pack.name : "\(pack.name) \(pack.packNames)")
             .accessibilityHint("Browse all collections, combine packs or import a pack")
             .overlay(alignment: .topTrailing) {

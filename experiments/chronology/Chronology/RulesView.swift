@@ -15,8 +15,8 @@ struct RulesView: View {
                         .font(.system(.largeTitle, design: .serif).bold())
                     Button("Watch How to Play", systemImage: "play.rectangle") { teaching = true }
                         .buttonStyle(Edition.Action())
-                    step("01", "Choose a collection", "Swipe the illustrated pack left or right, or use the arrows. The pack in view is selected. Tap it to browse all collections. To combine, choose Combine, select at least two packs and tap Use Packs. Each year appears once. Personal cards take priority when years overlap.")
-                    step("02", "Choose a mode", "Standard gives you ten guesses. Long Play continues without repeats until your third miss or the last card. Select a mode, then tap New Game.")
+                    step("01", "Choose a pack", "Swipe the illustrated pack, use the arrows, or tap View All Packs to open Collections. Tap a pack there to select it. To mix packs, choose Combine, select at least two and tap Use Packs. Each year appears once. Personal cards take priority when years overlap.")
+                    step("02", "Choose a mode", "Standard gives you ten guesses. Long Play continues without repeats until your third miss or the last card. Tap New Game, or double-tap a pack at home or in Collections to play it in the selected mode.")
                     step("03", "Draw", "Your dated starting card is free. Tap Draw First Card to see an event with its date hidden. The illustrations shuffle independently of the clues.")
                     step("04", "Find the slot", "Slide the timeline to snap a gap under the gold marker, or drag the card into a gap. Hold it near either edge to scroll. You can still adjust with the arrows or drag again. Only the year counts. Tap Place Here to confirm, or double-tap the “?” card after a drop.")
                     step("05", "See the date", "A checkmark earns one point and adds the card to your timeline. A miss returns in gold to show the correct slot, then leaves the table. Tap a dated card to learn more. Tap Draw Next Card to continue.")

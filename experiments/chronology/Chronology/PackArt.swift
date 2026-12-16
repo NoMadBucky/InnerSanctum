@@ -1,5 +1,22 @@
 import SwiftUI
 
+struct PackButtonStyle: PrimitiveButtonStyle {
+    let play: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        // Wait for the second tap before letting a single tap change screens.
+        configuration.label
+            .contentShape(Rectangle())
+            .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
+                switch tap {
+                case .first: play()
+                case .second: configuration.trigger()
+                }
+            })
+            .accessibilityAction(named: "New Game", play)
+    }
+}
+
 struct PackArt: View {
     let cover: String
     var animate = false

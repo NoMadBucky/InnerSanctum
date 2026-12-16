@@ -55,6 +55,9 @@ private struct CSVDocument: FileDocument {
 struct CollectionLibrary: View {
     @Binding var selected: CollectionDeck
     @Binding var saved: [CollectionDeck]
+    let packs: [CollectionDeck]
+    let mode: GameMode
+    let start: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var importing = false
     @State private var export: CSVDocument?
@@ -94,8 +97,10 @@ struct CollectionLibrary: View {
                         }.background(Edition.panel, in: .rect(cornerRadius: 14))
                             .clipShape(.rect(cornerRadius: 14))
                     }.accessibilityLabel("Combine")
+                    Text("Tap to select. Double-tap to start **\(mode.rawValue)**.")
+                        .font(.subheadline).foregroundStyle(Edition.cream)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 18)], spacing: 18) {
-                        ForEach(saved + CollectionDeck.library) { deck in cover(deck) }
+                        ForEach(packs) { deck in cover(deck) }
                     }
                     Text("Make your own").font(.system(.title2, design: .serif).bold())
                     Text("Download an example from a collection’s menu or start with a blank CSV. Use at least 11 different years. Keep Date as text: YYYY, YYYY-MM or YYYY-MM-DD. For ancient dates, try 0044-03-15 BCE or c. 2560 BCE. Only Date and Milestone are required.")
@@ -206,8 +211,12 @@ struct CollectionLibrary: View {
                     Spacer()
                 }.padding(.leading, 16).padding(.trailing, 52).padding(.bottom, 16)
                     .frame(maxWidth: .infinity, minHeight: 154, alignment: .bottomLeading)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(deck.name)
+            }.buttonStyle(PackButtonStyle {
+                selected = deck
+                dismiss()
+                start()
+            })
+                .accessibilityLabel(deck.name)
                 .accessibilityHint(deck.packNames)
                 .accessibilityAddTraits(selected == deck ? .isSelected : [])
             if deck != .classic && deck.components.isEmpty {
