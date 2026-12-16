@@ -89,7 +89,7 @@ struct WelcomeView: View {
         let height = max(200, size.height * 0.435)
         return VStack(spacing: 0) {
             ZStack(alignment: .leading) {
-                TitleArt(height: height * 1.18, animate: animateArtwork)
+                TitleArt(height: height, animate: animateArtwork)
                     .frame(width: size.width * 0.78)
                     .offset(x: size.width * 0.32)
                 VStack(spacing: 14) {

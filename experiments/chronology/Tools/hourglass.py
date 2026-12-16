@@ -4,6 +4,42 @@ import numpy as np
 from PIL import Image
 
 
+def crystal(rng, steps=60):
+    """Turn one irregular grain in front of a softbox. Cache premultiplied RGBA."""
+    # Clip parallel camera rays against a set of planes. The near intersections
+    # give the facets and their normals; the far ones give the amber thickness.
+    normals = rng.normal(size=(26, 3))
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    normals = np.vstack([normals, np.eye(3), -np.eye(3)])
+    planes = normals * rng.uniform(.9, 1.19, (len(normals), 1)) / [1, .83, .68]
+    axis = rng.normal(size=3)
+    axis /= np.linalg.norm(axis)
+    y, x = np.mgrid[-1.4:1.4:72j, -1.4:1.4:72j].astype("float32")
+    grain = []
+    for angle in np.arange(steps)*(2*np.pi/steps):
+        rotation, _ = cv2.Rodrigues(axis*angle)
+        a, b, c = (planes @ rotation).astype("float32").T[:, :, None, None]
+        z = (1-a*x-b*y) / np.where(abs(c) < 1e-5, 1e-5, c)
+        front = z[c[:, 0, 0] > 0].min(axis=0)
+        back = z[c[:, 0, 0] < 0].max(axis=0)
+        thickness = np.maximum(0, front-back)
+        alpha = np.clip(thickness*16, 0, 1)
+        # Small fractures travel with the stone, not with the camera.
+        u, v, w = (np.dstack([x, y, front]) @ rotation.T).transpose(2, 0, 1)
+        relief = .007*np.sin(26*u+8*w)*np.cos(19*v+10*w) + .005*np.cos(43*w-14*v)
+        dy, dx = np.gradient(cv2.GaussianBlur(front+relief, (5, 5), .8), x[0, 1]-x[0, 0])
+        nz = 1/np.sqrt(1+dx*dx+dy*dy)
+        nx, ny = -dx*nz, -dy*nz
+        light = np.maximum(0, -.53*nx-.79*ny+.30*nz)
+        glint = np.maximum(0, -.36*nx-.52*ny+.774*nz)**26
+        rim = np.maximum(0, .82*nx+.14*ny+.55*nz)**14
+        through = np.exp(-1.35*thickness)
+        rgb = ([89, 38, 6] + light[..., None]*[184, 132, 44]
+               + through[..., None]*[182, 153, 78] + (glint+rim)[..., None]*[392, 407, 370])
+        grain.append(np.dstack([np.minimum(rgb, 255)*alpha[..., None], alpha]))
+    return np.array(grain, dtype="float32")
+
+
 class HourglassShot:
     def __init__(self, path, size):
         self.size = size
@@ -16,33 +52,53 @@ class HourglassShot:
         air = ((y > 520) & (y < 758 + .46*abs(x-512)) &
                (abs(x-512) < 9 + .48*(y-520)))
         grain = air & (red > green*1.13) & (green > blue*1.35) & (red > 67)
-        mask = cv2.dilate(grain.astype("uint8"), np.ones((3, 3), "uint8"))
-        self.plate = cv2.inpaint(image, mask, 4, cv2.INPAINT_TELEA)
+        column = (y > 526) & (y < 753) & (abs(x-511) < 10)
+        mask = cv2.dilate((grain | column).astype("uint8"), np.ones((3, 3), "uint8"))
+        self.plate = cv2.inpaint(image, mask, 6, cv2.INPAINT_NS)
         rng = np.random.default_rng(1903)
+        shapes = [crystal(rng) for _ in range(8)]
         self.grains = []
-        for _ in range(290):
-            # A narrow gravity-fed column, with a few grains thrown wider.
-            drift = rng.normal(0, 10 if rng.random() < .90 else 34)
-            color = tuple(int(c) for c in image[rng.integers(850, 875), rng.integers(445, 575)])
-            self.grains.append((rng.random(), rng.uniform(.86, 1.18), drift,
-                                rng.normal(0, 1.6), rng.uniform(.75, 2.25), color))
+        for i in range(540):
+            radius = rng.uniform(1.05, 3.5) if i < 360 else rng.uniform(.38, 1.15)
+            drift = rng.normal(0, 11 if rng.random() < .85 else 33)
+            self.grains.append((rng.uniform(-1, 1), rng.random(), rng.uniform(.84, 1.1),
+                                drift, rng.normal(0, 1.5), radius,
+                                rng.uniform(-1.3, 1.3), shapes[rng.integers(len(shapes))]))
+        self.grains.sort(key=lambda grain: grain[0])
         h, w = size[1], size[0]
         v, u = np.mgrid[:h, :w]
         edge = ((u-w/2)/(w*.66))**2 + ((v-h*.49)/(h*.62))**2
         self.vignette = np.clip(1-.40*edge, .42, 1).astype("float32")[:, :, None]
 
-    def frame(self, t, music, announce, *, opening=False):
-        photo = self.plate.copy()
-        for phase, speed, drift, offset, radius, color in self.grains:
+    def pour(self, shot, t, scale, transform):
+        # Composite back to front *after* the camera move so a macro grain
+        # gets dozens of samples across its face, rather than enlarged pixels.
+        for z, phase, speed, drift, offset, radius, spin, shape in self.grains:
             u = (phase+t*speed) % 1
             x = 511 + offset + drift*u
             depth = .34*u + .66*u*u
             y = 518 + (240 + .46*abs(x-512))*depth
-            # Fractional coordinates and a short vertical streak at terminal speed.
-            cv2.ellipse(photo, (round(x*16), round(y*16)),
-                        (round(radius*16), round(radius*(1 + .55*u)*16)),
-                        0, 0, 360, color, -1, cv2.LINE_AA, shift=4)
+            cx, cy = transform @ [x, y, 1]
+            span = radius*scale*2.8*(1 + .22*z)
+            side = int(np.ceil(span)) + 6
+            left, top = round(cx-side/2), round(cy-side/2)
+            x0, y0 = max(0, left), max(0, top)
+            x1, y1 = min(self.size[0], left+side), min(self.size[1], top+side)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            facet = shape[round((phase+spin*t)*len(shape)) % len(shape)]
+            k = span/len(facet)
+            pose = np.array([[k, 0, cx-left-span/2], [0, k, cy-top-span/2]])
+            gem = cv2.warpAffine(facet, pose, (side, side))
+            # Narrow focal plane and a short shutter streak in the direction of fall.
+            blur = .48 + scale*.50*(z-.22)**2
+            gem = cv2.GaussianBlur(gem, (0, 0), blur, sigmaY=blur+.16*u*scale,
+                                   borderType=cv2.BORDER_CONSTANT)
+            gem = gem[y0-top:y1-top, x0-left:x1-left]
+            patch = shot[y0:y1, x0:x1]
+            patch[:] = patch*(1-gem[:, :, 3:]) + gem[:, :, :3]*(.88+.12*z)
 
+    def frame(self, t, music, announce, *, opening=False):
         # A slow macro push during the credit. Pull focus and dolly back on
         # the title cue; the hourglass stays continuous behind the typography.
         u = np.clip((t-announce)/1.12, 0, 1)
@@ -59,8 +115,13 @@ class HourglassShot:
         throat = .40 + .06*ease if opening else .5
         transform = np.array([[scale, 0, self.size[0]/2-512*scale],
                               [0, scale, self.size[1]*throat-(517+115*close)*scale]])
-        shot = cv2.warpAffine(photo, transform, self.size, flags=cv2.INTER_CUBIC,
+        shot = cv2.warpAffine(self.plate, transform, self.size, flags=cv2.INTER_CUBIC,
                               borderMode=cv2.BORDER_REPLICATE)
+        if close > .01:
+            shot = cv2.GaussianBlur(shot, (0, 0), 3*close)
+        # Ramp out of slow motion as the lens pulls away from the grains.
+        elapsed = min(t, music)
+        self.pour(shot, t-.74*elapsed*(1-.5*elapsed/music), scale, transform)
         # The opening title sits below the stream. Only the lesson needs
         # the defocused, dark backdrop behind its central lettering.
         if not opening and ease > .01:

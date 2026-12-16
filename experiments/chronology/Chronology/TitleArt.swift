@@ -12,13 +12,13 @@ struct TitleArt: View {
     var body: some View {
         Color.clear.frame(height: height)
             .overlay {
-                Image("classic").resizable().scaledToFill()
+                Image("hourglass-still").resizable().scaledToFill()
                 if let player, !reduceMotion { FilmPlate(player: player) }
             }
             .clipped()
             .mask {
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.20),
-                                       .init(color: .white, location: 0.78), .init(color: .clear, location: 1)],
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.13),
+                                       .init(color: .white, location: 0.87), .init(color: .clear, location: 1)],
                                startPoint: .top, endPoint: .bottom)
                 .mask {
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.15),

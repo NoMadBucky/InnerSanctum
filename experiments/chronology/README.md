@@ -94,19 +94,25 @@ the local copy. The style and scores stay on your device.
 ## Opening film and How to Play
 
 The 15-second opening pulls back from falling grains of sand as a meditation
-bell rings. The credit and title appear over the hourglass. A train arrives
-at La Ciotat, a street scene passes in San Francisco, and film of the lunar
-module becomes a card that slips between 1903 and 1989. Skip Intro opens the
-home screen immediately; Replay Intro starts over. With VoiceOver or Reduce
-Motion enabled, startup goes straight to the menu.
+bell rings. Light catches the facets of each tumbling grain. The credit
+and title appear over the hourglass. A train arrives at La Ciotat, a street
+scene passes in San Francisco, and the lunar module becomes a card that
+slips between 1903 and 1989. Skip Intro opens the home screen immediately;
+Replay Intro starts over. With VoiceOver or Reduce Motion enabled, startup
+goes straight to the menu.
 
-On the home screen, the engraved dials turn as sand falls through the
-hourglass. A swirl of gold carries it from the lower bulb back into the
-upper one. The silent loop pauses when the
-menu is covered or the app is inactive. Reduce Motion shows the original
-illustration. To regenerate `Hourglass.mp4` from the Classic Mix artwork,
-install FFmpeg and run
-`uv run --no-project --with opencv-python-headless python Tools/build_title.py`.
+On the home screen, a glowing orb follows two brass rings. The outer dial
+counts the 12 seconds of the loop. The inner dial and its lights track the
+lower bulb. Once it fills, the base opens and the sand sweeps around the
+instrument and pours through the lid. The renderer tracks the same 32,000
+grains through the entire cycle, including their time in flight.
+
+The silent loop pauses when the menu is covered or the app is inactive.
+Reduce Motion uses its first frame. To regenerate `Hourglass.mp4` and
+`hourglass-still.jpg` on macOS, install FFmpeg and run
+`uv run --no-project --with opencv-python-headless --with pillow python Tools/build_title.py`.
+The builder uses the glass and nebula images in `Tools/TitleArt`, the sand
+texture from the app icon and the system Georgia font.
 
 **How to Play** opens a separate one-minute lesson from home or Rules.
 It covers Collections, Combine, both modes, drawing, placing, scoring,
