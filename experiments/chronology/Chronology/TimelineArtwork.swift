@@ -138,9 +138,8 @@ struct Gauge: View {
     let pitch: CGFloat
     var body: some View {
         Canvas { context, size in
-            for tick in 0..<20 {
+            for tick in 0..<Int(ceil(size.width * 20 / pitch)) {
                 let x = CGFloat(tick) * pitch / 20
-                guard x < size.width else { break }
                 let major = tick.isMultiple(of: 5)
                 let rect = CGRect(x: x, y: 0, width: major ? 1.5 : 1, height: major ? 12 : 6)
                 context.fill(Path(rect), with: .color(Edition.gold.opacity(major ? 0.8 : 0.38)))
@@ -158,18 +157,43 @@ struct TicketBack: View {
     }
 }
 
-struct UndatedTicket: View {
-    let cover: String
+struct EmptyPocket: View {
+    var active = true
+    var targeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // The question mark takes the dancer's place in the center of its banner.
+        RoundedRectangle(cornerRadius: 12)
+            .fill(Edition.gold.opacity(targeted ? 0.32 : active ? 0.095 : 0.025))
+            .strokeBorder(Edition.gold.opacity(active ? 1 : 0.32),
+                          style: StrokeStyle(lineWidth: targeted ? 3 : 1.5, dash: targeted ? [] : [5, 4]))
+            .overlay {
+                Image(systemName: targeted ? "arrow.down.to.line" : "questionmark").font(.title2.bold())
+                    .foregroundStyle(Edition.gold.opacity(active ? 1 : 0.7))
+            }.scaleEffect(active ? 1 : 0.80)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: active)
+    }
+}
+
+struct PocketTicket: View {
+    let cover: String
+    var year: String?
+
+    var body: some View {
         Color.clear
             .overlay { Image(cover).resizable().scaledToFill() }
             .clipShape(.rect(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Edition.gold, lineWidth: 2) }
             .overlay {
-                Image(systemName: "questionmark").font(.title3.bold()).foregroundStyle(Edition.gold)
-                    .frame(width: 36, height: 36).background(Edition.ink.opacity(0.92), in: Circle())
+                if let year {
+                    Text(year).font(.system(.title3, design: .serif).bold())
+                        .lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Edition.ink)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 36)
+                        .background(Edition.cream).padding(.horizontal, 2)
+                } else {
+                    Image(systemName: "questionmark").font(.title3.bold()).foregroundStyle(Edition.gold)
+                        .frame(width: 36, height: 36).background(Edition.ink.opacity(0.92), in: Circle())
+                }
             }
             .shadow(color: Edition.gold.opacity(0.35), radius: 7)
     }
@@ -181,6 +205,7 @@ struct LiftedCard<Face: View>: View {
     let tablet: Bool
     let target: CGPoint?
     let cover: String
+    let year: String?
     @ViewBuilder let face: () -> Face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -203,7 +228,7 @@ struct LiftedCard<Face: View>: View {
                     .scaleEffect(width / max(1, source.width))
                     .opacity(1 - turn)
             }
-            UndatedTicket(cover: cover).frame(width: width, height: height).opacity(turn)
+            PocketTicket(cover: cover, year: year).frame(width: width, height: height).opacity(turn)
         }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
         .position(x: min(rail.maxX - width / 2, max(rail.minX + width / 2, attracted(x, to: target?.x))),

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The first gap is at the viewport center at offset zero. Use the same
-// coordinates for snapping, hit testing and scrolling a gap under the finger.
+// Use the same coordinates for snapping, hit testing and scrolling a gap
+// under the finger.
 struct TimelineRail {
     let pitch: CGFloat
     var frame = CGRect.zero
@@ -10,11 +10,18 @@ struct TimelineRail {
     var offset: CGFloat = 0
     var gap = 0
 
-    var centered: Bool { abs(offset - CGFloat(gap) * pitch) < 1 }
+    // With just the free card on the table, keep both choices in view.
+    // Keep the row's travel shorter than half a ticket so the drop point
+    // still hits that ticket if the player double-taps without moving.
+    var paired = false
+    var step: CGFloat { paired ? 24 : pitch }
+    private var inset: CGFloat { (pitch - step) / 2 }
+    var markerOffset: CGFloat { gap == 0 ? -inset : inset }
+    var centered: Bool { abs(offset - CGFloat(gap) * step) < 1 }
     var slotY: CGFloat { frame.midY + 11 } // Half the gauge's 22-point inset.
 
     func slotCenter(_ index: Int) -> CGPoint {
-        CGPoint(x: frame.midX + CGFloat(index) * pitch - offset, y: slotY)
+        CGPoint(x: frame.midX - inset + CGFloat(index) * pitch - offset, y: slotY)
     }
 
     mutating func center(_ index: Int) {
@@ -22,11 +29,11 @@ struct TimelineRail {
         // A zero-distance animated scroll can enter .animating without
         // ever reporting .idle. A drop on the marker is ready immediately.
         guard !centered || phase != .idle else { return }
-        position.scrollTo(x: CGFloat(index) * pitch)
+        position.scrollTo(x: CGFloat(index) * step)
     }
 
-    private func nearest(_ distance: CGFloat, last: Int) -> Int {
-        let index = (distance / pitch).rounded()
+    private func nearest(_ distance: CGFloat, spacing: CGFloat, last: Int) -> Int {
+        let index = (distance / spacing).rounded()
         return min(last, max(0, Int(index)))
     }
 
@@ -36,19 +43,19 @@ struct TimelineRail {
         if draggingCard || phase == .idle {
             offset = x
         } else if phase == .interacting || phase == .decelerating {
-            let next = nearest(x, last: last)
+            let next = nearest(x, spacing: step, last: last)
             if next != gap { gap = next }
         }
     }
 
     mutating func settle(at x: CGFloat, last: Int, from previous: ScrollPhase) {
         offset = x
-        if previous != .animating { gap = nearest(x, last: last) }
+        if previous != .animating { gap = nearest(x, spacing: step, last: last) }
     }
 
     func dropGap(at point: CGPoint, last: Int) -> Int? {
         guard !frame.isEmpty, frame.insetBy(dx: 0, dy: -12).contains(point) else { return nil }
-        return nearest(offset + point.x - frame.midX, last: last)
+        return nearest(offset + inset + point.x - frame.midX, spacing: pitch, last: last)
     }
 
     func edge(at point: CGPoint) -> Int? {

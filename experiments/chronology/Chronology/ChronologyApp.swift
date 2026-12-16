@@ -123,12 +123,16 @@ struct GameView: View {
     private var railHeight: CGFloat { tablet ? 182 : 156 }
     private var snap: Animation? { reduceMotion ? nil : .easeOut(duration: 0.2) }
     private var scrolling: Bool { rail.phase != .idle }
+    // The round already owns the free card. Practice with it before showing
+    // the first guess, without grading or drawing an extra card.
+    private var opening: Bool { !hasDrawn && round.turn == 1 }
+    private var handEvent: Event? { opening ? round.table.first : round.drawn }
     private var hoverGap: Int? {
-        drag.flatMap { rail.dropGap(at: $0.location, last: round.table.count) }
+        drag.flatMap { rail.dropGap(at: $0.location, last: railCards.count) }
     }
     private var gap: Int { hoverGap ?? rail.gap }
     private var dragEdge: Int? {
-        guard let drag, hoverGap != nil else { return nil }
+        guard let drag, railCards.count > 1, hoverGap != nil else { return nil }
         return rail.edge(at: drag.location)
     }
     private var handOpacity: Double {
@@ -192,7 +196,7 @@ struct GameView: View {
                             .foregroundStyle(sand).padding(.horizontal, 12).padding(.vertical, 6)
                             .background(.black.opacity(0.26), in: Capsule())
                         Spacer()
-                        if !round.finished && (hasDrawn || round.turn > 1) {
+                        if !round.finished && !opening {
                             progress(wide: true).frame(width: 260)
                             Spacer()
                             Label("\(round.score) correct", systemImage: "checkmark.seal.fill")
@@ -211,42 +215,27 @@ struct GameView: View {
                     .font(.subheadline.bold()).foregroundStyle(Edition.gold)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.leading, 18)
             }
-            if !hasDrawn && round.turn == 1 {
-                if wide {
-                    PanoramaCard(cover: artwork.current, event: round.table[0], starting: true,
-                                 dated: true, read: { reading = round.table[0] }) {
-                        Text("YOUR STARTING CARD")
-                    }.padding(.horizontal, 40).padding(.vertical, 16)
-                    HStack {
-                        Label("Use this date to place your first draw.", systemImage: "calendar")
-                            .font(.title3.weight(.medium))
-                        Spacer()
-                        firstDraw
-                    }.padding(.horizontal, 40).padding(.bottom, 10)
-                } else {
-                    Spacer()
-                    Text("YOUR STARTING CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
-                    ViewThatFits(in: .vertical) {
-                        startingCard
-                        ScrollView { startingCard }
-                    }.padding(.horizontal, 20)
-                    Spacer()
-                    firstDraw.padding(.horizontal, 20)
-                }
-            } else if let event = round.drawn {
+            if let event = handEvent {
                 if wide {
                     hand(event, compact: compact, wide: true).padding(.horizontal, 40)
                 } else {
-                    progress(wide: false)
+                    if !opening { progress(wide: false) }
                     Spacer(minLength: 0)
                     ViewThatFits(in: .vertical) {
+                        if opening { drawCard(event, compact: compact, expanded: true) }
                         drawCard(event, compact: compact)
                         ScrollView { drawCard(event, compact: compact) }
                     }
                     Spacer(minLength: 0)
                 }
                 timeline(event)
-                if wide {
+                if opening {
+                    Button("Draw First Card", action: drawFirst)
+                        .buttonStyle(Edition.Action()).frame(maxWidth: 530)
+                        .modifier(NextActionCue(active: staged && drag == nil && reading == nil && !showScores && !confirmExit))
+                        .accessibilityHint("Places the free card and draws your first guess")
+                        .padding(.horizontal, 20).padding(.bottom, wide ? 8 : 0)
+                } else if wide {
                     HStack(spacing: 20) {
                         jump("First", "backward.end", 0, edge: true, wide: true)
                         jump("Earlier", "chevron.left", gap - 1, wide: true)
@@ -308,17 +297,22 @@ struct GameView: View {
         }
         .coordinateSpace(name: "game")
         .overlay {
-            if let drag, let event = round.drawn {
+            if let drag, let event = handEvent {
                 LiftedCard(drag: drag, source: handFrame, rail: rail.frame, tablet: tablet,
-                           target: hoverGap.map(rail.slotCenter), cover: artwork.current) {
-                    face(event, compact: compact, wide: wide)
+                           target: hoverGap.map(rail.slotCenter), cover: artwork.current,
+                           year: opening ? event.yearLabel : nil) {
+                    ViewThatFits(in: .vertical) {
+                        if opening && !wide { face(event, compact: compact, wide: false, expanded: true) }
+                        face(event, compact: compact, wide: wide, expanded: false)
+                    }
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
             } else if phase == .flying {
                 TicketBack(cover: artwork.current)
                     .scaleEffect(tablet ? 1.16 : 1)
-                    .position(x: rail.frame.midX, y: rail.slotY)
-                    .transition(.asymmetric(insertion: .offset(y: handFrame.midY - rail.slotY), removal: .identity))
+                    .position(x: rail.frame.midX + rail.markerOffset, y: rail.slotY)
+                    .transition(.asymmetric(insertion: .offset(x: -rail.markerOffset, y: handFrame.midY - rail.slotY),
+                                            removal: .identity))
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
@@ -339,11 +333,12 @@ struct GameView: View {
         }
     }
 
-    private var firstDraw: some View {
-        Button("Draw First Card") {
-            artwork.advance()
-            hasDrawn = true
-        }.buttonStyle(Edition.Action()).frame(maxWidth: 530)
+    private func drawFirst() {
+        guard opening, drag == nil else { return }
+        staged = false
+        rail.paired = true
+        artwork.advance()
+        hasDrawn = true
     }
 
     @ViewBuilder private func progress(wide: Bool) -> some View {
@@ -376,7 +371,7 @@ struct GameView: View {
         if round.reveal == nil {
             Button("Place Here", action: place)
                 .disabled(!readyToPlace)
-                .accessibilityValue(gapDescription)
+                .accessibilityValue(gapDescription(at: gap))
                 .buttonStyle(Edition.Action()).frame(maxWidth: 530)
                 .overlay { if demo == .press { DemoTouch() } }
         } else {
@@ -392,8 +387,9 @@ struct GameView: View {
     }
 
     private func advance() {
-        if let reveal = round.reveal, reveal.correct, gap > reveal.actual {
-            rail.center(gap + 1)
+        if let reveal = round.reveal, reveal.correct {
+            rail.paired = false
+            rail.center(gap > reveal.actual ? gap + 1 : gap)
         }
         phase = .choosing
         staged = false
@@ -403,21 +399,23 @@ struct GameView: View {
         enteringInitials = round.finished && qualifyingScore != nil
     }
 
-    private var startingCard: some View {
-        let anchor = round.table[0]
-        return VStack(spacing: 8) {
-            Button { reading = anchor } label: {
-                Exhibit(event: anchor, cover: artwork.current, dated: true, expanded: true)
-            }.buttonStyle(.plain).accessibilityIdentifier("tableCard.\(anchor.id)")
-            Button("Learn More") { reading = anchor }.tint(sand).padding()
-            Text("Use this date to place your first draw.").foregroundStyle(.secondary)
-        }.frame(maxWidth: 640)
-    }
-
     private func place() {
         guard readyToPlace else { return }
+        confirm(gap)
+    }
+
+    private func confirm(_ index: Int) {
+        guard phase == .choosing, round.reveal == nil, drag == nil else { return }
+        if opening {
+            drawFirst()
+            return
+        }
+        // A double-tap can target a visible pocket away from the marker.
+        // Grade the pocket that received the taps, even while it slides in.
+        let inPocket = staged && index == rail.gap
+        if index != rail.gap { withAnimation(snap) { rail.center(index) } }
         // Grade exactly once, independently of presentation timing.
-        round.place(at: gap)
+        round.place(at: index)
         if demo == nil && round.isFinalReveal {
             let entry = ScoreEntry(id: UUID(), score: round.score, date: Date())
             if let updated = ScoreHistory.record(entry, in: scores) {
@@ -428,7 +426,7 @@ struct GameView: View {
         if reduceMotion {
             if let reveal = round.reveal { rail.center(reveal.actual) }
             phase = .revealed
-        } else if staged {
+        } else if inPocket {
             // The ticket is already in the pocket; reveal it in place.
             if round.reveal?.correct == true { revealCard() }
             else { phase = .burning }
@@ -465,15 +463,19 @@ struct GameView: View {
         withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.22)) { phase = .revealed }
     }
 
-    private var gapDescription: String {
-        guard (0...round.table.count).contains(gap) else { return "" }
-        let left = gap > 0 ? "After \(round.table[gap - 1].title)" : "Beginning of timeline"
-        let right = gap < round.table.count ? "before \(round.table[gap].title)" : "end of timeline"
+    private func gapDescription(at index: Int) -> String {
+        if opening { return "Start of your timeline" }
+        let cards = round.table
+        guard (0...cards.count).contains(index) else { return "" }
+        let left = index > 0 ? "After \(cards[index - 1].yearLabel), \(cards[index - 1].title)" : "Beginning of timeline"
+        let right = index < cards.count ? "before \(cards[index].yearLabel), \(cards[index].title)" : "end of timeline"
         return "\(left), \(right)"
     }
 
     @ViewBuilder private var verdict: some View {
-        if let reveal = round.reveal, phase != .flying {
+        if opening {
+            Text("YOUR FREE CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
+        } else if let reveal = round.reveal, phase != .flying {
             Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
                   systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
                 .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
@@ -481,50 +483,63 @@ struct GameView: View {
             Text(demo.caption)
                 .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
         } else {
-            Label(drag != nil ? "Hold near either edge to scroll" :
-                    staged ? "Double-tap “?” or tap Place Here" : "Drag the card or slide the timeline",
-                  systemImage: drag != nil ? "arrow.left.and.right" : staged ? "hand.tap" : "hand.draw")
-                .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(sand)
+            Group {
+                if drag != nil {
+                    Label(rail.paired ? "Drop before or after the year" : "Hold near either edge to scroll",
+                          systemImage: "arrow.left.and.right")
+                } else if staged {
+                    Label("Double-tap “?” or tap Place Here", systemImage: "hand.tap")
+                } else {
+                    Label("Drag the card or tap a “?”", systemImage: "hand.draw")
+                }
+            }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(sand)
         }
     }
 
-    private func drawCard(_ event: Event, compact: Bool) -> some View {
+    private func drawCard(_ event: Event, compact: Bool, expanded: Bool = false) -> some View {
         VStack(spacing: compact ? 4 : 9) {
             verdict
-            hand(event, compact: compact, wide: false)
-            if phase == .revealed {
+            hand(event, compact: compact, wide: false, expanded: expanded)
+            if opening || phase == .revealed {
                 Button("Learn More") { reading = event }.font(.subheadline.bold())
+                    .frame(minHeight: opening ? 44 : nil)
             }
         }.frame(maxWidth: 600).padding(.horizontal, 20).padding(.vertical, compact ? 0 : 5)
     }
 
-    @ViewBuilder private func face(_ event: Event, compact: Bool, wide: Bool) -> some View {
+    @ViewBuilder private func face(_ event: Event, compact: Bool, wide: Bool, expanded: Bool) -> some View {
         if wide {
-            PanoramaCard(cover: artwork.current, event: event, starting: false,
-                         dated: phase == .revealed, read: { reading = event }) {
+            PanoramaCard(cover: artwork.current, event: event, starting: opening,
+                         dated: opening || phase == .revealed, read: { reading = event }) {
                 verdict
             }
         } else {
-            Exhibit(event: event, cover: artwork.current, dated: phase == .revealed, compact: compact)
+            Exhibit(event: event, cover: artwork.current, dated: opening || phase == .revealed,
+                    expanded: expanded, compact: compact)
         }
     }
 
-    private func hand(_ event: Event, compact: Bool, wide: Bool) -> some View {
-        face(event, compact: compact, wide: wide)
+    @ViewBuilder private func hand(_ event: Event, compact: Bool, wide: Bool, expanded: Bool = false) -> some View {
+        let card = face(event, compact: compact, wide: wide, expanded: expanded)
             .contentShape(Rectangle())
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { handFrame = $0 }
             .opacity(handOpacity)
             .animation(snap, value: hoverGap != nil)
             .gesture(cardDrag, isEnabled: demo == nil && phase == .choosing)
-            .accessibilityElement(children: phase == .choosing ? .combine : .contain)
-            .accessibilityIdentifier("drawnCard")
+        if opening && !wide {
+            Button { reading = event } label: { card }
+                .buttonStyle(.plain).accessibilityIdentifier("tableCard.\(event.id)")
+        } else {
+            card.accessibilityElement(children: !opening && phase == .choosing ? .combine : .contain)
+                .accessibilityIdentifier(opening ? "tableCard.\(event.id)" : "drawnCard")
+        }
     }
 
     private var cardDrag: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named("game"))
             .updating($drag) { value, state, _ in state = value }
             .onEnded { value in
-                guard phase == .choosing, let index = rail.dropGap(at: value.location, last: round.table.count) else { return }
+                guard phase == .choosing, let index = rail.dropGap(at: value.location, last: railCards.count) else { return }
                 rail.gap = index
                 staged = true
             }
@@ -569,7 +584,17 @@ struct GameView: View {
         let pitch = rail.pitch
         let cards = railCards
         return VStack(spacing: 6) {
-            if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
+            if opening {
+                if drag != nil {
+                    Label(hoverGap == nil ? "Drag down to the timeline" : "Release to drop your card",
+                          systemImage: "arrow.down.to.line").bold()
+                } else if staged {
+                    Label("Your timeline starts here", systemImage: "checkmark.circle.fill")
+                        .bold().foregroundStyle(teal)
+                } else {
+                    Label("Drag the card onto your timeline", systemImage: "hand.draw").bold()
+                }
+            } else if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
                 Text("\(event.yearLabel) belongs here")
                     .font(.subheadline.bold().monospacedDigit())
                     .foregroundStyle(sand)
@@ -596,20 +621,22 @@ struct GameView: View {
                         // off-screen last pocket as another card on long rails.
                         .frame(width: pitch, alignment: .leading)
                         .padding(.top, 22)
-                        .overlay(alignment: .topLeading) { Gauge(pitch: pitch).frame(height: 14) }
+                        .overlay(alignment: .topLeading) {
+                            if !opening && !rail.paired { Gauge(pitch: pitch).frame(height: 14) }
+                        }
                     }
                 }
                 .frame(height: railHeight)
                 .padding(.trailing, slot - pitch)
-                // Half a viewport of breathing room lets both end gaps reach the cursor.
+                // Keep the dated card between both targets until the timeline grows.
                 .containerRelativeFrame(.horizontal, alignment: .center) { width, _ in
-                    width + CGFloat(cards.count) * pitch
+                    width + CGFloat(cards.count) * rail.step
                 }
             }
             .accessibilityIdentifier("timeline")
             .scrollPosition($rail.position)
             .scrollIndicators(.hidden)
-            .scrollTargetBehavior(TimelineSnap(pitch: pitch, draggingCard: drag != nil))
+            .scrollTargetBehavior(TimelineSnap(pitch: rail.step, draggingCard: drag != nil))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, offset in
                 rail.track(offset, last: cards.count, draggingCard: drag != nil)
                 // Rotation can shift an end pocket without changing the scroll phase.
@@ -624,11 +651,16 @@ struct GameView: View {
                 if !rail.centered { withAnimation(snap) { rail.center(rail.gap) } }
             }
             .frame(height: railHeight)
+            .overlay(alignment: .top) {
+                if opening || rail.paired {
+                    Gauge(pitch: pitch).frame(height: 14).allowsHitTesting(false)
+                }
+            }
             .overlay { if demo == .slide { DemoTouch(swipe: true) } }
             .allowsHitTesting(drag == nil && (phase == .choosing || phase == .revealed))
             .overlay(alignment: .top) {
                 Image(systemName: "arrowtriangle.down.fill").foregroundStyle(sand)
-                    .offset(x: hoverGap.map { rail.slotCenter($0).x - rail.frame.midX } ?? 0)
+                    .offset(x: hoverGap.map { rail.slotCenter($0).x - rail.frame.midX } ?? rail.markerOffset)
                     .shadow(color: sand.opacity(0.65), radius: 5).accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
@@ -641,6 +673,7 @@ struct GameView: View {
     // Keep the old rail geometry through the reveal. The new ticket occupies its
     // pocket until the next draw, when it gains an empty slot on each side.
     private var railCards: [Event] {
+        if opening { return [] }
         guard let r = round.reveal, r.correct else { return round.table }
         var previous = round.table
         previous.remove(at: r.actual)
@@ -658,35 +691,55 @@ struct GameView: View {
                     .transition(reduceMotion ? .identity : .scale(scale: 0.28).combined(with: .opacity))
             } else if phase == .burning, index == round.reveal?.chosen {
                 BurningTicket(cover: artwork.current, progress: burn)
-            } else if phase == .choosing && active && staged && drag == nil {
-                UndatedTicket(cover: artwork.current)
-                    .contentShape(.rect(cornerRadius: 12))
-                    .onTapGesture(count: 2, perform: place)
-                    .accessibilityRepresentation {
-                        Button("Confirm placement", action: place)
-                            .accessibilityValue(gapDescription)
-                            .disabled(!readyToPlace)
+            } else if phase == .choosing {
+                let filled = active && staged && drag == nil
+                ZStack {
+                    if filled {
+                        PocketTicket(cover: artwork.current, year: opening ? event.yearLabel : nil)
+                            .transition(reduceMotion ? .identity : .scale(scale: 0.9).combined(with: .opacity))
+                    } else {
+                        EmptyPocket(active: active, targeted: hoverGap == index)
                     }
-                    .transition(reduceMotion ? .identity : .scale(scale: 0.9).combined(with: .opacity))
+                }
+                .contentShape(Rectangle())
+                // Let the second tap land before a single tap moves the pocket.
+                .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
+                    switch tap {
+                    case .first: confirm(index)
+                    case .second: select(index)
+                    }
+                })
+                .accessibilityRepresentation {
+                    if filled {
+                        Button("Confirm placement") { confirm(index) }
+                            .accessibilityValue(gapDescription(at: index))
+                    } else {
+                        Button("Select gap \(index + 1)") { select(index) }
+                            .accessibilityValue(gapDescription(at: index))
+                            .accessibilityAction(named: "Confirm placement") { confirm(index) }
+                    }
+                }
             } else {
-                let targeted = hoverGap == index
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(sand.opacity(targeted ? 0.32 : active ? 0.095 : 0.025))
-                    .strokeBorder(sand.opacity(active ? 1 : 0.32),
-                                  style: StrokeStyle(lineWidth: targeted ? 3 : 1.5, dash: targeted ? [] : [5, 4]))
-                    .overlay {
-                        Image(systemName: targeted ? "arrow.down.to.line" : "plus").font(.title3.weight(.medium))
-                            .foregroundStyle(sand.opacity(active ? 1 : 0.4))
-                    }.scaleEffect(active ? 1 : 0.80)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: active)
+                EmptyPocket(active: active)
                     .onTapGesture { withAnimation(snap) { rail.center(index) } }
                     .accessibilityHidden(true)
             }
         }.frame(width: 80, height: 118).scaleEffect(tablet ? 1.16 : 1)
     }
 
+    private func select(_ index: Int) {
+        guard phase == .choosing, drag == nil else { return }
+        withAnimation(snap) {
+            staged = true
+            rail.center(index)
+        }
+    }
+
     private var positionCaption: String {
         let cards = railCards
+        if cards.isEmpty {
+            return staged && drag == nil ? "Double-tap the card to continue" : "Or tap “?” to move it here"
+        }
         if gap <= 0 { return "Beginning · Before \(cards[0].yearLabel)" }
         if gap >= cards.count { return "End · After \(cards[cards.count - 1].yearLabel)" }
         return "Between \(cards[gap - 1].yearLabel) and \(cards[gap].yearLabel)"

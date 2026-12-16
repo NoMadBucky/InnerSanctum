@@ -216,6 +216,7 @@ final class TimelineTests: XCTestCase {
             app.buttons["Resume film"].tap()
         }
         XCTAssertTrue(app.staticTexts["Your first card"].waitForExistence(timeout: 13))
+        capture("First card lesson")
         XCTAssertTrue(app.staticTexts["The Moon landing"].waitForExistence(timeout: 9))
         XCTAssertTrue(app.staticTexts["Explore the story"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["See Results"].waitForExistence(timeout: 7))
@@ -443,15 +444,129 @@ final class TimelineTests: XCTestCase {
         waitForExpectations(timeout: 4)
     }
 
+    func testFreeCardTeachesPlacement() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-chronology.collection", "synth", "-firstGuessFixture"]
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        let play = app.buttons["New Game"]
+        XCTAssertTrue(play.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        play.tap()
+        let rail = app.scrollViews["timeline"]
+        let anchorID = "tableCard.csv:2024"
+        let card = app.descendants(matching: .any)[anchorID]
+        let slot = rail.buttons["Select gap 1"]
+        let ticket = rail.buttons["Confirm placement"]
+        XCTAssertTrue(slot.waitForExistence(timeout: 3))
+        XCTAssertFalse(rail.buttons[anchorID].exists)
+        XCTAssertFalse(rail.buttons["Select gap 2"].exists)
+        capture("Free card")
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 44, dy: 20)))
+        XCTAssertTrue(slot.isHittable)
+        XCTAssertFalse(ticket.exists)
+        start.press(forDuration: 0.1, thenDragTo: slot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(ticket.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Place Here"].exists)
+        capture("Free card dropped")
+        ticket.doubleTap()
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].waitForExistence(timeout: 3))
+        XCTAssertTrue(rail.buttons[anchorID].isHittable)
+        XCTAssertFalse(ticket.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Guess 1 of 10'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '0 correct'")).firstMatch.exists)
+        let later = rail.buttons["Select gap 2"]
+        XCTAssertTrue(rail.frame.contains(slot.frame))
+        XCTAssertTrue(rail.frame.contains(later.frame))
+        capture("First guess")
+        later.tap()
+        XCTAssertTrue(ticket.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(ticket.frame.midX, rail.buttons[anchorID].frame.maxX)
+        XCTAssertFalse(app.buttons["Draw Next Card"].exists)
+        capture("Tap to preview")
+        slot.doubleTap()
+        XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 4))
+        XCTAssertTrue(rail.buttons["tableCard.csv:2022"].isHittable)
+        app.buttons["Draw Next Card"].tap()
+        XCTAssertTrue(app.staticTexts["Gap 1 of 3"].waitForExistence(timeout: 3))
+    }
+
+    func testDoubleTapStartsTimelineInLongPlay() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["Long Play"].tap()
+        app.buttons["New Game"].tap()
+        let rail = app.scrollViews["timeline"]
+        rail.buttons["Select gap 1"].doubleTap()
+        XCTAssertTrue(app.staticTexts["3 misses left"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].exists)
+        XCTAssertTrue(app.buttons["Place Here"].isEnabled)
+        let ticket = rail.buttons["Confirm placement"]
+        XCTAssertFalse(ticket.exists)
+        rail.buttons["Select gap 2"].tap()
+        XCTAssertTrue(ticket.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["3 misses left"].exists)
+        XCTAssertFalse(app.buttons["Draw Next Card"].exists)
+
+        // Change sides by dragging, then confirm at the original drop point.
+        let earlier = rail.buttons["Select gap 1"]
+        let drop = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            .withOffset(CGVector(dx: earlier.frame.midX - rail.frame.midX, dy: 0))
+        let clue = app.descendants(matching: .any)["drawnCard"]
+        clue.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            .press(forDuration: 0.1, thenDragTo: drop)
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].waitForExistence(timeout: 3))
+        XCTAssertTrue(ticket.frame.contains(drop.screenPoint))
+        drop.doubleTap()
+        XCTAssertTrue(app.buttons["Draw Next Card"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        app.buttons["Draw Next Card"].tap()
+        XCTAssertTrue(app.buttons["Place Here"].wait(for: \.isEnabled, toEqual: true, timeout: 3))
+    }
+
+    func testDoubleTapPlacesInOffCenterGap() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Two fully visible gaps")
+        let app = XCUIApplication()
+        app.launchArguments = ["-interiorMissFixture"]
+        app.launch()
+        app.buttons["Skip Intro"].tap()
+        app.buttons["New Game"].tap()
+        let rail = app.scrollViews["timeline"]
+        let middle = rail.buttons["Select gap 2"]
+        XCTAssertTrue(middle.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertGreaterThan(middle.frame.midX, rail.frame.midX)
+        middle.tap()
+        XCTAssertTrue(rail.buttons["Confirm placement"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Between 1215 and 1600"].isHittable)
+        rail.buttons["Select gap 1"].tap()
+        XCTAssertTrue(app.staticTexts["Beginning · Before 1215"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Draw Next Card"].exists)
+        middle.doubleTap()
+        XCTAssertTrue(app.staticTexts["Added to your timeline"].waitForExistence(timeout: 4))
+        let placed = rail.buttons["tableCard.Fall_of_Constantinople"]
+        XCTAssertEqual(placed.frame.midX, rail.frame.midX, accuracy: 1)
+        capture("Double-tap between two dates")
+        app.buttons["Draw Next Card"].tap()
+        rail.buttons["Select gap 1"].doubleTap()
+        XCTAssertTrue(app.staticTexts["ghost"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["End · After 1600"].isHittable)
+    }
+
     func testDragSelectsGapUntilConfirmed() {
         let app = XCUIApplication()
         app.launchArguments = ["-interiorMissFixture"]
         app.launch()
+        app.buttons["Skip Intro"].tap()
+        let play = app.buttons["New Game"]
+        XCTAssertTrue(play.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
-        app.buttons["Skip Intro"].tap()
-        app.buttons["New Game"].tap()
+        play.tap()
         let card = app.descendants(matching: .any)["drawnCard"]
         let rail = app.scrollViews["timeline"]
         let place = app.buttons["Place Here"]
@@ -547,12 +662,14 @@ final class TimelineTests: XCTestCase {
         app.buttons["Learn More"].tap()
         XCTAssertTrue(app.navigationBars["Learn More"].exists)
         app.buttons["Done"].tap()
+        let table = app.scrollViews["timeline"]
+        table.buttons["Select gap 1"].tap()
+        XCTAssertTrue(table.buttons["Confirm placement"].waitForExistence(timeout: 3))
         app.buttons["Draw First Card"].tap()
         app.buttons["Place Here"].tap()
         let next = app.buttons["Draw Next Card"]
         XCTAssertTrue(next.waitForExistence(timeout: 3))
         XCTAssertTrue(next.isEnabled)
-        let table = app.scrollViews["timeline"]
         table.swipeLeft()
         let anchor = table.buttons[openingID]
         if !anchor.isHittable { table.swipeLeft() }

@@ -4,19 +4,27 @@
 
 Open `Chronology.xcodeproj`, select the Chronology scheme and run on an iPhone
 in portrait or an iPad in either orientation (iOS or iPadOS 18 or later).
-Tap **New Game** or double-tap a pack to inspect the dated opening card,
-then Draw First Card to begin. Standard gives you ten scored guesses.
+Tap **New Game** or double-tap a pack. Drag the dated opening card onto
+the empty timeline or tap the **?** to move it there. Double-tap the card
+to continue. To start guessing right away, double-tap the empty **?** or
+tap **Draw First Card**. The opening card is free.
+
+Standard gives you ten scored guesses.
 Choose Long Play before starting to play without repeats until your third
-miss or the last card in the deck. Each correct placement earns one point;
-the opening anchor is free. Both modes let you inspect the final reveal.
-Slide the timeline to snap a gap under the gold marker. A flick can cross
-several cards. You can also drag the large clue card down into a gap.
+miss or the last card in the deck. Each correct placement earns one point.
+Both modes let you inspect the final reveal.
+
+For your first guess, choose the **?** before or after the opening card.
+Only the year counts. **Tap once** to move the clue card to a gap.
+**Double-tap** to confirm, even if the gap is empty.
+You can also drag the large clue card down into a gap.
 It shrinks to fit as you approach the timeline. Hold it near the left or
 right edge to scroll, then release over the timeline to select the highlighted
 gap. Release outside the timeline to cancel. The question mark keeps the
-date hidden while you check the neighboring years. Drag again, slide the
-timeline or use First, Earlier, Later and Last to adjust your choice.
-Tap **Place Here** to confirm, or double-tap the **?** card after a drop.
+date hidden while you check the neighboring years. Tap another **?**, drag
+again, slide the timeline or use First, Earlier, Later and Last to adjust
+your choice. Double-tap the dropped card or tap **Place Here** to confirm.
+
 A correct guess grows the table; a miss shows the
 correct gap. You can keep browsing after either result. Tap any dated card
 to read about it, even on the final table. A gold pulse highlights Draw Next
@@ -190,8 +198,12 @@ from home and the gallery. `testCombinePacks` checks returning to the latest mix
 `testSynthPackFeaturedGuess` plays through to the Derrick Woods clue,
 checks its dated source and starts the same pack in Long Play.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by
-unit and dealing a round. `testDragSelectsGapUntilConfirmed` checks that a
-single tap leaves a drop editable and a double-tap confirms it.
+unit and dealing a round. `testFreeCardTeachesPlacement` checks canceling,
+dropping and confirming the free card before the first scored guess.
+`testDoubleTapStartsTimelineInLongPlay` covers the shortcut and a single-tap
+preview. On iPad, `testDoubleTapPlacesInOffCenterGap` checks moving a card
+and confirming a different visible gap. `testDragSelectsGapUntilConfirmed`
+checks that a single tap leaves a drop editable and a double-tap confirms it.
 `testHoldingCardAtEdgeScrollsToHiddenGaps`
 checks both directions, and `testPartialSlideSettlesOnAPocket` checks alignment
 after a slow release. `testMissAcrossFullTable` starts

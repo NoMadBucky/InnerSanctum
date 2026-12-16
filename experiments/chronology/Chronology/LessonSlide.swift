@@ -3,6 +3,7 @@ import SwiftUI
 struct LessonSlide: View {
     let time: Double
     let anchor: Event
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var chapter: Int {
         switch time {
         case ..<10.85: 1
@@ -54,7 +55,7 @@ struct LessonSlide: View {
         switch chapter {
         case 1: time < 6.25 ? "Tap View All Packs to open Collections. Double-tap a pack to play." : "Select two or more packs, then tap Use Packs. Each year appears once."
         case 2: time < 14.55 ? "Standard gives you ten guesses. Each correct placement earns one point." : "Long Play ends after three misses or when the deck runs out."
-        case 3: "Your starting card is free. Slide the timeline and tap Place Here, or drag to a gap and double-tap the “?” card."
+        case 3: "Drag your free card to the “?”. You can also tap a “?” to move a card. Double-tap to confirm."
         case 4: "Tap any dated card or Learn More to read the details. A miss shows the correct gap but adds no card."
         default: "Scores are separate for each pack and mode. Finish in the top five to sign with three initials."
         }
@@ -84,9 +85,16 @@ struct LessonSlide: View {
                 ModeCard(option: .longPlay, active: time >= 14.55)
             }
         case 3:
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 Exhibit(event: anchor, cover: "classic-2", dated: true)
-                sampleAction(time < 21.4 ? "New Game" : "Draw First Card")
+                ZStack {
+                    EmptyPocket()
+                    if time >= 22 {
+                        PocketTicket(cover: "classic-2", year: anchor.yearLabel)
+                            .offset(y: reduceMotion ? 0 : min(0, (time - 23) * 160))
+                    }
+                }.frame(width: 80, height: 118)
+                sampleAction("Draw First Card")
             }
         case 4:
             VStack(spacing: 18) {
