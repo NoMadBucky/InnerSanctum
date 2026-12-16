@@ -15,9 +15,9 @@ final class TimelineTests: XCTestCase {
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
         app.buttons["Skip Intro"].tap()
-        let pack = app.buttons["Collections"]
+        let pack = app.buttons["Play selected pack"]
         if pack.value as? String != "Classic Mix" {
-            pack.tap()
+            app.buttons["View All Packs"].tap()
             app.buttons["Classic Mix"].tap()
         }
         pack.swipeLeft()
@@ -48,15 +48,18 @@ final class TimelineTests: XCTestCase {
     func testDoubleTapStartsPackInSelectedMode() {
         let app = XCUIApplication()
         app.launch()
+        app.buttons["Skip Intro"].tap()
+        let gallery = app.buttons["View All Packs"]
+        XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
-        app.buttons["Skip Intro"].tap()
-        let gallery = app.buttons["View All Packs"]
-        let pack = app.buttons["Collections"]
+        let pack = app.buttons["Play selected pack"]
         let draw = app.buttons["Draw First Card"]
-        XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        pack.tap()
+        XCTAssertFalse(app.navigationBars["Collections"].waitForExistence(timeout: 1))
+        XCTAssertTrue(gallery.isHittable)
         capture("Choose a pack")
         gallery.tap()
         app.buttons["World History"].tap()
@@ -105,7 +108,7 @@ final class TimelineTests: XCTestCase {
         browse()
         capture("Synth gallery")
         pack.tap()
-        let home = app.buttons["Collections"]
+        let home = app.buttons["Play selected pack"]
         XCTAssertTrue(home.wait(for: \.isHittable, toEqual: true, timeout: 3))
         XCTAssertEqual(home.value as? String, name)
         capture("Synth home")
@@ -160,7 +163,7 @@ final class TimelineTests: XCTestCase {
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
         app.buttons["Skip Intro"].tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         let pack = app.buttons["AP U.S. Government and Politics"]
         if !tablet { app.swipeUp() }
         XCTAssertTrue(pack.waitForExistence(timeout: 3))
@@ -193,7 +196,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES 'AP [1-5][.].*'")).firstMatch.exists)
         app.buttons["Leave game"].tap()
         app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         app.buttons["Classic Mix"].tap()
     }
 
@@ -271,9 +274,9 @@ final class TimelineTests: XCTestCase {
         app.buttons["Skip Intro"].tap()
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.buttons["Replay Intro"].isHittable)
-        XCTAssertLessThan(app.buttons["Collections"].frame.maxX, app.buttons["New Game"].frame.minX)
+        XCTAssertLessThan(app.buttons["Play selected pack"].frame.maxX, app.buttons["New Game"].frame.minX)
         capture("Home landscape")
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         XCTAssertTrue(app.buttons["Milwaukee Brewers"].waitForExistence(timeout: 3))
         capture("Library landscape")
         app.buttons["Close"].tap()
@@ -331,7 +334,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         app.buttons["Skip Intro"].tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         app.buttons["Combine"].tap()
         XCTAssertTrue(app.navigationBars["Combine"].waitForExistence(timeout: 3))
         app.buttons["Deselect all"].tap()
@@ -353,7 +356,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertFalse(app.buttons["Use 1 pack"].isEnabled)
         app.buttons["Milwaukee Bucks"].tap()
         app.buttons["Use 2 packs"].tap()
-        let home = app.buttons["Collections"]
+        let home = app.buttons["Play selected pack"]
         XCTAssertEqual(home.value as? String, "Combined · 2 packs Milwaukee Brewers · Milwaukee Bucks")
         home.swipeLeft()
         XCTAssertEqual(home.value as? String, "Classic Mix")
@@ -366,7 +369,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.buttons["Draw First Card"].waitForExistence(timeout: 3))
         app.buttons["Leave game"].tap()
         app.sheets.buttons["Leave game"].tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         app.buttons["Classic Mix"].tap()
     }
 
@@ -374,7 +377,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         app.buttons["Skip Intro"].tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         let pack = app.buttons["Green Bay Packers"]
         if !pack.isHittable { app.swipeUp() }
         XCTAssertTrue(pack.waitForExistence(timeout: 3))
@@ -400,7 +403,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ghost"].exists || app.staticTexts["Added to your timeline"].exists)
         app.buttons["Leave game"].tap()
         app.sheets.buttons["Leave game"].tap()
-        app.buttons["Collections"].tap()
+        app.buttons["View All Packs"].tap()
         app.buttons["Classic Mix"].tap()
     }
 

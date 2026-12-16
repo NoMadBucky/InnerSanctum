@@ -145,8 +145,7 @@ struct WelcomeView: View {
                         .font(.subheadline.bold()).frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Edition.gold).layoutPriority(1)
             }
-            CollectionPager(selected: $collection, packs: packs, animate: animateArtwork,
-                            browse: { library = true }, start: start)
+            CollectionPager(selected: $collection, packs: packs, animate: animateArtwork, start: start)
                 .onChange(of: collection.id, initial: true) {
                     if collection.isMix { lastMixID = collection.id }
                 }
@@ -207,7 +206,7 @@ private struct CollectionPager: View {
     @Binding var selected: CollectionDeck
     let packs: [CollectionDeck]
     let animate: Bool
-    let browse, start: () -> Void
+    let start: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var captionHeight: CGFloat = 86
 
@@ -238,31 +237,33 @@ private struct CollectionPager: View {
     }
 
     private func page(_ pack: CollectionDeck, number: Int) -> some View {
-        Button(action: browse) {
-            VStack(spacing: 0) {
-                PackArt(cover: pack == .classic ? "classic-2" : pack.cover, animate: animate && selected == pack)
-                VStack(spacing: 3) {
-                    Text("\(number) of \(packs.count)  ·  Double-tap to play")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Edition.panel)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(pack.name).font(.system(.title2, design: .serif).bold())
-                        .lineLimit(2).minimumScaleFactor(0.8)
-                    if !pack.components.isEmpty {
-                        Text(pack.packNames).font(.caption).lineLimit(2)
-                    }
-                }.multilineTextAlignment(.center)
-                    .padding(.horizontal, 52).frame(maxWidth: .infinity).frame(height: captionHeight)
-            }
-        }.buttonStyle(PackButtonStyle {
+        func play() {
             selected = pack
             start()
-        })
-            .accessibilityLabel("Collections")
-            .accessibilityValue(pack.components.isEmpty ? pack.name : "\(pack.name) \(pack.packNames)")
-            .accessibilityHint("Browse all collections, combine packs or import a pack")
-            .overlay(alignment: .topTrailing) {
-                if pack == .government { GovernmentMaterialsButton() }
-            }
+        }
+        return VStack(spacing: 0) {
+            PackArt(cover: pack == .classic ? "classic-2" : pack.cover, animate: animate && selected == pack)
+            VStack(spacing: 3) {
+                Text("\(number) of \(packs.count)  ·  Double-tap to play")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Edition.panel)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(pack.name).font(.system(.title2, design: .serif).bold())
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                if !pack.components.isEmpty {
+                    Text(pack.packNames).font(.caption).lineLimit(2)
+                }
+            }.multilineTextAlignment(.center)
+                .padding(.horizontal, 52).frame(maxWidth: .infinity).frame(height: captionHeight)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2, perform: play)
+        .accessibilityRepresentation {
+            Button("Play selected pack", action: play)
+                .accessibilityValue(pack.components.isEmpty ? pack.name : "\(pack.name) \(pack.packNames)")
+        }
+        .overlay(alignment: .topTrailing) {
+            if pack == .government { GovernmentMaterialsButton() }
+        }
     }
 
     private func arrow(from index: Int, step: Int) -> some View {

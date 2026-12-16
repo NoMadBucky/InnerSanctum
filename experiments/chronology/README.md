@@ -43,7 +43,7 @@ preserves the selected gap.
 
 ## Collections
 
-Tap **View All Packs** or the illustrated cover to open **Collections**.
+Tap **View All Packs** to open **Collections**.
 The gallery includes built-in packs, imports and your most recent combination.
 Tap a pack to select it and return home. You can also swipe the home card
 or use its arrows. The pack in view is used for **New Game** and **High Scores**.
