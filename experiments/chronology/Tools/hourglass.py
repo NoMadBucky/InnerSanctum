@@ -4,6 +4,9 @@ import numpy as np
 from PIL import Image
 
 
+LID_MARGIN = 32
+
+
 def crystal(rng, steps=60):
     """Turn one irregular grain in front of a softbox. Cache premultiplied RGBA."""
     # Clip parallel camera rays against a set of planes. The near intersections
@@ -40,6 +43,26 @@ def crystal(rng, steps=60):
     return np.array(grain, dtype="float32")
 
 
+def wide_plate(image):
+    # The icon crops the top 22 pixels of the lid. Continue its brushed
+    # metal around the elliptical rim and feather the backdrop out to teal
+    # so the camera can pull all the way back without stretching the edges.
+    plate = cv2.copyMakeBorder(image, LID_MARGIN, 0, 0, 0, cv2.BORDER_REPLICATE)
+    y, x = np.ogrid[-LID_MARGIN:1024, :1024]
+    rim = 50-72*np.sqrt(np.maximum(0, 1-((x-510)/322)**2))
+    background = np.array([1, 16, 22])
+    border = np.minimum(np.minimum(x, 1023-x), np.minimum(y, 1023-y))
+    # The lettering-free teal background has virtually no red; protect
+    # the warm reflections on the caps when softening the four edges.
+    metal = np.clip((plate[:, :, 0].astype(float)-5)/11, 0, 1)
+    edge = np.maximum(metal, np.clip(border/175, 0, 1))
+    lid = y[:LID_MARGIN]-rim
+    edge[:LID_MARGIN] *= np.clip(lid+1, 0, 1)
+    plate = plate*edge[..., None] + background*(1-edge[..., None])
+    plate[:LID_MARGIN] += np.exp(-((lid-1)/1.3)**2)[..., None]*[106, 85, 62]
+    return np.clip(plate, 0, 255).astype("uint8")
+
+
 class HourglassShot:
     def __init__(self, path, size):
         self.size = size
@@ -55,6 +78,7 @@ class HourglassShot:
         column = (y > 526) & (y < 753) & (abs(x-511) < 10)
         mask = cv2.dilate((grain | column).astype("uint8"), np.ones((3, 3), "uint8"))
         self.plate = cv2.inpaint(image, mask, 6, cv2.INPAINT_NS)
+        self.wide = wide_plate(self.plate)
         rng = np.random.default_rng(1903)
         shapes = [crystal(rng) for _ in range(8)]
         self.grains = []
@@ -101,21 +125,24 @@ class HourglassShot:
     def frame(self, t, music, announce, *, opening=False):
         # A slow macro push during the credit. Pull focus and dolly back on
         # the title cue; the hourglass stays continuous behind the typography.
-        u = np.clip((t-announce)/1.12, 0, 1)
+        u = np.clip((t-announce)/(4.9 if opening else 1.12), 0, 1)
         ease = u*u*(3-2*u)
-        scale = (1.53 + .07*min(t/announce, 1))*(1-ease) + (.96 if opening else .91)*ease
-        # Open on just the falling column, arriving at the original camera
-        # framing on the first horn note. The subsequent title move is unchanged.
+        push = 1.53 + .07*min(t/announce, 1)
+        # Ease in log magnification so the full glass settles gently into
+        # view. Once the lens stops at 11s, the grains keep falling.
+        scale = push**(1-ease)*.36**ease if opening else push*(1-ease)+.91*ease
+        # Open on just the falling column, reaching the throat on the first horn.
         close = 1 - np.clip(t/music, 0, 1)
         close = close*close*(3-2*close)
         scale += 2.15*close
-        # In the opening, reproduce the old 880-point portrait camera move
-        # inside a square negative. Leave room below the grains for live type.
         scale *= self.size[0]/(880 if opening else 960)
-        throat = .40 + .06*ease if opening else .5
+        throat = .40 + .024*ease if opening else .5
         transform = np.array([[scale, 0, self.size[0]/2-512*scale],
                               [0, scale, self.size[1]*throat-(517+115*close)*scale]])
-        shot = cv2.warpAffine(self.plate, transform, self.size, flags=cv2.INTER_CUBIC,
+        camera = transform.copy()
+        if opening:
+            camera[1, 2] -= LID_MARGIN*scale
+        shot = cv2.warpAffine(self.wide if opening else self.plate, camera, self.size, flags=cv2.INTER_CUBIC,
                               borderMode=cv2.BORDER_REPLICATE)
         if close > .01:
             shot = cv2.GaussianBlur(shot, (0, 0), 3*close)

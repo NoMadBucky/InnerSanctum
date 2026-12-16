@@ -43,6 +43,7 @@ struct TitleArt: View {
 
 struct Masthead: View {
     var size: CGFloat
+    var taglineOpacity = 1.0
     var body: some View {
         VStack(spacing: 5) {
             Text("Milestones")
@@ -56,7 +57,7 @@ struct Masthead: View {
                 Text("A SNAP HISTORY GAME").font(.system(size: min(14, size * 0.18), weight: .bold))
                     .tracking(min(3.8, size * 0.04)).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 ornament.rotationEffect(.degrees(180))
-            }.foregroundStyle(Edition.gold).frame(maxWidth: size * 5)
+            }.foregroundStyle(Edition.gold).frame(maxWidth: size * 5).opacity(taglineOpacity)
         }.accessibilityElement(children: .combine)
     }
 

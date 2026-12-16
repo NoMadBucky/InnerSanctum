@@ -10,7 +10,7 @@ import soundfile as sf
 PIZZ_BEAT = 1.04
 
 
-def render(seconds, reveal, impact, cache, rate=48000):
+def render(seconds, reveal, impact, cache, rate=48000, *, interlude=None):
     cache.mkdir(parents=True, exist_ok=True)
     base = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/"
     mix = np.zeros((round(seconds * rate), 2))
@@ -46,12 +46,22 @@ def render(seconds, reveal, impact, cache, rate=48000):
         play(f"Brass/F Horn/{articulation}/MOHorn_{articulation}_{pitch}_{suffix}.wav",
              at, length, gain, {"C3": 2, "F4": -11}.get(pitch, 0), -.18)
 
-    for begin, end, bass, upper, shift in [
+    chords = [
         (0, reveal*.5, "D2", "F2", 0),
         (reveal*.5, reveal, "A2", "E3", 0),
-        (reveal, seconds-2.8, "D2", "F2", 1),
-    ]:
-        # Rebow sustained parts and alternate pizzicato takes under the question.
+    ]
+    if interlude:
+        # Answer the spoken title in the gap before the train. Move to A
+        # under the horn, then resolve back to D as the picture changes.
+        begin, end = interlude
+        chords.extend([(reveal, begin, "D2", "F2", 1), (begin, end, "A2", "E3", 0)])
+        for at, shift, length in [(0, 4, 1.42), (1.3, 1, 1.1), (2.3, -3, 1.65)]:
+            play("Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav", begin+at, length, .14,
+                 semitones=shift, pan=-.18, release=.42)
+        reveal = end
+    chords.append((reveal, seconds-2.8, "D2", "F2", 1))
+    for begin, end, bass, upper, shift in chords:
+        # Rebow sustained parts and alternate pizzicato takes.
         for beat, at in enumerate(np.arange(begin, end-.18, PIZZ_BEAT)):
             play(f"Strings/Cello Section/pizzT/pizzT_{bass}_v1_RR{1+beat%2}.wav",
                  at, min(.96, end-at), .105 if beat % 2 == 0 else .075, pan=.21)

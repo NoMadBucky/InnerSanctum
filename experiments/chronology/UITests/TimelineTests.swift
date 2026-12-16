@@ -300,11 +300,13 @@ final class TimelineTests: XCTestCase {
         }
         app.buttons["Skip Intro"].tap()
         app.buttons["Long Play"].tap()
+        let start = ContinuousClock.now
         app.buttons["Replay Intro"].tap()
         // Exercise the film's end notification as well as the launch skip.
         let skip = app.buttons["Skip Intro"]
         XCTAssertTrue(skip.waitForExistence(timeout: 3))
-        XCTAssertTrue(skip.waitForNonExistence(timeout: 18))
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 34))
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .seconds(29))
         XCTAssertTrue(app.buttons["New Game"].wait(for: \.isHittable, toEqual: true, timeout: 3))
         XCTAssertTrue(app.buttons["Long Play"].isSelected)
     }

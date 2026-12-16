@@ -93,9 +93,10 @@ the local copy. The style and scores stay on your device.
 
 ## Opening film and How to Play
 
-The 15-second opening pulls back from falling grains of sand as a meditation
-bell rings. Light catches the facets of each tumbling grain. The credit
-and title appear over the hourglass. A train arrives at La Ciotat, a street
+The 30-second opening pulls back from falling grains of sand as a meditation
+bell rings. Light catches the facets of each tumbling grain. The announcer
+reads “Milestones — a snap history game.” The camera holds on the full
+hourglass before “A world of history…” A train arrives at La Ciotat, a street
 scene passes in San Francisco, and the lunar module becomes a card that
 slips between 1903 and 1989. Skip Intro opens the home screen immediately;
 Replay Intro starts over. With VoiceOver or Reduce Motion enabled, startup

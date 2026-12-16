@@ -22,18 +22,20 @@ parser.add_argument("sources", type=Path)
 parser.add_argument("--opening-only", action="store_true")
 args = parser.parse_args()
 sources = args.sources.resolve()
-opening_duration, duration, fps, rate = 15, 61, 30, 48000
-fanfare, title, landing = 1.75, 4.10, 12.20
+opening_duration, duration, fps, rate = 30, 61, 30, 48000
+fanfare, title = 3.0, 6.6
+train_in, street_in, moon_in = 14.0, 17.6, 20.4
+draw, landing = 21.1, 25.9
 size = 1440
-# Keep in sync with StartupNewsreel. These timings leave the announcer room
-# to breathe, particularly on the names and the two sides of the interval.
+# Keep in sync with OpeningSequence. Read the name and tagline in one take,
+# then give the falling sand and the horn the rest of the title shot.
 opening = [
-    (2.05, "Blonien Productions presents.", 1.14),
-    (title, "Milestones.", 1.06),
-    (5.95, "A world of history…", 1.02),
-    (7.60, "shuffled into a deck of cards.", 1.04),
-    (9.85, "Find where each moment fits,", 1.04),
-    (11.98, "and watch your timeline grow.", 1.02),
+    (3.40, "Blonien Productions presents.", .99),
+    (title, "Milestones — a snap history game.", .86),
+    (train_in+.85, "A world of history…", .94),
+    (street_in, "shuffled into a deck of cards.", .93),
+    (22.20, "Find where each moment fits,", .96),
+    (25.70, "and watch your timeline grow.", .93),
 ]
 lesson = [
     (0.70, "How to play Milestones.", 1.05),
@@ -109,10 +111,11 @@ def meditation_bell():
 
 def opening_score():
     # The first horn enters as the camera reaches the throat of the glass.
-    music = render(opening_duration-fanfare, title-fanfare, None, sources / "vsco")
+    music = render(opening_duration-fanfare, title-fanfare, None, sources / "vsco",
+                   interlude=(10-fanfare, train_in-fanfare))
     music = np.pad(music, ((round(fanfare*rate), 0), (0, 0)))
     music += meditation_bell()
-    return paper_sounds(music, [(8.94, .83, .055), (landing-.69, .69, .075)])
+    return paper_sounds(music, [(draw, 1.35, .055), (landing-1.15, 1.15, .075)])
 
 
 def lesson_score():
@@ -141,24 +144,24 @@ def dissolve(a, b, fraction):
 
 def opening_frames():
     clock = HourglassShot(app / "Assets.xcassets/AppIcon.appiconset/Chronology.png", (size, size))
-    train = archive("train.webm", 8.95, 2, "320:320:158:18", [16, 201])
-    street = archive("quake.ogv", 27.35, 1.8, "356:356:58:6", [42, 172])
+    train = archive("train.webm", 7.65, street_in-train_in, "320:320:158:18", [16, 201])
+    street = archive("quake.ogv", 26.65, moon_in+.6-street_in, "356:356:58:6", [42, 172])
     photo = cv2.imread(str(sources / "Eagle.jpg"))
     blank = bytes(size*size*3)
     for i in range(opening_duration*fps):
         t = i/fps
-        if t < 6:
-            shot = clock.frame(t, fanfare, title-.25, opening=True)
+        if t < train_in+.8:
+            shot = clock.frame(t, fanfare, title-.5, opening=True)
             frame = cv2.cvtColor(np.asarray(shot), cv2.COLOR_RGBA2BGR)
-        if 5.6 <= t < 7.6:
+        if train_in <= t < street_in:
             arrival = next(train)
-            frame = dissolve(frame, arrival, (t-5.6)/.4) if t < 6 else arrival
-        elif 7.6 <= t < 9.4:
+            frame = dissolve(frame, arrival, (t-train_in)/.8) if t < train_in+.8 else arrival
+        elif street_in <= t < moon_in+.6:
             frame = next(street)
-        if 9 <= t < landing+.2:
+        if moon_in <= t < landing+.2:
             # The film itself becomes the illustration on the moving card.
-            eagle = lunar_module(photo, .72 + .03*(t-9), .5)
-            frame = dissolve(frame, eagle, (t-9)/.4) if t < 9.4 else eagle
+            eagle = lunar_module(photo, .72 + .02*(t-moon_in), .5)
+            frame = dissolve(frame, eagle, (t-moon_in)/.6) if t < moon_in+.6 else eagle
         elif t >= landing+.2:
             yield blank
             continue
@@ -205,8 +208,11 @@ def encode(folder, output, script, seconds, music, frames, crf=18):
         "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-s", f"{size}x{size}", "-r", str(fps), "-i", "-", "-i", str(folder / "voice.wav"),
         "-i", str(folder / "score.wav"), "-filter_complex",
-        "[1:a]highpass=f=105,equalizer=f=1500:t=q:w=1.4:g=2,lowpass=f=9000,asplit[voice][key];"
-        "[2:a][key]sidechaincompress=threshold=0.023:ratio=5:attack=12:release=320[bed];"
+        # Feed equal sample counts to both compressor inputs. The default
+        # mono/stereo WAV packet sizes can otherwise cut the bell's tail short.
+        "[1:a]asetnsamples=n=2048:p=0,highpass=f=105,equalizer=f=1500:t=q:w=1.4:g=2,"
+        "lowpass=f=9000,asplit[voice][key];[2:a]asetnsamples=n=2048:p=0[score];"
+        "[score][key]sidechaincompress=threshold=0.023:ratio=5:attack=12:release=320[bed];"
         "[voice]pan=stereo|c0=c0|c1=c0[center];[center][bed]amix=inputs=2:normalize=0,"
         "alimiter=limit=0.94:level=0:latency=1[a]", "-map", "0:v", "-map", "[a]",
         "-c:v", "libx264", "-crf", str(crf), "-pix_fmt", "yuv420p", "-c:a", "aac",
