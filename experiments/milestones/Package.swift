@@ -4,7 +4,7 @@ import Foundation
 
 // The phone and server compile the same rules and wire types. Only the
 // server needs SwiftNIO; the Xcode app uses URLSession.
-let shared = ["Round.swift", "Match.swift", "events.json"]
+let shared = ["Round.swift", "Match.swift", "CollectionDeck.swift", "events.json", "Collections"]
 let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Milestones")
 let appOnly = try FileManager.default.contentsOfDirectory(atPath: app.path)
     .filter { !shared.contains($0) }.map { "Milestones/\($0)" }
@@ -25,8 +25,8 @@ let package = Package(
             ],
             path: ".",
             exclude: appOnly + ["Design", "Milestones.xcodeproj", "README.md", "Support", "Tests", "Tools", "UITests"],
-            sources: ["Server", "Milestones/Round.swift", "Milestones/Match.swift"],
-            resources: [.copy("Milestones/events.json")]
+            sources: ["Server", "Milestones/Round.swift", "Milestones/Match.swift", "Milestones/CollectionDeck.swift"],
+            resources: [.copy("Milestones/events.json"), .process("Milestones/Collections")]
         )
     ]
 )

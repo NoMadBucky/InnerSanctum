@@ -1,0 +1,6 @@
+# Supply the named tunnel UUID on the command line. Keep credentials outside Git.
+ingress:
+  - hostname: milestones.lounge.fyi
+    path: ^/play$
+    service: http://127.0.0.1:8787
+  - service: http_status:404

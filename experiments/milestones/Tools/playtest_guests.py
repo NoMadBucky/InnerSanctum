@@ -1,6 +1,7 @@
-"""Run the paired guest UI test against a running simulator game server."""
+"""Run two- or four-guest UI tests against a local game server."""
 
 import argparse
+from contextlib import ExitStack
 import plistlib
 import subprocess
 import tempfile
@@ -35,31 +36,33 @@ def main():
     parser.add_argument("xctestrun", type=Path)
     parser.add_argument("phone", help="iPhone simulator UDID")
     parser.add_argument("tablet", help="iPad simulator UDID")
+    parser.add_argument("--group", nargs=2, metavar=("THIRD", "FOURTH"),
+                        help="Two more simulator UDIDs for the four-player Long Play test")
     parser.add_argument("--port", type=int, default=8787, help="Local game server port")
     args = parser.parse_args()
-    config = plistlib.loads(args.xctestrun.read_bytes())
+    devices = [args.phone, args.tablet] + (args.group or [])
+    if len(set(devices)) != len(devices):
+        parser.error("Each seat needs its own simulator")
+    method = "testFourGuests" if args.group else "testPairedGuests"
     # Preserve Xcode's __TESTROOT__ relative paths.
-    with ThreadingHTTPServer(("127.0.0.1", 0), Invitation) as relay, tempfile.NamedTemporaryFile(
-        dir=args.xctestrun.parent, suffix=".xctestrun"
-    ) as run:
+    with ThreadingHTTPServer(("127.0.0.1", 0), Invitation) as relay, ExitStack() as stack:
         threading.Thread(target=relay.serve_forever, daemon=True).start()
-        config["MilestonesUITests"]["EnvironmentVariables"]["MILESTONES_PAIR"] = (
-            f"http://127.0.0.1:{relay.server_port}/"
-        )
-        config["MilestonesUITests"].setdefault("UITargetAppEnvironmentVariables", {})[
-            "MILESTONES_SERVER_PORT"
-        ] = str(args.port)
-        plistlib.dump(config, run)
-        run.flush()
-        tests = [
-            subprocess.Popen([
+        tests = []
+        for name, device in zip(["Ada", "Ben", "Cam", "Dee"], devices):
+            run = stack.enter_context(tempfile.NamedTemporaryFile(dir=args.xctestrun.parent, suffix=".xctestrun"))
+            config = plistlib.loads(args.xctestrun.read_bytes())
+            target = config["MilestonesUITests"]
+            target["EnvironmentVariables"]["MILESTONES_PAIR"] = f"http://127.0.0.1:{relay.server_port}/"
+            target["EnvironmentVariables"]["MILESTONES_GUEST"] = name
+            target.setdefault("UITargetAppEnvironmentVariables", {})["MILESTONES_SERVER_PORT"] = str(args.port)
+            plistlib.dump(config, run)
+            run.flush()
+            tests.append(subprocess.Popen([
                 "xcodebuild", "test-without-building", "-xctestrun", run.name,
                 "-destination", f"platform=iOS Simulator,id={device}",
                 "-parallel-testing-enabled", "NO",
-                "-only-testing:MilestonesUITests/GuestTests/testPairedGuests",
-            ])
-            for device in (args.phone, args.tablet)
-        ]
+                f"-only-testing:MilestonesUITests/GuestTests/{method}",
+            ]))
         results = [test.wait() for test in tests]
         relay.shutdown()
         return max(results)

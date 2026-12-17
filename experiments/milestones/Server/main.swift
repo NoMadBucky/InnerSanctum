@@ -22,63 +22,117 @@ private extension Channel {
 }
 
 private final class Room {
+    struct Seat {
+        let name: String
+        let key = UUID()
+        var channel: Channel?
+        var heldUntil: NIODeadline?
+    }
+
     let code: String
-    let host: String
-    let keys = [UUID(), UUID()]
-    var channels: [Channel?] = [nil, nil]
+    let settings: Match.Settings
+    var seats: [Seat] = []
     var match: Match?
     var expires = NIODeadline.now() + .minutes(10)
 
-    init(code: String, host: String) {
+    init(code: String, settings: Match.Settings) {
         self.code = code
-        self.host = host
+        self.settings = settings
     }
 
-    var connected: Bool { channels.allSatisfy { $0 != nil } }
+    var disconnected: [Int] { seats.indices.filter { seats[$0].channel == nil } }
+    var lobby: Match.Lobby {
+        Match.Lobby(settings: settings, names: seats.map(\.name), disconnected: disconnected)
+    }
 
-    func notify(_ update: RoomUpdate) {
-        for channel in channels { channel?.send(update) }
+    func notify(_ update: RoomUpdate, except sender: Int? = nil) {
+        for index in seats.indices where index != sender { seats[index].channel?.send(update) }
+    }
+
+    func identify(_ index: Int) {
+        let seat = seats[index]
+        seat.channel?.send(.seat(code: code, index: index, key: seat.key))
+    }
+
+    // Only the waiting room can change shape. Re-number remaining guests
+    // privately; reconnect keys belong to the person, not the position.
+    func releaseGuest(_ index: Int) {
+        let guest = seats.remove(at: index)
+        guest.channel?.finish("You left the lobby.")
+        for shifted in index..<seats.count { identify(shifted) }
+        sync()
     }
 
     func sync() {
-        if let match { notify(.state(board: match.board, bothConnected: connected)) }
+        if let match { notify(.state(board: match.board, disconnected: disconnected)) }
+        else { notify(.lobby(room: lobby)) }
     }
 }
 
 // All channels, the registry and the expiry timer share one NIO event loop.
 // No persistent accounts, message history or request logging.
 private final class Rooms: @unchecked Sendable {
-    let deck: [Event]
+    private let packs: [String: [Event]]
     var rooms: [String: Room] = [:]
 
-    init(deck: [Event]) { self.deck = deck }
+    init() throws {
+        packs = try Dictionary(uniqueKeysWithValues: CollectionDeck.singles.map {
+            ($0.id, try $0.events(mode: .longPlay, in: .module))
+        })
+    }
 
-    func create(_ name: String) -> Room {
+    func start(_ room: Room) throws {
+        guard let collection = room.settings.collection else { throw Match.SetupError.invalidCollection }
+        let deck: [Event]
+        if let single = packs[collection.id] {
+            deck = single
+        } else {
+            deck = try collection.mixedEvents(mode: room.settings.mode,
+                                              handSize: room.seats.count * (Round.guesses + 1)) { pack in
+                guard let cards = packs[pack.id] else { throw Match.SetupError.invalidCollection }
+                return cards
+            }
+        }
+        room.match = try Match(names: room.lobby.names, settings: room.settings, deck: deck)
+        room.expires = .now() + .minutes(30)
+        room.sync()
+    }
+
+    func create(_ settings: Match.Settings) -> Room {
         let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
         var code: String
         repeat {
             code = String((0..<8).map { _ in alphabet.randomElement()! })
         } while rooms[code] != nil
-        let room = Room(code: code, host: name)
+        let room = Room(code: code, settings: settings)
         rooms[code] = room
         return room
     }
 
     func remove(_ room: Room, reason: String? = nil) {
         rooms.removeValue(forKey: room.code)
-        let channels = room.channels
-        room.channels = [nil, nil]
-        for channel in channels { channel?.finish(reason) }
+        let seats = room.seats
+        room.seats.removeAll()
+        for seat in seats { seat.channel?.finish(reason) }
     }
 
     func tick() {
         for room in rooms.values {
             if room.expires <= .now() {
                 remove(room, reason: "This room has expired.")
-            } else {
-                for channel in room.channels {
-                    channel?.writeAndFlush(WebSocketFrame(fin: true, opcode: .ping, data: ByteBuffer()), promise: nil)
+                continue
+            }
+            for index in room.disconnected.reversed() {
+                if let deadline = room.seats[index].heldUntil, deadline <= .now() {
+                    if room.match != nil || index == 0 {
+                        remove(room, reason: "\(room.seats[index].name) didn’t reconnect in time.")
+                        break
+                    }
+                    room.releaseGuest(index)
                 }
+            }
+            for seat in room.seats {
+                seat.channel?.writeAndFlush(WebSocketFrame(fin: true, opcode: .ping, data: ByteBuffer()), promise: nil)
             }
         }
     }
@@ -90,7 +144,6 @@ private final class Guest: ChannelInboundHandler {
     // A drained connection must never be treated as a new, unseated guest.
     // channelInactive and Rooms.remove both release the reverse reference.
     private var room: Room?
-    var seat = 0
     private var lastChat = NIODeadline.uptimeNanoseconds(0)
 
     init(_ registry: Rooms) { self.registry = registry }
@@ -107,8 +160,8 @@ private final class Guest: ChannelInboundHandler {
             guard let request = try? JSONDecoder().decode(RoomRequest.self, from: Data(frame.unmaskedData.readableBytesView))
             else { channel.finish("Invalid game request."); return }
             if let room {
-                guard room.channels[seat] === channel else { return }
-                handle(request, in: room)
+                guard let seat = room.seats.firstIndex(where: { $0.channel === channel }) else { return }
+                handle(request, in: room, seat: seat)
             } else {
                 enter(request, channel: channel)
             }
@@ -118,63 +171,72 @@ private final class Guest: ChannelInboundHandler {
 
     private func enter(_ request: RoomRequest, channel: Channel) {
         let target: Room
+        let index: Int
         switch request {
-        case .create(let name):
-            guard let nickname = clean(name, limit: 20), registry.rooms.count < 500 else {
-                channel.finish("Could not create a room. Check your nickname and try again.")
+        case .createLobby(let name, let settings):
+            guard let nickname = clean(name, limit: 20), settings.collection != nil, registry.rooms.count < 500 else {
+                channel.finish("Could not create a room. Check your nickname and collection.")
                 return
             }
-            target = registry.create(nickname)
-        case .join(let name, let code):
+            target = registry.create(settings)
+            index = 0
+            target.seats.append(.init(name: nickname))
+        case .joinLobby(let name, let code):
             guard let nickname = clean(name, limit: 20), let lobby = registry.rooms[code],
-                  lobby.match == nil, lobby.channels[0] != nil, lobby.expires > .now() else {
+                  lobby.match == nil, lobby.seats[0].channel != nil, lobby.expires > .now(),
+                  lobby.seats.count < Match.playerCounts.upperBound else {
                 channel.finish("That code is unavailable. Check the code or ask for a new one.")
                 return
             }
-            guard nickname.caseInsensitiveCompare(lobby.host) != .orderedSame else {
-                channel.finish("Choose a different nickname from your opponent.")
-                return
-            }
-            guard let match = try? Match(host: lobby.host, guest: nickname, deck: registry.deck) else {
-                channel.finish("The deck is unavailable.")
+            guard !lobby.seats.contains(where: { nickname.caseInsensitiveCompare($0.name) == .orderedSame }) else {
+                channel.finish("Someone in this room already has that nickname.")
                 return
             }
             target = lobby
-            seat = 1
-            target.match = match
+            index = target.seats.count
+            target.seats.append(.init(name: nickname))
         case .resume(let code, let key):
             guard let game = registry.rooms[code], game.expires > .now(),
-                  let index = game.keys.firstIndex(of: key), index == 0 || game.match != nil else {
+                  let existing = game.seats.firstIndex(where: { $0.key == key }),
+                  (game.seats[existing].heldUntil ?? game.expires) > .now() else {
                 channel.finish("This game is no longer available.")
                 return
             }
             target = game
-            seat = index
+            index = existing
         default:
             channel.finish("Join a game first.")
             return
         }
         room = target
-        let previous = target.channels[seat]
-        target.channels[seat] = channel
+        let previous = target.seats[index].channel
+        target.seats[index].channel = channel
+        target.seats[index].heldUntil = nil
         previous?.finish("Your seat has reconnected.")
-        if target.connected { target.expires = .now() + .minutes(30) }
-        channel.send(.seat(code: target.code, index: seat, key: target.keys[seat]))
+        target.identify(index)
         target.sync()
     }
 
-    private func handle(_ request: RoomRequest, in room: Room) {
+    private func handle(_ request: RoomRequest, in room: Room, seat: Int) {
         if case .leave = request {
-            registry.remove(room, reason: "Your opponent left the game.")
+            if room.match == nil && seat != 0 { room.releaseGuest(seat) }
+            else { registry.remove(room, reason: "\(room.seats[seat].name) left the game.") }
             return
         }
-        guard room.connected, room.expires > .now() else { return }
+        guard room.expires > .now(), room.disconnected.isEmpty else { return }
+        if case .start(let roster) = request {
+            guard seat == 0, room.match == nil, room.lobby.ready, roster == room.lobby.names else { return }
+            do { try registry.start(room) }
+            catch { registry.remove(room, reason: "This collection can’t deal enough distinct cards to everyone.") }
+            return
+        }
+        guard room.match != nil else { return }
         switch request {
         case .play(let turn, let action):
             guard room.match?.apply(action, seat: seat, turn: turn) == true else { return }
             room.expires = .now() + .minutes(30)
             if case .preview(let gap) = action {
-                room.channels[1 - seat]?.send(.preview(turn: turn, gap: gap))
+                room.notify(.preview(turn: turn, gap: gap), except: seat)
             } else {
                 room.sync()
                 if room.match?.board.isFinalReveal == true { registry.remove(room) }
@@ -195,9 +257,9 @@ private final class Guest: ChannelInboundHandler {
     }
 
     func channelInactive(context: ChannelHandlerContext) {
-        if let room, room.channels[seat] === context.channel {
-            room.channels[seat] = nil
-            room.expires = .now() + .minutes(2)
+        if let room, let seat = room.seats.firstIndex(where: { $0.channel === context.channel }) {
+            room.seats[seat].channel = nil
+            room.seats[seat].heldUntil = .now() + .minutes(2)
             room.sync()
         }
         context.fireChannelInactive()
@@ -213,8 +275,7 @@ private final class Guest: ChannelInboundHandler {
     }
 }
 
-private let data = try Data(contentsOf: Bundle.module.url(forResource: "events", withExtension: "json")!)
-private let registry = Rooms(deck: try JSONDecoder().decode([Event].self, from: data))
+private let registry = try Rooms()
 private let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
 defer { try? group.syncShutdownGracefully() }
 private let upgrader = NIOWebSocketServerUpgrader(maxFrameSize: 4096, shouldUpgrade: { channel, head in

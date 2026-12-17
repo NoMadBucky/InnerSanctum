@@ -117,9 +117,8 @@ private protocol DisplayRound {
 extension Round: DisplayRound {}
 
 extension Match.Board: DisplayRound {
-    var mode: GameMode { .standard }
     var finished: Bool { false } // The room presents its own standings.
-    var score: Int { max(0, table.count - 1) }
+    var score: Int { players[active].score }
     var misses: Int { players[active].attempts - score }
     var drawn: Event? {
         if let answer { return answer }
@@ -133,10 +132,22 @@ struct OnlineTurn {
     let board: Match.Board
     let seat: Int
     let send: (Match.Action) -> Void
+    let standings: () -> Void
     let results: () -> Void
     var watching: Bool { board.active != seat }
-    var opponent: String { board.players[1 - seat].name }
-    var observerGuess: Int? { board.observerGuesses?[1 - board.active] }
+    var activeName: String { board.players[board.active].name }
+    var nextName: String { board.players[board.next].name }
+    var standingLabel: String {
+        if board.mode == .longPlay {
+            if board.finalRotation { return "Final round" }
+            if !board.endVotes.isEmpty { return "End votes \(board.endVotes.count)/\(board.players.count)" }
+        }
+        if board.players.count == 2 {
+            let other = board.players[1 - seat]
+            return "You \(board.players[seat].table.count)  ·  \(other.name) \(other.table.count)"
+        }
+        return "Standings · You \(board.players[seat].table.count)"
+    }
 }
 
 struct GameView: View {
@@ -176,10 +187,10 @@ struct GameView: View {
 
     init(online: OnlineTurn, restart: @escaping () -> Void) {
         self.online = online
-        collection = .classic
+        collection = online.board.settings.collection ?? .classic
         demo = nil
         self.restart = restart
-        _artwork = State(initialValue: CardArtwork(theme: "classic", onlineTurn: online.board.turnID))
+        _artwork = State(initialValue: CardArtwork(theme: collection.cover, onlineTurn: online.board.turnID))
         _scores = AppStorage(wrappedValue: Data(), GameMode.standard.scoresKey)
     }
 
@@ -274,7 +285,7 @@ struct GameView: View {
                     Button { confirmExit = true } label: {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
                     }.accessibilityLabel("Leave game")
-                    Text(watching ? "\(online.opponent)’s turn" : "Your turn")
+                    Text(watching ? "\(online.activeName)’s turn" : "Your turn")
                         .font(.headline).foregroundStyle(watching ? sand : teal)
                         .accessibilityIdentifier("activePlayer")
                     Spacer()
@@ -282,10 +293,14 @@ struct GameView: View {
                         progress(wide: true).frame(width: 260)
                         Spacer()
                     }
-                    let players = online.board.players
-                    Label("You \(players[online.seat].table.count)  ·  \(online.opponent) \(players[1 - online.seat].table.count)",
-                          systemImage: "rectangle.stack")
-                        .font(.subheadline.bold().monospacedDigit()).accessibilityIdentifier("cardCounts")
+                    if !round.isFinalReveal {
+                        Button(action: online.standings) {
+                            Label(online.standingLabel, systemImage: "trophy")
+                                .font(.subheadline.bold().monospacedDigit()).frame(minHeight: 44)
+                        }
+                        .accessibilityLabel("Live standings").accessibilityValue(online.standingLabel)
+                        .accessibilityHint(round.mode == .longPlay ? "See all timelines and vote to finish" : "See all timelines")
+                    }
                 }.lineLimit(1).minimumScaleFactor(0.65).padding(.trailing)
             } else if demo == nil {
                 HStack {
@@ -321,7 +336,7 @@ struct GameView: View {
             }
             if round.table.isEmpty {
                 OpeningHand(titles: round.openingTitles, artwork: artwork, wide: wide,
-                            animateArtwork: animateCardArt, choose: chooseOpening, watching: watching ? online?.opponent : nil)
+                            animateArtwork: animateCardArt, choose: chooseOpening, watching: watching ? online?.activeName : nil)
             } else if let event = handEvent {
                 if wide {
                     hand(event, compact: compact, wide: true).padding(.horizontal, 40)
@@ -374,7 +389,7 @@ struct GameView: View {
             }
         }
         .padding(.bottom, 12)
-        .confirmationDialog(online == nil ? "Leave this round?" : "End the game for both players?",
+        .confirmationDialog(online == nil ? "Leave this round?" : "End the game for everyone?",
                             isPresented: $confirmExit, titleVisibility: .visible) {
             Button("Leave game", role: .destructive, action: restart)
         }
@@ -485,7 +500,7 @@ struct GameView: View {
     private func guessMenu(_ online: OnlineTurn) -> some View {
         let cards = online.board.table
         return Menu {
-            Section("Send one unscored guess to \(online.opponent)") {
+            Section("Share one unscored guess with the table") {
                 ForEach(0...cards.count, id: \.self) { index in
                     Button(interval(index, in: cards)) { online.send(.guess(gap: index)) }
                 }
@@ -497,22 +512,25 @@ struct GameView: View {
                 .background(teal, in: .rect(cornerRadius: 14))
         }
         .menuOrder(.fixed)
-        .accessibilityHint("Choose one gap to share with \(online.opponent). No points are at stake.")
+        .accessibilityHint("Choose one gap to share with everyone. No points are at stake.")
     }
 
     private func guessReport(_ online: OnlineTurn, index: Int, cards: [Event]) -> some View {
-        let owner = watching ? "Your" : "\(online.opponent)’s"
-        let guess = "\(owner) guess: \(interval(index, in: cards))"
+        let seats = online.board.observers(at: index)
+        let names = seats.map { $0 == online.seat ? "You" : online.board.players[$0].name }
+        let owner = seats.count == 1 ? (seats.first == online.seat ? "Your guess" : "\(names[0])’s guess") : names.formatted()
+        let guess = "\(owner): \(interval(index, in: cards))"
         let correct = phase == .revealed ? round.reveal.map { $0.actual == index } : nil
         let result = correct.map { $0 ? " · Correct!" : " · Miss" } ?? ""
-        let icon = correct.map { $0 ? "checkmark.circle.fill" : "xmark.circle.fill" } ?? "person.fill"
+        let icon = correct.map { $0 ? "checkmark.circle.fill" : "xmark.circle.fill" }
+            ?? (seats.count > 1 ? "person.2.fill" : "person.fill")
         return HStack(spacing: 6) {
             Image(systemName: icon).accessibilityHidden(true)
             Text(guess + result).accessibilityIdentifier("observerGuess")
         }
         .font(.subheadline.bold().monospacedDigit()).foregroundStyle(correct == false ? Edition.coral : teal)
-        .multilineTextAlignment(.center).padding(.horizontal)
-        .onAppear {
+        .multilineTextAlignment(.center).minimumScaleFactor(0.75).padding(.horizontal)
+        .onChange(of: guess, initial: true) {
             if !watching, round.reveal == nil { AccessibilityNotification.Announcement(guess).post() }
         }
     }
@@ -544,6 +562,12 @@ struct GameView: View {
                     }
                 }.frame(maxWidth: 600).padding(.horizontal, 24).accessibilityHidden(true)
             }
+        } else if let online {
+            let board = online.board
+            let status = board.finalRotation ? "Final round" : "Round \(board.rotation)"
+            Text("Long Play  ·  \(status)  ·  \(round.score) correct")
+                .font(.subheadline.bold().monospacedDigit()).foregroundStyle(board.finalRotation ? sand : Edition.cream)
+                .lineLimit(1).minimumScaleFactor(0.75)
         } else {
             let remaining = Round.missLimit - round.misses
             HStack {
@@ -566,7 +590,7 @@ struct GameView: View {
                 .overlay { if demo == .press { DemoTouch() } }
         } else {
             Button(action: advance) {
-                Label(round.isFinalReveal ? "See Results" : online.map { "Pass to \($0.opponent)" } ?? "Draw Next Card",
+                Label(round.isFinalReveal ? "See Results" : online.map { "Pass to \($0.nextName)" } ?? "Draw Next Card",
                       systemImage: round.isFinalReveal ? "rosette" : "rectangle.stack.badge.plus")
             }
             .buttonStyle(Edition.Action()).frame(maxWidth: 530)
@@ -669,7 +693,7 @@ struct GameView: View {
         if opening {
             Text("YOUR FREE CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
         } else if let reveal = round.reveal, phase != .flying {
-            let who = watching ? "\(online?.opponent ?? ""): " : ""
+            let who = watching ? "\(online?.activeName ?? ""): " : ""
             let result = reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off"
             Label(who + result,
                   systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
@@ -781,8 +805,12 @@ struct GameView: View {
         let pitch = rail.pitch
         let cards = railCards
         return VStack(spacing: 6) {
-            if let online, let index = online.observerGuess {
-                guessReport(online, index: index, cards: cards)
+            if let online, let guesses = online.board.observerGuesses, !guesses.isEmpty {
+                VStack(spacing: 2) {
+                    ForEach(Set(guesses.values).sorted(), id: \.self) { index in
+                        guessReport(online, index: index, cards: cards)
+                    }
+                }
             }
             if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
                 Text("\(event.yearLabel) belongs here")
@@ -918,10 +946,16 @@ struct GameView: View {
             }
         }.frame(width: 80, height: 118)
             .overlay(alignment: .topTrailing) {
-                if phase == .choosing, online?.observerGuess == index {
-                    Image(systemName: "person.fill").font(.caption.bold()).foregroundStyle(Edition.ink)
-                        .frame(width: 24, height: 24).background(teal, in: Circle())
-                        .allowsHitTesting(false).accessibilityHidden(true)
+                if phase == .choosing, let online {
+                    let count = online.board.observers(at: index).count
+                    if count > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "person.fill")
+                            if count > 1 { Text("\(count)") }
+                        }.font(.caption.bold()).foregroundStyle(Edition.ink)
+                            .padding(.horizontal, 6).frame(minWidth: 24, minHeight: 24).background(teal, in: Capsule())
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 }
             }
             .scaleEffect(tablet ? 1.16 : 1)

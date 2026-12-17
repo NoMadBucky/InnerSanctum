@@ -9,8 +9,12 @@ struct OnlineRoomView: View {
     @State private var name = ""
     @State private var invitation = ""
     @State private var joining = false
-    @State private var editingAddress = GuestSession.defaultAddress.isEmpty
+    @State private var mode: GameMode
+    @State private var collection: CollectionDeck
+    @State private var combining = false
+    @State private var editingAddress = false
     @State private var chatting = false
+    @State private var showingStandings = false
     @State private var results = false
     private enum Field { case nickname, invitation, address }
     @FocusState private var field: Field?
@@ -18,16 +22,22 @@ struct OnlineRoomView: View {
     private var nickname: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var code: String { invitation.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
 
+    init(mode: GameMode, collection: CollectionDeck) {
+        _mode = State(initialValue: mode)
+        // Imported packs and any mixes containing one are local to this device.
+        _collection = State(initialValue: CollectionDeck.resolve(collection.id, saved: []))
+    }
+
     var body: some View {
         Group {
-            if let board = room.board, board.isFinalReveal || room.bothConnected {
+            if let board = room.board, board.isFinalReveal || room.playing {
                 if results {
                     standings(board)
                 } else {
                     VStack(spacing: 0) {
                         let turn = OnlineTurn(board: board, seat: room.seat, send: { action in
                             room.play(action, turn: board.turnID)
-                        }, results: { results = true })
+                        }, standings: { showingStandings = true }, results: { results = true })
                         GameView(online: turn, restart: { dismiss() }).id(board.turnID)
                         if !board.isFinalReveal { conversationBar }
                     }
@@ -41,9 +51,30 @@ struct OnlineRoomView: View {
                                    startPoint: .topLeading, endPoint: .bottom).ignoresSafeArea())
         .tint(Edition.gold).preferredColorScheme(.dark)
         .sheet(isPresented: $chatting) { Conversation(room: room, talk: room.talk) }
-        .onChange(of: room.bothConnected) { _, connected in
-            if !connected { chatting = false }
+        .sheet(isPresented: $combining) {
+            NavigationStack {
+                CombinePacks(saved: [], selected: collection) { mix in
+                    collection = mix
+                    combining = false
+                }.toolbar { Button("Cancel") { combining = false } }
+            }
         }
+        .sheet(isPresented: $showingStandings) {
+            NavigationStack {
+                if let board = room.board {
+                    standings(board).navigationTitle("Live standings")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button("Done") { showingStandings = false } }
+                }
+            }
+        }
+        .onChange(of: room.playing) { _, playing in
+            if !playing {
+                chatting = false
+                showingStandings = false
+            }
+        }
+        .onAppear { if address.isEmpty { address = GuestSession.defaultAddress } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { room.talk.stop() }
         }
@@ -52,15 +83,11 @@ struct OnlineRoomView: View {
 
     private var lobby: some View {
         ScrollView {
-            VStack(spacing: field == nil ? 24 : 12) {
+            VStack(spacing: field == nil ? 16 : 10) {
                 HStack {
                     Button(room.code.isEmpty ? "Close" : "Leave game") { dismiss() }.frame(minHeight: 44)
                     Spacer()
-                    Label("Two players", systemImage: "person.2.fill").font(.subheadline)
-                }
-                if field == nil {
-                    OpeningCard(title: "Classic Mix  ·  Standard", cover: "classic-2", artHeight: 124)
-                        .clipShape(.rect(cornerRadius: 18))
+                    Label("2–4 players", systemImage: "person.3.fill").font(.subheadline)
                 }
                 if room.connecting {
                     ProgressView(room.code.isEmpty ? "Connecting…" : "Reconnecting…")
@@ -69,20 +96,12 @@ struct OnlineRoomView: View {
                 } else if let problem = room.problem {
                     Text(problem)
                     Button("Reconnect", action: room.reconnect).buttonStyle(Edition.Action())
-                } else if room.board != nil {
-                    ProgressView("Waiting for your opponent to reconnect…")
+                } else if let board = room.board {
+                    let names = room.disconnected.map { board.players[$0].name }.formatted()
+                    ProgressView("Waiting for \(names) to reconnect…")
                     Text("Play pauses for up to two minutes.").font(.subheadline)
-                } else {
-                    Text("Your game code").font(.title2.bold())
-                    Text(room.code).font(.system(size: 38, weight: .bold, design: .monospaced))
-                        .tracking(3).foregroundStyle(Edition.gold).textSelection(.enabled)
-                        .accessibilityIdentifier("roomCode")
-                    ShareLink(item: "Join my Milestones game! In Play Online, tap Join Game and enter \(room.code).") {
-                        Label("Share Code", systemImage: "square.and.arrow.up")
-                    }.buttonStyle(Edition.Action())
-                    ProgressView("Waiting for your opponent…")
-                    Text("Share only with your opponent. The first person with the code takes the second seat.")
-                        .font(.footnote)
+                } else if let lobby = room.lobby {
+                    waitingRoom(lobby)
                 }
             }
             .frame(maxWidth: 460).padding(24).frame(maxWidth: .infinity)
@@ -91,11 +110,54 @@ struct OnlineRoomView: View {
             .onSubmit { field = nil }
     }
 
+    @ViewBuilder private func waitingRoom(_ lobby: Match.Lobby) -> some View {
+        if let pack = lobby.settings.collection {
+            OpeningCard(title: "\(pack.name)  ·  \(lobby.settings.mode.rawValue)", cover: pack.cover, artHeight: 86)
+                .clipShape(.rect(cornerRadius: 18))
+            if pack.isMix { Text(pack.packNames).font(.footnote) }
+        }
+        VStack(spacing: 4) {
+            Text("Game code").font(.subheadline.bold())
+            Text(room.code).font(.system(size: 36, weight: .bold, design: .monospaced))
+                .tracking(3).foregroundStyle(Edition.gold).textSelection(.enabled)
+                .accessibilityIdentifier("roomCode")
+            if room.seat == 0 && lobby.names.count < Match.playerCounts.upperBound {
+                ShareLink(item: "Join my Milestones game! In Play Online, tap Join Game and enter \(room.code).") {
+                    Label("Share Code", systemImage: "square.and.arrow.up").frame(minHeight: 44)
+                }
+            }
+        }
+        VStack(spacing: 0) {
+            ForEach(lobby.names.indices, id: \.self) { index in
+                HStack {
+                    Text("\(index + 1)").monospacedDigit().foregroundStyle(Edition.gold)
+                    Text(lobby.names[index]).font(.headline).accessibilityIdentifier("lobbySeat.\(index)")
+                    Spacer()
+                    if lobby.disconnected.contains(index) {
+                        Text("Reconnecting…").foregroundStyle(Edition.coral)
+                    } else if index == 0 {
+                        Text(room.seat == 0 ? "Host · You" : "Host").foregroundStyle(Edition.gold)
+                    } else if index == room.seat {
+                        Text("You").foregroundStyle(Edition.mint)
+                    }
+                }.frame(minHeight: 38)
+            }
+        }.font(.subheadline).padding(.horizontal).padding(.vertical, 6)
+            .background(Edition.panel, in: .rect(cornerRadius: 14))
+        if room.seat == 0 {
+            Button("Start Game", action: room.startGame).buttonStyle(Edition.Action()).disabled(!lobby.ready)
+            Text("Invite up to three guests. Starting closes the lobby. The code lasts ten minutes.")
+                .font(.footnote)
+        } else {
+            Text("Waiting for \(lobby.names[0]) to start the game…")
+        }
+    }
+
     @ViewBuilder private var setup: some View {
         if field == nil {
             VStack(spacing: 8) {
                 Text("Play Online").font(.system(.largeTitle, design: .serif).bold())
-                Text("Take turns making ten guesses each. The longest timeline wins.")
+                Text("Take turns building your own timelines. Most cards wins.")
                     .font(.subheadline)
             }
         }
@@ -103,6 +165,35 @@ struct OnlineRoomView: View {
             Text("Create Game").tag(false)
             Text("Join Game").tag(true)
         }.pickerStyle(.segmented)
+        if !joining && field == nil {
+            VStack(spacing: 10) {
+                Menu {
+                    Button("Combine Packs…", systemImage: "square.stack.3d.up") { combining = true }
+                    Divider()
+                    ForEach(CollectionDeck.library) { pack in
+                        Button(pack.name) { collection = pack }
+                    }
+                } label: {
+                    HStack {
+                        PackArt(cover: collection.cover).frame(width: 82, height: 64).clipShape(.rect(cornerRadius: 10))
+                        VStack(alignment: .leading) {
+                            Text("Collection").font(.caption).foregroundStyle(Edition.gold)
+                            Text(collection.name).font(.headline).foregroundStyle(Edition.cream)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                    }.multilineTextAlignment(.leading).padding(10)
+                        .background(Edition.panel, in: .rect(cornerRadius: 16))
+                }.menuOrder(.fixed).accessibilityIdentifier("onlineCollection")
+                if collection.isMix { Text(collection.packNames).font(.footnote) }
+                Picker("Game length", selection: $mode) {
+                    ForEach(GameMode.allCases, id: \.self) { option in Text(option.rawValue).tag(option) }
+                }.pickerStyle(.segmented)
+                Text(mode == .standard ? "Ten guesses per player."
+                     : "No miss limit. Vote in Live standings to finish after an equal number of turns.")
+                    .font(.subheadline)
+            }
+        }
         VStack(spacing: 12) {
             TextField("Nickname", text: $name).accessibilityIdentifier("nickname")
                 .focused($field, equals: .nickname).submitLabel(.done)
@@ -117,14 +208,17 @@ struct OnlineRoomView: View {
                     .focused($field, equals: .address).submitLabel(.done)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     .padding(.vertical, 6).accessibilityIdentifier("gameServer")
-                Text("Both players must use the same server. It handles the game and relays your text.")
+                Button("Use default server") { address = GuestSession.defaultAddress }
+                    .disabled(address == GuestSession.defaultAddress)
+                Text("Everyone needs the same server. It handles the game and relays your text.")
                     .font(.footnote)
             }.font(.subheadline)
         }.textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
         if let problem = room.problem { Text(problem).foregroundStyle(Edition.coral) }
         Button(joining ? "Join with Code" : "Get Game Code") {
             field = nil
-            room.start(address: address, name: nickname, code: joining ? code : nil)
+            room.start(address: address, name: nickname, code: joining ? code : nil,
+                       settings: Match.Settings(mode: mode, collectionID: collection.id))
         }.buttonStyle(Edition.Action())
             .disabled(nickname.isEmpty || address.isEmpty || (joining && code.count != 8))
         Text("One game, no account. Messages disappear when the game ends.")
@@ -155,31 +249,72 @@ struct OnlineRoomView: View {
     }
 
     private func standings(_ board: Match.Board) -> some View {
-        let players = board.players.sorted { $0.table.count > $1.table.count }
+        let order = board.standings
+        let leaders = order.prefix { board.players[$0].table.count == board.players[order[0]].table.count }
+            .map { board.players[$0].name }
+        let pack = board.settings.collection ?? .classic
         return ScrollView {
-            VStack(spacing: 24) {
-                Image(systemName: "rosette").font(.system(size: 72)).foregroundStyle(Edition.gold)
-                Text(players[0].table.count == players[1].table.count ? "It’s a tie!" : "\(players[0].name) wins!")
-                    .font(.system(.largeTitle, design: .serif).bold())
-                ForEach(players.indices, id: \.self) { index in
-                    let player = players[index]
-                    VStack(spacing: 6) {
-                        Text("\(player.name) · \(player.table.count) cards").font(.title2.bold())
-                        Text("\(player.table.count - 1) of \(player.attempts) placed correctly")
-                        ScrollView(.horizontal) {
-                            HStack {
-                                ForEach(player.table) { card in
-                                    PocketTicket(cover: "classic", year: card.yearLabel)
-                                        .frame(width: 72, height: 90)
-                                        .accessibilityLabel("\(card.date), \(card.title)")
-                                }
-                            }.padding(6)
-                        }.scrollBounceBehavior(.basedOnSize)
-                    }
+            VStack(spacing: 16) {
+                if board.isFinalReveal {
+                    Image(systemName: "rosette").font(.system(size: 54)).foregroundStyle(Edition.gold)
+                    Text(leaders.count == 1 ? "\(leaders[0]) wins!" : "\(leaders.formatted()) tie for first!")
+                        .font(.system(.largeTitle, design: .serif).bold()).multilineTextAlignment(.center)
                 }
-                Button("Back to New Game") { dismiss() }.buttonStyle(Edition.Action())
-            }.padding(24).frame(maxWidth: 580).frame(maxWidth: .infinity)
-        }.scrollBounceBehavior(.basedOnSize)
+                Text("\(pack.name) · \(board.mode.rawValue) · Round \(board.rotation)")
+                    .font(.headline).multilineTextAlignment(.center).foregroundStyle(Edition.gold)
+                if !board.isFinalReveal && board.mode == .longPlay { finishVote(board) }
+                ForEach(order, id: \.self) { index in
+                    let player = board.players[index]
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(player.name).font(.title3.bold())
+                                .foregroundStyle(index == room.seat ? Edition.mint : Edition.cream)
+                            if player.table.isEmpty {
+                                Text(index == board.active ? "Choosing an opener" : "Waiting to play")
+                            } else {
+                                Text("\(player.table.count) \(player.table.count == 1 ? "card" : "cards")")
+                                    .font(.subheadline.bold()).foregroundStyle(Edition.gold)
+                                Text("\(player.score) of \(player.attempts) placed correctly")
+                            }
+                        }.font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+                        if !player.table.isEmpty {
+                            ScrollView(.horizontal) {
+                                LazyHStack(spacing: 6) {
+                                    ForEach(player.table) { card in
+                                        PocketTicket(cover: pack.cover, year: card.yearLabel)
+                                            .frame(width: card.yearLabel.count > 4 ? 88 : 54, height: 68)
+                                            .accessibilityLabel("\(card.date), \(card.title)")
+                                    }
+                                }.padding(.horizontal, 4)
+                            }.frame(maxWidth: .infinity).frame(height: 76).scrollBounceBehavior(.basedOnSize)
+                        }
+                    }.padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Edition.panel, in: .rect(cornerRadius: 14))
+                }
+                if board.isFinalReveal {
+                    Button("Back to New Game") { dismiss() }.buttonStyle(Edition.Action())
+                }
+            }.padding(16).frame(maxWidth: 680).frame(maxWidth: .infinity)
+        }.scrollBounceBehavior(.basedOnSize).background(Edition.ink)
+    }
+
+    private func finishVote(_ board: Match.Board) -> some View {
+        VStack(spacing: 10) {
+            if board.finalRotation {
+                Label("Final round", systemImage: "flag.checkered").font(.headline)
+                Text("Play ends once everyone has taken this turn.")
+            } else {
+                let voted = board.endVotes.contains(room.seat)
+                Button(voted ? "Withdraw Vote" : "End After This Round") {
+                    room.play(.endVote(agree: !voted), turn: board.turnID)
+                }.buttonStyle(Edition.Action())
+                Text("\(board.endVotes.count) of \(board.players.count) votes · Everyone must agree this round.")
+                if !board.endVotes.isEmpty {
+                    Text(board.endVotes.sorted().map { board.players[$0].name }.formatted())
+                        .foregroundStyle(Edition.mint)
+                }
+            }
+        }.font(.subheadline).multilineTextAlignment(.center)
     }
 }
 
@@ -196,13 +331,17 @@ private struct Conversation: View {
                 ScrollViewReader { reader in
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            Text("Only you and your opponent. Messages disappear when the game ends.")
+                            Text("Everyone in this game can see your messages. They disappear when the game ends.")
                                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                             ForEach(talk.messages) { message in
-                                Text(message.text).padding(12)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if !message.mine { Text(message.sender).font(.caption.bold()).foregroundStyle(Edition.mint) }
+                                    Text(message.text)
+                                }.padding(12)
                                     .background(message.mine ? Edition.panel : .white.opacity(0.12),
                                                 in: .rect(cornerRadius: 16))
                                     .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+                                    .accessibilityElement(children: .ignore)
                                     .accessibilityLabel("\(message.sender): \(message.text)").id(message.id)
                             }
                         }.padding(.horizontal)
@@ -210,7 +349,7 @@ private struct Conversation: View {
                         if let id { reader.scrollTo(id, anchor: .bottom) }
                     }
                 }
-                if talk.muted { Text("Opponent muted").font(.footnote) }
+                if talk.muted { Text("Other players muted").font(.footnote) }
                 if let problem = talk.problem { Text(problem).font(.footnote).foregroundStyle(Edition.coral) }
                 if talk.recording {
                     Label("Listening on this device · Tap Stop to review", systemImage: "waveform")
@@ -256,7 +395,7 @@ private struct Conversation: View {
                 }
                 .navigationDestination(isPresented: $settings) {
                     Form {
-                        Toggle("Mute opponent", isOn: $talk.muted)
+                        Toggle("Mute other players", isOn: $talk.muted)
                         Section {
                             Toggle("Read messages aloud", isOn: $talk.speak)
                             if talk.speak {

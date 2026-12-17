@@ -262,7 +262,7 @@ struct CollectionLibrary: View {
     }
 }
 
-private struct CombinePacks: View {
+struct CombinePacks: View {
     let saved: [CollectionDeck]
     let choose: (CollectionDeck) -> Void
     @State private var ids: Set<String>
@@ -302,7 +302,8 @@ private struct CombinePacks: View {
             } header: {
                 Text("Choose at least two packs")
             } footer: {
-                Text("One event per year. Personal cards take priority when years overlap. All cards share the same four tie-dye designs.")
+                Text(saved.isEmpty ? "One event per year. All cards share the same four tie-dye designs."
+                     : "One event per year. Personal cards take priority when years overlap. All cards share the same four tie-dye designs.")
             }
         }
         .navigationTitle("Combine")

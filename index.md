@@ -11,7 +11,7 @@ description: A local-first personal knowledge bundle for collecting notes and fi
 * [README](README.md) - Product overview and starting points.
 * [Roadmap](docs/roadmap.md) - Builder, Clerk, and Viewer direction and prototype milestones.
 * [Operator guide](docs/operator-guide.md) - CLI workflows, recovery, and format maintenance.
-* [Project registry](project-registry.md) - Seven sites, source checkouts, runbooks, and dated status.
+* [Project registry](project-registry.md) - Sites and services, source checkouts, runbooks, and dated status.
 * [Change log](log.md) - History of changes to the project.
 * [Concept creation routes](concept-routes.toml) - Explicit authoring destinations for the standalone writer.
 * [Live Create cutover](create-cutover.md) - Compatibility checks and writer handover gates.
@@ -25,6 +25,7 @@ description: A local-first personal knowledge bundle for collecting notes and fi
 ## Experiments
 
 * [Barry’s Bijou](experiments/barrys-bijou/README.md) - Local-first SwiftUI experiment for ranking watched Personal films.
+* [lounge.fyi](experiments/lounge/README.md) - Private, invite-only lounges for notes, drawings, and plans.
 
 ## Archive
 

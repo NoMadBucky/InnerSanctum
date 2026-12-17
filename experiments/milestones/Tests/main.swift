@@ -244,7 +244,8 @@ print("Validated Long Play beyond ten guesses, third miss, and full-deck exhaust
 
 // A known deal: each player's guesses are later than all their table cards.
 // Both seats can guess on the same clue; only the active seat can place it.
-var match = try Match(host: "A", guest: "B", deck: sorted, shuffle: false)
+let standard = Match.Settings(mode: .standard, collectionID: "classic")
+var match = try Match(names: ["A", "B"], settings: standard, deck: sorted, shuffle: false)
 var played = Set<String>()
 for turn in 0..<(2 * Round.guesses) {
     let seat = turn % 2
@@ -321,6 +322,90 @@ for turn in 0..<(2 * Round.guesses) {
 precondition(match.board.isFinalReveal && match.board.players.map(\.attempts) == [10, 10])
 precondition(match.board.players.map(\.table.count) == [11, 1] && played.count == 22)
 print("Validated two guests, unscored observer guesses, private answers, previews, retries and twenty turns.")
+
+let roster = ["Ada", "Ben", "Cam", "Dee"]
+for invalid in [[], ["Ada"], ["Ada", "ada"], roster + ["Eli"]] {
+    do {
+        _ = try Match(names: invalid, settings: standard, deck: deck)
+        fatalError("Accepted an invalid roster")
+    } catch Match.SetupError.invalidRoster {}
+}
+for invalid in ["../classic", importedPack.id, "mix:classic+missing", "mix:classic+classic"] {
+    precondition(Match.Settings(mode: .standard, collectionID: invalid).collection == nil)
+}
+do {
+    _ = try Match(names: roster, settings: standard, deck: Array(deck.prefix(43)))
+    fatalError("Accepted too few cards for four players")
+} catch DeckError.insufficientCards {}
+for pack in CollectionDeck.library + [musicMix, everything] {
+    let groupDeck = inputs[pack.id] ?? pack.mixedEvents(mode: .standard, handSize: 44) { inputs[$0.id]! }
+    let setup = Match.Settings(mode: .standard, collectionID: pack.id)
+    let group = try Match(names: roster, settings: setup, deck: groupDeck)
+    precondition(group.board.valid && group.board.settings.collection == pack)
+    if !pack.components.isEmpty { precondition(groupDeck.count == 44) }
+}
+
+// Play every seat with a known deal. Repeated misses never end online Long Play.
+// The incomplete final rotation (two surplus cards) must not be started.
+func rotationCheck(count: Int, mode: GameMode, stopAt: Int? = nil) throws {
+    let limit = mode == .standard ? 10 : 13
+    let pool = Array(sorted.prefix((limit + 1) * count + 2))
+    var game = try Match(names: Array(roster.prefix(count)), settings: .init(mode: mode, collectionID: "classic"),
+                         deck: pool, shuffle: false)
+    let total = (stopAt ?? limit) * count
+    var seen = Set<Int>()
+    for turn in 0..<total {
+        let seat = turn % count
+        let rotation = turn / count + 1
+        let start = game.board
+        precondition(start.valid && start.turnID == turn && start.active == seat && start.rotation == rotation)
+        precondition(start.next == (seat + 1) % count && start.rotationLimit == limit)
+        precondition(start.observerGuesses == [:])
+        if seat == 0 { precondition(start.endVotes.isEmpty) }
+        if mode == .standard || rotation == limit {
+            precondition(!game.apply(.endVote(agree: true), seat: seat, turn: turn))
+        } else if rotation == stopAt && seat == 1 {
+            for voter in 0..<count { precondition(game.apply(.endVote(agree: true), seat: voter, turn: turn)) }
+            precondition(game.board.finalRotation && !game.apply(.endVote(agree: false), seat: 2, turn: turn))
+        } else if rotation == 1 && seat == 0 {
+            precondition(game.apply(.endVote(agree: true), seat: 1, turn: turn))
+            precondition(!game.apply(.endVote(agree: true), seat: 1, turn: turn))
+            precondition(game.apply(.endVote(agree: false), seat: 1, turn: turn))
+            precondition(game.apply(.endVote(agree: true), seat: 0, turn: turn))
+        }
+        if rotation == 1 {
+            precondition(game.apply(.choose(index: 0), seat: seat, turn: turn))
+            precondition(seen.insert(game.board.table[0].year).inserted)
+        }
+        let end = game.board.table.count
+        precondition(game.apply(.preview(gap: end), seat: seat, turn: turn))
+        let observers = (0..<count).filter { $0 != seat }
+        for (i, other) in observers.enumerated() {
+            precondition(game.apply(.guess(gap: i < 2 ? 0 : end), seat: other, turn: turn))
+            precondition(!game.apply(.guess(gap: 0), seat: other, turn: turn))
+        }
+        let snapshot = try JSONDecoder().decode(Match.Board.self, from: JSONEncoder().encode(game.board))
+        precondition(snapshot.valid && snapshot.gap == end && snapshot.observers(at: 0) == Array(observers.prefix(2)))
+        precondition(snapshot.answer == nil && snapshot.observerGuesses?.count == count - 1)
+        // Seats 1 and 2 tie for first; a later seat can win as easily as the host.
+        let gap = seat == 1 || seat == 2 ? end : 0
+        precondition(game.apply(.place(gap: gap), seat: seat, turn: turn))
+        let result = game.board
+        precondition(result.valid && result.reveal?.actual == end && seen.insert(result.answer!.year).inserted)
+        precondition(result.observerGuesses == snapshot.observerGuesses)
+        precondition(result.isFinalReveal == (turn == total - 1))
+        precondition(game.apply(.pass, seat: seat, turn: turn) == (turn < total - 1))
+    }
+    let final = game.board
+    precondition(final.players.allSatisfy { $0.attempts == total / count })
+    precondition(final.standings.prefix(2) == [1, 2] && final.players[0].score == 0)
+    precondition(seen.count == count + total)
+}
+try rotationCheck(count: 3, mode: .standard)
+try rotationCheck(count: 4, mode: .standard)
+try rotationCheck(count: 3, mode: .longPlay)
+try rotationCheck(count: 4, mode: .longPlay, stopAt: 5)
+print("Validated all online packs, 3–4 players, overlapping guesses, tied leaders, voting and deck exhaustion.")
 
 let legacy = ScoreEntry(id: UUID(), score: 8, date: Date(timeIntervalSince1970: 0))
 var board = try JSONEncoder().encode(Array(repeating: legacy, count: 10))

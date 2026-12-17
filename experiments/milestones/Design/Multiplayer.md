@@ -1,27 +1,42 @@
 # Milestones multiplayer plan
 
-Design, 17 December 2026. The [online prototype](../README.md#play-online)
-supports two guests. Solo play remains available offline without an account.
+Design, 17 December 2026. [Online Competitive](../README.md#play-online)
+supports two to four guests. Solo play remains available offline without an account.
 For multiplayer, everyone uses their own display and connects to the same
 game over the internet, even in the same room. Skip pass-and-play, local
 network discovery and peer hosting.
 
-## Start here: two guests, one rotation
+## Competitive rooms
 
-The first game is **Standard Competitive** with two guests and Classic Mix. One
-player creates a room and shares a code. The other joins by nickname. Each
-chooses a free opening card on their first turn, makes a guess and watches
-the other play. This exercises the part that has to feel right on two
-screens: following a moving selection, seeing the same reveal and knowing
-exactly when control changes hands. Include conversation in that playtest:
-quick reactions, typed or dictated messages, optional spoken playback,
-voice selection and muting. It needs no permanent identity.
+The host chooses the game length and built-in collection, then shares a
+code. The server resolves the collection ID against its built-in library,
+including combinations of packs. A guest cannot supply a file path, upload
+an answer deck or open a personal pack. [Hosting](Hosting.md) covers the
+game endpoint and Cloudflare route.
+
+The lobby shows the settings and turn order. Only the host can start,
+with two to four connected players and the roster they saw. A departure
+before the start frees that seat. Remaining players keep their own
+reconnect keys even if their seat numbers change. Once play starts the
+roster is fixed. A disconnected player has two minutes to return. Losing
+a guest in the lobby releases that seat; losing the host or a player in
+the game closes the room after the grace period.
+
+Each player gets a separate hand, three opening choices and one scored
+guess on their first turn. Combined packs resolve year collisions before
+the deal. Standard samples 11 distinct years per player across the whole
+room. Long Play splits the distinct years evenly, leaving out the remainder.
+The trophy shows live card counts, attempts and timelines. In Long Play
+anyone can vote to finish the current rotation. Votes may be withdrawn
+until unanimous; partial votes expire at the next rotation. A unanimous
+vote locks the last rotation, even during a reveal. There is no online
+miss limit. Tied leaders share first place pending Head-to-Head.
 
 ### Rules and visibility
 
 The [engine checks](../Tests/main.swift) exercise [Match](../Milestones/Match.swift)
-with a fixed deal, two seats and a sequence of actions. The rules are
-independent of SwiftUI, networking and login. The public board is shared:
+with fixed deals for two, three and four seats. The rules are independent
+of SwiftUI, networking and login. For example, in two-player Standard:
 
 1. A chooses one of three undated titles. Their timeline has one card and
    they still have ten guesses. B sees A's timeline and first clue.
@@ -39,7 +54,7 @@ Each player has a separate [Round](../Milestones/Round.swift) on the server.
 and finish rules. Keep **format** (Competitive, Cooperative, Head-to-Head)
 separate from **length** (`GameMode`: Standard or Long Play).
 
-### First online playtest
+### Online playtests
 
 Run that example through the [game server](../Server/main.swift) over a WebSocket
 with an iPhone and an iPad. The server deals, checks the seat and turn,
@@ -53,8 +68,8 @@ holds the game for two minutes if either device disconnects.
   placement. Offer all intervals by year so the moving rail cannot change
   the observer's choice. The server records the gap by seat, includes it in
   reconnects and clears it at handoff. Compare with the revealed gap on the
-  original timeline, even if the active player added a card. Never wait for
-  an observer to guess.
+  original timeline, even if the active player added a card. Group names by
+  gap and show how many observers agree. Never wait for an observer to guess.
 - **Confirm:** send the actual tapped gap with the turn ID. Each turn can
   accept only one choice, one placement and one handoff, even after a retry.
   A double-tap can target a different gap from the last preview. In online
@@ -71,7 +86,7 @@ holds the game for two minutes if either device disconnects.
 
 During the other player's turn, send a reaction, then use **Table Talk**
 to type or dictate a reply. Check that only the reviewed text is sent,
-only the recipient hears it when enabled, mute stops playback, and
+only recipients with playback enabled hear it, mute stops playback, and
 denying permissions still allows typing. Test the microphone on devices.
 
 Repeat through ten complete rotations. Check that each player made exactly
@@ -110,9 +125,9 @@ can place. Everyone follows that player's selection live.
   correct players if anyone was correct. If all miss, draw again. Repeat
   until one remains.
 
-Before expanding the playtest, decide how to choose the shared Cooperative
-opener, when votes appear, how the group agrees to stop, and what happens
-if a disconnected player never returns or a tiebreak runs out of cards.
+Before adding Cooperative and Head-to-Head, decide how to choose the shared
+opener, when placement votes appear and what happens if a tiebreak runs
+out of cards.
 
 ## Invitations and private groups
 
@@ -200,9 +215,10 @@ support contact information with [user-generated content](https://developer.appl
 
 ## Build order
 
-1. Two-guest Standard, live selection, Guess Along, reveal, handoff, reconnect and
+1. Implemented: two-guest Standard, live selection, Guess Along, reveal, handoff, reconnect and
    temporary Table Talk with reactions, dictation and optional speech.
-2. More Competitive seats and packs, equal rotations and Long Play.
+2. Implemented: two to four Competitive seats, invitation lobby, group guesses,
+   shared pack selection, live standings, equal rotations and Long Play.
 3. Cooperative timeline, optional voting and individual contributions.
 4. Head-to-Head locks, simultaneous reveals and competitive tiebreaks.
 5. Returning identities, private groups, custom decks and live invitations.

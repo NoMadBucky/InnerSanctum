@@ -2,7 +2,7 @@
 
 ## Route project work
 
-* Use the [project registry](project-registry.md) for the seven supported sites.
+* Use the [project registry](project-registry.md) for supported sites and services.
   Resolve by alias or exact host and path; do not guess a target or conflate
   two sites that share a host or checkout.
 * `project-hub` is the read-only routing and planning agent. Use only the

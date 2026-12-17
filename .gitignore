@@ -10,5 +10,8 @@ experiments/.DS_Store
 experiments/milestones/*.xcodeproj/**/xcuserdata/
 experiments/milestones/.build/
 experiments/milestones/.swiftpm/
+experiments/lounge/node_modules/
+experiments/lounge/dist/
+experiments/lounge/data/
 
 

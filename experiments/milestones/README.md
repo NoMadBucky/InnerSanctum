@@ -44,25 +44,33 @@ preserves the selected gap.
 
 ## Play Online
 
-The first multiplayer prototype is **two guests, Classic Mix, Standard**.
-Both devices need the same running [game server](#run-the-game-server).
+**Competitive** supports two to four guests with their own timelines.
+Everyone needs the same running [game server](#run-the-game-server).
 Solo play works offline. Online play uses a server even in the same room.
 
-1. Tap **Play Online** and enter a nickname. Choose **Create Game → Get
-   Game Code**. Share the eight-character code with your opponent.
-2. On the other device, choose **Play Online → Join Game**, enter a different
-   nickname and the code, then tap **Join with Code**. The second seat
-   closes as soon as someone takes it.
+1. Tap **Play Online → Create Game**. Pick **Standard** or **Long Play**.
+   Tap the collection to select a built-in pack or **Combine Packs**.
+   Personal collections stay on your device. Enter a nickname, tap
+   **Get Game Code** and share the eight-character code with your guests.
+2. Guests choose **Play Online → Join Game**, enter a different nickname and
+   the code, then tap **Join with Code**. Check the guest list. The host taps
+   **Start Game** to close the lobby and lock in the turn order.
 3. The host goes first. On your first turn, choose one of three free cards.
-   Your first guess appears automatically. Your opponent sees the same clue,
+   Your first guess appears automatically. Everyone sees the same clue,
    your timeline and the gap you’re considering as you drag, tap or scroll.
-   Only you can confirm. After the reveal, tap **Pass to** your opponent.
+   Only you can confirm. After the reveal, tap **Pass to** the next player.
 4. While watching, tap **Guess Along** and choose a gap by year. The active
    player sees your name and guess right away. A mint-colored icon marks your
-   gap while the gold pointer follows theirs. You get one optional guess per
-   clue. Both players see whether you were right at the reveal. Only the
-   active player’s placement counts toward the score.
-5. After ten guesses apiece, tap **See Results**. The most cards wins,
+   gap and counts observers who agree. The gold pointer follows the active
+   player. Each observer gets one optional guess per clue. Everyone sees the
+   outcome at reveal. Only the active placement scores.
+5. Tap the trophy for **Live standings**, including everyone’s timeline.
+   Standard ends after ten guesses apiece. In Long Play, misses never end
+   the game. Choose **End After This Round** in Live standings. If everyone
+   agrees during the same rotation, finish that rotation. You can withdraw
+   your vote before unanimity. Incomplete votes expire each rotation. The
+   last full rotation ends the game automatically if the deck runs out.
+6. At the last reveal, tap **See Results**. The most cards wins,
    counting each free opener. Ties stand in this prototype. Online scores
    stay separate from local High Scores.
 
@@ -70,30 +78,31 @@ Tap a reaction or open **Table Talk** at the bottom of the board. Type a
 message, or tap the microphone, speak, stop, review the text and tap Send.
 The in-app microphone requires on-device speech recognition; typing works
 without speech or microphone permissions. In **Conversation settings**,
-turn on spoken playback, choose a voice and speed, or mute your opponent.
+turn on spoken playback, choose a voice and speed, or mute the other players.
 Only text and reactions go through the server for chat. It keeps no chat
 history. The app clears the conversation when the game ends.
 
 ### Run the game server
 
 From `experiments/milestones`, run `swift run MilestonesServer` with a
-current Swift toolchain. This builds the SwiftNIO server and bundles Classic
-Mix. Two Debug simulators on the same Mac default to `ws://127.0.0.1:8787/play`.
-For play across the internet, put the server behind an HTTPS reverse proxy
-that forwards WebSocket upgrades on `/play` to that loopback listener.
-Enter the same `wss://` address ending in `/play` under **Game server** on
-both devices. Physical devices and release builds require secure WebSockets.
-There is no hosted endpoint bundled with this project.
+current Swift toolchain on macOS. This builds the SwiftNIO server and bundles
+Classic Mix and the thirteen themed packs. Debug simulators on the same Mac
+default to `ws://127.0.0.1:8787/play`. Use a different `PORT` if a playtest
+server already occupies that port. Devices and release builds require secure
+WebSockets and default to `wss://milestones.lounge.fyi/play`. To replace a
+saved playtest address, open **Game server → Use default server**. See the
+[hosting runbook](Design/Hosting.md) for the named Cloudflare tunnel.
 
-Use the updated server and app on both devices for **Guess Along**. The
-button stays hidden when connected to an older server.
+Use the Phase 2 server and app together. Earlier two-seat builds do not
+support the lobby protocol. A lobby expires ten minutes after creation.
+Guests can leave before the start and free their seat. The host leaving
+closes the room. Once the game starts, a deliberate departure ends the game.
 
-Rooms live in one server process. An unused invitation expires in ten
-minutes. If a connection drops, the app tries to resume the same seat
-using a private key held in memory. Keep the app open and tap **Reconnect**
-if needed. A missing player has two minutes to return. Leaving deliberately,
-the final reveal, 30 minutes without a move or restarting the server ends
-the room. A code can’t reclaim a seat.
+Rooms live in one server process. If a connection drops, the app tries to
+resume the same seat using a private key held in memory. Keep the app open
+and tap **Reconnect** if needed. Each missing player has two minutes to
+return. A code can’t reclaim a seat. The final reveal, 30 minutes without
+a move or restarting the server ends the room.
 
 ## Collections
 
@@ -297,7 +306,11 @@ swiftc Milestones/{Round,Match,ScoreHistory,CollectionDeck}.swift Tests/main.swi
 "$TMPDIR/milestones-tests" Milestones/events.json
 ```
 
-For a paired playtest, start the [server](#run-the-game-server), then use
+For a local WebSocket check, start the [server](#run-the-game-server) and
+run `python3 Tools/check_room.py --players 4` with `websockets` 15 installed.
+This plays a full Long Play rotation with two, three or four guests.
+
+For a paired Standard playtest, use
 two simulator IDs from `xcrun simctl list devices available`. The test runner
 passes the code between simulators on loopback. Both apps use the ordinary
 room, timeline, Guess Along and chat controls. The paired test skips in a
@@ -312,11 +325,15 @@ xcodebuild -project Milestones.xcodeproj -scheme Milestones \
 python3 Tools/playtest_guests.py "$TMPDIR"/MilestonesQA/Build/Products/Milestones_*.xctestrun "$PHONE" "$IPAD"
 ```
 
+Append `--group "$THIRD" "$FOURTH"` for a four-simulator game. The host
+combines two packs and starts Long Play. Three guests guess, two agree on
+one gap, and all four vote to finish the rotation and check standings.
+
 ## After the prototype
 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
 regions, eras and disciplines.
-The [multiplayer plan](Design/Multiplayer.md) covers the two-guest prototype,
+The [multiplayer plan](Design/Multiplayer.md) covers Competitive play,
 additional game formats, accounts, private groups and scheduled challenges.
 See the [collection roadmap](Design/Collections.md#future-design-work) for
 academic trivia packs and sharing.

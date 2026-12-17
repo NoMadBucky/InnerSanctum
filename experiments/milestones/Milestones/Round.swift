@@ -24,7 +24,7 @@ enum GameStorage {
     static let introDismissedKey = "\(prefix).introDismissed"
 }
 
-enum GameMode: String, CaseIterable {
+enum GameMode: String, CaseIterable, Codable {
     case standard = "Standard"
     case longPlay = "Long Play"
 
@@ -37,6 +37,7 @@ struct Round {
     static let guesses = 10
     static let missLimit = 3
     let mode: GameMode
+    private let limitMisses: Bool
     struct Reveal: Codable, Equatable {
         let chosen, actual, yearsOutsideGap: Int
         var correct: Bool { chosen == actual }
@@ -63,16 +64,17 @@ struct Round {
     private(set) var misses = 0
     private(set) var finished = false
     var isFinalReveal: Bool {
-        reveal != nil && (turn == hand.count - 1 || (mode == .longPlay && misses == Self.missLimit))
+        reveal != nil && (turn == hand.count - 1 || (limitMisses && misses == Self.missLimit))
     }
     var drawn: Event? { turn == 0 || finished ? nil : hand[turn] }
     var score: Int { max(0, table.count - 1) }
 
-    init(deck: [Event], mode: GameMode = .standard, shuffle: Bool = true) throws {
+    init(deck: [Event], mode: GameMode = .standard, shuffle: Bool = true, limitMisses: Bool = true) throws {
         guard deck.count >= (mode == .standard ? Self.guesses + 1 : 2) else { throw DeckError.insufficientCards }
         guard Set(deck.map(\.year)).count == deck.count else { throw DeckError.duplicateYear }
         guard Set(deck.map(\.id)).count == deck.count else { throw DeckError.duplicateID }
         self.mode = mode
+        self.limitMisses = mode == .longPlay && limitMisses
         hand = shuffle ? deck.shuffled() : deck
         // Sample independently of draw order so passing on a title doesn't
         // tell the player which cards will come up next.

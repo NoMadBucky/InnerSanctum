@@ -1,12 +1,37 @@
 import Foundation
 
-// Two independent Standard hands. Only Board crosses the wire; a Round
-// includes every answer, even when nothing has been placed yet.
+// Only the public board crosses the wire. Each seat's Round includes
+// every future answer and stays on the server.
 struct Match {
+    static let playerCounts = 2...4
+
+    struct Settings: Codable {
+        let mode: GameMode
+        let collectionID: String
+
+        // Never treat a guest-supplied string as a filename or a personal pack.
+        var collection: CollectionDeck? {
+            let pack = CollectionDeck.resolve(collectionID, saved: [])
+            return pack.id == collectionID ? pack : nil
+        }
+    }
+
+    struct Lobby: Codable {
+        let settings: Settings
+        let names: [String]
+        let disconnected: [Int]
+        var valid: Bool {
+            (1...playerCounts.upperBound).contains(names.count) && settings.collection != nil
+                && disconnected.allSatisfy(names.indices.contains)
+        }
+        var ready: Bool { playerCounts.contains(names.count) && disconnected.isEmpty }
+    }
+
     struct Player: Codable {
         let name: String
         let table: [Event]
         let attempts: Int
+        var score: Int { max(0, table.count - 1) }
     }
 
     struct Clue: Codable {
@@ -16,20 +41,32 @@ struct Match {
 
     struct Board: Codable {
         let players: [Player]
+        let settings: Settings
+        let rotationLimit: Int
+        let endVotes: Set<Int>
         let turnID: Int
         let openingTitles: [String]
         let clue: Clue?
         let answer: Event?
         let reveal: Round.Reveal?
         var gap: Int
-        // Seat → gap on the timeline before placement. Older servers omit
-        // this field, so their clients can still watch without sending guesses.
+        // Seat → gap on the timeline before placement. Omit to disable Guess Along.
         let observerGuesses: [Int: Int]?
 
-        var active: Int { turnID % 2 }
-        var turn: Int { openingTitles.isEmpty ? turnID / 2 + 1 : 0 }
+        var active: Int { turnID % players.count }
+        var next: Int { (active + 1) % players.count }
+        var rotation: Int { turnID / players.count + 1 }
+        var turn: Int { openingTitles.isEmpty ? rotation : 0 }
+        var mode: GameMode { settings.mode }
         var table: [Event] { players[active].table }
-        var isFinalReveal: Bool { turnID == Round.guesses * 2 - 1 && reveal != nil }
+        var finalRotation: Bool { rotation == rotationLimit || endVotes.count == players.count }
+        var isFinalReveal: Bool { next == 0 && finalRotation && reveal != nil }
+        var standings: [Int] {
+            players.indices.sorted { players[$0].table.count > players[$1].table.count }
+        }
+        func observers(at index: Int) -> [Int] {
+            players.indices.filter { observerGuesses?[$0] == index }
+        }
 
         func allows(_ action: Action, from seat: Int) -> Bool {
             guard players.indices.contains(seat) else { return false }
@@ -41,6 +78,8 @@ struct Match {
             case .guess(let index):
                 guard let observerGuesses, observerGuesses[seat] == nil else { return false }
                 return seat != active && clue != nil && (0...table.count).contains(index)
+            case .endVote(let agree):
+                return mode == .longPlay && !finalRotation && endVotes.contains(seat) != agree
             case .pass:
                 return seat == active && reveal != nil && !isFinalReveal
             }
@@ -48,9 +87,16 @@ struct Match {
 
         // Validate indices before using a snapshot from a configured server.
         var valid: Bool {
-            guard players.count == 2, (0..<(Round.guesses * 2)).contains(turnID),
-                  players.allSatisfy({ (0...Round.guesses).contains($0.attempts) && $0.table.count <= $0.attempts + 1 })
-            else { return false }
+            guard playerCounts.contains(players.count), settings.collection != nil,
+                  rotationLimit >= 2, rotationLimit < Int.max / players.count,
+                  (0..<(rotationLimit * players.count)).contains(turnID),
+                  endVotes.isSubset(of: players.indices),
+                  mode == .longPlay || (endVotes.isEmpty && rotationLimit == Round.guesses) else { return false }
+            for (index, player) in players.enumerated() {
+                let played = index < active || (index == active && reveal != nil)
+                guard player.attempts == rotation - (played ? 0 : 1),
+                      player.table.count <= player.attempts + 1 else { return false }
+            }
             let count = table.count - (reveal?.correct == true ? 1 : 0)
             guard count >= 0, (0...count).contains(gap) else { return false }
             for (seat, guess) in observerGuesses ?? [:] {
@@ -72,33 +118,51 @@ struct Match {
         case preview(gap: Int)
         case guess(gap: Int)
         case place(gap: Int)
+        case endVote(agree: Bool)
         case pass
     }
 
     private let names: [String]
+    private let settings: Settings
+    private let rotationLimit: Int
+    private var endVotes = Set<Int>()
     private var rounds: [Round]
     private var turnID = 0
     private var clueID = UUID()
     private var gap = 0
     private var observerGuesses: [Int: Int] = [:]
 
-    init(host: String, guest: String, deck: [Event], shuffle: Bool = true) throws {
-        let size = Round.guesses + 1
-        guard deck.count >= 2 * size else { throw DeckError.insufficientCards }
+    enum SetupError: Error { case invalidRoster, invalidCollection }
+
+    init(names: [String], settings: Settings, deck: [Event], shuffle: Bool = true) throws {
+        guard Self.playerCounts.contains(names.count),
+              Set(names.map { $0.lowercased() }).count == names.count else { throw SetupError.invalidRoster }
+        guard settings.collection != nil else { throw SetupError.invalidCollection }
+        // Reserve an equal hand for every seat, leaving any incomplete
+        // rotation out of the deal. Each hand must offer three openers.
+        let size = settings.mode == .standard ? Round.guesses + 1 : deck.count / names.count
+        guard size >= 3, deck.count >= names.count * size else { throw DeckError.insufficientCards }
+        guard Set(deck.map(\.year)).count == deck.count else { throw DeckError.duplicateYear }
+        guard Set(deck.map(\.id)).count == deck.count else { throw DeckError.duplicateID }
         let cards = shuffle ? deck.shuffled() : deck
-        names = [host, guest]
-        rounds = try [0, size].map { start in
-            try Round(deck: Array(cards[start..<(start + size)]), shuffle: shuffle)
+        self.names = names
+        self.settings = settings
+        rotationLimit = size - 1
+        rounds = try names.indices.map { index in
+            let start = size * index
+            return try Round(deck: Array(cards[start..<(start + size)]), mode: settings.mode,
+                             shuffle: shuffle, limitMisses: false)
         }
     }
 
     var board: Board {
-        let round = rounds[turnID % 2]
+        let round = rounds[turnID % rounds.count]
         let players = zip(names, rounds).map { name, hand in
             Player(name: name, table: hand.table, attempts: hand.score + hand.misses)
         }
         let hidden = round.reveal == nil
-        return Board(players: players, turnID: turnID, openingTitles: round.openingTitles,
+        return Board(players: players, settings: settings, rotationLimit: rotationLimit, endVotes: endVotes,
+                     turnID: turnID, openingTitles: round.openingTitles,
                      clue: hidden ? round.drawn.map { Clue(id: clueID, title: $0.title) } : nil,
                      answer: hidden ? nil : round.drawn, reveal: round.reveal, gap: gap,
                      observerGuesses: observerGuesses)
@@ -114,12 +178,15 @@ struct Match {
             rounds[seat].drawFirst()
         case .guess(let index):
             observerGuesses[seat] = index
+        case .endVote(let agree):
+            if agree { endVotes.insert(seat) } else { endVotes.remove(seat) }
         case .preview(let index), .place(let index):
             gap = index
             if case .place = action { rounds[seat].place(at: index) }
         case .pass:
             rounds[seat].advance()
             turnID += 1
+            if turnID.isMultiple(of: rounds.count) { endVotes.removeAll() }
             clueID = UUID()
             gap = 0
             observerGuesses.removeAll()
@@ -129,9 +196,10 @@ struct Match {
 }
 
 enum RoomRequest: Codable {
-    case create(name: String)
-    case join(name: String, code: String)
+    case createLobby(name: String, settings: Match.Settings)
+    case joinLobby(name: String, code: String)
     case resume(code: String, key: UUID)
+    case start(roster: [String])
     case play(turn: Int, action: Match.Action)
     case chat(text: String)
     case leave
@@ -139,7 +207,8 @@ enum RoomRequest: Codable {
 
 enum RoomUpdate: Codable {
     case seat(code: String, index: Int, key: UUID)
-    case state(board: Match.Board, bothConnected: Bool)
+    case lobby(room: Match.Lobby)
+    case state(board: Match.Board, disconnected: [Int])
     case preview(turn: Int, gap: Int)
     case chat(seat: Int, text: String)
     case closed(reason: String)

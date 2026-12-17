@@ -3,12 +3,15 @@
 This is InnerSanctum's read-only routing registry. Accept an alias or the exact
 host and path in the URL column, with or without `https://` or the final slash.
 Match the whole path: `matterkeep.com` means `landing`, not every MatterKeep
-workspace. `cove` and `gallery` are separate applications.
+workspace. `cove` and `gallery` are separate applications. For `milestones`,
+the hostname identifies the project; the only game endpoint is the exact
+WebSocket URL in its row. Neither `lounge.fyi` nor `lounge.fyi/milestones`
+is a match.
 
 Checkout paths are relative to the InnerSanctum repository root and describe
-the local layout reviewed on 2026-11-24. A source branch is not a deployed
-revision. Use the owner repository's root and component `AGENTS.md` where
-present before separately authorized source work.
+the local layout reviewed on 2026-11-24 (Milestones added 2026-12-17).
+A source branch is not a deployed revision. Use the owner repository's root
+and component `AGENTS.md` where present before separately authorized source work.
 
 ## Routing
 
@@ -21,6 +24,7 @@ present before separately authorized source work.
 | `cove` | <https://matterkeep.com/bloniencove/> | `../MatterKeepCove` · repository root · `main` | `docs/deployment.md`; confirm current reader binding before relying on it |
 | `design` | <https://design.matterkeep.com/> | `../MatterKeep` · `Guide/design-site/` · `main` | `Guide/design-site/README.md` for component operations and release state |
 | `gallery` | <https://bloniencove.com/> | `../BlonienCove` · repository root · `main` | `README.md` and `main.py` identify the gallery; no current operator runbook found |
+| `milestones` | <https://milestones.lounge.fyi/> · `wss://milestones.lounge.fyi/play` | `.` · `experiments/milestones/` · `main` | [Game server and Cloudflare route](experiments/milestones/Design/Hosting.md) |
 
 ## Last recorded status
 
@@ -37,6 +41,7 @@ those files or contact the services during a hub lookup.
 | `cove` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel mapping, not current service or reader acceptance. `docs/deployment.md` describes the independent read-only workspace. |
 | `design` | 2026-11-09 | `Guide/design-site/README.md` and `Guide/design-site/docs/signing-c3b-2026-11-09.md` record the running invite-only signing candidate and scoped wallet acceptance. This does not establish deployment of newer editor source. |
 | `gallery` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel route and tailnet reachability on port 4304. This is not a fresh HTTPS check or authenticated gallery acceptance; supervisor and rollback procedure are unconfirmed. |
+| `milestones` | 2026-12-17 | [Playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) records a proxied CNAME and dedicated `milestones-lounge` tunnel to `127.0.0.1:8787`. A two-guest game passed over `wss://milestones.lounge.fyi/play` with trusted TLS; the HTTPS root returned the expected 404. The two Mac jobs are session-only. |
 
 ## Operating boundary
 

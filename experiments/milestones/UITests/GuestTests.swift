@@ -51,36 +51,101 @@ final class GuestTests: XCTestCase {
         capture("Both guesses revealed")
     }
 
-    // A test-only rendezvous passes the invitation between two simulators.
+    // A test-only rendezvous passes the invitation between simulators.
     // Everything else, including synchronization, uses the normal game UI.
-    func testPairedGuests() throws {
-        guard let url = ProcessInfo.processInfo.environment["MILESTONES_PAIR"].flatMap(URL.init(string:)) else {
-            throw XCTSkip("Run with a paired simulator and an invitation relay.")
+    private func enterLobby(players: Int) throws -> String {
+        let environment = ProcessInfo.processInfo.environment
+        guard let url = environment["MILESTONES_PAIR"].flatMap(URL.init(string:)),
+              let guest = environment["MILESTONES_GUEST"] else {
+            throw XCTSkip("Run with other simulators and an invitation relay.")
         }
         continueAfterFailure = false
         if !phone { XCUIDevice.shared.orientation = .landscapeLeft }
-        defer { XCUIDevice.shared.orientation = .portrait }
         app.launch()
         let skip = app.buttons["Skip Intro"]
         if skip.exists { skip.tap() }
         tap(app.buttons["Play Online"])
+        if guest != "Ada" {
+            tap(app.buttons["Join Game"])
+        } else if players == 4 {
+            tap(app.segmentedControls.buttons["Long Play"])
+            tap(app.buttons["onlineCollection"])
+            tap(app.buttons["Combine Packs…"])
+            tap(app.buttons["World History"])
+            tap(app.buttons["Use 2 packs"])
+        }
         let name = app.textFields["nickname"]
         tap(name)
-        name.typeText(phone ? "Ada" : "Ben")
-        if phone {
+        name.typeText(guest)
+        let start = app.buttons["Start Game"]
+        if guest == "Ada" {
             tap(app.buttons["Get Game Code"])
             let code = app.staticTexts["roomCode"]
             XCTAssertTrue(code.waitForExistence(timeout: 8))
+            XCTAssertFalse(start.isEnabled)
             capture("Share a code")
             _ = try Data(contentsOf: url.appendingPathComponent(code.label))
+            XCTAssertTrue(app.staticTexts["lobbySeat.\(players - 1)"].waitForExistence(timeout: 35))
+            capture("Lobby")
+            tap(start)
         } else {
-            tap(app.buttons["Join Game"])
             let field = app.textFields["invitation"]
             tap(field)
             let code = String(decoding: try Data(contentsOf: url), as: UTF8.self)
             field.typeText(code)
             tap(app.buttons["Join with Code"])
+            XCTAssertFalse(start.exists)
         }
+        return guest
+    }
+
+    func testFourGuests() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let guest = try enterLobby(players: 4)
+        let first = app.buttons["openingCard.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 30))
+        if guest == "Ada" {
+            tap(first)
+            tap(app.buttons["Later"])
+            let shared = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Ben' AND label CONTAINS 'Cam'")).firstMatch
+            let separate = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dee’s guess: After'")).firstMatch
+            XCTAssertTrue(shared.waitForExistence(timeout: 25))
+            XCTAssertTrue(separate.waitForExistence(timeout: 25))
+            XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
+            capture("Group guesses")
+        } else {
+            XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 30))
+            tap(app.buttons["Guess Along"])
+            let prefix = guest == "Dee" ? "After " : "Before "
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch)
+        }
+        tap(app.buttons["Live standings"])
+        tap(app.buttons["End After This Round"])
+        XCTAssertTrue(app.staticTexts["Final round"].waitForExistence(timeout: 30))
+        capture("Finish vote")
+        tap(app.buttons["Done"])
+        if guest != "Ada" {
+            XCTAssertTrue(app.staticTexts["activePlayer"].wait(for: \.label, toEqual: "Your turn", timeout: 55))
+            tap(first)
+            XCTAssertFalse(app.staticTexts["observerGuess"].exists)
+        }
+        tap(app.buttons["Place Here"])
+        let pass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pass to '")).firstMatch
+        if pass.waitForExistence(timeout: 4) {
+            if guest == "Ada" { capture("Group reveal") }
+            tap(pass)
+        }
+        XCTAssertTrue(app.buttons["See Results"].waitForExistence(timeout: 55))
+        tap(app.buttons["See Results"])
+        let scores = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'of 1 placed correctly'"))
+        XCTAssertTrue(scores.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(scores.count, 4)
+        capture("Group standings")
+    }
+
+    func testPairedGuests() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        _ = try enterLobby(players: 2)
         let place = app.buttons["Place Here"]
         let talk = app.buttons["tableTalk"]
         let first = app.buttons["openingCard.0"]

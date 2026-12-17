@@ -41,12 +41,13 @@ not a restore backup or live reader acceptance. See the
 
 ## Project hub
 
-The [project registry](project-registry.md) routes work for seven sites. In
+The [project registry](project-registry.md) routes work for sites and services. In
 OpenCode v2, this checkout defaults to the read-only `project-hub` agent:
 
 ```text
 /project-status
 /project-status https://matterkeep.com/
+/project-status milestones
 /project-plan design review a navigation change
 ```
 

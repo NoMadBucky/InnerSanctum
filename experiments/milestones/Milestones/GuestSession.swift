@@ -8,15 +8,17 @@ final class GuestSession {
         let port = ProcessInfo.processInfo.environment["MILESTONES_SERVER_PORT"].flatMap(UInt16.init) ?? 8787
         return "ws://127.0.0.1:\(port)/play"
         #else
-        return ""
+        return "wss://milestones.lounge.fyi/play"
         #endif
     }()
 
     private(set) var board: Match.Board?
+    private(set) var lobby: Match.Lobby?
     private(set) var code = ""
     private(set) var seat = 0
     private(set) var connecting = false
-    private(set) var bothConnected = false
+    private(set) var disconnected: [Int] = []
+    var playing: Bool { socket != nil && !connecting && board != nil && disconnected.isEmpty }
     private(set) var problem: String?
     let talk = TableTalk()
     private var key: UUID?
@@ -26,7 +28,7 @@ final class GuestSession {
     private var retry: Task<Void, Never>?
     private var hasRetried = false
 
-    func start(address: String, name: String, code: String?) {
+    func start(address: String, name: String, code: String?, settings: Match.Settings) {
         guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               url.scheme == "wss" || url.absoluteString == Self.defaultAddress else {
@@ -34,7 +36,13 @@ final class GuestSession {
             return
         }
         self.address = url
-        connect(url, request: code.map { .join(name: name, code: $0) } ?? .create(name: name))
+        connect(url, request: code.map { .joinLobby(name: name, code: $0) }
+                ?? .createLobby(name: name, settings: settings))
+    }
+
+    func startGame() {
+        guard seat == 0, let lobby, lobby.ready else { return }
+        send(.start(roster: lobby.names))
     }
 
     func reconnect() {
@@ -47,7 +55,8 @@ final class GuestSession {
         connecting = true
         problem = nil
         let connection = session.webSocketTask(with: URLRequest(url: url, timeoutInterval: 12))
-        connection.maximumMessageSize = 128 * 1024
+        // A long game can include hundreds of dated cards across the tables.
+        connection.maximumMessageSize = 512 * 1024
         socket = connection
         connection.resume()
         send(request)
@@ -69,16 +78,26 @@ final class GuestSession {
     private func receive(_ update: RoomUpdate) throws {
         switch update {
         case let .seat(code, index, key):
-            guard (0...1).contains(index), !code.isEmpty else { throw URLError(.cannotParseResponse) }
+            guard (0..<Match.playerCounts.upperBound).contains(index), code.count == 8,
+                  board == nil || index == seat else { throw URLError(.cannotParseResponse) }
             self.code = code
             self.seat = index
             self.key = key
+        case .lobby(let room):
+            guard key != nil, board == nil, room.valid, room.names.indices.contains(seat) else {
+                throw URLError(.cannotParseResponse)
+            }
+            lobby = room
             connecting = false
             hasRetried = false
-        case let .state(board, connected):
-            guard key != nil, board.valid else { throw URLError(.cannotParseResponse) }
+        case let .state(board, disconnected):
+            guard key != nil, board.valid, board.players.indices.contains(seat),
+                  disconnected.allSatisfy(board.players.indices.contains) else { throw URLError(.cannotParseResponse) }
+            lobby = nil
             self.board = board
-            bothConnected = connected
+            self.disconnected = disconnected
+            connecting = false
+            hasRetried = false
             if board.isFinalReveal {
                 disconnect()
                 key = nil
@@ -98,13 +117,13 @@ final class GuestSession {
     }
 
     func play(_ action: Match.Action, turn: Int) {
-        guard bothConnected, let board, board.turnID == turn, board.allows(action, from: seat) else { return }
+        guard playing, let board, board.turnID == turn, board.allows(action, from: seat) else { return }
         send(.play(turn: turn, action: action))
     }
 
     func chat(_ message: String) {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard bothConnected, !text.isEmpty, text.count <= 240 else { return }
+        guard playing, !text.isEmpty, text.count <= 240 else { return }
         send(.chat(text: text))
     }
 
@@ -138,13 +157,14 @@ final class GuestSession {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         connecting = false
-        bothConnected = false
     }
 
     private func reset() {
         disconnect()
         code = ""
         key = nil
+        lobby = nil
+        disconnected = []
         board = nil
         talk.clear()
     }

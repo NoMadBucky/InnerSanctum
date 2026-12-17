@@ -51,7 +51,7 @@ struct WelcomeView: View {
             CollectionLibrary(selected: $collection, saved: $saved, packs: packs, mode: mode, start: start)
         }
         .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
-        .fullScreenCover(isPresented: $online) { OnlineRoomView() }
+        .fullScreenCover(isPresented: $online) { OnlineRoomView(mode: mode, collection: collection) }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
             StartupNewsreel(explicitReplay: true) { replaying = false }

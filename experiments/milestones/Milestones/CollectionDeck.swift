@@ -11,7 +11,7 @@ struct CardArtwork {
     init(theme: String, onlineTurn: Int? = nil) {
         designs = [theme, "\(theme)-1", "\(theme)-2", "\(theme)-3"]
         if let onlineTurn {
-            // Both displays use the same illustration, independent of the clue.
+            // All displays use the same illustration, independent of the clue.
             remaining = designs
             current = remaining.remove(at: onlineTurn % designs.count)
             return
@@ -140,21 +140,21 @@ struct CollectionDeck: Identifiable, Hashable {
         for mode in GameMode.allCases { UserDefaults.standard.removeObject(forKey: scoresKey(mode)) }
     }
 
-    func data() throws -> Data {
+    func data(in bundle: Bundle = .main) throws -> Data {
         if isCustom { return try Data(contentsOf: file) }
         let original = self == Self.classic
-        guard let url = Bundle.main.url(forResource: original ? "events" : id,
-                                        withExtension: original ? "json" : "csv")
+        guard let url = bundle.url(forResource: original ? "events" : id,
+                                   withExtension: original ? "json" : "csv")
         else { throw CocoaError(.fileNoSuchFile) }
         return try Data(contentsOf: url)
     }
 
-    func events(mode: GameMode) throws -> [Event] {
+    func events(mode: GameMode, in bundle: Bundle = .main) throws -> [Event] {
         if !components.isEmpty {
-            return try mixedEvents(mode: mode) { try $0.events(mode: mode) }
+            return try mixedEvents(mode: mode) { try $0.events(mode: mode, in: bundle) }
         }
-        if self == Self.classic { return try JSONDecoder().decode([Event].self, from: data()) }
-        return try DeckCSV.read(data())
+        if self == Self.classic { return try JSONDecoder().decode([Event].self, from: data(in: bundle)) }
+        return try DeckCSV.read(data(in: bundle))
     }
 
     // Rank competing stories only within a year. Entries at the front override
@@ -187,7 +187,8 @@ struct CollectionDeck: Identifiable, Hashable {
     private static let priority = ["world", "america", "court", "apgov", "cinema", "synth", "wisconsin", "packers",
                                    "badgers", "madison", "brewers", "bucks", "starlake", "classic"]
 
-    func mixedEvents(mode: GameMode, load: (Self) throws -> [Event]) rethrows -> [Event] {
+    func mixedEvents(mode: GameMode, handSize: Int = Round.guesses + 1,
+                     load: (Self) throws -> [Event]) rethrows -> [Event] {
         var winners: [Int: (pack: String, card: Event, rank: Int)] = [:]
         for pack in components.sorted(by: { $0.id < $1.id }) {
             for card in try load(pack) {
@@ -199,7 +200,6 @@ struct CollectionDeck: Identifiable, Hashable {
         }
         // Give each contributing pack a place in Standard, even alongside the
         // much larger Classic Mix. Round shuffles the resulting hand again.
-        let handSize = Round.guesses + 1
         guard mode == .standard, winners.count > handSize else { return winners.values.map(\.card) }
         var represented = Set<String>()
         var hand: [Event] = [], extras: [Event] = []
