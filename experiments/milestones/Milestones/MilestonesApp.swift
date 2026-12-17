@@ -3,20 +3,25 @@ import SwiftUI
 @main
 struct MilestonesApp: App {
     @State private var session = UUID()
-    @State private var showNewsreel = true
+    @State private var reachedHome = false
+    @AppStorage(GameStorage.introDismissedKey) private var introDismissed = false
+    @AppStorage("\(GameStorage.prefix).playIntroEveryLaunch") private var playIntroEveryLaunch = false
 
     var body: some Scene {
         WindowGroup {
-            if showNewsreel {
-                StartupNewsreel { withAnimation(.easeOut(duration: 0.32)) { showNewsreel = false } }
+            if !reachedHome && (!introDismissed || playIntroEveryLaunch) {
+                StartupNewsreel { withAnimation(.easeOut(duration: 0.32)) { reachedHome = true } }
             } else {
-                GameLoader { session = UUID() }.id(session)
+                GameLoader(playIntroEveryLaunch: $playIntroEveryLaunch) { session = UUID() }
+                    .id(session)
+                    .onAppear { reachedHome = true }
             }
         }
     }
 }
 
 private struct GameLoader: View {
+    @Binding var playIntroEveryLaunch: Bool
     let restart: () -> Void
     @State private var round: Round?
     @State private var failed = false
@@ -40,8 +45,8 @@ private struct GameLoader: View {
     var body: some View {
         if !started {
             WelcomeView(mode: $mode, collection: Binding(get: { collection }, set: { collectionID = $0.id }),
-                        saved: $saved, start: { started = true }, scores: { showScores = true },
-                        showingScores: showScores)
+                        saved: $saved, playIntroEveryLaunch: $playIntroEveryLaunch, start: { started = true },
+                        scores: { showScores = true }, showingScores: showScores)
                 .sheet(isPresented: $showScores) { ScoreBoard(mode: mode, collection: collection) }
         } else if let round {
             GameView(round: round, collection: collection, restart: restart)

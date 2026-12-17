@@ -240,9 +240,6 @@ article, attribution and CC BY-SA link.
 
 ## Future design work
 
-- **Returning players:** explore whether they should land on their last
-  pack immediately after watching the [opening film](../README.md#opening-film-and-how-to-play)
-  once. Keep Skip, Replay, VoiceOver and Reduce Motion paths.
 - **Creation:** generate a draft from a topic with citations and a review
   step. Explore native Excel import, same-year precision and
   historical calendars. Avoid inventing exact days from approximate dates.

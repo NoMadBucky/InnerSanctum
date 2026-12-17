@@ -21,6 +21,7 @@ enum DeckError: Error { case insufficientCards, duplicateYear, duplicateID }
 enum GameStorage {
     // Earlier builds used the last component of the app ID for all defaults.
     static let prefix = Bundle.main.bundleIdentifier?.components(separatedBy: ".").last ?? "milestones"
+    static let introDismissedKey = "\(prefix).introDismissed"
 }
 
 enum GameMode: String, CaseIterable {

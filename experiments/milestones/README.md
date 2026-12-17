@@ -116,9 +116,9 @@ personal archive. The style and scores stay on your device.
 Keep the bundle ID in [Milestones.xcconfig](Support/Milestones.xcconfig)
 stable when updating the app. iOS uses it to identify the installed game.
 The app stores imported CSVs in `Application Support/Collections`. User
-Defaults holds the selected pack, last mix, imported pack styles and
-leaderboards (scores, dates and optional initials). The mode selection and
-an unfinished round last only for the current session.
+Defaults holds the selected pack, last mix, imported pack styles, intro
+settings and leaderboards (scores, dates and optional initials). The mode
+selection and an unfinished round last only for the current session.
 
 ## Opening film and How to Play
 
@@ -127,9 +127,11 @@ bell rings. Light catches the facets of each tumbling grain. The announcer
 reads “Milestones — a snap history game.” The camera holds on the full
 hourglass before “A world of history…” A train arrives at La Ciotat, a street
 scene passes in San Francisco, and the lunar module becomes a card that
-slips between 1903 and 1989. Skip Intro opens the home screen immediately;
-Replay Intro starts over. With VoiceOver or Reduce Motion enabled, startup
-goes straight to the menu.
+slips between 1903 and 1989. Once you watch the opening or tap **Skip Intro**,
+future launches go straight to the home screen with your last pack selected.
+Turn on **Settings → Play Intro on Every Launch** to see it each time, or
+tap **Replay Intro** on the home screen to watch it anytime. With VoiceOver
+or Reduce Motion enabled, startup always goes straight to the home screen.
 
 On the home screen, a glowing orb follows two brass rings. The outer dial
 counts the 12 seconds of the loop. The inner dial and its lights track the
@@ -202,8 +204,9 @@ needed to start a round. Only the drawn hand enters the timeline.
 Use Product > Test in Xcode with an iPhone simulator. On iPad, also run
 `testTabletRotationKeepsSelectedGap` and `testTabletSignsScoreWithoutKeyboard`
 to check rotation and signing a score by touch. On either device,
-`testReplayingIntroReturnsToSelectedMode` skips the opening at launch and
-lets a replay finish with Long Play selected.
+`testReturningPlayerLaunchPreference` checks that the intro setting takes
+effect on relaunch. `testReplayingIntroReturnsToSelectedMode` lets a
+replay finish with Long Play selected.
 `testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
 a game after relaunch. `testDoubleTapStartsPackInSelectedMode` checks starting
 from home and the gallery. `testCombinePacks` checks returning to the latest mix.

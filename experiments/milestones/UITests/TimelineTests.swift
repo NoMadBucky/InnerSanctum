@@ -15,13 +15,19 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.buttons["Draw First Card"].wait(for: \.isHittable, toEqual: true, timeout: 3))
     }
 
+    private func skipIntroIfShown(_ app: XCUIApplication) {
+        let skip = app.buttons["Skip Intro"]
+        if skip.exists { skip.tap() }
+        XCTAssertTrue(app.buttons["New Game"].waitForExistence(timeout: 5))
+    }
+
     func testBrowseCollectionsFromHome() {
         let app = XCUIApplication()
         app.launch()
         defer { XCUIDevice.shared.orientation = .portrait }
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         let pack = app.buttons["Play selected pack"]
         if pack.value as? String != "Classic Mix" {
             app.buttons["View All Packs"].tap()
@@ -42,7 +48,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["World History"].waitForExistence(timeout: 3))
         app.terminate()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         XCTAssertEqual(pack.value as? String, "World History")
         app.buttons["New Game"].tap()
         XCTAssertTrue(app.staticTexts["World History"].waitForExistence(timeout: 3))
@@ -55,7 +61,7 @@ final class TimelineTests: XCTestCase {
     func testDoubleTapStartsPackInSelectedMode() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         let gallery = app.buttons["View All Packs"]
         XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -97,7 +103,7 @@ final class TimelineTests: XCTestCase {
     func testSynthPackInBothModes() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         let gallery = app.buttons["View All Packs"]
         XCTAssertTrue(gallery.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -150,7 +156,7 @@ final class TimelineTests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["View All Packs"].tap()
         let pack = app.buttons["AP U.S. Government and Politics"]
         if !tablet { app.swipeUp() }
@@ -195,7 +201,7 @@ final class TimelineTests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["Long Play"].tap()
         app.buttons["How to Play"].tap()
         XCTAssertTrue(app.staticTexts["Combine packs"].waitForExistence(timeout: 10))
@@ -224,7 +230,7 @@ final class TimelineTests: XCTestCase {
         app.launch()
         defer { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         let rail = app.scrollViews["timeline"]
         let first = rail.buttons["tableCard.Fall_of_Constantinople"]
@@ -247,7 +253,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["10 of 10 placed correctly"].waitForExistence(timeout: 3))
         app.terminate()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["High Scores"].tap()
         XCTAssertTrue(app.staticTexts["ACE"].firstMatch.waitForExistence(timeout: 3))
     }
@@ -259,7 +265,7 @@ final class TimelineTests: XCTestCase {
         app.launch()
         defer { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.buttons["Replay Intro"].isHittable)
         XCTAssertLessThan(app.buttons["Play selected pack"].frame.maxX, app.buttons["New Game"].frame.minX)
@@ -302,7 +308,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-patentFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         pickFreeCard(app)
         app.buttons["Learn More"].tap()
@@ -322,7 +328,7 @@ final class TimelineTests: XCTestCase {
     func testCombinePacks() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["View All Packs"].tap()
         app.buttons["Combine"].tap()
         XCTAssertTrue(app.navigationBars["Combine"].waitForExistence(timeout: 3))
@@ -365,7 +371,7 @@ final class TimelineTests: XCTestCase {
     func testPackHasItsOwnTimelineAndSource() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["View All Packs"].tap()
         let pack = app.buttons["Green Bay Packers"]
         if !pack.isHittable { app.swipeUp() }
@@ -404,11 +410,11 @@ final class TimelineTests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["Long Play"].tap()
         let start = ContinuousClock.now
         app.buttons["Replay Intro"].tap()
-        // Exercise the film's end notification as well as the launch skip.
+        // Let the film's end notification dismiss the replay.
         let skip = app.buttons["Skip Intro"]
         XCTAssertTrue(skip.waitForExistence(timeout: 3))
         XCTAssertTrue(skip.waitForNonExistence(timeout: 34))
@@ -417,11 +423,51 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.buttons["Long Play"].isSelected)
     }
 
+    func testReturningPlayerLaunchPreference() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        skipIntroIfShown(app)
+        let settings = app.buttons["Settings"]
+        let playIntro = app.switches["Play Intro on Every Launch"]
+        let done = app.navigationBars["Settings"].buttons["Done"]
+        let skip = app.buttons["Skip Intro"]
+        let newGame = app.buttons["New Game"]
+
+        settings.tap()
+        XCTAssertTrue(playIntro.waitForExistence(timeout: 3))
+        // SwiftUI exposes the whole row as the switch. Tap the control on the trailing side.
+        let switchControl = playIntro.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -36, dy: 0))
+        if playIntro.value as? String == "0" { switchControl.tap() }
+        XCTAssertEqual(playIntro.value as? String, "1")
+        done.tap()
+        XCTAssertTrue(newGame.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertFalse(skip.exists)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        settings.tap()
+        XCTAssertTrue(playIntro.waitForExistence(timeout: 3))
+        XCTAssertEqual(playIntro.value as? String, "1")
+        switchControl.tap()
+        XCTAssertEqual(playIntro.value as? String, "0")
+        done.tap()
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(newGame.waitForExistence(timeout: 5))
+        XCTAssertFalse(skip.exists)
+    }
+
     func testInteriorMissCentersBetweenVisibleCardEdges() {
         let app = XCUIApplication()
         app.launchArguments = ["-interiorMissFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         app.buttons["Place Here"].tap() // Before both, instead of between them.
         XCTAssertTrue(app.staticTexts["ghost"].waitForExistence(timeout: 5))
@@ -441,7 +487,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-firstGuessFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         let play = app.buttons["New Game"]
         XCTAssertTrue(play.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -508,7 +554,7 @@ final class TimelineTests: XCTestCase {
     func testFreeCardInLongPlay() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["Long Play"].tap()
         app.buttons["New Game"].tap()
         pickFreeCard(app, at: 2)
@@ -544,7 +590,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-interiorMissFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         let rail = app.scrollViews["timeline"]
         let middle = rail.buttons["Select gap 2"]
@@ -571,7 +617,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-interiorMissFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         let play = app.buttons["New Game"]
         XCTAssertTrue(play.wait(for: \.isHittable, toEqual: true, timeout: 5))
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -623,7 +669,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-lastGuessFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         let rail = app.scrollViews["timeline"]
         let card = app.descendants(matching: .any)["drawnCard"]
@@ -646,7 +692,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-interiorMissFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         let rail = app.scrollViews["timeline"]
         let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
@@ -663,7 +709,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-firstGuessFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["Rules"].tap()
         XCTAssertTrue(app.navigationBars["Rules"].exists)
         app.buttons["Done"].tap()
@@ -696,7 +742,7 @@ final class TimelineTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-lastGuessFixture"]
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["New Game"].tap()
         XCTAssertTrue(app.staticTexts["Guess 10 of 10  ·  9 correct"].waitForExistence(timeout: 5))
         let timeline = app.scrollViews["timeline"]
@@ -724,7 +770,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["9/10"].firstMatch.exists)
         app.terminate()
         app.launch()
-        app.buttons["Skip Intro"].tap()
+        skipIntroIfShown(app)
         app.buttons["High Scores"].tap()
         XCTAssertTrue(app.staticTexts["9/10"].firstMatch.exists)
     }

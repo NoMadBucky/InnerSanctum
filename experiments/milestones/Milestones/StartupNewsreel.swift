@@ -7,6 +7,7 @@ struct StartupNewsreel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(GameStorage.introDismissedKey) private var introDismissed = false
     @State private var player: AVPlayer?
     private var bypass: Bool { !explicitReplay && (reduceMotion || voiceOver) }
 
@@ -20,11 +21,11 @@ struct StartupNewsreel: View {
                 }
                 .allowsHitTesting(false)
                 .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime,
-                                                                  object: player.currentItem)) { _ in finish() }
+                                                                   object: player.currentItem)) { _ in dismissIntro() }
                 .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime,
-                                                                  object: player.currentItem)) { _ in finish() }
+                                                                   object: player.currentItem)) { _ in finish() }
             }
-            Button("Skip Intro", systemImage: "forward.end.fill", action: finish)
+            Button("Skip Intro", systemImage: "forward.end.fill", action: dismissIntro)
                 .buttonStyle(.plain).font(.subheadline.bold())
                 .padding(.horizontal, 16).frame(height: 44)
                 .background(.black.opacity(0.65), in: Capsule())
@@ -46,6 +47,11 @@ struct StartupNewsreel: View {
             if phase == .active && !bypass { player?.play() } else { player?.pause() }
         }
         .onDisappear { player?.pause() }
+    }
+
+    private func dismissIntro() {
+        finish()
+        introDismissed = true
     }
 }
 

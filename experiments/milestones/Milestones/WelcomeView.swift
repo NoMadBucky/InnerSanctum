@@ -4,10 +4,12 @@ struct WelcomeView: View {
     @Binding var mode: GameMode
     @Binding var collection: CollectionDeck
     @Binding var saved: [CollectionDeck]
+    @Binding var playIntroEveryLaunch: Bool
     @AppStorage("\(GameStorage.prefix).lastMix") private var lastMixID = ""
     let start, scores: () -> Void
     var showingScores = false
     @State private var credits = false
+    @State private var settings = false
     @State private var replaying = false
     @State private var teaching = false
     @State private var rules = false
@@ -53,9 +55,29 @@ struct WelcomeView: View {
             StartupNewsreel(explicitReplay: true) { replaying = false }
         }
         .overlay(alignment: .topTrailing) {
-            Button { credits = true } label: {
-                Image(systemName: "info.circle").frame(width: 44, height: 44)
-            }.foregroundStyle(Edition.gold).accessibilityLabel("Credits").padding(.horizontal, 8)
+            HStack(spacing: 0) {
+                Button { settings = true } label: {
+                    Image(systemName: "gearshape").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("Settings")
+                Button { credits = true } label: {
+                    Image(systemName: "info.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("Credits")
+            }.foregroundStyle(Edition.gold).padding(.horizontal, 8)
+        }
+        .sheet(isPresented: $settings) {
+            NavigationStack {
+                Form {
+                    Section {
+                        Toggle("Play Intro on Every Launch", isOn: $playIntroEveryLaunch)
+                    } header: {
+                        Text("Startup")
+                    } footer: {
+                        Text("When off, Milestones opens directly to your last pack after you watch or skip the intro once. "
+                             + "VoiceOver and Reduce Motion skip automatic playback.")
+                    }
+                }.navigationTitle("Settings")
+                    .toolbar { Button("Done") { settings = false } }
+            }
         }
         .sheet(isPresented: $credits) {
             NavigationStack {
@@ -86,7 +108,7 @@ struct WelcomeView: View {
     }
 
     private var animateArtwork: Bool {
-        !showingScores && !credits && !replaying && !teaching && !rules && !library
+        !showingScores && !credits && !settings && !replaying && !teaching && !rules && !library
     }
 
     private func landscape(_ size: CGSize) -> some View {
