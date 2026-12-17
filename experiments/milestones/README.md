@@ -53,9 +53,10 @@ Double-tap a pack at home or in the gallery to start it immediately in the
 selected mode, **Standard** or **Long Play**.
 
 **Classic Mix** is the original 322-card game. Thirteen themed collections
-contain 685 source-linked cards, at least 52 per pack. Each built-in pack shuffles
-four illustrations independently of the clues and keeps separate scores
-for each mode.
+contain 685 source-linked cards, at least 52 per pack. Each pack shuffles four
+illustrations independently of the clues and keeps separate scores for each
+mode. The lead illustration animates on the selected home pack and when it
+appears on a full-size game card. Reduce Motion shows the still artwork.
 
 **[Electronic Music & Synth History](Milestones/Collections/synth.csv)** spans
 52 milestones, from a telegraph that played tunes to the dance floors of
@@ -70,8 +71,9 @@ shows a still pose. Tap **Credits** on the home screen for the
 **All Things Wisconsin** mixes Wisconsin History, Green Bay Packers,
 UW–Madison History, Badgers Sports History, Milwaukee Brewers and
 Milwaukee Bucks. **Star Lake** includes
-Vilas County. Open Learn More on the snowmobile patent card to inspect
-Carl Eliason’s four original drawing sheets, even offline.
+Vilas County, with a logging-era steam train in its artwork. Open Learn More on
+the snowmobile patent card to inspect Carl Eliason’s four original drawing
+sheets, even offline.
 For your own mix, choose **Collections → Combine**. Start with **Select all**
 or **Deselect all**, adjust individual packs and tap **Use … packs** with
 at least two selected. Star Lake and personal imports can join any mix.
@@ -106,7 +108,8 @@ goes straight from 1 BCE to 1 CE. Only Date and
 Milestone are required. Details and an optional Source URL appear after
 placement. Save as UTF-8 CSV, choose **Import CSV**, review and add it.
 Select your pack to play. Its menu lets you change style, export or delete
-the local copy. The style and scores stay on your device.
+the local copy. New imports use **Twilight**, four illustrated views of a
+personal archive. The style and scores stay on your device.
 
 ### Local saves and app identity
 

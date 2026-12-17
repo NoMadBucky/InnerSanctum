@@ -146,6 +146,7 @@ struct GameView: View {
     private var readyToPlace: Bool {
         !opening && phase == .choosing && round.reveal == nil && drag == nil && !scrolling && rail.centered
     }
+    private var animateCardArt: Bool { reading == nil && !showScores && !confirmExit && drag == nil }
 
     var body: some View {
         GeometryReader { bounds in
@@ -220,7 +221,8 @@ struct GameView: View {
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.leading, 18)
             }
             if round.table.isEmpty {
-                OpeningHand(titles: round.openingTitles, artwork: artwork, wide: wide, choose: chooseOpening)
+                OpeningHand(titles: round.openingTitles, artwork: artwork, wide: wide,
+                            animateArtwork: animateCardArt, choose: chooseOpening)
             } else if let event = handEvent {
                 if wide {
                     hand(event, compact: compact, wide: true).padding(.horizontal, 40)
@@ -536,13 +538,13 @@ struct GameView: View {
 
     @ViewBuilder private func face(_ event: Event, compact: Bool, wide: Bool, expanded: Bool) -> some View {
         if wide {
-            PanoramaCard(cover: artwork.current, event: event, starting: opening,
-                         dated: opening || phase == .revealed, read: { reading = event }) {
+            PanoramaCard(cover: artwork.current, event: event, starting: opening, dated: opening || phase == .revealed,
+                         animateArtwork: animateCardArt, read: { reading = event }) {
                 verdict
             }
         } else {
             Exhibit(event: event, cover: artwork.current, dated: opening || phase == .revealed,
-                    expanded: expanded, compact: compact)
+                    expanded: expanded, compact: compact, animateArtwork: animateCardArt)
         }
     }
 

@@ -4,6 +4,7 @@ struct OpeningHand: View {
     let titles: [String]
     let artwork: CardArtwork
     let wide: Bool
+    let animateArtwork: Bool
     let choose: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -59,7 +60,8 @@ struct OpeningHand: View {
         let horizontal = across
         let artHeight = horizontal ? min(234, height * 0.30) : min(156, max(42, height * 0.115))
         return Button { choose(index) } label: {
-            OpeningCard(title: titles[index], cover: cover, artHeight: artHeight, wide: horizontal)
+            OpeningCard(title: titles[index], cover: cover, artHeight: artHeight, wide: horizontal,
+                        animateArtwork: dealt && animateArtwork)
                 .overlay {
                     if !dealt {
                         PackArt(cover: cover)
@@ -96,10 +98,11 @@ struct OpeningCard: View {
     let title, cover: String
     let artHeight: CGFloat
     var wide = false
+    var animateArtwork = false
 
     var body: some View {
         VStack(spacing: 0) {
-            PackArt(cover: cover).frame(height: artHeight)
+            PackArt(cover: cover, animate: animateArtwork).frame(height: artHeight)
             Rectangle().fill(Edition.gold).frame(height: 1.5)
             Text(title)
                 .font(.system(wide ? .title2 : .headline, design: .serif).bold())

@@ -107,7 +107,7 @@ The opening deal offers three titles without dates. The chosen card starts
 the timeline for free. Sample the choices independently of the draw order
 so the other two titles give no clue about the next guess.
 
-Each preset rotates through four shuffled designs without consecutive
+Each style rotates through four shuffled designs without consecutive
 repeats. Only the chosen opening card counts. Keep the art fixed through placement,
 burn and reveal. Review illustrations against the entire pack: avoid
 depicting any specific milestone, even on a different card. For example,
@@ -115,6 +115,30 @@ Classic Mix uses abstract ornament instead of lunar phases because several
 clues concern the Moon. All Things Wisconsin uses landscapes and wildlife;
 custom combinations use four tie-dye patterns. Never choose art or spoken
 labels from the source pack, event or era of a hidden card.
+
+The lead design animates on the selected home pack and on large cards in
+play. Small tickets and gallery previews use still artwork. The lighting
+follows the art on the larger card and stops with Reduce Motion.
+
+### Wisconsin, UW–Madison, Star Lake and Twilight artwork
+
+- **Wisconsin History.** The lead shows a dairy barn among the contour fields of
+  the [Driftless Area](https://sah-archipedia.org/essays/regional/WI-01-0004).
+  The other views show
+  [manoomin harvest](https://glifwc.org/stewardship/ganawenindiwag-manoomin-anishinaabeg),
+  [Apostle Islands sandstone caves](https://home.nps.gov/articles/nps-geodiversity-atlas-apostle-islands-national-lakeshore-wisconsin.htm),
+  and a [Fox River paper mill](https://sah-archipedia.org/buildings/WI-01-OU3).
+- **UW–Madison History.** The
+  [Memorial Union Terrace](https://union.wisc.edu/visit/terrace-at-the-memorial-union/history/terrace-chair-history)
+  sunburst chairs lead. The sailboats and library remain, followed by the
+  [Memorial Carillon Tower](https://news.wisc.edu/music-returns-to-the-carillon-with-sunday-concerts/)
+  in winter.
+- **Star Lake.** A steam logging train joins the lake scenes, inspired by
+  [Star Lake's railroad history](https://www.starlake.org/topic/railroads).
+  It depicts a typical run without identifying the engine or the shipment.
+- **Twilight.** The default import style uses a lamp and card catalogue, an
+  open journal, a photo album, and a packet of letters. Imports can also
+  choose any built-in style.
 
 ### Badgers Sports History artwork
 

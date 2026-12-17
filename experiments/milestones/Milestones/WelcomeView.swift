@@ -242,7 +242,8 @@ private struct CollectionPager: View {
             start()
         }
         return VStack(spacing: 0) {
-            PackArt(cover: pack == .classic ? "classic-2" : pack.cover, animate: animate && selected == pack)
+            PackArt(cover: pack == .classic ? "classic-2" : pack.cover,
+                    animate: animate && selected == pack, motionTheme: pack.cover)
             VStack(spacing: 3) {
                 Text("\(number) of \(packs.count)  ·  Double-tap to play")
                     .font(.caption.weight(.semibold)).foregroundStyle(Edition.panel)

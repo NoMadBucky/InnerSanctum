@@ -34,6 +34,7 @@ struct Exhibit: View {
     let dated: Bool
     var expanded = false
     var compact = false
+    var animateArtwork = false
     @Environment(\.horizontalSizeClass) private var widthClass
     private var smallPhone: Bool { compact && widthClass == .compact }
     private var illustrationHeight: CGFloat {
@@ -48,7 +49,7 @@ struct Exhibit: View {
         let fullBand = cover.hasPrefix("badgers")
         let tight = smallPhone || (fullBand && dated && !expanded && widthClass == .compact)
         VStack(spacing: 0) {
-            let illustration = PackArt(cover: cover, animate: true)
+            let illustration = PackArt(cover: cover, animate: animateArtwork)
             if fullBand {
                 // The sheet music, crest and dancer need the full central band even on a reveal.
                 Color.clear.aspectRatio(3.2, contentMode: .fit)
@@ -82,6 +83,7 @@ struct PanoramaCard<Badge: View>: View {
     let cover: String
     let event: Event
     let starting, dated: Bool
+    var animateArtwork = false
     let read: () -> Void
     @ViewBuilder let badge: () -> Badge
 
@@ -89,7 +91,7 @@ struct PanoramaCard<Badge: View>: View {
         GeometryReader { frame in
             let width = frame.size.width
             HStack(spacing: 0) {
-                PackArt(cover: cover, animate: true)
+                PackArt(cover: cover, animate: animateArtwork)
                     .overlay(alignment: .bottomLeading) {
                         badge().font(.subheadline.bold()).tracking(1.4).foregroundStyle(Edition.gold)
                             .padding(.horizontal, 18).padding(.vertical, 11)

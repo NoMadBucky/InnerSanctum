@@ -11,11 +11,13 @@ let targetPerPack = 52
 var totalTowardTarget = 0
 let assets = collectionFolder.deletingLastPathComponent().appendingPathComponent("Assets.xcassets")
 let combine = CollectionDeck.combine(["classic", "starlake"], saved: [])!
-for theme in ["classic", "personal", combine.cover] {
+let importedPack = CollectionDeck(id: UUID().uuidString, name: "Imported pack")
+precondition(importedPack.cover == "personal")
+for theme in [CollectionDeck.classic.cover, importedPack.cover, combine.cover] {
     for choice in 0..<3 {
         var artwork = CardArtwork(theme: theme)
         let covers = (0..<3).map { artwork.openingCover(at: $0) }
-        precondition(Set(covers).count == (theme == "personal" ? 1 : 3))
+        precondition(Set(covers).count == 3)
         artwork.chooseOpening(at: choice)
         precondition(artwork.current == covers[choice])
         var cycle = Set([artwork.current])
@@ -23,10 +25,10 @@ for theme in ["classic", "personal", combine.cover] {
             artwork.advance()
             cycle.insert(artwork.current)
         }
-        precondition(cycle.count == (theme == "personal" ? 1 : 4))
+        precondition(cycle.count == 4)
     }
 }
-for pack in CollectionDeck.library + [combine] {
+for pack in CollectionDeck.library + [combine, importedPack] {
     var artwork = CardArtwork(theme: pack.cover)
     var previous: String?
     for _ in 0..<10 {

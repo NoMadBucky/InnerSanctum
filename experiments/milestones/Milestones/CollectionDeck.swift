@@ -9,7 +9,7 @@ struct CardArtwork {
     private(set) var current: String
 
     init(theme: String) {
-        designs = theme == "personal" ? [theme] : [theme, "\(theme)-1", "\(theme)-2", "\(theme)-3"]
+        designs = [theme, "\(theme)-1", "\(theme)-2", "\(theme)-3"]
         current = ""
         advance()
     }
