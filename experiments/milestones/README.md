@@ -98,18 +98,25 @@ related readings and decisions appear with the dated material.
 
 ### Make your own collection
 
-To make a pack, open the `…` menu on a themed collection and choose
-**Download CSV**, or get the blank CSV at the bottom of Collections. Open it
-in Numbers or Excel with Date set to **text**. Use `YYYY`, `YYYY-MM` or
+In **Collections**, tap **Create Pack** (the plus button), name the pack and
+tap **Add Milestone**. You can include details and a source link on each
+card. If you have a CSV draft, use **Paste CSV Draft** and open the rows to
+review or correct them before saving. **Share Research Prompt** uses the
+pack name as a topic for a research tool of your choice. Check that each
+source supports the event and the precision of its date.
+
+To work in a spreadsheet, use **Download CSV** in a themed collection’s
+`…` menu, or get the blank CSV at the bottom of Collections. Open it in
+Numbers or Excel with Date set to **text**. Use `YYYY`, `YYYY-MM` or
 `YYYY-MM-DD`, one event per year, for at least 11 years. Keep four digits
 for early years: `0079`, `0044-03-15 BCE`. Prefix approximate years with
 `c.` as in `c. 0550 BCE`. The game uses that estimate for placement and
 goes straight from 1 BCE to 1 CE. Only Date and
 Milestone are required. Details and an optional Source URL appear after
 placement. Save as UTF-8 CSV, choose **Import CSV**, review and add it.
-Select your pack to play. Its menu lets you change style, export or delete
-the local copy. New imports use **Twilight**, four illustrated views of a
-personal archive. The style and scores stay on your device.
+Saved personal packs use **Twilight**, four illustrated views of a personal
+archive. Their menu lets you change style, export or delete the local copy.
+The packs, styles and scores stay on your device.
 
 ### Local saves and app identity
 
@@ -210,6 +217,8 @@ replay finish with Long Play selected.
 `testBrowseCollectionsFromHome` checks swiping, arrows, scores and starting
 a game after relaunch. `testDoubleTapStartsPackInSelectedMode` checks starting
 from home and the gallery. `testCombinePacks` checks returning to the latest mix.
+`testCreatePackFromDraft` checks pasting a draft, adding a milestone and
+playing the saved pack after relaunch.
 `testSynthPackInBothModes` checks the opening card’s source and starts
 the same pack in Long Play.
 `testGovernmentStudyMaterialsAndRound` checks the exam date, review by

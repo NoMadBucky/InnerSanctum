@@ -240,9 +240,10 @@ article, attribution and CC BY-SA link.
 
 ## Future design work
 
-- **Creation:** generate a draft from a topic with citations and a review
-  step. Explore native Excel import, same-year precision and
-  historical calendars. Avoid inventing exact days from approximate dates.
+- **Creation:** build on the [pack editor](../README.md#make-your-own-collection)
+  by exploring in-app research for a topic, native Excel import, same-year
+  precision and historical calendars. Avoid inventing exact days from
+  approximate dates.
 - **Multiplayer:** start with pass-and-play. Deal the same card to each
   player, hide their choices until everyone confirms, then reveal the year
   and award points together. Try a cooperative timeline next. For remote

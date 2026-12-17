@@ -37,6 +37,7 @@ struct CardArtwork {
 }
 
 struct CollectionDeck: Identifiable, Hashable {
+    static let nameLimit = 45
     let id: String
     let name: String
     var components: [Self] = []
@@ -116,7 +117,11 @@ struct CollectionDeck: Identifiable, Hashable {
     }
 
     static func save(_ data: Data, named name: String) throws -> Self {
-        let deck = Self(id: UUID().uuidString, name: String(name.prefix(45)))
+        let name = String(name.prefix(nameLimit))
+        guard !name.contains("/"), !name.utf8.contains(0) else {
+            throw DeckCSV.Problem(message: "Choose a pack name without slashes or null characters.")
+        }
+        let deck = Self(id: UUID().uuidString, name: name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: deck.file, options: .atomic)
         return deck
@@ -205,6 +210,20 @@ struct CollectionDeck: Identifiable, Hashable {
 
 enum DeckCSV {
     static let template = "Date,Milestone,Details,Source\r\n"
+    static let fileSizeLimit = 1_000_000
+    private static let fields = ["Date", "Milestone", "Details", "Source"]
+
+    struct Row: Identifiable {
+        let id = UUID()
+        var date = ""
+        var title = ""
+        var details = ""
+        var source = ""
+
+        fileprivate var values: [String] { [date, title, details, source] }
+        var isEmpty: Bool { values.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+    }
+
     private static let months: [String] = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
@@ -238,8 +257,7 @@ enum DeckCSV {
         return (year, "\(day) \(label)")
     }
 
-    static func read(_ data: Data) throws -> [Event] {
-        let fields = ["Date", "Milestone", "Details", "Source"]
+    static func rows(in data: Data) throws -> [Row] {
         let csv = data.starts(with: [239, 187, 191]) ? data.dropFirst(3) : data[...]
         let table = try DataFrame(csvData: Data(csv), types: Dictionary(uniqueKeysWithValues: fields.map { ($0, CSVType.string) }),
                                   options: CSVReadingOptions(nilEncodings: [""]))
@@ -247,28 +265,57 @@ enum DeckCSV {
         guard names.isSuperset(of: ["Date", "Milestone"]) else {
             throw Problem(message: "Use Date and Milestone as column headings. Details and Source are optional.")
         }
-        var years = Set<Int>()
-        var events: [Event] = []
-        for (index, row) in table.rows.enumerated() {
+        return table.rows.map { row in
             func field(_ key: String) -> String {
                 guard names.contains(key), let text = row[key] as? String else { return "" }
                 return text.trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            let title = field("Milestone"), link = field("Source")
-            if fields.allSatisfy({ field($0).isEmpty }) { continue }
-            guard let (year, label) = date(field("Date")), !title.isEmpty else {
-                throw Problem(message: "Row \(index + 2) needs a milestone and a valid date: YYYY, YYYY-MM or YYYY-MM-DD. Add BCE for ancient dates.")
+            return Row(date: field("Date"), title: field("Milestone"), details: field("Details"), source: field("Source"))
+        }
+    }
+
+    static func sourceURL(_ text: String) -> URL? {
+        let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard ["http", "https"].contains(url?.scheme?.lowercased()), url?.host != nil else { return nil }
+        return url
+    }
+
+    static func read(_ data: Data) throws -> [Event] {
+        try events(in: rows(in: data), firstRow: 2)
+    }
+
+    static func makeDraft(_ rows: [Row]) throws -> Data {
+        let lines = rows.map { row in
+            let fields = row.values.map { value in
+                let escaped = value.replacingOccurrences(of: "\"", with: "\"\"")
+                return "\"\(escaped)\""
+            }
+            return fields.joined(separator: ",")
+        }
+        let data = Data((template + lines.joined(separator: "\r\n") + "\r\n").utf8)
+        guard data.count <= fileSizeLimit else { throw Problem(message: "Keep the pack CSV under 1 MB.") }
+        _ = try events(in: Self.rows(in: data), firstRow: 1)
+        return data
+    }
+
+    private static func events(in rows: [Row], firstRow: Int) throws -> [Event] {
+        var years = Set<Int>()
+        var events: [Event] = []
+        for (index, row) in rows.enumerated() where !row.isEmpty {
+            let number = firstRow + index
+            guard let (year, label) = date(row.date), !row.title.isEmpty else {
+                throw Problem(message: "Row \(number) needs a milestone and a valid date: YYYY, YYYY-MM or YYYY-MM-DD. Add BCE for ancient dates.")
             }
             guard years.insert(year).inserted else {
                 let repeated = year < 0 ? "\(-year) BCE" : String(year)
-                throw Problem(message: "Row \(index + 2) repeats \(repeated). Choose one milestone per year so every answer has one slot.")
+                throw Problem(message: "Row \(number) repeats \(repeated). Choose one milestone per year so every answer has one slot.")
             }
-            let url = URL(string: link)
-            guard link.isEmpty || (["http", "https"].contains(url?.scheme?.lowercased()) && url?.host != nil) else {
-                throw Problem(message: "Row \(index + 2): use a web link for Source or leave it empty.")
+            let source = sourceURL(row.source)
+            guard row.source.isEmpty || source != nil else {
+                throw Problem(message: "Row \(number): use a web link for Source or leave it empty.")
             }
-            events.append(Event(id: "csv:\(year)", year: year, date: label, title: title, note: field("Details"),
-                                source: link.isEmpty ? nil : url, attribution: nil))
+            events.append(Event(id: "csv:\(year)", year: year, date: label, title: row.title, note: row.details,
+                                source: source, attribution: nil))
         }
         guard events.count > Round.guesses else {
             throw Problem(message: "Found \(events.count) milestones. Use at least \(Round.guesses + 1) different years for a starting card and ten guesses.")

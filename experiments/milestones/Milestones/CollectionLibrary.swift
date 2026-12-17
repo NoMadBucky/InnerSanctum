@@ -60,6 +60,7 @@ struct CollectionLibrary: View {
     let mode: GameMode
     let start: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var creating = false
     @State private var importing = false
     @State private var export: CSVDocument?
     @State private var filename = ""
@@ -104,7 +105,7 @@ struct CollectionLibrary: View {
                         ForEach(packs) { deck in cover(deck) }
                     }
                     Text("Make your own").font(.system(.title2, design: .serif).bold())
-                    Text("Download an example from a collection’s menu or start with a blank CSV. Use at least 11 different years. Keep Date as text: YYYY, YYYY-MM or YYYY-MM-DD. For ancient dates, try 0044-03-15 BCE or c. 2560 BCE. Only Date and Milestone are required.")
+                    Text("Create a pack here, or download a CSV to work on in a spreadsheet. Use at least 11 different years. Keep Date as text: YYYY, YYYY-MM or YYYY-MM-DD. For ancient dates, try 0044-03-15 BCE or c. 2560 BCE. Only Date and Milestone are required.")
                         .foregroundStyle(.secondary).font(.callout)
                     Button("Download blank CSV") { download(nil) }.buttonStyle(.bordered)
                 }.padding()
@@ -113,7 +114,9 @@ struct CollectionLibrary: View {
             .navigationTitle("Collections")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Create Pack", systemImage: "plus") { creating = true }
+                        .labelStyle(.iconOnly)
                     Button("Import CSV", systemImage: "square.and.arrow.down") { importing = true }
                         .labelStyle(.titleAndIcon)
                 }
@@ -129,13 +132,15 @@ struct CollectionLibrary: View {
                     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
                     defer { try? handle.close() }
-                    guard let data = try handle.read(upToCount: 1_000_001), data.count <= 1_000_000 else {
+                    let sizeLimit = DeckCSV.fileSizeLimit
+                    guard let data = try handle.read(upToCount: sizeLimit + 1), data.count <= sizeLimit else {
                         throw DeckCSV.Problem(message: "Choose a nonempty CSV smaller than 1 MB.")
                     }
                     pending = ImportPreview(name: url.deletingPathExtension().lastPathComponent,
                                             data: data, events: try DeckCSV.read(data))
                 } catch { problem = error.localizedDescription }
             }
+            .sheet(isPresented: $creating) { PackEditor(save: add) }
             .sheet(item: $pending) { preview in
                 NavigationStack {
                     List(preview.events) { event in
@@ -148,9 +153,7 @@ struct CollectionLibrary: View {
                                 Button("Add collection") {
                                     pending = nil
                                     do {
-                                        let deck = try CollectionDeck.save(preview.data, named: preview.name)
-                                        saved.insert(deck, at: 0)
-                                        selected = deck
+                                        try add(preview.data, named: preview.name)
                                     } catch { problem = error.localizedDescription }
                                 }
                             }
@@ -195,6 +198,12 @@ struct CollectionLibrary: View {
                 }
             }
         }.preferredColorScheme(.dark).tint(Edition.gold)
+    }
+
+    private func add(_ data: Data, named name: String) throws {
+        let deck = try CollectionDeck.save(data, named: name)
+        saved.insert(deck, at: 0)
+        selected = deck
     }
 
     private func cover(_ deck: CollectionDeck) -> some View {

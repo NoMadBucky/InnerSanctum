@@ -368,6 +368,63 @@ final class TimelineTests: XCTestCase {
         app.buttons["Classic Mix"].tap()
     }
 
+    func testCreatePackFromDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let name = "QA Pack \(UUID().uuidString.prefix(6))"
+        app.launch()
+        skipIntroIfShown(app)
+        app.buttons["View All Packs"].tap()
+        app.buttons["Create Pack"].tap()
+        let packName = app.textFields["Pack name"]
+        XCTAssertTrue(packName.waitForExistence(timeout: 3))
+        packName.tap()
+        packName.typeText(name)
+        app.buttons["Paste CSV Draft"].tap()
+        let draft = app.textViews["Draft CSV"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 3))
+        draft.tap()
+        let csv = "Date,Milestone\n" + (1900...1909).map { "\($0),Event \($0)" }.joined(separator: "\n")
+        draft.typeText(csv)
+        app.buttons["Add to Draft"].tap()
+
+        let save = app.buttons["Save Pack"]
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        save.tap()
+        let problem = app.alerts["Pack could not be saved"]
+        XCTAssertTrue(problem.waitForExistence(timeout: 3))
+        problem.buttons["OK"].tap()
+        app.buttons["Add Milestone"].tap()
+        let date = app.textFields["Date"]
+        XCTAssertTrue(date.waitForExistence(timeout: 3))
+        date.tap()
+        date.typeText("c. 2560 BCE")
+        let title = app.descendants(matching: .any)["milestoneTitle"]
+        title.tap()
+        title.typeText("A pyramid takes shape")
+        app.navigationBars["Milestone"].buttons["Done"].tap()
+        save.tap()
+
+        let pack = app.buttons[name]
+        XCTAssertTrue(pack.waitForExistence(timeout: 3))
+        app.buttons["Close"].tap()
+        app.terminate()
+        app.launch()
+        skipIntroIfShown(app)
+        XCTAssertEqual(app.buttons["Play selected pack"].value as? String, name)
+        app.buttons["New Game"].tap()
+        pickFreeCard(app)
+        XCTAssertTrue(app.staticTexts[name].exists)
+
+        app.buttons["Leave game"].tap()
+        app.buttons.matching(identifier: "Leave game").allElementsBoundByIndex.last?.tap()
+        app.buttons["View All Packs"].tap()
+        app.buttons["Options for \(name)"].tap()
+        app.buttons["Delete"].tap()
+        app.buttons["Delete \(name)"].tap()
+        XCTAssertTrue(pack.waitForNonExistence(timeout: 3))
+    }
+
     func testPackHasItsOwnTimelineAndSource() {
         let app = XCUIApplication()
         app.launch()

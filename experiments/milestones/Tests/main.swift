@@ -157,6 +157,21 @@ let ancient = try DeckCSV.read(Data((csv + "c. 2560 BCE,Pyramid\n0044-03-15 BCE,
 precondition(ancient.suffix(3).map(\.year) == [-2560, -44, 44])
 precondition(ancient.suffix(3).map(\.yearLabel) == ["c. 2560 BCE", "44 BCE", "44"])
 precondition(ancient.dropLast().last?.date == "15 March 44 BCE")
+var draft = try DeckCSV.rows(in: Data((csv + "c. 2560 BCE,Pyramid\n0044-03-15 BCE,Caesar\n").utf8))
+draft[0].title = "Madison, then “Madison”"
+draft[0].details = "First line, with a comma.\nA second line with \"quotes\"."
+draft[0].source = "https://example.com/history"
+let authored = try DeckCSV.read(DeckCSV.makeDraft(draft))
+precondition(authored[0].title == draft[0].title)
+precondition(authored[0].note == draft[0].details && authored[0].source?.absoluteString == draft[0].source)
+precondition(authored.suffix(2).map(\.date) == ["c. 2560 BCE", "15 March 44 BCE"])
+draft.append(DeckCSV.Row(date: "1848", title: "Same year"))
+do {
+    _ = try DeckCSV.makeDraft(draft)
+    fatalError("Saved a duplicate year in an authored pack")
+} catch let error as DeckCSV.Problem {
+    precondition(error.message.hasPrefix("Row \(draft.count) repeats 1848"))
+}
 for line in ["1848-06-01,Repeated", "1900-02-29,Invalid", "1911-04-31,Invalid", "1934,",
              "0000 BCE,Invalid", "0000,Invalid", "c. 0044 BCE,First\n0044 BCE,Repeated"] {
     do {
