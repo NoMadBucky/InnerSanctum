@@ -13,12 +13,22 @@ After Universal SSL became active, the [public check](#verify-and-record)
 passed a two-guest Long Play rotation with a mixed pack. The HTTPS root
 returned 404 as intended. This is a dated result, not continuous monitoring.
 
-The host was the development Mac. The Phase 2 Release executable came from
+The host was the development Mac. The original Build 11 server came from
 the working tree based on `b9ab56e`, with SHA-256
 `13ee39a9ffd2ae96c2b9ae6f9c67cd73a362fa8c57877bbbdda6ebd6bcc6170a`.
-The executable, resource bundle and ingress rules were copied to a private
-temporary directory. Two user `launchd` jobs ran those copies. They do not
-start again at login or after reboot. The DNS record and named tunnel persist.
+It was restored briefly after a development-signed iPhone launch failed.
+
+On 2026-12-17 at 15:12 CST, after the TestFlight install, the server was
+switched to the Release build for Milestones 0.1 (12), recorded in `4a3588a`.
+The deployed executable's SHA-256 was
+`7366f2653ef623333432b0ca9807e6ac1d92d1197150a7109d3bac67386a6b41`.
+Two guests completed a public Long Play rotation over trusted TLS with a
+three-word invitation, live previews, Guess Along, a five-second automatic
+handoff and equal turns. The HTTPS root returned 404.
+
+The server and existing tunnel ran as separate user `launchd` jobs using
+private temporary copies. Both jobs are session-only and need restarting
+after logout or reboot. The DNS record and named tunnel persist.
 For an authorized operator check, these commands show the active job paths:
 
 ```sh

@@ -41,7 +41,7 @@ those files or contact the services during a hub lookup.
 | `cove` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel mapping, not current service or reader acceptance. `docs/deployment.md` describes the independent read-only workspace. |
 | `design` | 2026-11-09 | `Guide/design-site/README.md` and `Guide/design-site/docs/signing-c3b-2026-11-09.md` record the running invite-only signing candidate and scoped wallet acceptance. This does not establish deployment of newer editor source. |
 | `gallery` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel route and tailnet reachability on port 4304. This is not a fresh HTTPS check or authenticated gallery acceptance; supervisor and rollback procedure are unconfirmed. |
-| `milestones` | 2026-12-17 | [Playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) records a proxied CNAME and dedicated `milestones-lounge` tunnel to `127.0.0.1:8787`. A two-guest game passed over `wss://milestones.lounge.fyi/play` with trusted TLS; the HTTPS root returned the expected 404. The two Mac jobs are session-only. |
+| `milestones` | 2026-12-17 | [Build 12 playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) (`4a3588a`) used the dedicated `milestones-lounge` tunnel to `127.0.0.1:8787` on the development Mac. Two guests verified three-word invitations, Guess Along and automatic handoff over `wss://milestones.lounge.fyi/play` with trusted TLS. The HTTPS root returned 404. Both jobs are session-only. |
 
 ## Operating boundary
 
