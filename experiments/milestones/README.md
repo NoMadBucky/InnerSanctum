@@ -248,5 +248,7 @@ swiftc Milestones/{Round,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o 
 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
 regions, eras and disciplines.
-See the [collection roadmap](Design/Collections.md#future-design-work)
-for multiplayer, academic trivia packs and sharing.
+The [multiplayer plan](Design/Multiplayer.md) starts with two guests playing
+online, watching each other choose a gap and taking turns on separate devices.
+See the [collection roadmap](Design/Collections.md#future-design-work) for
+academic trivia packs and sharing.

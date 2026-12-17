@@ -244,11 +244,10 @@ article, attribution and CC BY-SA link.
   by exploring in-app research for a topic, native Excel import, same-year
   precision and historical calendars. Avoid inventing exact days from
   approximate dates.
-- **Multiplayer:** start with pass-and-play. Deal the same card to each
-  player, hide their choices until everyone confirms, then reveal the year
-  and award points together. Try a cooperative timeline next. For remote
-  games, compare invitation links and optional Bluesky sign-in. Keep offline
-  play available without an account.
+- **[Multiplayer](Multiplayer.md):** start with two guests playing online
+  from separate devices. Use Classic Mix for the first playtest. Later,
+  let private groups share their own packs and schedule challenges using
+  the same deck version for everyone.
 - **Academic trivia games:** try a subject pack that pairs timeline cards
   with a set of quiz questions. Pilot it with AP U.S. Government: after
   placing a court decision, ask which constitutional principle it illustrates.
