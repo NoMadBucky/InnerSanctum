@@ -244,8 +244,8 @@ article, attribution and CC BY-SA link.
   by exploring in-app research for a topic, native Excel import, same-year
   precision and historical calendars. Avoid inventing exact days from
   approximate dates.
-- **[Multiplayer](Multiplayer.md):** start with two guests playing online
-  from separate devices. Use Classic Mix for the first playtest. Later,
+- **[Multiplayer](Multiplayer.md):** the two-guest online prototype uses
+  Classic Mix on separate devices. For other packs, check capacity and
   let private groups share their own packs and schedule challenges using
   the same deck version for everyone.
 - **Academic trivia games:** try a subject pack that pairs timeline cards

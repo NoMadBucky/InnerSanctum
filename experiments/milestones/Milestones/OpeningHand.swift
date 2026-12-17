@@ -6,6 +6,7 @@ struct OpeningHand: View {
     let wide: Bool
     let animateArtwork: Bool
     let choose: (Int) -> Void
+    var watching: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -23,10 +24,11 @@ struct OpeningHand: View {
             ScrollView {
                 VStack(spacing: across ? 42 : spacing + 6) {
                     VStack(spacing: 8) {
-                        Text("Pick your free card")
+                        Text(watching.map { "\($0) is choosing" } ?? "Pick your free card")
                             .font(.system(across ? .largeTitle : .title, design: .serif).bold())
                             .foregroundStyle(Edition.cream).accessibilityAddTraits(.isHeader)
-                        Label("Tap an event to reveal its date.", systemImage: "hand.tap")
+                        Label(watching == nil ? "Tap an event to reveal its date." : "One free card starts the timeline.",
+                              systemImage: watching == nil ? "hand.tap" : "eye")
                             .font(.headline).foregroundStyle(Edition.gold)
                     }.multilineTextAlignment(.center)
                     cards {
@@ -77,8 +79,9 @@ struct OpeningHand: View {
                 .shadow(color: .black.opacity(0.32), radius: 9, y: 6)
         }
         .buttonStyle(.plain)
+        .disabled(watching != nil)
         .accessibilityLabel(titles[index])
-        .accessibilityHint("Reveal the date and start your timeline")
+        .accessibilityHint(watching == nil ? "Reveal the date and start your timeline" : "")
         .accessibilityIdentifier("openingCard.\(index)")
         .allowsHitTesting(dealt)
         .accessibilityHidden(!dealt)

@@ -14,6 +14,7 @@ struct WelcomeView: View {
     @State private var teaching = false
     @State private var rules = false
     @State private var library = false
+    @State private var online = false
 
     var body: some View {
         GeometryReader { frame in
@@ -50,9 +51,19 @@ struct WelcomeView: View {
             CollectionLibrary(selected: $collection, saved: $saved, packs: packs, mode: mode, start: start)
         }
         .fullScreenCover(isPresented: $teaching) { HowToPlay { teaching = false } }
+        .fullScreenCover(isPresented: $online) { OnlineRoomView() }
         .sheet(isPresented: $rules) { RulesView() }
         .fullScreenCover(isPresented: $replaying) {
             StartupNewsreel(explicitReplay: true) { replaying = false }
+        }
+        .overlay(alignment: .topLeading) {
+            Button { online = true } label: {
+                Label("Play Online", systemImage: "person.2.fill")
+                    .font(.subheadline.bold()).padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Edition.ink.opacity(0.9), in: Capsule())
+                    .overlay { Capsule().stroke(Edition.gold.opacity(0.45)) }
+                    .frame(minHeight: 44)
+            }.foregroundStyle(Edition.gold).padding(.leading, 12)
         }
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 0) {
@@ -108,7 +119,7 @@ struct WelcomeView: View {
     }
 
     private var animateArtwork: Bool {
-        !showingScores && !credits && !settings && !replaying && !teaching && !rules && !library
+        !showingScores && !credits && !settings && !replaying && !teaching && !rules && !library && !online
     }
 
     private func landscape(_ size: CGSize) -> some View {

@@ -37,7 +37,7 @@ struct Round {
     static let guesses = 10
     static let missLimit = 3
     let mode: GameMode
-    struct Reveal {
+    struct Reveal: Codable, Equatable {
         let chosen, actual, yearsOutsideGap: Int
         var correct: Bool { chosen == actual }
         var gapsOff: Int { abs(chosen - actual) }

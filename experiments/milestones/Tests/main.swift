@@ -242,6 +242,49 @@ while let card = marathon.drawn {
 precondition(dealt.count == deck.count && marathon.score == deck.count - 1 && marathon.misses == 0)
 print("Validated Long Play beyond ten guesses, third miss, and full-deck exhaustion.")
 
+// A known deal: each player's guesses are later than all their table cards.
+// The observer sees exactly the same public board, but can't play the turn.
+var match = try Match(host: "A", guest: "B", deck: sorted, shuffle: false)
+var played = Set<String>()
+for turn in 0..<(2 * Round.guesses) {
+    let seat = turn % 2
+    precondition(match.board.active == seat && match.board.valid)
+    if turn < 2 {
+        precondition(match.board.openingTitles.count == 3 && match.board.table.isEmpty)
+        precondition(!match.apply(.choose(index: 0), seat: 1 - seat, turn: turn))
+        precondition(match.apply(.choose(index: 0), seat: seat, turn: turn))
+        precondition(!match.apply(.choose(index: 1), seat: seat, turn: turn))
+        precondition(played.insert(match.board.table[0].id).inserted)
+    }
+    let count = match.board.table.count
+    precondition(match.board.players[seat].attempts == turn / 2)
+    precondition(!match.apply(.place(gap: 0), seat: 1 - seat, turn: turn))
+    precondition(!match.apply(.place(gap: count + 1), seat: seat, turn: turn))
+    precondition(!match.apply(.pass, seat: seat, turn: turn))
+    precondition(match.apply(.preview(gap: count), seat: seat, turn: turn))
+    let publicBoard = match.board
+    precondition(publicBoard.valid && publicBoard.gap == count && publicBoard.answer == nil)
+    let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(publicBoard)) as! [String: Any]
+    let clue = json["clue"] as! [String: Any]
+    precondition(Set(clue.keys) == ["id", "title"] && UUID(uuidString: clue["id"] as! String) != nil)
+    // B confirms a different pocket from the preview and misses.
+    let chosen = seat == 0 ? count : 0
+    precondition(match.apply(.place(gap: chosen), seat: seat, turn: turn))
+    precondition(!match.apply(.place(gap: count), seat: seat, turn: turn))
+    precondition(!match.apply(.preview(gap: 0), seat: seat, turn: turn))
+    let result = match.board
+    precondition(result.valid && result.reveal?.actual == count && result.gap == chosen)
+    precondition(result.clue == nil && result.answer?.title == publicBoard.clue?.title)
+    precondition(played.insert(result.answer!.id).inserted)
+    precondition(result.players[seat].attempts == turn / 2 + 1)
+    if turn == 1 { precondition(result.players.map(\.table.count) == [2, 1]) }
+    if !result.isFinalReveal { precondition(match.apply(.pass, seat: seat, turn: turn)) }
+    precondition(!match.apply(.pass, seat: seat, turn: turn))
+}
+precondition(match.board.isFinalReveal && match.board.players.map(\.attempts) == [10, 10])
+precondition(match.board.players.map(\.table.count) == [11, 1] && played.count == 22)
+print("Validated two guests, private answers, previews, twenty turns, retries and equal final attempts.")
+
 let legacy = ScoreEntry(id: UUID(), score: 8, date: Date(timeIntervalSince1970: 0))
 var board = try JSONEncoder().encode(Array(repeating: legacy, count: 10))
 precondition(ScoreHistory.entries(board).count == 5)

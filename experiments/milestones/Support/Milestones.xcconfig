@@ -13,6 +13,8 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
 CODE_SIGN_STYLE = Automatic
 ALWAYS_SEARCH_USER_PATHS = NO
 GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Dictate a message for this game. Only the text you choose to send is shared.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Turn speech into editable text on this device for the current game.
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 INFOPLIST_KEY_UILaunchScreen_Generation = YES

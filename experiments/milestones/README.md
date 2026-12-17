@@ -42,6 +42,51 @@ cards. During a round, the illustration and clue share a wide card above
 the timeline. Earlier and Later flank the placement button. Rotating
 preserves the selected gap.
 
+## Play Online
+
+The first multiplayer prototype is **two guests, Classic Mix, Standard**.
+Both devices need the same running [game server](#run-the-game-server).
+Solo play works offline. Online play uses a server even in the same room.
+
+1. Tap **Play Online** and enter a nickname. Choose **Create Game → Get
+   Game Code**. Share the eight-character code with your opponent.
+2. On the other device, choose **Play Online → Join Game**, enter a different
+   nickname and the code, then tap **Join with Code**. The second seat
+   closes as soon as someone takes it.
+3. The host goes first. On your first turn, choose one of three free cards.
+   Your first guess appears automatically. Your opponent sees the same clue,
+   your timeline and the gap you’re considering as you drag, tap or scroll.
+   Only you can confirm. After the reveal, tap **Pass to** your opponent.
+4. After ten guesses apiece, tap **See Results**. The most cards wins,
+   counting each free opener. Ties stand in this prototype. Online scores
+   stay separate from local High Scores.
+
+Tap a reaction or open **Table Talk** at the bottom of the board. Type a
+message, or tap the microphone, speak, stop, review the text and tap Send.
+The in-app microphone requires on-device speech recognition; typing works
+without speech or microphone permissions. In **Conversation settings**,
+turn on spoken playback, choose a voice and speed, or mute your opponent.
+Only text and reactions go through the server for chat. It keeps no chat
+history. The app clears the conversation when the game ends.
+
+### Run the game server
+
+From `experiments/milestones`, run `swift run MilestonesServer` with a
+current Swift toolchain. This builds the SwiftNIO server and bundles Classic
+Mix. Two Debug simulators on the same Mac default to `ws://127.0.0.1:8787/play`.
+For play across the internet, put the server behind an HTTPS reverse proxy
+that forwards WebSocket upgrades on `/play` to that loopback listener.
+Enter the same `wss://` address ending in `/play` under **Game server** on
+both devices. Physical devices and release builds require secure WebSockets.
+There is no hosted endpoint bundled with this project.
+
+Rooms live in one server process. An unused invitation expires in ten
+minutes. If a connection drops, the app tries to resume the same seat
+using a private key held in memory. Keep the app open and tap **Reconnect**
+if needed. A missing player has two minutes to return. Leaving deliberately,
+the final reveal, 30 minutes without a move or restarting the server ends
+the room. A code can’t reclaim a seat.
+
 ## Collections
 
 Tap **View All Packs** to open **Collections**.
@@ -240,15 +285,27 @@ after Learn More, and repeat with VoiceOver and Reduce Motion.
 To run the engine checks from this directory without an iPhone runtime:
 
 ```sh
-swiftc Milestones/{Round,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o "$TMPDIR/milestones-tests"
+swiftc Milestones/{Round,Match,ScoreHistory,CollectionDeck}.swift Tests/main.swift -o "$TMPDIR/milestones-tests"
 "$TMPDIR/milestones-tests" Milestones/events.json
+```
+
+For a paired playtest, start the [server](#run-the-game-server), then use
+two simulator IDs from `xcrun simctl list devices available`. The test runner
+passes the code between simulators on loopback. Both apps use the ordinary
+room, timeline and chat controls. The paired test skips in a solo test run.
+
+```sh
+xcodebuild -project Milestones.xcodeproj -scheme Milestones \
+  -destination "platform=iOS Simulator,id=$PHONE" \
+  -derivedDataPath "$TMPDIR/MilestonesQA" build-for-testing
+python3 Tools/playtest_guests.py "$TMPDIR"/MilestonesQA/Build/Products/Milestones_*.xctestrun "$PHONE" "$IPAD"
 ```
 
 ## After the prototype
 
 Playtest the expanded pool for clue clarity, difficulty and coverage across
 regions, eras and disciplines.
-The [multiplayer plan](Design/Multiplayer.md) starts with two guests playing
-online, watching each other choose a gap and taking turns on separate devices.
+The [multiplayer plan](Design/Multiplayer.md) covers the two-guest prototype,
+additional game formats, accounts, private groups and scheduled challenges.
 See the [collection roadmap](Design/Collections.md#future-design-work) for
 academic trivia packs and sharing.

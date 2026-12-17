@@ -1,26 +1,27 @@
 # Milestones multiplayer plan
 
-Design, 17 December 2026. The [current game](../README.md) is single-player.
-Keep solo play available offline without an account. For multiplayer, everyone
-uses their own display and connects to the same game over the internet, even
-in the same room. Skip pass-and-play, local network discovery and peer hosting.
+Design, 17 December 2026. The [online prototype](../README.md#play-online)
+supports two guests. Solo play remains available offline without an account.
+For multiplayer, everyone uses their own display and connects to the same
+game over the internet, even in the same room. Skip pass-and-play, local
+network discovery and peer hosting.
 
 ## Start here: two guests, one rotation
 
-Build **Standard Competitive** with two guests and Classic Mix first. One
+The first game is **Standard Competitive** with two guests and Classic Mix. One
 player creates a room and shares a code. The other joins by nickname. Each
 chooses a free opening card on their first turn, makes a guess and watches
 the other play. This exercises the part that has to feel right on two
 screens: following a moving selection, seeing the same reveal and knowing
-exactly when control changes hands. It needs no permanent identity.
+exactly when control changes hands. Include conversation in that playtest:
+quick reactions, typed or dictated messages, optional spoken playback,
+voice selection and muting. It needs no permanent identity.
 
-### First implementation task
+### Rules and visibility
 
-Write a deterministic two-player example in the
-[engine checks](../Tests/main.swift) and implement a small `Match` rules
-model alongside [Round](../Milestones/Round.swift). Give it a fixed deal,
-two seats and a sequence of actions. Check what **each seat can see** after
-every action. Keep the rules independent of SwiftUI, networking and login.
+The [engine checks](../Tests/main.swift) exercise [Match](../Milestones/Match.swift)
+with a fixed deal, two seats and a sequence of actions. The rules are
+independent of SwiftUI, networking and login. The public board is shared:
 
 1. A chooses one of three undated titles. Their timeline has one card and
    they still have ten guesses. B sees A's timeline and first clue.
@@ -31,23 +32,23 @@ every action. Keep the rules independent of SwiftUI, networking and login.
 4. B gets their own opening choice, then misses. Both see the correct gap.
    A has two cards, B has one, each has nine guesses left and A is up.
 
-`Round.place(at:)` already knows how to grade a gap. Reuse that calculation.
-`Round` also owns the whole hand, scores one timeline and ends solo Long Play
-on the third miss. Let `Match` own the rotation, timelines, individual counts
+Each player has a separate [Round](../Milestones/Round.swift) on the server.
+`Round.place(at:)` grades a gap. `Match` owns the rotation, public board
 and finish rules. Keep **format** (Competitive, Cooperative, Head-to-Head)
 separate from **length** (`GameMode`: Standard or Long Play).
 
 ### First online playtest
 
-Run that example through a Milestones game server over a secure WebSocket
+Run that example through the [game server](../Server/main.swift) over a WebSocket
 with an iPhone and an iPad. The server deals, checks the seat and turn,
-grades once, reveals and advances. The host invites players; the game
-doesn't depend on the host's device staying connected.
+grades once, reveals and advances. The host invites players. The server
+holds the game for two minutes if either device disconnects.
 
 - **Preview:** send changes to the selected gap, including drag hover,
   tagged with the turn. Each [rail](../Milestones/TimelineRail.swift)
   positions the marker for its own screen. Discard obsolete previews.
-- **Confirm:** send the actual tapped gap with the turn and action ID.
+- **Confirm:** send the actual tapped gap with the turn ID. Each turn can
+  accept only one choice, one placement and one handoff, even after a retry.
   A double-tap can target a different gap from the last preview. In online
   play, [GameView](../Milestones/MilestonesApp.swift) animates the server's
   result instead of grading locally or writing a solo high score.
@@ -59,6 +60,11 @@ doesn't depend on the host's device staying connected.
   with a private reconnect token. Both displays must agree on the latest
   turn, scores and reveal without replaying the move. A room code alone
   cannot reclaim someone else's seat.
+
+During the other player's turn, send a reaction, then use **Table Talk**
+to type or dictate a reply. Check that only the reviewed text is sent,
+only the recipient hears it when enabled, mute stops playback, and
+denying permissions still allows typing. Test the microphone on devices.
 
 Repeat through ten complete rotations. Check that each player made exactly
 ten guesses, both see the same standings and the expired code and reconnect
@@ -186,10 +192,11 @@ support contact information with [user-generated content](https://developer.appl
 
 ## Build order
 
-1. Two-guest online room, live selection, reveal, handoff and reconnect.
-2. Full Competitive games, more seats, equal rotations and Long Play.
+1. Two-guest Standard, live selection, reveal, handoff, reconnect and
+   temporary Table Talk with reactions, dictation and optional speech.
+2. More Competitive seats and packs, equal rotations and Long Play.
 3. Cooperative timeline, optional voting and individual contributions.
 4. Head-to-Head locks, simultaneous reveals and competitive tiebreaks.
 5. Returning identities, private groups, custom decks and live invitations.
 6. Scheduled challenges, resumable attempts, standings and notifications.
-7. Group and direct messaging, dictation and optional spoken playback.
+7. Extend Table Talk to private groups and direct messages with audience controls.

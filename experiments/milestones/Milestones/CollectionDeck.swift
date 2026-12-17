@@ -8,8 +8,14 @@ struct CardArtwork {
     private var remaining: [String] = []
     private(set) var current: String
 
-    init(theme: String) {
+    init(theme: String, onlineTurn: Int? = nil) {
         designs = [theme, "\(theme)-1", "\(theme)-2", "\(theme)-3"]
+        if let onlineTurn {
+            // Both displays use the same illustration, independent of the clue.
+            remaining = designs
+            current = remaining.remove(at: onlineTurn % designs.count)
+            return
+        }
         current = ""
         advance()
     }

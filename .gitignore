@@ -8,5 +8,7 @@ experiments/.DS_Store
 .gitignore
 .DS_Store
 experiments/milestones/*.xcodeproj/**/xcuserdata/
+experiments/milestones/.build/
+experiments/milestones/.swiftpm/
 
 
