@@ -26,9 +26,11 @@ independent of SwiftUI, networking and login. The public board is shared:
 1. A chooses one of three undated titles. Their timeline has one card and
    they still have ten guesses. B sees A's timeline and first clue.
 2. A moves from before to after the opening card. B sees the highlighted
-   gap change. Neither sees the answer. B cannot confirm A's placement.
+   gap change and uses **Guess Along** to pick *before*. A sees B's name and
+   guess immediately. Neither sees the answer. B cannot confirm A's placement.
 3. A confirms correctly. Both see the date and the same two-card timeline.
-   Retrying the confirmation costs no extra turn. A late preview is ignored.
+   B's guess shows a miss without costing a turn. Retrying the confirmation
+   costs no extra turn. A late preview or guess is ignored.
 4. B gets their own opening choice, then misses. Both see the correct gap.
    A has two cards, B has one, each has nine guesses left and A is up.
 
@@ -47,6 +49,12 @@ holds the game for two minutes if either device disconnects.
 - **Preview:** send changes to the selected gap, including drag hover,
   tagged with the turn. Each [rail](../Milestones/TimelineRail.swift)
   positions the marker for its own screen. Discard obsolete previews.
+- **Guess Along:** an observer can share one unscored gap per clue before
+  placement. Offer all intervals by year so the moving rail cannot change
+  the observer's choice. The server records the gap by seat, includes it in
+  reconnects and clears it at handoff. Compare with the revealed gap on the
+  original timeline, even if the active player added a card. Never wait for
+  an observer to guess.
 - **Confirm:** send the actual tapped gap with the turn ID. Each turn can
   accept only one choice, one placement and one handoff, even after a retry.
   A double-tap can target a different gap from the last preview. In online
@@ -192,7 +200,7 @@ support contact information with [user-generated content](https://developer.appl
 
 ## Build order
 
-1. Two-guest Standard, live selection, reveal, handoff, reconnect and
+1. Two-guest Standard, live selection, Guess Along, reveal, handoff, reconnect and
    temporary Table Talk with reactions, dictation and optional speech.
 2. More Competitive seats and packs, equal rotations and Long Play.
 3. Cooperative timeline, optional voting and individual contributions.

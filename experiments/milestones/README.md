@@ -57,7 +57,12 @@ Solo play works offline. Online play uses a server even in the same room.
    Your first guess appears automatically. Your opponent sees the same clue,
    your timeline and the gap you’re considering as you drag, tap or scroll.
    Only you can confirm. After the reveal, tap **Pass to** your opponent.
-4. After ten guesses apiece, tap **See Results**. The most cards wins,
+4. While watching, tap **Guess Along** and choose a gap by year. The active
+   player sees your name and guess right away. A mint-colored icon marks your
+   gap while the gold pointer follows theirs. You get one optional guess per
+   clue. Both players see whether you were right at the reveal. Only the
+   active player’s placement counts toward the score.
+5. After ten guesses apiece, tap **See Results**. The most cards wins,
    counting each free opener. Ties stand in this prototype. Online scores
    stay separate from local High Scores.
 
@@ -79,6 +84,9 @@ that forwards WebSocket upgrades on `/play` to that loopback listener.
 Enter the same `wss://` address ending in `/play` under **Game server** on
 both devices. Physical devices and release builds require secure WebSockets.
 There is no hosted endpoint bundled with this project.
+
+Use the updated server and app on both devices for **Guess Along**. The
+button stays hidden when connected to an older server.
 
 Rooms live in one server process. An unused invitation expires in ten
 minutes. If a connection drops, the app tries to resume the same seat
@@ -292,7 +300,10 @@ swiftc Milestones/{Round,Match,ScoreHistory,CollectionDeck}.swift Tests/main.swi
 For a paired playtest, start the [server](#run-the-game-server), then use
 two simulator IDs from `xcrun simctl list devices available`. The test runner
 passes the code between simulators on loopback. Both apps use the ordinary
-room, timeline and chat controls. The paired test skips in a solo test run.
+room, timeline, Guess Along and chat controls. The paired test skips in a
+solo test run. To use a separate local server, start it with
+`PORT=8788 swift run MilestonesServer` and append `--port 8788` to the
+Python command.
 
 ```sh
 xcodebuild -project Milestones.xcodeproj -scheme Milestones \

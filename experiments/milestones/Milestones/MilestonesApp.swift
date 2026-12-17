@@ -136,6 +136,7 @@ struct OnlineTurn {
     let results: () -> Void
     var watching: Bool { board.active != seat }
     var opponent: String { board.players[1 - seat].name }
+    var observerGuess: Int? { board.observerGuesses?[1 - board.active] }
 }
 
 struct GameView: View {
@@ -462,15 +463,57 @@ struct GameView: View {
     }
 
     @ViewBuilder private func placementControls(wide: Bool) -> some View {
-        if watching {
+        if let online, watching {
             if round.isFinalReveal {
                 nextAction.padding(.horizontal, 20)
             } else {
-                Label(round.reveal == nil ? "Watching live" : "Waiting for your turn", systemImage: "eye")
-                    .font(.headline).foregroundStyle(teal).frame(minHeight: 44)
+                HStack(spacing: 16) {
+                    Label(round.reveal == nil ? "Watching live" : "Waiting for your turn", systemImage: "eye")
+                        .foregroundStyle(teal)
+                    if let guesses = online.board.observerGuesses, online.board.clue != nil, guesses[online.seat] == nil {
+                        guessMenu(online)
+                    }
+                }.font(.headline).frame(minHeight: 44).padding(.horizontal)
             }
         } else {
             placementButtons(wide: wide)
+        }
+    }
+
+    // Choosing from fixed intervals keeps the observer's controls still
+    // while the active player slides the timeline underneath the marker.
+    private func guessMenu(_ online: OnlineTurn) -> some View {
+        let cards = online.board.table
+        return Menu {
+            Section("Send one unscored guess to \(online.opponent)") {
+                ForEach(0...cards.count, id: \.self) { index in
+                    Button(interval(index, in: cards)) { online.send(.guess(gap: index)) }
+                }
+            }
+        } label: {
+            Label("Guess Along", systemImage: "paperplane.fill")
+                .font(.subheadline.bold()).fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(Edition.ink).padding(.horizontal, 14).frame(minHeight: 44)
+                .background(teal, in: .rect(cornerRadius: 14))
+        }
+        .menuOrder(.fixed)
+        .accessibilityHint("Choose one gap to share with \(online.opponent). No points are at stake.")
+    }
+
+    private func guessReport(_ online: OnlineTurn, index: Int, cards: [Event]) -> some View {
+        let owner = watching ? "Your" : "\(online.opponent)’s"
+        let guess = "\(owner) guess: \(interval(index, in: cards))"
+        let correct = phase == .revealed ? round.reveal.map { $0.actual == index } : nil
+        let result = correct.map { $0 ? " · Correct!" : " · Miss" } ?? ""
+        let icon = correct.map { $0 ? "checkmark.circle.fill" : "xmark.circle.fill" } ?? "person.fill"
+        return HStack(spacing: 6) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(guess + result).accessibilityIdentifier("observerGuess")
+        }
+        .font(.subheadline.bold().monospacedDigit()).foregroundStyle(correct == false ? Edition.coral : teal)
+        .multilineTextAlignment(.center).padding(.horizontal)
+        .onAppear {
+            if !watching, round.reveal == nil { AccessibilityNotification.Announcement(guess).post() }
         }
     }
 
@@ -626,7 +669,9 @@ struct GameView: View {
         if opening {
             Text("YOUR FREE CARD").font(.caption.bold()).tracking(2).foregroundStyle(sand)
         } else if let reveal = round.reveal, phase != .flying {
-            Label(reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off",
+            let who = watching ? "\(online?.opponent ?? ""): " : ""
+            let result = reveal.correct ? "Correct!  +1" : "Miss · \(reveal.gapsOff) \(reveal.gapsOff == 1 ? "slot" : "slots") off"
+            Label(who + result,
                   systemImage: reveal.correct ? "checkmark.seal.fill" : "xmark.circle.fill")
                 .font(.title3.bold()).foregroundStyle(reveal.correct ? teal : Edition.coral)
         } else if let demo {
@@ -736,6 +781,9 @@ struct GameView: View {
         let pitch = rail.pitch
         let cards = railCards
         return VStack(spacing: 6) {
+            if let online, let index = online.observerGuess {
+                guessReport(online, index: index, cards: cards)
+            }
             if let r = round.reveal, !r.correct, phase == .revealed, gap == r.actual {
                 Text("\(event.yearLabel) belongs here")
                     .font(.subheadline.bold().monospacedDigit())
@@ -808,7 +856,7 @@ struct GameView: View {
                     .allowsHitTesting(false)
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { rail.frame = $0 }
-            Text(positionCaption)
+            Text(positionCaption(in: cards))
                 .font(.subheadline.bold()).monospacedDigit().foregroundStyle(sand)
         }
     }
@@ -868,7 +916,15 @@ struct GameView: View {
                     .onTapGesture { withAnimation(snap) { rail.center(index) } }
                     .accessibilityHidden(true)
             }
-        }.frame(width: 80, height: 118).scaleEffect(tablet ? 1.16 : 1)
+        }.frame(width: 80, height: 118)
+            .overlay(alignment: .topTrailing) {
+                if phase == .choosing, online?.observerGuess == index {
+                    Image(systemName: "person.fill").font(.caption.bold()).foregroundStyle(Edition.ink)
+                        .frame(width: 24, height: 24).background(teal, in: Circle())
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .scaleEffect(tablet ? 1.16 : 1)
     }
 
     private func select(_ index: Int) {
@@ -879,11 +935,15 @@ struct GameView: View {
         }
     }
 
-    private var positionCaption: String {
-        let cards = railCards
+    private func positionCaption(in cards: [Event]) -> String {
+        let edge = gap == 0 ? "Beginning · " : gap == cards.count ? "End · " : ""
+        return edge + interval(gap, in: cards)
+    }
+
+    private func interval(_ gap: Int, in cards: [Event]) -> String {
         guard !cards.isEmpty else { return "" }
-        if gap <= 0 { return "Beginning · Before \(cards[0].yearLabel)" }
-        if gap >= cards.count { return "End · After \(cards[cards.count - 1].yearLabel)" }
+        if gap <= 0 { return "Before \(cards[0].yearLabel)" }
+        if gap >= cards.count { return "After \(cards[cards.count - 1].yearLabel)" }
         return "Between \(cards[gap - 1].yearLabel) and \(cards[gap].yearLabel)"
     }
 

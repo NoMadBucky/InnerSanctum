@@ -5,7 +5,8 @@ import Observation
 final class GuestSession {
     static let defaultAddress: String = {
         #if DEBUG && targetEnvironment(simulator)
-        return "ws://127.0.0.1:8787/play"
+        let port = ProcessInfo.processInfo.environment["MILESTONES_SERVER_PORT"].flatMap(UInt16.init) ?? 8787
+        return "ws://127.0.0.1:\(port)/play"
         #else
         return ""
         #endif
@@ -97,7 +98,7 @@ final class GuestSession {
     }
 
     func play(_ action: Match.Action, turn: Int) {
-        guard bothConnected, board?.turnID == turn, board?.active == seat else { return }
+        guard bothConnected, let board, board.turnID == turn, board.allows(action, from: seat) else { return }
         send(.play(turn: turn, action: action))
     }
 

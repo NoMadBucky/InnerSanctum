@@ -35,6 +35,7 @@ def main():
     parser.add_argument("xctestrun", type=Path)
     parser.add_argument("phone", help="iPhone simulator UDID")
     parser.add_argument("tablet", help="iPad simulator UDID")
+    parser.add_argument("--port", type=int, default=8787, help="Local game server port")
     args = parser.parse_args()
     config = plistlib.loads(args.xctestrun.read_bytes())
     # Preserve Xcode's __TESTROOT__ relative paths.
@@ -45,6 +46,9 @@ def main():
         config["MilestonesUITests"]["EnvironmentVariables"]["MILESTONES_PAIR"] = (
             f"http://127.0.0.1:{relay.server_port}/"
         )
+        config["MilestonesUITests"].setdefault("UITargetAppEnvironmentVariables", {})[
+            "MILESTONES_SERVER_PORT"
+        ] = str(args.port)
         plistlib.dump(config, run)
         run.flush()
         tests = [

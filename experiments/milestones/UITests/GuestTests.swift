@@ -16,6 +16,41 @@ final class GuestTests: XCTestCase {
         item.tap()
     }
 
+    private func guessAlong() {
+        let menu = app.buttons["Guess Along"]
+        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Place Here"].exists)
+        tap(menu)
+        let before = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Before '")).firstMatch
+        XCTAssertTrue(before.waitForExistence(timeout: 5))
+        let interval = before.label
+        capture("Choose a guess")
+        tap(before)
+        let report = app.staticTexts["observerGuess"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        XCTAssertEqual(report.label, "Your guess: \(interval)")
+        XCTAssertFalse(menu.exists)
+        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
+        capture("Guess sent")
+    }
+
+    private func placeAfterGuess(from opponent: String) {
+        let report = app.staticTexts["observerGuess"]
+        XCTAssertTrue(report.waitForExistence(timeout: 20))
+        let guess = report.label
+        XCTAssertTrue(guess.hasPrefix("\(opponent)’s guess: Before "))
+        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
+        capture("Opponent’s guess")
+        tap(app.buttons["Place Here"])
+        let outcomes = [guess + " · Correct!", guess + " · Miss"]
+        let result = app.staticTexts.matching(NSPredicate(format: "label IN %@", outcomes)).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 6))
+        // The two seats picked opposite sides of the only dated card.
+        let placed = app.staticTexts["Added to your timeline"].exists
+        XCTAssertEqual(report.label, guess + (placed ? " · Miss" : " · Correct!"))
+        capture("Both guesses revealed")
+    }
+
     // A test-only rendezvous passes the invitation between two simulators.
     // Everything else, including synchronization, uses the normal game UI.
     func testPairedGuests() throws {
@@ -50,6 +85,7 @@ final class GuestTests: XCTestCase {
         let talk = app.buttons["tableTalk"]
         let first = app.buttons["openingCard.0"]
         XCTAssertTrue(first.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Guess Along"].exists)
         capture("Opening")
         if phone {
             tap(first)
@@ -72,23 +108,24 @@ final class GuestTests: XCTestCase {
             capture("Table Talk")
             tap(app.buttons["Done"])
             XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ben: 👏", timeout: 25))
-            capture("My guess")
-            tap(place)
+            placeAfterGuess(from: "Ben")
             tap(app.buttons["Pass to Ben"])
             XCTAssertTrue(app.staticTexts["Watching live"].waitForExistence(timeout: 25))
-            capture("Watching Ben")
+            guessAlong()
+            tap(app.buttons["👍"])
             XCTAssertTrue(place.waitForExistence(timeout: 25))
+            XCTAssertFalse(app.staticTexts["observerGuess"].exists)
             capture("Second rotation")
         } else {
-            XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 20))
-            XCTAssertFalse(place.exists)
+            guessAlong()
             XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ada: Good luck", timeout: 40))
             capture("Watching Ada")
             tap(app.buttons["👏"])
             tap(first)
             tap(app.buttons["Later"])
-            capture("My guess")
-            tap(place)
+            // Let the phone check its live marker before we trigger the reveal.
+            XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ada: 👍", timeout: 25))
+            placeAfterGuess(from: "Ada")
             tap(app.buttons["Pass to Ada"])
             XCTAssertTrue(app.staticTexts["Watching live"].waitForExistence(timeout: 10))
         }

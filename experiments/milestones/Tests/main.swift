@@ -243,22 +243,25 @@ precondition(dealt.count == deck.count && marathon.score == deck.count - 1 && ma
 print("Validated Long Play beyond ten guesses, third miss, and full-deck exhaustion.")
 
 // A known deal: each player's guesses are later than all their table cards.
-// The observer sees exactly the same public board, but can't play the turn.
+// Both seats can guess on the same clue; only the active seat can place it.
 var match = try Match(host: "A", guest: "B", deck: sorted, shuffle: false)
 var played = Set<String>()
 for turn in 0..<(2 * Round.guesses) {
     let seat = turn % 2
+    let observer = 1 - seat
     precondition(match.board.active == seat && match.board.valid)
+    precondition(match.board.observerGuesses == [:])
     if turn < 2 {
         precondition(match.board.openingTitles.count == 3 && match.board.table.isEmpty)
-        precondition(!match.apply(.choose(index: 0), seat: 1 - seat, turn: turn))
+        precondition(!match.apply(.guess(gap: 0), seat: observer, turn: turn))
+        precondition(!match.apply(.choose(index: 0), seat: observer, turn: turn))
         precondition(match.apply(.choose(index: 0), seat: seat, turn: turn))
         precondition(!match.apply(.choose(index: 1), seat: seat, turn: turn))
         precondition(played.insert(match.board.table[0].id).inserted)
     }
     let count = match.board.table.count
     precondition(match.board.players[seat].attempts == turn / 2)
-    precondition(!match.apply(.place(gap: 0), seat: 1 - seat, turn: turn))
+    precondition(!match.apply(.place(gap: 0), seat: observer, turn: turn))
     precondition(!match.apply(.place(gap: count + 1), seat: seat, turn: turn))
     precondition(!match.apply(.pass, seat: seat, turn: turn))
     precondition(match.apply(.preview(gap: count), seat: seat, turn: turn))
@@ -267,13 +270,47 @@ for turn in 0..<(2 * Round.guesses) {
     let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(publicBoard)) as! [String: Any]
     let clue = json["clue"] as! [String: Any]
     precondition(Set(clue.keys) == ["id", "title"] && UUID(uuidString: clue["id"] as! String) != nil)
-    // B confirms a different pocket from the preview and misses.
+    precondition(!match.apply(.guess(gap: 0), seat: seat, turn: turn))
+    precondition(!match.apply(.guess(gap: 0), seat: 2, turn: turn))
+    precondition(!match.apply(.guess(gap: 0), seat: observer, turn: turn - 1))
+    precondition(!match.apply(.guess(gap: -1), seat: observer, turn: turn))
+    precondition(!match.apply(.guess(gap: count + 1), seat: observer, turn: turn))
+    precondition(!match.apply(.preview(gap: 0), seat: observer, turn: turn))
+    if turn == 0 {
+        var legacy = json
+        legacy.removeValue(forKey: "observerGuesses")
+        let old = try JSONDecoder().decode(Match.Board.self, from: JSONSerialization.data(withJSONObject: legacy))
+        precondition(old.valid && !old.allows(.guess(gap: 0), from: observer))
+    }
+    // Include both end gaps, an interior guess, and a turn with no guess.
+    let guess = seat == 0 ? count - 1 : count
+    if turn != 3 {
+        precondition(match.apply(.guess(gap: guess), seat: observer, turn: turn))
+        precondition(!match.apply(.guess(gap: 0), seat: observer, turn: turn))
+        let shared = try JSONDecoder().decode(Match.Board.self, from: JSONEncoder().encode(match.board))
+        precondition(shared.valid && shared.observerGuesses == [observer: guess])
+        precondition(shared.gap == count && shared.clue?.id == publicBoard.clue?.id && shared.answer == nil)
+        precondition(shared.players.map(\.attempts) == publicBoard.players.map(\.attempts))
+        precondition(shared.players.map(\.table) == publicBoard.players.map(\.table))
+        precondition(match.apply(.preview(gap: 0), seat: seat, turn: turn))
+    }
+    // A places correctly at the end. B misses at the beginning.
     let chosen = seat == 0 ? count : 0
     precondition(match.apply(.place(gap: chosen), seat: seat, turn: turn))
     precondition(!match.apply(.place(gap: count), seat: seat, turn: turn))
     precondition(!match.apply(.preview(gap: 0), seat: seat, turn: turn))
+    precondition(!match.apply(.guess(gap: 0), seat: observer, turn: turn))
+    precondition(!match.apply(.pass, seat: observer, turn: turn))
     let result = match.board
     precondition(result.valid && result.reveal?.actual == count && result.gap == chosen)
+    precondition(result.observerGuesses == (turn == 3 ? [:] : [observer: guess]))
+    if turn == 0 {
+        // A correct placement creates a new gap that didn't exist when B guessed.
+        var malformed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(result)) as! [String: Any]
+        malformed["observerGuesses"] = [String(observer): count + 1]
+        let invalid = try JSONDecoder().decode(Match.Board.self, from: JSONSerialization.data(withJSONObject: malformed))
+        precondition(!invalid.valid)
+    }
     precondition(result.clue == nil && result.answer?.title == publicBoard.clue?.title)
     precondition(played.insert(result.answer!.id).inserted)
     precondition(result.players[seat].attempts == turn / 2 + 1)
@@ -283,7 +320,7 @@ for turn in 0..<(2 * Round.guesses) {
 }
 precondition(match.board.isFinalReveal && match.board.players.map(\.attempts) == [10, 10])
 precondition(match.board.players.map(\.table.count) == [11, 1] && played.count == 22)
-print("Validated two guests, private answers, previews, twenty turns, retries and equal final attempts.")
+print("Validated two guests, unscored observer guesses, private answers, previews, retries and twenty turns.")
 
 let legacy = ScoreEntry(id: UUID(), score: 8, date: Date(timeIntervalSince1970: 0))
 var board = try JSONEncoder().encode(Array(repeating: legacy, count: 10))
