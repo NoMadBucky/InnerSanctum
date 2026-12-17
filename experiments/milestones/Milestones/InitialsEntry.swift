@@ -28,7 +28,7 @@ struct InitialsEntry: View {
                         .overlay { RoundedRectangle(cornerRadius: 14).stroke(Edition.gold).allowsHitTesting(false) }
                     // An iPad form sheet reports compact width even in landscape.
                     if UIDevice.current.userInterfaceIdiom == .pad {
-                        keypad
+                        LetterKeys(text: $initials, limit: 3) { typing = false }
                     }
                     Button("Save Initials", action: sign)
                         .buttonStyle(Edition.Action()).frame(maxWidth: 340).disabled(initials.count != 3)
@@ -49,33 +49,42 @@ struct InitialsEntry: View {
         .tint(Edition.gold)
     }
 
-    private var keypad: some View {
-        VStack(spacing: 8) {
-            ForEach(["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"], id: \.self) { row in
-                HStack(spacing: 4) {
-                    ForEach(Array(row), id: \.self) { letter in
-                        Button(String(letter)) {
-                            typing = false
-                            if initials.count < 3 { initials.append(letter) }
-                        }.disabled(initials.count == 3)
-                    }
-                    if row.last == "M" {
-                        Button {
-                            typing = false
-                            if !initials.isEmpty { initials.removeLast() }
-                        } label: {
-                            Image(systemName: "delete.left")
-                        }.accessibilityLabel("Delete letter").disabled(initials.isEmpty)
-                    }
-                }
-            }
-        }.buttonStyle(LetterKey()).frame(maxWidth: 504)
-    }
-
     private func sign() {
         guard initials.count == 3 else { return }
         save(initials)
         dismiss()
+    }
+}
+
+// A touch alternative when iPadOS sends keystrokes to a hardware keyboard.
+struct LetterKeys: View {
+    @Binding var text: String
+    let limit: Int
+    var uppercase = true
+    let onTap: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"], id: \.self) { row in
+                HStack(spacing: 4) {
+                    ForEach(Array(row), id: \.self) { letter in
+                        let key = uppercase ? String(letter) : letter.lowercased()
+                        Button(key) {
+                            text += key
+                            onTap()
+                        }.disabled(text.count >= limit)
+                    }
+                    if row.last == "M" {
+                        Button {
+                            if !text.isEmpty { text.removeLast() }
+                            onTap()
+                        } label: {
+                            Image(systemName: "delete.left")
+                        }.accessibilityLabel("Delete letter").disabled(text.isEmpty)
+                    }
+                }
+            }
+        }.buttonStyle(LetterKey()).frame(maxWidth: 504)
     }
 
     private struct LetterKey: ButtonStyle {

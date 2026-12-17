@@ -34,6 +34,7 @@ private final class Room {
     var seats: [Seat] = []
     var match: Match?
     var expires = NIODeadline.now() + .minutes(10)
+    private var handoff: (deadline: NIODeadline, task: Scheduled<Void>)?
 
     init(code: String, settings: Match.Settings) {
         self.code = code
@@ -64,8 +65,29 @@ private final class Room {
     }
 
     func sync() {
-        if let match { notify(.state(board: match.board, disconnected: disconnected)) }
-        else { notify(.lobby(room: lobby)) }
+        guard let board = match?.board else { notify(.lobby(room: lobby)); return }
+        let missing = disconnected
+        // Votes can change during a reveal. Keep its original deadline unless
+        // play pauses for reconnection or this becomes the last turn.
+        if !board.needsHandoff || !missing.isEmpty {
+            cancelHandoff()
+        } else if handoff == nil, let loop = seats[0].channel?.eventLoop {
+            let deadline = NIODeadline.now() + .seconds(Match.handoffSeconds)
+            let task = loop.scheduleTask(deadline: deadline) { [weak self, turn = board.turnID] in
+                guard let self, self.handoff?.deadline == deadline else { return }
+                self.handoff = nil
+                if self.match?.advance(after: turn) == true { self.sync() }
+            }
+            handoff = (deadline, task)
+        }
+        // Send remaining time rather than assuming the players' clocks agree.
+        let remaining = handoff.map { max(0, ($0.deadline - .now()).nanoseconds / 1_000_000) }
+        notify(.state(board: board, disconnected: missing, handoffMilliseconds: remaining))
+    }
+
+    func cancelHandoff() {
+        handoff?.task.cancel()
+        handoff = nil
     }
 }
 
@@ -99,10 +121,9 @@ private final class Rooms: @unchecked Sendable {
     }
 
     func create(_ settings: Match.Settings) -> Room {
-        let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
         var code: String
         repeat {
-            code = String((0..<8).map { _ in alphabet.randomElement()! })
+            code = GameCode.random()
         } while rooms[code] != nil
         let room = Room(code: code, settings: settings)
         rooms[code] = room
@@ -110,6 +131,7 @@ private final class Rooms: @unchecked Sendable {
     }
 
     func remove(_ room: Room, reason: String? = nil) {
+        room.cancelHandoff()
         rooms.removeValue(forKey: room.code)
         let seats = room.seats
         room.seats.removeAll()
@@ -182,7 +204,8 @@ private final class Guest: ChannelInboundHandler {
             index = 0
             target.seats.append(.init(name: nickname))
         case .joinLobby(let name, let code):
-            guard let nickname = clean(name, limit: 20), let lobby = registry.rooms[code],
+            guard let nickname = clean(name, limit: 20), let code = GameCode.normalize(code),
+                  let lobby = registry.rooms[code],
                   lobby.match == nil, lobby.seats[0].channel != nil, lobby.expires > .now(),
                   lobby.seats.count < Match.playerCounts.upperBound else {
                 channel.finish("That code is unavailable. Check the code or ask for a new one.")
@@ -196,7 +219,7 @@ private final class Guest: ChannelInboundHandler {
             index = target.seats.count
             target.seats.append(.init(name: nickname))
         case .resume(let code, let key):
-            guard let game = registry.rooms[code], game.expires > .now(),
+            guard let code = GameCode.normalize(code), let game = registry.rooms[code], game.expires > .now(),
                   let existing = game.seats.firstIndex(where: { $0.key == key }),
                   (game.seats[existing].heldUntil ?? game.expires) > .now() else {
                 channel.finish("This game is no longer available.")

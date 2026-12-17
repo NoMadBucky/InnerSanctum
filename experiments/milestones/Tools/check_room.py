@@ -3,6 +3,8 @@
 import argparse
 from contextlib import ExitStack
 import json
+import re
+import time
 
 from websockets.sync.client import connect
 
@@ -23,16 +25,21 @@ def check_room(url, count):
     settings = {"mode": "Long Play", "collectionID": "mix:cinema+synth"}
     clients = []
 
-    def state():
+    def state(*, counting_down=False):
         updates = [receive(client, "state") for client in clients]
         assert all(item == updates[0] for item in updates)
         assert not updates[0]["disconnected"]
+        delay = updates[0].get("handoffMilliseconds")
+        if counting_down:
+            assert 0 < delay <= 5000
+        else:
+            assert delay is None
         return updates[0]["board"]
 
     def play(seat, turn, **action):
         send(clients[seat], play={"turn": turn, "action": action})
-        board = state()
-        assert board["turnID"] == turn + int("pass" in action)
+        board = state(counting_down="place" in action and turn + 1 < count)
+        assert board["turnID"] == turn
         return board
 
     with ExitStack() as stack:
@@ -42,10 +49,11 @@ def check_room(url, count):
             if index == 0:
                 send(client, createLobby={"name": name, "settings": settings})
             else:
-                send(client, joinLobby={"name": name, "code": code})
+                send(client, joinLobby={"name": name, "code": code.upper().replace(" ", " - ")})
             seat = receive(client, "seat")
             if index == 0:
                 code = seat["code"]
+                assert re.fullmatch(r"[a-z]{3,5}( [a-z]{3,5}){2}", code) and len(set(code.split())) == 3
             assert seat["index"] == index and seat["code"] == code
             for member in clients:
                 lobby = receive(member, "lobby")["room"]
@@ -72,13 +80,16 @@ def check_room(url, count):
                 for index in range(count):
                     board = play(index, turn, endVote={"agree": True})
                     assert set(board["endVotes"]) == set(range(index + 1))
+            placed = time.monotonic()
             board = play(turn, turn, place={"gap": 1})
             assert board["observerGuesses"] == guesses and board["reveal"]["chosen"] == 1
             assert "year" in board["answer"] and len(board["endVotes"]) == count
             if turn + 1 < count:
-                board = play(turn, turn, **{"pass": {}})
+                board = state()
+                assert time.monotonic() - placed >= 4.9
+                assert board["turnID"] == turn + 1 and "reveal" not in board
         assert [player["attempts"] for player in board["players"]] == [1] * count
-        print(f"Passed: {count} seats, mixed packs, previews, Guess Along, reveals and equal turns.")
+        print(f"Passed: {count} seats, word code, mixed packs, previews, Guess Along, timed handoff and equal turns.")
 
 
 if __name__ == "__main__":

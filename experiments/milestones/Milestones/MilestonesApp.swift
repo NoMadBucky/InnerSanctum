@@ -131,12 +131,14 @@ extension Match.Board: DisplayRound {
 struct OnlineTurn {
     let board: Match.Board
     let seat: Int
+    let handoff: Date?
     let send: (Match.Action) -> Void
     let standings: () -> Void
     let results: () -> Void
     var watching: Bool { board.active != seat }
     var activeName: String { board.players[board.active].name }
-    var nextName: String { board.players[board.next].name }
+    var canGuess: Bool { board.allows(.guess(gap: board.gap), from: seat) }
+    var nextTurn: String { board.next == seat ? "Your turn" : "\(board.players[board.next].name)’s turn" }
     var standingLabel: String {
         if board.mode == .longPlay {
             if board.finalRotation { return "Final round" }
@@ -164,7 +166,8 @@ struct GameView: View {
     let demo: DemoStep?
     @State private var rail = TimelineRail(pitch: UIDevice.current.userInterfaceIdiom == .pad ? 266 : 210)
     @State private var handFrame = CGRect.zero
-    @GestureState private var drag: DragGesture.Value?
+    @GestureState private var cardMotion: DragGesture.Value?
+    private var drag: DragGesture.Value? { choosingGap ? cardMotion : nil }
     @State private var staged = false
     @State private var phase = PlacementPhase.choosing
     @State private var burn: CGFloat = 0
@@ -216,9 +219,17 @@ struct GameView: View {
         if drag != nil { return hoverGap == nil ? 0.16 : 0.72 }
         return phase == .flying || phase == .burning ? 0.38 : 1
     }
-    private var readyToPlace: Bool {
-        !watching && !opening && phase == .choosing && round.reveal == nil && drag == nil && !scrolling && rail.centered
+    private var choosingGap: Bool {
+        !opening && phase == .choosing && round.reveal == nil && (!watching || online?.canGuess == true)
     }
+    private var readyToPlace: Bool { choosingGap && drag == nil && !scrolling && rail.centered }
+    // While guessing, the remote marker can move without taking our rail
+    // with it. Once our guess is locked, follow the active player again.
+    private var followingGap: Int? {
+        guard let online, watching, !online.canGuess, online.board.clue != nil else { return nil }
+        return online.board.gap
+    }
+    private var placeTitle: String { watching ? "Guess Along" : "Place Here" }
     private var animateCardArt: Bool { reading == nil && !showScores && !confirmExit && drag == nil }
 
     var body: some View {
@@ -255,14 +266,15 @@ struct GameView: View {
         .onChange(of: online?.board.clue?.id, initial: true) {
             guard let board = online?.board, board.clue != nil else { return }
             rail.paired = board.table.count == 1
-            rail.center(board.gap)
+            rail.center(online?.canGuess == true ? 0 : board.gap)
         }
         .onChange(of: gap) { _, index in
             guard let online, !watching, online.board.clue != nil else { return }
             online.send(.preview(gap: index))
         }
-        .onChange(of: online?.board.gap) { _, index in
-            guard watching, let index, round.reveal == nil else { return }
+        .onChange(of: followingGap) { _, index in
+            guard let index else { return }
+            staged = false
             withAnimation(snap) { rail.center(index) }
         }
         .onChange(of: online?.board.reveal, initial: true) { _, result in
@@ -478,41 +490,13 @@ struct GameView: View {
     }
 
     @ViewBuilder private func placementControls(wide: Bool) -> some View {
-        if let online, watching {
-            if round.isFinalReveal {
-                nextAction.padding(.horizontal, 20)
-            } else {
-                HStack(spacing: 16) {
-                    Label(round.reveal == nil ? "Watching live" : "Waiting for your turn", systemImage: "eye")
-                        .foregroundStyle(teal)
-                    if let guesses = online.board.observerGuesses, online.board.clue != nil, guesses[online.seat] == nil {
-                        guessMenu(online)
-                    }
-                }.font(.headline).frame(minHeight: 44).padding(.horizontal)
-            }
+        if let online, watching, !online.canGuess, round.reveal == nil {
+            let sent = online.board.observerGuesses?[online.seat] != nil
+            Label(sent ? "Guess sent · Watching live" : "Watching live", systemImage: sent ? "checkmark.circle.fill" : "eye")
+                .foregroundStyle(teal).font(.headline).frame(minHeight: 52).padding(.horizontal)
         } else {
             placementButtons(wide: wide)
         }
-    }
-
-    // Choosing from fixed intervals keeps the observer's controls still
-    // while the active player slides the timeline underneath the marker.
-    private func guessMenu(_ online: OnlineTurn) -> some View {
-        let cards = online.board.table
-        return Menu {
-            Section("Share one unscored guess with the table") {
-                ForEach(0...cards.count, id: \.self) { index in
-                    Button(interval(index, in: cards)) { online.send(.guess(gap: index)) }
-                }
-            }
-        } label: {
-            Label("Guess Along", systemImage: "paperplane.fill")
-                .font(.subheadline.bold()).fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(Edition.ink).padding(.horizontal, 14).frame(minHeight: 44)
-                .background(teal, in: .rect(cornerRadius: 14))
-        }
-        .menuOrder(.fixed)
-        .accessibilityHint("Choose one gap to share with everyone. No points are at stake.")
     }
 
     private func guessReport(_ online: OnlineTurn, index: Int, cards: [Event]) -> some View {
@@ -583,14 +567,27 @@ struct GameView: View {
 
     @ViewBuilder private var nextAction: some View {
         if round.reveal == nil {
-            Button("Place Here", action: place)
+            Button(placeTitle, action: place)
                 .disabled(!readyToPlace)
                 .accessibilityValue(gapDescription(at: gap))
+                .accessibilityHint(watching ? "Share one unscored guess with everyone" : "Confirm your placement")
                 .buttonStyle(Edition.Action()).frame(maxWidth: 530)
                 .overlay { if demo == .press { DemoTouch() } }
+        } else if let online, let deadline = online.handoff {
+            // Display only: the server passes the turn even with a sheet open.
+            TimelineView(.periodic(from: deadline.addingTimeInterval(-Double(Match.handoffSeconds)), by: 1)) { context in
+                let seconds = Int(ceil(deadline.timeIntervalSince(context.date)))
+                HStack {
+                    Image(systemName: "timer").accessibilityHidden(true)
+                    Text(seconds > 0 ? "\(online.nextTurn) in \(seconds)s" : "Passing the turn…")
+                        .lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("turnCountdown")
+                }.font(.headline.monospacedDigit()).foregroundStyle(sand)
+                    .frame(maxWidth: 530, minHeight: 52)
+                    .background(Edition.panel, in: .rect(cornerRadius: 16))
+            }
         } else {
             Button(action: advance) {
-                Label(round.isFinalReveal ? "See Results" : online.map { "Pass to \($0.nextName)" } ?? "Draw Next Card",
+                Label(round.isFinalReveal ? "See Results" : "Draw Next Card",
                       systemImage: round.isFinalReveal ? "rosette" : "rectangle.stack.badge.plus")
             }
             .buttonStyle(Edition.Action()).frame(maxWidth: 530)
@@ -603,7 +600,6 @@ struct GameView: View {
     private func advance() {
         if let online {
             if round.isFinalReveal { online.results() }
-            else if !watching { online.send(.pass) }
             return
         }
         if let reveal = round.reveal, reveal.correct {
@@ -624,8 +620,11 @@ struct GameView: View {
     }
 
     private func confirm(_ index: Int) {
-        guard !watching, phase == .choosing, round.reveal == nil, drag == nil else { return }
-        if let online { online.send(.place(gap: index)); return }
+        guard choosingGap, drag == nil else { return }
+        if let online {
+            online.send(watching ? .guess(gap: index) : .place(gap: index))
+            return
+        }
         solo?.place(at: index)
         showPlacement(index)
         if demo == nil && round.isFinalReveal {
@@ -639,7 +638,7 @@ struct GameView: View {
 
     private func showPlacement(_ index: Int) {
         // A double-tap can target a visible pocket away from the marker.
-        let inPocket = staged && index == rail.gap
+        let inPocket = !watching && staged && index == rail.gap
         if index != rail.gap { withAnimation(snap) { rail.center(index) } }
         if reduceMotion {
             if let reveal = round.reveal { rail.center(reveal.actual) }
@@ -701,7 +700,7 @@ struct GameView: View {
         } else if let demo {
             Text(demo.caption)
                 .font(.caption.bold()).tracking(1.6).foregroundStyle(sand)
-        } else if watching {
+        } else if watching && !choosingGap {
             Label("Choosing a gap", systemImage: "eye").font(.subheadline.bold()).foregroundStyle(sand)
         } else {
             Group {
@@ -709,7 +708,7 @@ struct GameView: View {
                     Label(rail.paired ? "Drop before or after the year" : "Hold near either edge to scroll",
                           systemImage: "arrow.left.and.right")
                 } else if staged {
-                    Label("Double-tap “?” or tap Place Here", systemImage: "hand.tap")
+                    Label("Double-tap “?” or tap \(placeTitle)", systemImage: "hand.tap")
                 } else {
                     Label("Drag the card or tap a “?”", systemImage: "hand.draw")
                 }
@@ -746,7 +745,7 @@ struct GameView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { handFrame = $0 }
             .opacity(handOpacity)
             .animation(snap, value: hoverGap != nil)
-            .gesture(cardDrag, isEnabled: !watching && !opening && demo == nil && phase == .choosing)
+            .gesture(cardDrag, isEnabled: choosingGap && demo == nil)
         if opening && !wide {
             Button { reading = event } label: { card }
                 .buttonStyle(.plain).accessibilityIdentifier("tableCard.\(event.id)")
@@ -758,9 +757,9 @@ struct GameView: View {
 
     private var cardDrag: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named("game"))
-            .updating($drag) { value, state, _ in state = value }
+            .updating($cardMotion) { value, state, _ in state = value }
             .onEnded { value in
-                guard phase == .choosing, let index = rail.dropGap(at: value.location, last: railCards.count) else { return }
+                guard choosingGap, let index = rail.dropGap(at: value.location, last: railCards.count) else { return }
                 rail.gap = index
                 staged = true
             }
@@ -805,6 +804,14 @@ struct GameView: View {
         let pitch = rail.pitch
         let cards = railCards
         return VStack(spacing: 6) {
+            if let online, online.canGuess {
+                HStack(spacing: 6) {
+                    Image(systemName: "eye.fill").accessibilityHidden(true)
+                    Text("\(online.activeName): \(interval(online.board.gap, in: cards))")
+                        .accessibilityIdentifier("livePlacement")
+                }.font(.subheadline.bold().monospacedDigit()).foregroundStyle(sand)
+                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal)
+            }
             if let online, let guesses = online.board.observerGuesses, !guesses.isEmpty {
                 VStack(spacing: 2) {
                     ForEach(Set(guesses.values).sorted(), id: \.self) { index in
@@ -854,7 +861,7 @@ struct GameView: View {
             .accessibilityIdentifier("timeline")
             .scrollPosition($rail.position)
             .scrollIndicators(.hidden)
-            .scrollDisabled(watching && phase == .choosing)
+            .scrollDisabled(watching && !choosingGap && phase == .choosing)
             .scrollTargetBehavior(TimelineSnap(pitch: rail.step, draggingCard: drag != nil))
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, offset in
                 rail.track(offset, last: cards.count, draggingCard: drag != nil)
@@ -876,16 +883,16 @@ struct GameView: View {
                 }
             }
             .overlay { if demo == .slide { DemoTouch(swipe: true) } }
-            .allowsHitTesting(drag == nil && ((!watching && phase == .choosing) || phase == .revealed))
+            .allowsHitTesting(drag == nil && (choosingGap || phase == .revealed))
             .overlay(alignment: .top) {
-                Image(systemName: "arrowtriangle.down.fill").foregroundStyle(sand)
+                Image(systemName: "arrowtriangle.down.fill").foregroundStyle(online?.canGuess == true ? teal : sand)
                     .offset(x: hoverGap.map { rail.slotCenter($0).x - rail.frame.midX } ?? rail.markerOffset)
                     .shadow(color: sand.opacity(0.65), radius: 5).accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { rail.frame = $0 }
             Text(positionCaption(in: cards))
-                .font(.subheadline.bold()).monospacedDigit().foregroundStyle(sand)
+                .font(.subheadline.bold()).monospacedDigit().foregroundStyle(online?.canGuess == true ? teal : sand)
         }
     }
 
@@ -928,15 +935,15 @@ struct GameView: View {
                     }
                 })
                 .accessibilityRepresentation {
-                    if watching {
+                    if !choosingGap {
                         Text("Gap \(index + 1)").accessibilityValue(active ? "Selected" : "")
                     } else if filled {
-                        Button("Confirm placement") { confirm(index) }
+                        Button(watching ? "Confirm guess" : "Confirm placement") { confirm(index) }
                             .accessibilityValue(gapDescription(at: index))
                     } else {
                         Button("Select gap \(index + 1)") { select(index) }
                             .accessibilityValue(gapDescription(at: index))
-                            .accessibilityAction(named: "Confirm placement") { confirm(index) }
+                            .accessibilityAction(named: watching ? "Confirm guess" : "Confirm placement") { confirm(index) }
                     }
                 }
             } else {
@@ -945,6 +952,13 @@ struct GameView: View {
                     .accessibilityHidden(true)
             }
         }.frame(width: 80, height: 118)
+            .overlay(alignment: .topLeading) {
+                if let online, online.canGuess, online.board.gap == index {
+                    Image(systemName: "eye.fill").font(.caption.bold()).foregroundStyle(Edition.ink)
+                        .frame(width: 28, height: 24).background(sand, in: Capsule())
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if phase == .choosing, let online {
                     let count = online.board.observers(at: index).count
@@ -962,7 +976,7 @@ struct GameView: View {
     }
 
     private func select(_ index: Int) {
-        guard !watching, phase == .choosing, drag == nil else { return }
+        guard choosingGap, drag == nil else { return }
         withAnimation(snap) {
             staged = true
             rail.center(index)

@@ -8,6 +8,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 
 class Invitation(BaseHTTPRequestHandler):
@@ -18,7 +19,7 @@ class Invitation(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path != "/":
-            Invitation.code = self.path[1:].encode()
+            Invitation.code = unquote(self.path[1:]).encode()
             self.ready.set()
         if not self.ready.wait(timeout=40):
             self.send_error(408)

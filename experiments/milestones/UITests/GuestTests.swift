@@ -16,21 +16,75 @@ final class GuestTests: XCTestCase {
         item.tap()
     }
 
-    private func guessAlong() {
-        let menu = app.buttons["Guess Along"]
-        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 20))
+    func testNicknameKeyboard() throws {
+        try XCTSkipIf(phone, "iPad keyboard in both orientations")
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        if app.buttons["Skip Intro"].exists { app.buttons["Skip Intro"].tap() }
+        tap(app.buttons["Play Online"])
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            if orientation == .landscapeLeft { tap(app.buttons["Join Game"]) }
+            let name = app.textFields["nickname"]
+            tap(name)
+            let keys = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] 'a'")).firstMatch
+            let visible = keys.wait(for: \.isHittable, toEqual: true, timeout: 4)
+            capture(orientation == .portrait ? "Nickname portrait" : "Nickname landscape")
+            XCTAssertTrue(visible)
+            keys.tap()
+            XCTAssertEqual((name.value as? String)?.lowercased(), orientation == .portrait ? "a" : "aa")
+            name.typeText("\n")
+            tap(app.buttons["Nickname keyboard"])
+            tap(app.buttons["b"])
+            XCTAssertTrue((name.value as? String)?.hasSuffix("b") == true)
+            tap(app.buttons["Delete letter"])
+            if orientation == .landscapeLeft {
+                tap(app.buttons["Next"])
+                for key in ["s", "u", "n", "Space", "s", "k", "y"] { tap(app.buttons[key]) }
+                XCTAssertFalse(app.buttons["Join with Code"].isEnabled)
+                for key in ["Space", "o", "a", "k"] { tap(app.buttons[key]) }
+                XCTAssertEqual(app.textFields["invitation"].value as? String, "sun sky oak")
+                XCTAssertTrue(app.buttons["Join with Code"].isEnabled)
+            }
+            capture(orientation == .portrait ? "Touch keys portrait" : "Touch keys landscape")
+            tap(app.buttons["Done"])
+        }
+    }
+
+    private func waitForLivePreview() {
+        let later = app.staticTexts.matching(NSPredicate(format: "identifier == 'livePlacement' AND label CONTAINS ': After '"))
+        XCTAssertTrue(later.firstMatch.waitForExistence(timeout: 25))
+        // The active player went right; our own selection stays on the left.
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].exists)
         XCTAssertFalse(app.buttons["Place Here"].exists)
-        tap(menu)
-        let before = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Before '")).firstMatch
-        XCTAssertTrue(before.waitForExistence(timeout: 5))
-        let interval = before.label
+    }
+
+    private func guessAlong() {
+        waitForLivePreview()
+        let guess = app.buttons["Guess Along"]
+        let rail = app.scrollViews["timeline"]
+        let target = rail.buttons["Select gap 1"]
+        tap(app.buttons["Later"])
+        if phone {
+            tap(target)
+        } else {
+            let card = app.descendants(matching: .any)["drawnCard"]
+            let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+            start.press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        }
+        let ticket = rail.buttons["Confirm guess"]
+        XCTAssertTrue(ticket.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["observerGuess"].exists)
+        XCTAssertTrue(app.staticTexts["Gap 1 of 2"].exists)
+        XCTAssertTrue(app.staticTexts["livePlacement"].label.contains(": After "))
         capture("Choose a guess")
-        tap(before)
+        if phone { tap(guess) } else { ticket.doubleTap() }
         let report = app.staticTexts["observerGuess"]
         XCTAssertTrue(report.waitForExistence(timeout: 5))
-        XCTAssertEqual(report.label, "Your guess: \(interval)")
-        XCTAssertFalse(menu.exists)
-        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
+        XCTAssertTrue(report.label.hasPrefix("Your guess: Before "))
+        XCTAssertFalse(guess.exists)
+        XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 4))
         capture("Guess sent")
     }
 
@@ -42,6 +96,9 @@ final class GuestTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
         capture("Opponent’s guess")
         tap(app.buttons["Place Here"])
+        let countdown = app.staticTexts["turnCountdown"]
+        XCTAssertTrue(countdown.waitForExistence(timeout: 3))
+        XCTAssertTrue(countdown.label.hasPrefix("\(opponent)’s turn in "))
         let outcomes = [guess + " · Correct!", guess + " · Miss"]
         let result = app.staticTexts.matching(NSPredicate(format: "label IN %@", outcomes)).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 6))
@@ -79,9 +136,11 @@ final class GuestTests: XCTestCase {
         name.typeText(guest)
         let start = app.buttons["Start Game"]
         if guest == "Ada" {
+            name.typeText("\n")
             tap(app.buttons["Get Game Code"])
             let code = app.staticTexts["roomCode"]
             XCTAssertTrue(code.waitForExistence(timeout: 8))
+            XCTAssertEqual(code.label.split(separator: " ").count, 3)
             XCTAssertFalse(start.isEnabled)
             capture("Share a code")
             _ = try Data(contentsOf: url.appendingPathComponent(code.label))
@@ -92,7 +151,7 @@ final class GuestTests: XCTestCase {
             let field = app.textFields["invitation"]
             tap(field)
             let code = String(decoding: try Data(contentsOf: url), as: UTF8.self)
-            field.typeText(code)
+            field.typeText(code + "\n")
             tap(app.buttons["Join with Code"])
             XCTAssertFalse(start.exists)
         }
@@ -114,10 +173,9 @@ final class GuestTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Gap 2 of 2"].exists)
             capture("Group guesses")
         } else {
-            XCTAssertTrue(app.staticTexts["Gap 2 of 2"].waitForExistence(timeout: 30))
+            waitForLivePreview()
+            if guest == "Dee" { tap(app.buttons["Later"]) }
             tap(app.buttons["Guess Along"])
-            let prefix = guest == "Dee" ? "After " : "Before "
-            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch)
         }
         tap(app.buttons["Live standings"])
         tap(app.buttons["End After This Round"])
@@ -130,12 +188,12 @@ final class GuestTests: XCTestCase {
             XCTAssertFalse(app.staticTexts["observerGuess"].exists)
         }
         tap(app.buttons["Place Here"])
-        let pass = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pass to '")).firstMatch
-        if pass.waitForExistence(timeout: 4) {
-            if guest == "Ada" { capture("Group reveal") }
-            tap(pass)
+        if guest == "Ada" {
+            XCTAssertTrue(app.staticTexts["turnCountdown"].waitForExistence(timeout: 4))
+            capture("Group reveal")
         }
         XCTAssertTrue(app.buttons["See Results"].waitForExistence(timeout: 55))
+        XCTAssertFalse(app.staticTexts["turnCountdown"].exists)
         tap(app.buttons["See Results"])
         let scores = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'of 1 placed correctly'"))
         XCTAssertTrue(scores.firstMatch.waitForExistence(timeout: 8))
@@ -174,8 +232,6 @@ final class GuestTests: XCTestCase {
             tap(app.buttons["Done"])
             XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ben: 👏", timeout: 25))
             placeAfterGuess(from: "Ben")
-            tap(app.buttons["Pass to Ben"])
-            XCTAssertTrue(app.staticTexts["Watching live"].waitForExistence(timeout: 25))
             guessAlong()
             tap(app.buttons["👍"])
             XCTAssertTrue(place.waitForExistence(timeout: 25))
@@ -186,17 +242,18 @@ final class GuestTests: XCTestCase {
             XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ada: Good luck", timeout: 40))
             capture("Watching Ada")
             tap(app.buttons["👏"])
+            XCTAssertTrue(app.staticTexts["turnCountdown"].waitForExistence(timeout: 12))
             tap(first)
             tap(app.buttons["Later"])
             // Let the phone check its live marker before we trigger the reveal.
             XCTAssertTrue(talk.wait(for: \.label, toEqual: "Ada: 👍", timeout: 25))
             placeAfterGuess(from: "Ada")
-            tap(app.buttons["Pass to Ada"])
-            XCTAssertTrue(app.staticTexts["Watching live"].waitForExistence(timeout: 10))
         }
         for rotation in 2...10 {
             tap(place)
-            if phone || rotation < 10 { tap(app.buttons[phone ? "Pass to Ben" : "Pass to Ada"]) }
+            if phone || rotation < 10 {
+                XCTAssertTrue(app.staticTexts["turnCountdown"].waitForExistence(timeout: 4))
+            }
         }
         tap(app.buttons["See Results"])
         XCTAssertTrue(app.buttons["Back to New Game"].waitForExistence(timeout: 5))

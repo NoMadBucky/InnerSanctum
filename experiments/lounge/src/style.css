@@ -90,6 +90,8 @@ nav button:hover:not(:disabled) { background: #eae8dd; color: var(--green) }
 .side-title { font-size: 11.5px; text-transform: uppercase; font-weight: 750; letter-spacing: .115em; margin: 0 2px 10px 13px; color: #6d736a }
 .side-title .icon { width: 32px; height: 32px; color: #4a514a }
 nav .room-link { gap: 12px; padding: 9px 11px }
+.room-link .space-mark { width: 15px; height: 15px; margin-left: auto; color: var(--green) }
+.space-mark + .dot { margin-left: 0 }
 .badge { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; background: #f6c6a5; color: #964225; border-radius: 10px }
 .badge.coffee, .badge.sun { background: #f4e2ac; color: #87581e }
 .badge.book, .badge.music { background: #d4e3d4; color: #3a7056 }
@@ -227,6 +229,8 @@ dialog::backdrop { background: #18292063; backdrop-filter: blur(3px) }
 .modal-body > .row:first-child { margin: -6px -7px 3px 0 }
 label, legend { font-size: 14px; font-weight: 650; gap: 7px }
 input, select, textarea { background: white; width: 100%; padding: 11px 14px; border: 1px solid #d7dacf; border-radius: 12px; font-weight: 400; font-size: 16px }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green) }
+.did { display: block; user-select: all; font-size: 12px; margin-top: 3px }
 textarea { resize: vertical }
 input::placeholder, textarea::placeholder { color: #80877f }
 fieldset { padding: 0; border: 0 }

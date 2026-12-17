@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { isValidDid } from '@atproto/syntax'
-import { heart, note, pin, plan, reply, rsvp, spaceOptions } from './spaces.mjs'
+import { heart, note, pin, plan, reply, rsvp } from './spaces.mjs'
 import { seed } from './starter.mjs'
 
 export const secret = () => randomBytes(32).toString('base64url')
@@ -16,14 +16,14 @@ export class Problem extends Error {
   }
 }
 
-function field(value, length, required = true) {
+export function field(value, length, required = true) {
   if (typeof value !== 'string' || value.length > length || (required && !value.trim())) {
     throw new Problem(`Enter ${required ? '1 to' : 'up to'} ${length} characters.`)
   }
   return value.trim()
 }
 
-function roomFields({ name, icon }) {
+export function roomFields({ name, icon }) {
   if (!['sofa', 'coffee', 'moon', 'book', 'sun', 'music'].includes(icon)) {
     throw new Problem('Choose a lounge icon.')
   }
@@ -40,6 +40,65 @@ function jpeg(input) {
     throw new Problem('Choose a smaller image (under 1 MB).')
   }
   return bytes
+}
+
+export function postData(data) {
+  const bytes = jpeg(data.image)
+  const drawing = data.drawing === true
+  const text = field(data.text, 2000, !bytes)
+  if (drawing && !bytes) throw new Problem('Draw on the canvas first.')
+  const place = field(data.place ?? '', 80, false)
+  return { bytes, fields: { text, drawing, ...(place && { place }) } }
+}
+
+export function planData(data) {
+  const starts = Date.parse(data.startsAt)
+  if (!Number.isFinite(starts) || starts <= Date.now()) throw new Problem('Choose a time in the future.')
+  return {
+    name: field(data.name, 60), details: field(data.details, 500, false), startsAt: new Date(starts).toISOString(),
+  }
+}
+
+// The Space writer set is unordered; children can precede their parent and
+// a deleted parent can leave replies in other authors' repositories. Only
+// project known fields, never extra properties supplied by another client.
+export function project(entries, owner) {
+  const notes = new Map()
+  const plans = new Map()
+  for (const { id, author, value, image, saved } of entries) {
+    const { $type, createdAt, text, drawing, place, name, details, startsAt } = value
+    const base = { id, author, $type, createdAt }
+    if ($type === note.$type) {
+      notes.set(id, { ...base, text, drawing, place, image, saved: !!saved, replies: [], hearts: [], pinned: false })
+    } else if ($type === plan.$type) {
+      plans.set(id, { ...base, name, details, startsAt, going: [] })
+    }
+  }
+  for (const { id, target, author, value } of entries) {
+    const post = notes.get(target)
+    const event = plans.get(target)
+    switch (value.$type) {
+      case reply.$type:
+        post?.replies.push({ id, author, text: value.text, createdAt: value.createdAt })
+        break
+      case heart.$type:
+        if (post && !post.hearts.includes(author.id)) post.hearts.push(author.id)
+        break
+      case pin.$type:
+        if (post && author.id === owner) post.pinned = true
+        break
+      case rsvp.$type:
+        if (event && !event.going.some(p => p.id === author.id)) event.going.push(author)
+        break
+    }
+  }
+  const byTime = (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  for (const post of notes.values()) post.replies.sort(byTime)
+  return {
+    notes: [...notes.values()].sort((a, b) => byTime(b, a)),
+    plans: [...plans.values()].filter(p => Date.parse(p.startsAt) > Date.now())
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+  }
 }
 
 export class Store {
@@ -79,6 +138,11 @@ export class Store {
       CREATE TABLE IF NOT EXISTS saved (
         person TEXT REFERENCES people, note TEXT REFERENCES records ON DELETE CASCADE,
         PRIMARY KEY(person, note)
+      );
+      CREATE TABLE IF NOT EXISTS spaceSaved (
+        room TEXT, person TEXT, note TEXT NOT NULL,
+        PRIMARY KEY(room, person, note),
+        FOREIGN KEY(room,person) REFERENCES members(room,person) ON DELETE CASCADE
       );
     `)
   }
@@ -134,10 +198,9 @@ export class Store {
     return person
   }
 
-  room(owner, fields, starter = false) {
-    const { skey } = spaceOptions(randomUUID())
-    this.db.prepare('INSERT INTO rooms (id,owner,name,icon,starter) VALUES (?,?,?,?,?)')
-      .run(skey, owner, ...roomFields(fields), Number(starter))
+  room(owner, fields, starter = false, skey = randomUUID(), spaceUri = null) {
+    this.db.prepare('INSERT INTO rooms (id,owner,name,icon,starter,spaceUri) VALUES (?,?,?,?,?,?)')
+      .run(skey, owner, ...roomFields(fields), Number(starter), spaceUri)
     this.addMember(skey, owner)
     return skey
   }
@@ -161,7 +224,7 @@ export class Store {
     const me = this.db.prepare(`SELECT p.*, i.did FROM people p LEFT JOIN identities i ON p.id=i.person
       WHERE p.id=?`).get(person)
     const rooms = this.db.prepare(`SELECT r.*, m.seen FROM rooms r JOIN members m ON r.id=m.room
-      WHERE m.person=? ORDER BY m.rowid`).all(person)
+      WHERE m.person=? AND r.spaceUri IS NULL ORDER BY m.rowid`).all(person)
     for (const room of rooms) {
       room.members = this.db.prepare(`SELECT p.* FROM members m JOIN people p ON p.id=m.person
         WHERE m.room=? ORDER BY m.rowid`).all(room.id)
@@ -173,34 +236,19 @@ export class Store {
         FROM records r JOIN people p ON p.id=r.author
         LEFT JOIN images i ON r.id=i.id LEFT JOIN saved s ON r.id=s.note AND s.person=?
         WHERE r.room=? ORDER BY r.rowid`).all(person, room.id)
-      const notes = new Map()
-      const plans = new Map()
-      for (const entry of entries) {
-        const { id, target, name, avatar, sampleImage, image, saved } = entry
-        const author = { id: entry.author, name, avatar }
-        const value = JSON.parse(entry.value)
-        const row = { id, author, ...value }
-        switch (value.$type) {
-          case note.$type:
-            notes.set(id, { ...row, image: image ? `/api/images/${id}` : sampleImage,
-              saved: !!saved, replies: [], hearts: [], pinned: false })
-            break
-          case reply.$type: notes.get(target).replies.push(row); break
-          case heart.$type: notes.get(target).hearts.push(author.id); break
-          case pin.$type: notes.get(target).pinned = true; break
-          case plan.$type: plans.set(id, { ...row, going: [] }); break
-          case rsvp.$type: plans.get(target).going.push(author); break
-        }
-      }
-      room.notes = [...notes.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      room.plans = [...plans.values()].filter(p => p.startsAt > now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      Object.assign(room, project(entries.map(e => ({
+        id: e.id, target: e.target, saved: e.saved, value: JSON.parse(e.value),
+        author: { id: e.author, name: e.name, avatar: e.avatar },
+        image: e.image ? `/api/images/${e.id}` : e.sampleImage,
+      })), room.owner))
     }
     return { me, rooms }
   }
 
   image(person, id) {
     return this.db.prepare(`SELECT i.bytes FROM images i JOIN records r ON i.id=r.id
-      JOIN members m ON r.room=m.room WHERE m.person=? AND r.id=?`).get(person, id)?.bytes
+      JOIN members m ON r.room=m.room JOIN rooms l ON l.id=r.room
+      WHERE m.person=? AND r.id=? AND l.spaceUri IS NULL`).get(person, id)?.bytes
   }
 
   action(person, action, data) {
@@ -214,7 +262,8 @@ export class Store {
     }
     if (action === 'join') {
       const token = digest(field(data.token, 64))
-      const invite = this.db.prepare('SELECT room FROM invites WHERE hash=? AND expires>?').get(token, Date.now())
+      const invite = this.db.prepare(`SELECT room FROM invites JOIN rooms ON rooms.id=invites.room
+        WHERE hash=? AND expires>? AND spaceUri IS NULL`).get(token, Date.now())
       if (!invite) throw new Problem('This invitation has expired or was already used.', 404)
       if (this.db.prepare('SELECT 1 FROM members WHERE room=? AND person=?').get(invite.room, person)) {
         throw new Problem('You already belong to this lounge.')
@@ -227,7 +276,7 @@ export class Store {
 
     const id = field(data.room, 36)
     const room = this.db.prepare(`SELECT r.* FROM rooms r JOIN members m ON m.room=r.id
-      WHERE r.id=? AND m.person=?`).get(id, person)
+      WHERE r.id=? AND m.person=? AND r.spaceUri IS NULL`).get(id, person)
     if (!room) throw new Problem('This lounge is unavailable.', 404)
     const owner = room.owner === person
     if (['edit', 'invite', 'revoke', 'remove', 'pin'].includes(action) && !owner) {
@@ -258,20 +307,12 @@ export class Store {
         this.db.prepare('UPDATE members SET seen=? WHERE room=? AND person=?').run(now(), id, person)
         return
       case 'post': {
-        const bytes = jpeg(data.image)
-        const drawing = data.drawing === true
-        const text = field(data.text, 2000, !bytes)
-        if (drawing && !bytes) throw new Problem('Draw on the canvas first.')
-        const place = field(data.place ?? '', 80, false)
-        this.write(id, person, note, { text, drawing, ...(place && { place }) }, { bytes })
+        const { fields, bytes } = postData(data)
+        this.write(id, person, note, fields, { bytes })
         return
       }
       case 'plan': {
-        const starts = Date.parse(data.startsAt)
-        if (!Number.isFinite(starts) || starts <= Date.now()) throw new Problem('Choose a time in the future.')
-        const target = this.write(id, person, plan, {
-          name: field(data.name, 60), details: field(data.details, 500, false), startsAt: new Date(starts).toISOString(),
-        })
+        const target = this.write(id, person, plan, planData(data))
         this.write(id, person, rsvp, {}, { target })
         return
       }

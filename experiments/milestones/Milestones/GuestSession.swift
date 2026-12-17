@@ -13,6 +13,7 @@ final class GuestSession {
     }()
 
     private(set) var board: Match.Board?
+    private(set) var handoff: Date?
     private(set) var lobby: Match.Lobby?
     private(set) var code = ""
     private(set) var seat = 0
@@ -78,7 +79,12 @@ final class GuestSession {
     private func receive(_ update: RoomUpdate) throws {
         switch update {
         case let .seat(code, index, key):
-            guard (0..<Match.playerCounts.upperBound).contains(index), code.count == 8,
+            guard GameCode.normalize(code) == code else {
+                reset()
+                problem = "This server uses a different game code format. Check that the app and server are up to date."
+                return
+            }
+            guard (0..<Match.playerCounts.upperBound).contains(index),
                   board == nil || index == seat else { throw URLError(.cannotParseResponse) }
             self.code = code
             self.seat = index
@@ -90,11 +96,14 @@ final class GuestSession {
             lobby = room
             connecting = false
             hasRetried = false
-        case let .state(board, disconnected):
+        case let .state(board, disconnected, milliseconds):
             guard key != nil, board.valid, board.players.indices.contains(seat),
+                  (milliseconds != nil) == (board.needsHandoff && disconnected.isEmpty),
+                  (0...Match.handoffSeconds * 1000).contains(milliseconds ?? 0),
                   disconnected.allSatisfy(board.players.indices.contains) else { throw URLError(.cannotParseResponse) }
             lobby = nil
             self.board = board
+            handoff = milliseconds.map { Date.now.addingTimeInterval(Double($0) / 1000) }
             self.disconnected = disconnected
             connecting = false
             hasRetried = false
@@ -166,6 +175,7 @@ final class GuestSession {
         lobby = nil
         disconnected = []
         board = nil
+        handoff = nil
         talk.clear()
     }
 

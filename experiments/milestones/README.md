@@ -51,19 +51,24 @@ Solo play works offline. Online play uses a server even in the same room.
 1. Tap **Play Online → Create Game**. Pick **Standard** or **Long Play**.
    Tap the collection to select a built-in pack or **Combine Packs**.
    Personal collections stay on your device. Enter a nickname, tap
-   **Get Game Code** and share the eight-character code with your guests.
+   **Get Game Code** and share the three words with your guests.
 2. Guests choose **Play Online → Join Game**, enter a different nickname and
-   the code, then tap **Join with Code**. Check the guest list. The host taps
-   **Start Game** to close the lobby and lock in the turn order.
+   the code, then tap **Join with Code**. Spaces or hyphens work, in either
+   case (for example, `maple sky fox`). On iPad, tap the keyboard icon next
+   to either field for touch keys if the system keyboard is hidden.
+   The host checks the guest list and taps **Start Game** to close the
+   lobby and lock in the turn order.
 3. The host goes first. On your first turn, choose one of three free cards.
    Your first guess appears automatically. Everyone sees the same clue,
    your timeline and the gap you’re considering as you drag, tap or scroll.
-   Only you can confirm. After the reveal, tap **Pass to** the next player.
-4. While watching, tap **Guess Along** and choose a gap by year. The active
-   player sees your name and guess right away. A mint-colored icon marks your
-   gap and counts observers who agree. The gold pointer follows the active
-   player. Each observer gets one optional guess per clue. Everyone sees the
-   outcome at reveal. Only the active placement scores.
+   Only you can place the card. Hit or miss, a five-second countdown shows
+   who goes next and the turn passes automatically.
+4. While watching, tap a gap, drag the clue, slide the timeline or use the
+   arrows just as on your turn. A gold eye tracks the active player while
+   the mint pointer marks your own choice. Tap **Guess Along** or double-tap
+   a gap to share one optional, unscored guess before the player places.
+   Everyone sees your guess immediately. A mint icon counts observers who
+   agree. Your screen follows the player again until the reveal.
 5. Tap the trophy for **Live standings**, including everyone’s timeline.
    Standard ends after ten guesses apiece. In Long Play, misses never end
    the game. Choose **End After This Round** in Live standings. If everyone
@@ -93,15 +98,17 @@ WebSockets and default to `wss://milestones.lounge.fyi/play`. To replace a
 saved playtest address, open **Game server → Use default server**. See the
 [hosting runbook](Design/Hosting.md) for the named Cloudflare tunnel.
 
-Use the Phase 2 server and app together. Earlier two-seat builds do not
-support the lobby protocol. A lobby expires ten minutes after creation.
+Use matching app and server builds. The three-word lobby and timed handoff
+require a newer server and app than the original Phase 2 playtest (Build 11).
+A lobby expires ten minutes after creation.
 Guests can leave before the start and free their seat. The host leaving
 closes the room. Once the game starts, a deliberate departure ends the game.
 
 Rooms live in one server process. If a connection drops, the app tries to
 resume the same seat using a private key held in memory. Keep the app open
 and tap **Reconnect** if needed. Each missing player has two minutes to
-return. A code can’t reclaim a seat. The final reveal, 30 minutes without
+return. If play pauses during a reveal, the countdown restarts when everyone
+is back. A code can’t reclaim a seat. The final reveal, 30 minutes without
 a move or restarting the server ends the room.
 
 ## Collections

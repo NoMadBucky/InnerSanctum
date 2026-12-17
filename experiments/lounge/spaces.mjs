@@ -1,8 +1,7 @@
 import { l } from '@atproto/lex-schema'
 import { memberspace } from '@atproto/lex-space'
 
-// Draft fyi.lounge Lexicons. Local records use the same validators as a Space
-// client, but keep JPEG bytes in SQLite until an author uploads a Space blob.
+// Draft fyi.lounge Lexicons, shared by the local and Space stores.
 const date = l.string({ format: 'datetime' })
 const subject = l.string({ format: 'uri' })
 const text = maxLength => l.string({ maxLength })
@@ -23,8 +22,11 @@ export const rsvp = record('rsvp', { subject })
 
 export const lounge = l.space('any', 'fyi.lounge.room', [note, reply, heart, pin, plan, rsvp])
 
-// Input to SpaceClient.createSpace, never a declaration that a local lounge
-// has been created on a PDS. Only a verified authority can make that call.
+// The type is unpublished. List each collection instead of relying on
+// discovery, and request neither public repo writes nor Space deletion.
+const collections = lounge.collections.map(c => `collection=${c.$type}`).join('&')
+export const spaceScope = `atproto blob:image/jpeg space:${lounge.spaceType}?authority=*&manage=create&manage=update&${collections}`
+
 export function spaceOptions(skey) {
   if (!lounge.isKey(skey)) throw new Error('Invalid lounge key')
   return { skey, policy: memberspace.policy.$build({}) }

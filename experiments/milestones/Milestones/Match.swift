@@ -1,9 +1,21 @@
 import Foundation
 
+enum GameCode {
+    // Accept spoken or pasted codes with spaces or hyphens, in any case.
+    static func normalize(_ input: String) -> String? {
+        let words = input.lowercased().split { $0.isWhitespace || $0 == "-" || $0 == "–" || $0 == "—" }
+        guard words.count == 3, Set(words).count == 3,
+              words.allSatisfy({ (3...5).contains($0.count) && $0.allSatisfy { $0.isASCII && $0.isLetter } })
+        else { return nil }
+        return words.joined(separator: " ")
+    }
+}
+
 // Only the public board crosses the wire. Each seat's Round includes
 // every future answer and stays on the server.
 struct Match {
     static let playerCounts = 2...4
+    static let handoffSeconds: Int64 = 5
 
     struct Settings: Codable {
         let mode: GameMode
@@ -61,6 +73,7 @@ struct Match {
         var table: [Event] { players[active].table }
         var finalRotation: Bool { rotation == rotationLimit || endVotes.count == players.count }
         var isFinalReveal: Bool { next == 0 && finalRotation && reveal != nil }
+        var needsHandoff: Bool { reveal != nil && !isFinalReveal }
         var standings: [Int] {
             players.indices.sorted { players[$0].table.count > players[$1].table.count }
         }
@@ -80,8 +93,6 @@ struct Match {
                 return seat != active && clue != nil && (0...table.count).contains(index)
             case .endVote(let agree):
                 return mode == .longPlay && !finalRotation && endVotes.contains(seat) != agree
-            case .pass:
-                return seat == active && reveal != nil && !isFinalReveal
             }
         }
 
@@ -119,7 +130,6 @@ struct Match {
         case guess(gap: Int)
         case place(gap: Int)
         case endVote(agree: Bool)
-        case pass
     }
 
     private let names: [String]
@@ -183,14 +193,19 @@ struct Match {
         case .preview(let index), .place(let index):
             gap = index
             if case .place = action { rounds[seat].place(at: index) }
-        case .pass:
-            rounds[seat].advance()
-            turnID += 1
-            if turnID.isMultiple(of: rounds.count) { endVotes.removeAll() }
-            clueID = UUID()
-            gap = 0
-            observerGuesses.removeAll()
         }
+        return true
+    }
+
+    // Handoff belongs to the server clock, never to a guest's device.
+    mutating func advance(after turn: Int) -> Bool {
+        guard turn == turnID, board.needsHandoff else { return false }
+        rounds[turnID % rounds.count].advance()
+        turnID += 1
+        if turnID.isMultiple(of: rounds.count) { endVotes.removeAll() }
+        clueID = UUID()
+        gap = 0
+        observerGuesses.removeAll()
         return true
     }
 }
@@ -208,7 +223,7 @@ enum RoomRequest: Codable {
 enum RoomUpdate: Codable {
     case seat(code: String, index: Int, key: UUID)
     case lobby(room: Match.Lobby)
-    case state(board: Match.Board, disconnected: [Int])
+    case state(board: Match.Board, disconnected: [Int], handoffMilliseconds: Int64?)
     case preview(turn: Int, gap: Int)
     case chat(seat: Int, text: String)
     case closed(reason: String)

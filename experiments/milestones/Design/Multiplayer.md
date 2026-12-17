@@ -8,8 +8,10 @@ network discovery and peer hosting.
 
 ## Competitive rooms
 
-The host chooses the game length and built-in collection, then shares a
-code. The server resolves the collection ID against its built-in library,
+The host chooses the game length and built-in collection, then shares three
+random, distinct [short words](../Server/GameCode.swift). Codes ignore case
+and accept whitespace or hyphens. The server reserves the code for one room
+and resolves the collection ID against its built-in library,
 including combinations of packs. A guest cannot supply a file path, upload
 an answer deck or open a personal pack. [Hosting](Hosting.md) covers the
 game endpoint and Cloudflare route.
@@ -65,16 +67,23 @@ holds the game for two minutes if either device disconnects.
   tagged with the turn. Each [rail](../Milestones/TimelineRail.swift)
   positions the marker for its own screen. Discard obsolete previews.
 - **Guess Along:** an observer can share one unscored gap per clue before
-  placement. Offer all intervals by year so the moving rail cannot change
-  the observer's choice. The server records the gap by seat, includes it in
-  reconnects and clears it at handoff. Compare with the revealed gap on the
-  original timeline, even if the active player added a card. Group names by
-  gap and show how many observers agree. Never wait for an observer to guess.
+  placement. Use the same taps, drag, scroll and arrows as a scored guess.
+  Show the active player's gap with a gold eye and a year interval, even
+  when the gap is offscreen. Keep the observer's selection local until they
+  confirm, then follow the active player again. The server records the gap
+  by seat, restores it on reconnect and clears it at handoff. Compare guesses
+  on the original timeline, even if the active player added a card. Group
+  names by gap and show how many observers agree. Never wait for a guess.
 - **Confirm:** send the actual tapped gap with the turn ID. Each turn can
   accept only one choice, one placement and one handoff, even after a retry.
   A double-tap can target a different gap from the last preview. In online
   play, [GameView](../Milestones/MilestonesApp.swift) animates the server's
   result instead of grading locally or writing a solo high score.
+- **Handoff:** after a hit or miss, the server gives everyone five seconds
+  to inspect the reveal, then advances the turn. A vote during the countdown
+  preserves its deadline unless it ends the game. A disconnect pauses play;
+  when everyone reconnects, show the reveal for five seconds again. The
+  final reveal stays on screen until each player chooses **See Results**.
 - **Hide the answer:** send only a random per-game card ID and clue before
   reveal. A full `Event` includes the answer; even the
   [CSV importer](../Milestones/CollectionDeck.swift) uses `csv:<year>` IDs.

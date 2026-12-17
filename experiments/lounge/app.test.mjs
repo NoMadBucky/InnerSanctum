@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import test from 'node:test'
 import { appFor } from './app.mjs'
-import { lounge, spaceOptions } from './spaces.mjs'
+import { lounge, spaceOptions, spaceScope } from './spaces.mjs'
+import { SpaceService, spaceNetwork } from './space-service.mjs'
+import { cidForRawBytes, parseCid } from '@atproto/lex-data'
 import { Store } from './store.mjs'
 
-async function fixture(t, oauth) {
+async function fixture(t, oauth, network) {
   const db = new Store(':memory:')
-  const server = appFor(db, oauth).listen(0, '127.0.0.1')
+  const server = appFor(db, oauth, network && new SpaceService(db, network)).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => { server.close(); db.db.close() })
   const base = `http://127.0.0.1:${server.address().port}`
@@ -147,4 +149,171 @@ test('only the initiating browser can link a verified DID; returning restores th
   assert.equal(restored.rooms[0].id, room)
   assert.equal(restored.rooms[0].spaceUri, null)
   await second.send('/api/do/create', fields, 403, { origin: 'https://example.org' })
+})
+
+// Use the real SpaceClient and MemberspacePolicyManager against disposable
+// XRPC endpoints. Substitute the verified repo snapshots (no live PDSes).
+function pilot() {
+  const grants = new Set()
+  const records = new Map()
+  const network = spaceNetwork(async () => { throw new Error('No network in tests') })
+  let state, scope, subject, uri, jpeg, cid
+  function agent(account) {
+    return {
+      did: account,
+      async getTokenInfo() { return { sub: account, scope } },
+      async fetchHandler(path, init) {
+        const method = path.split('/xrpc/')[1].split('?')[0]
+        if (method === 'com.atproto.repo.uploadBlob') {
+          jpeg = init.body
+          cid = String(await cidForRawBytes(jpeg))
+          return Response.json({ blob: { $type: 'blob', ref: { $link: cid }, mimeType: 'image/jpeg', size: jpeg.length } })
+        }
+        if (method === 'com.atproto.space.getBlob') return new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg' } })
+        const input = init.body && JSON.parse(init.body)
+        if (method === 'com.atproto.space.createSpace') {
+          assert.equal(account, did)
+          assert.equal(input.policy.$type, 'com.atproto.memberspace.policy')
+          uri = `at:space/${account}/${input.spaceType}/${input.skey}`
+          grants.add(account)
+          return Response.json({ space: uri })
+        }
+        if (method === 'com.atproto.space.getSpace') {
+          assert.equal(account, did)
+          return Response.json({ space: uri, policy: { $type: 'com.atproto.memberspace.policy' } })
+        }
+        assert.equal(input.space, uri)
+        if (method === 'com.atproto.memberspace.putMembers') {
+          assert.equal(account, did)
+          const [member] = input.members
+          assert.ok(member.read && member.write)
+          grants.add(member.did)
+          return new Response(null, { status: 200 })
+        }
+        if (method === 'com.atproto.memberspace.removeMembers') {
+          assert.equal(account, did)
+          grants.delete(input.dids[0])
+          return new Response(null, { status: 200 })
+        }
+        assert.ok(grants.has(account))
+        assert.equal(input.repo, account)
+        function put({ collection, record, rkey = `item${records.size}` }) {
+          const key = `${uri}/${account}/${collection}/${rkey}`
+          if (record.image) record.image.ref = parseCid(record.image.ref.$link)
+          records.set(key, { valid: true, repo: account, record, rkey, collection })
+          return { uri: key, cid }
+        }
+        switch (method) {
+          case 'com.atproto.space.applyWrites':
+            for (const op of input.writes) put({ ...op, record: op.value })
+            return Response.json({})
+          case 'com.atproto.space.createRecord':
+          case 'com.atproto.space.putRecord':
+            return Response.json(put(input))
+          case 'com.atproto.space.deleteRecord':
+            records.delete(`${uri}/${account}/${input.collection}/${input.rkey}`)
+            return Response.json({})
+          default: throw new Error(`Unexpected method: ${method}`)
+        }
+      },
+    }
+  }
+  const sdkOpen = network.open
+  network.open = (user, name) => {
+    const space = sdkOpen(user, name)
+    space.allRecords = async function* () {
+      if (!grants.has(user.did) || uri !== name) throw new Error('No current grant')
+      yield* [...records.values()].reverse()
+    }
+    return space
+  }
+  return {
+    network, records, grants,
+    oauth: {
+      async authorize(input, options) {
+        state = options.state
+        scope = options.scope
+        subject = input === 'host.example.org' ? did : input === 'friend.example.org' ? 'did:plc:zyxwvutsrqponmlkjihgfedc' : input
+        return new URL('https://example.org/authorize')
+      },
+      async callback() { return { state, session: agent(subject) } },
+    },
+    async authenticate(device, mode, handle, wrongAccount = false) {
+      await device.send('/api/oauth', { mode, handle })
+      assert.equal(scope, mode === 'spaces' ? spaceScope : 'atproto')
+      if (wrongAccount) subject = 'did:plc:zzzzzzzzzzzzzzzzzzzzzzzz'
+      const response = await device.send('/oauth/callback', undefined, 302)
+      assert.equal(response.headers.get('location'), wrongAccount ? '/#spaces-failed' : '/#signed-in')
+    },
+  }
+}
+
+test('Space access requires separate matching consent and a current grant, including on reconnect and image reads', async t => {
+  const { network, oauth, authenticate, grants, records } = pilot()
+  const device = await fixture(t, oauth, network)
+  const owner = await device()
+  const friend = await device()
+  const outsider = await device()
+  await owner.send('/api/oauth', { mode: 'spaces' }, 403)
+  await authenticate(owner, 'link', 'host.example.org')
+  await authenticate(owner, 'spaces', undefined, true)
+  await owner.act('create-space', fields, 403)
+  await authenticate(owner, 'spaces')
+  const { selected: room, rooms: [space] } = await owner.act('create-space', { ...fields, displayName: 'Host' })
+  assert.equal(space.members[0].name, 'Host')
+  assert.equal(space.spaceUri, `at:space/${did}/fyi.lounge.room/${room}`)
+  assert.equal(records.size, 0)
+  await owner.act('invite', { room }, 403)
+  await owner.act('grant', { room, did: 'did:plc:unknown' }, 400)
+  await authenticate(friend, 'link', 'friend.example.org')
+  const friendDid = (await friend.home()).me.did
+  await owner.act('grant', { room, did: friendDid })
+  assert.ok(grants.has(friendDid))
+  assert.deepEqual((await friend.home()).rooms, [])
+  await friend.act('post', { room, text: 'Only linked' }, 403)
+  await authenticate(friend, 'spaces')
+  const { rooms: [{ notes: [item] }] } = await owner.act('post', {
+    room, text: 'Our table', image: 'data:image/jpeg;base64,/9j/2Q==', drawing: true, place: 'Window',
+  })
+  await owner.send(item.image)
+  await outsider.send(item.image, undefined, 404)
+  await outsider.act('post', { room, text: 'No' }, 404)
+  const target = item.id
+  await friend.act('grant', { room, did }, 403)
+  await friend.act('pin', { room, target }, 403)
+  await friend.act('delete', { room, target }, 403)
+  await friend.act('reply', { room, target, text: 'Hi' })
+  const child = [...records.values()].find(e => e.collection === 'fyi.lounge.reply')
+  assert.equal(child.repo, friendDid)
+  assert.equal(child.record.subject, `${space.spaceUri}/${did}/fyi.lounge.note/item0`)
+  await friend.act('save', { room, target })
+  assert.equal(records.size, 2)
+  const view = (await owner.home()).rooms[0].notes[0]
+  assert.equal(view.saved, false)
+  assert.equal(view.replies[0].text, 'Hi')
+  await owner.act('pin', { room, target })
+  assert.ok((await friend.home()).rooms[0].notes[0].pinned)
+  const { rooms: [{ plans: [event] }] } = await friend.act('plan', {
+    room, name: 'Lunch', startsAt: '2099-10-15T10:00:00Z', details: 'Bring a friend',
+  })
+  assert.equal(event.going[0].id, friend.me.id)
+  await owner.act('rsvp', { room, target: event.id })
+  assert.equal((await friend.home()).rooms[0].plans[0].going.length, 2)
+  // Revoke at the PDS with the old local membership still present.
+  grants.delete(friendDid)
+  assert.deepEqual((await friend.home()).rooms, [])
+  await friend.send(item.image, undefined, 404)
+  await friend.act('reply', { room, target, text: 'No' }, 502)
+  grants.add(friendDid)
+  await friend.send('/api/disconnect', {})
+  assert.deepEqual((await friend.home()).rooms, [])
+  await authenticate(friend, 'spaces')
+  assert.equal((await friend.home()).rooms[0].notes[0].saved, true)
+  await owner.act('remove', { room, member: friend.me.id })
+  assert.ok(!grants.has(friendDid))
+  assert.deepEqual((await friend.home()).rooms, [])
+  await friend.act('post', { room, text: 'After removal' }, 404)
+  await owner.act('delete', { room, target })
+  assert.deepEqual((await owner.home()).rooms[0].notes, [])
+  await owner.send(item.image, undefined, 404)
 })

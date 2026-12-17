@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type Person = { id: string; name: string; avatar: string | null }
+export type Person = { id: string; name: string; avatar: string | null; did?: string | null }
 export type Entry = { id: string; author: Person; createdAt: string }
 export type Note = Entry & {
   text: string; place?: string; drawing: boolean; image?: string
@@ -11,10 +11,11 @@ export type Plan = Entry & {
 }
 export type Room = {
   id: string; name: string; icon: string; owner: string; members: Person[]; starter: boolean
-  notes: Note[]; plans: Plan[]; seen: string; pending?: boolean
+  notes: Note[]; plans: Plan[]; seen: string; pending?: boolean; spaceUri: string | null
 }
 export type Home = {
   me: Person & { did: string | null }; rooms: Room[]; oauth: boolean
+  spaces?: { connected: boolean; unavailable: number }
 }
 type Result = Home & { selected?: string; token?: string }
 export type Run = (action: string, data?: object) => Promise<Result | undefined>
@@ -26,7 +27,12 @@ export function recent(room: Room) {
 }
 
 export function unread(room: Room, id: string) {
-  return recent(room).filter(item => item.author.id !== id && item.createdAt > room.seen).length
+  const seen = Date.parse(room.seen)
+  const now = Date.now()
+  return recent(room).filter(item => {
+    const at = Date.parse(item.createdAt)
+    return item.author.id !== id && at > seen && at <= now
+  }).length
 }
 
 export async function request(path: string, data?: object) {
@@ -62,10 +68,13 @@ export function useHome(invited: boolean) {
   }, []) // The fragment only affects guest creation, not later navigation.
 
   const active = !!home
+  const connected = home?.spaces?.connected
   useEffect(() => {
     if (!active) return
+    let refreshing = false
     async function refresh() {
-      if (document.hidden || writing.current) return
+      if (document.hidden || writing.current || refreshing) return
+      refreshing = true
       const at = ++version.current
       try {
         const result = await request('home')
@@ -73,16 +82,21 @@ export function useHome(invited: boolean) {
         setHome(result)
         setOffline(false)
       } catch {
-        if (at === version.current) setOffline(true)
+        if (at === version.current) {
+          setOffline(true)
+          setHome(h => h && { ...h, rooms: h.rooms.filter(r => !r.spaceUri) })
+        }
+      } finally {
+        refreshing = false
       }
     }
-    const timer = window.setInterval(refresh, 6000)
+    const timer = window.setInterval(refresh, connected ? 30_000 : 6000)
     document.addEventListener('visibilitychange', refresh)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [active])
+  }, [active, connected])
 
   const run: Run = useCallback(async (action, data) => {
     if (writing.current) return
@@ -92,7 +106,7 @@ export function useHome(invited: boolean) {
     setError('')
     try {
       const result: Result = await request(`do/${action}`, { room: room?.id, ...data })
-      setHome({ me: result.me, rooms: result.rooms, oauth: result.oauth })
+      setHome({ me: result.me, rooms: result.rooms, oauth: result.oauth, spaces: result.spaces })
       setOffline(false)
       if (result.selected) select(result.selected)
       return result

@@ -8,7 +8,8 @@ lounge. It does not use GPS, AR anchors or a visit requirement.
 
 ## Try two seats on one computer
 
-Use Node 24 LTS or newer. From `experiments/lounge`:
+Use Node 24 LTS or newer (the OAuth dependencies require at least 22.19).
+From `experiments/lounge`:
 
 ```sh
 npm ci
@@ -50,32 +51,61 @@ initiating browser and rotates its local session.
 * An invitee can sign in before joining. The pending link stays in that tab
   during OAuth; accepting the invitation is a separate action.
 
-## From local lounges to AT Protocol Spaces
+## AT Protocol Spaces pilot
 
-[spaces.mjs](spaces.mjs) defines draft `fyi.lounge.room` and record schemas
-with `@atproto/lex-schema`. The local store validates new shared records against
-them. Each lounge has a distinct key and one host. Records have one room,
-one author and a stable key. The host controls invitations and pins; members
-author their own notes, replies, hearts, plans and RSVPs. Bookmarks, read
-state, invite secrets and browser sessions stay outside those records.
+The pilot uses one local Lounge server and accounts on Spaces-capable personal
+data servers (PDSes). Existing and starter lounges stay local. New Spaces start
+empty. Signing in alone does not enable Space access.
 
-Signing in **does not publish or synchronize data**. `rooms.spaceUri` stays
-null locally. The next integration is a new, empty lounge on supporting
-PDSes, using the [Spaces SDK](https://atproto.com/guides/spaces-data):
+```sh
+LOUNGE_OAUTH=1 LOUNGE_SPACES=1 npm start
+```
 
-1. Request the necessary Space scopes separately from sign-in. Use the
-   verified host's authenticated agent with
-   `SpaceClient.createSpace(agent, lounge, spaceOptions(room.id))`. Store
-   the resulting `at:space/{authority}/fyi.lounge.room/{skey}` reference.
-2. Use `memberspace` grants by verified DID. An invite link alone must never
-   replace a grant. Require current Space access for records and blobs.
-   Keep audiences separate: all readers can read the whole Space, and
-   [Spaces](https://atproto.com/guides/spaces) are not end-to-end encrypted.
-3. Write through each author's own agent. Replace local `urn:uuid:` subjects
-   with Space record URIs and local JPEG attachments with blob references.
-   Use authenticated fetch and [Space sync](https://atproto.com/guides/space-sync);
-   purge cached views on revocation. Exercise a host, a member on a second
-   PDS, an outsider and a removed member, including reconnects and blob reads.
+1. In separate browsers, link two profiles as above. Each person opens
+   **Your profile → Connect Spaces** and authorizes their linked account.
+   The second authorization requests read/write access to `fyi.lounge.room`
+   Spaces, permission to create Spaces and manage members, and JPEG uploads.
+   The draft schemas are unpublished, so [spaces.mjs](spaces.mjs) explicitly
+   lists the six collections in the [scope](https://atproto.com/guides/permission-requests#space-permissions).
+2. The host clicks **+**, names a new lounge and checks **Create an AT
+   Protocol Space**. This creates a real `memberspace` on the host's PDS.
+   Find its `at:space/…` reference under **Lounge options**.
+3. The friend copies their DID from their profile. The host uses **Invite →
+   Grant Space access** with that DID. No invite token works for a Space.
+   The friend refreshes to see the lounge. All readers can see the entire
+   Space; [Spaces](https://atproto.com/guides/spaces) are not end-to-end encrypted.
+4. The author of each note, drawing, reply, heart, plan or RSVP writes through
+   their own account. Only the host pins posts or changes membership. To
+   revoke access, the host clicks the member count and removes the account.
+   This does not erase the account's previous contributions.
+
+### What stays local
+
+[space-service.mjs](space-service.mjs) keeps the room key, Space URI, name,
+icon, linked profile directory, bookmarks and read positions in SQLite. This
+pilot does not discover arbitrary external Spaces. It reconstructs the feed
+from [verified writer snapshots](https://atproto.com/guides/space-sync)
+using the [Spaces SDK](https://atproto.com/guides/spaces-data), with no
+persistent copy of remote content. A connected tab refreshes every 30 seconds
+and on return. A failed read hides that Space. Direct image requests require
+a fresh read and a verified blob fetch.
+
+Space credentials live in server memory for this browser session only.
+**Disconnect Spaces**, sign-out, server restart or eight hours ends the local
+connection. Reconnect in your profile to resume. Disconnecting doesn't delete
+a Space or revoke another member's grant.
+
+### Verification and cleanup
+
+`npm test` exercises the installed OAuth SDK with offline provider responses
+and tests the Space API with simulated XRPC endpoints and writer snapshots.
+It does not contact real accounts. Live cross-PDS verification is pending.
+For that trial, use an empty test Space, two approved accounts on different
+PDSes and an outsider. Check mutual posts, replies, a drawing and image URL,
+reconnect and denied access after removal. Record the Space URI for cleanup.
+Have each author delete their test posts before the host removes grants.
+Delete the test Space with the authority's PDS tools and disconnect both
+profiles. Lounge does not request Space deletion permission.
 
 ## Assets
 

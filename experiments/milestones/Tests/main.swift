@@ -242,6 +242,12 @@ while let card = marathon.drawn {
 precondition(dealt.count == deck.count && marathon.score == deck.count - 1 && marathon.misses == 0)
 print("Validated Long Play beyond ten guesses, third miss, and full-deck exhaustion.")
 
+precondition(GameCode.normalize("  Lake   BLUE-Owl\n") == "lake blue owl")
+precondition(GameCode.normalize("Cedar – Mint  Peach") == "cedar mint peach")
+for invalid in ["", "A2CDEF89", "lake cat", "red fox dog owl", "fly fly day", "ice age2 star", "sky summer sea"] {
+    precondition(GameCode.normalize(invalid) == nil)
+}
+
 // A known deal: each player's guesses are later than all their table cards.
 // Both seats can guess on the same clue; only the active seat can place it.
 let standard = Match.Settings(mode: .standard, collectionID: "classic")
@@ -264,7 +270,7 @@ for turn in 0..<(2 * Round.guesses) {
     precondition(match.board.players[seat].attempts == turn / 2)
     precondition(!match.apply(.place(gap: 0), seat: observer, turn: turn))
     precondition(!match.apply(.place(gap: count + 1), seat: seat, turn: turn))
-    precondition(!match.apply(.pass, seat: seat, turn: turn))
+    precondition(!match.advance(after: turn))
     precondition(match.apply(.preview(gap: count), seat: seat, turn: turn))
     let publicBoard = match.board
     precondition(publicBoard.valid && publicBoard.gap == count && publicBoard.answer == nil)
@@ -301,7 +307,7 @@ for turn in 0..<(2 * Round.guesses) {
     precondition(!match.apply(.place(gap: count), seat: seat, turn: turn))
     precondition(!match.apply(.preview(gap: 0), seat: seat, turn: turn))
     precondition(!match.apply(.guess(gap: 0), seat: observer, turn: turn))
-    precondition(!match.apply(.pass, seat: observer, turn: turn))
+    precondition(!match.advance(after: turn - 1))
     let result = match.board
     precondition(result.valid && result.reveal?.actual == count && result.gap == chosen)
     precondition(result.observerGuesses == (turn == 3 ? [:] : [observer: guess]))
@@ -316,8 +322,8 @@ for turn in 0..<(2 * Round.guesses) {
     precondition(played.insert(result.answer!.id).inserted)
     precondition(result.players[seat].attempts == turn / 2 + 1)
     if turn == 1 { precondition(result.players.map(\.table.count) == [2, 1]) }
-    if !result.isFinalReveal { precondition(match.apply(.pass, seat: seat, turn: turn)) }
-    precondition(!match.apply(.pass, seat: seat, turn: turn))
+    if !result.isFinalReveal { precondition(match.advance(after: turn)) }
+    precondition(!match.advance(after: turn))
 }
 precondition(match.board.isFinalReveal && match.board.players.map(\.attempts) == [10, 10])
 precondition(match.board.players.map(\.table.count) == [11, 1] && played.count == 22)
@@ -394,7 +400,7 @@ func rotationCheck(count: Int, mode: GameMode, stopAt: Int? = nil) throws {
         precondition(result.valid && result.reveal?.actual == end && seen.insert(result.answer!.year).inserted)
         precondition(result.observerGuesses == snapshot.observerGuesses)
         precondition(result.isFinalReveal == (turn == total - 1))
-        precondition(game.apply(.pass, seat: seat, turn: turn) == (turn < total - 1))
+        precondition(game.advance(after: turn) == (turn < total - 1))
     }
     let final = game.board
     precondition(final.players.allSatisfy { $0.attempts == total / count })

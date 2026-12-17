@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Bell, Bookmark, ChevronRight, Ellipsis, KeyRound, LockKeyhole, Menu, MessagesSquare,
-  PenLine, Pin, Plus, Search, Settings2, UserPlus, Users, X } from 'lucide-react'
+import { AtSign, Bell, Bookmark, ChevronRight, Ellipsis, KeyRound, LockKeyhole, Menu, MessagesSquare,
+  PenLine, Pin, Plus, RefreshCw, Search, Settings2, UserPlus, Users, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces/full.css'
 import './style.css'
@@ -62,7 +62,9 @@ function Sidebar({ open, go }: { open: (view: View) => void; go: (room: Room) =>
     <nav aria-label="Your lounges">
       {home.rooms.map(r => <button key={r.id} className="room-link" aria-current={room === r ? 'page' : undefined}
         onClick={() => go(r)}>
-        <Badge icon={r.icon} /><span>{r.name}</span>{unread(r, home.me.id) > 0 && <i className="dot" />}
+        <Badge icon={r.icon} /><span>{r.name}</span>
+        {r.spaceUri && <AtSign className="space-mark" aria-label="AT Protocol Space" />}
+        {unread(r, home.me.id) > 0 && <i className="dot" />}
       </button>)}
       <button className="join" onClick={() => open('join')}><KeyRound />Join a lounge</button>
     </nav>
@@ -81,7 +83,7 @@ function Cover({ room, open }: { room: Room; open: (view: View) => void }) {
   return <header className={'cover theme-' + room.icon}>
     <img className="scene" src="/room.svg" alt="" />
     <div className="heading">
-      <span className="row privacy"><LockKeyhole size={15} />Private lounge</span>
+        <span className="row privacy"><LockKeyhole size={15} />{room.spaceUri ? 'AT Protocol Space' : 'Private lounge'}</span>
       <h1 className={room.name.length > 14 ? 'long' : ''}>{room.name}</h1>
       <div className="row community">
         <button className="members row" onClick={() => open('members')}>
@@ -119,6 +121,10 @@ function App() {
       if (location.hash === '#sign-in-failed') {
         setError('Sign-in failed. Check the handle and whether the profile is already linked.')
         if (!code) setView('profile')
+      }
+      if (location.hash === '#spaces-failed') {
+        setError('Spaces couldn’t connect. Use your linked account and approve the requested Space permissions.')
+        setView('profile')
       }
       if (location.hash) history.replaceState(null, '', '/')
     }
@@ -179,6 +185,9 @@ function App() {
     </div>
     <main>
       {offline && <p className="error" role="status">Reconnecting… Updates are paused.</p>}
+      {!!home.spaces?.unavailable && <p className="error" role="status">
+        A Space couldn’t be verified. It’s hidden until access is restored. <button onClick={() => location.reload()}>Retry</button>
+      </p>}
       {error && !view && <p className="error" role="alert">{error}</p>}
       {room ? <>
         <Cover room={room} open={open} />
@@ -227,6 +236,10 @@ function App() {
       {view === 'plan' && <PlanDialog id={plan} />}
       {(view === 'draw' || view === 'write' || view === 'photo') && <Composer mode={view} />}
       {view === 'options' && <Modal title={room.name}>
+        {room.spaceUri && <>
+          <p className="hint">AT Protocol Space<code className="did">{room.spaceUri}</code></p>
+          <button className="secondary" onClick={() => location.reload()}><RefreshCw />Refresh Space</button>
+        </>}
         {room.owner === home.me.id && <button className="secondary" onClick={() => open('edit')}><Settings2 />Lounge settings</button>}
         <button className="secondary" onClick={() => open('members')}><Users />Members</button>
         <button className="secondary" onClick={() => open('create')}><Plus />New lounge</button>

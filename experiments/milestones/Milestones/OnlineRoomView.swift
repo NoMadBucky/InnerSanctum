@@ -18,9 +18,11 @@ struct OnlineRoomView: View {
     @State private var results = false
     private enum Field { case nickname, invitation, address }
     @FocusState private var field: Field?
+    @State private var keypad: Field?
+    @State private var shift = false
 
     private var nickname: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var code: String { invitation.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+    private var code: String? { GameCode.normalize(invitation) }
 
     init(mode: GameMode, collection: CollectionDeck) {
         _mode = State(initialValue: mode)
@@ -35,7 +37,7 @@ struct OnlineRoomView: View {
                     standings(board)
                 } else {
                     VStack(spacing: 0) {
-                        let turn = OnlineTurn(board: board, seat: room.seat, send: { action in
+                        let turn = OnlineTurn(board: board, seat: room.seat, handoff: room.handoff, send: { action in
                             room.play(action, turn: board.turnID)
                         }, standings: { showingStandings = true }, results: { results = true })
                         GameView(online: turn, restart: { dismiss() }).id(board.turnID)
@@ -83,7 +85,7 @@ struct OnlineRoomView: View {
 
     private var lobby: some View {
         ScrollView {
-            VStack(spacing: field == nil ? 16 : 10) {
+            VStack(spacing: 14) {
                 HStack {
                     Button(room.code.isEmpty ? "Close" : "Leave game") { dismiss() }.frame(minHeight: 44)
                     Spacer()
@@ -107,7 +109,9 @@ struct OnlineRoomView: View {
             .frame(maxWidth: 460).padding(24).frame(maxWidth: .infinity)
             .foregroundStyle(Edition.cream).multilineTextAlignment(.center)
         }.scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
-            .onSubmit { field = nil }
+            .onChange(of: field) { if field != nil { keypad = nil } }
+            .onChange(of: joining) { if keypad == .invitation { keypad = nil } }
+            .onSubmit { field = joining && field == .nickname ? .invitation : nil }
     }
 
     @ViewBuilder private func waitingRoom(_ lobby: Match.Lobby) -> some View {
@@ -117,12 +121,12 @@ struct OnlineRoomView: View {
             if pack.isMix { Text(pack.packNames).font(.footnote) }
         }
         VStack(spacing: 4) {
-            Text("Game code").font(.subheadline.bold())
-            Text(room.code).font(.system(size: 36, weight: .bold, design: .monospaced))
-                .tracking(3).foregroundStyle(Edition.gold).textSelection(.enabled)
+            Text("Game code · 3 words").font(.subheadline.bold())
+            Text(room.code).font(.system(.largeTitle, design: .rounded).bold())
+                .lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Edition.gold).textSelection(.enabled)
                 .accessibilityIdentifier("roomCode")
             if room.seat == 0 && lobby.names.count < Match.playerCounts.upperBound {
-                ShareLink(item: "Join my Milestones game! In Play Online, tap Join Game and enter \(room.code).") {
+                ShareLink(item: "Join my Milestones game! In Play Online, tap Join Game and enter:\n\(room.code)") {
                     Label("Share Code", systemImage: "square.and.arrow.up").frame(minHeight: 44)
                 }
             }
@@ -154,18 +158,35 @@ struct OnlineRoomView: View {
     }
 
     @ViewBuilder private var setup: some View {
-        if field == nil {
-            VStack(spacing: 8) {
-                Text("Play Online").font(.system(.largeTitle, design: .serif).bold())
-                Text("Take turns building your own timelines. Most cards wins.")
-                    .font(.subheadline)
-            }
+        VStack(spacing: 8) {
+            Text("Play Online").font(.system(.largeTitle, design: .serif).bold())
+            Text("Take turns building your own timelines. Most cards wins.")
+                .font(.subheadline)
         }
         Picker("Room", selection: $joining) {
             Text("Create Game").tag(false)
             Text("Join Game").tag(true)
         }.pickerStyle(.segmented)
-        if !joining && field == nil {
+        // Keep the inputs in place when the system keyboard takes focus.
+        VStack(spacing: 8) {
+            HStack {
+                TextField("Nickname", text: $name).accessibilityIdentifier("nickname")
+                    .focused($field, equals: .nickname).submitLabel(joining ? .next : .done)
+                    .textInputAutocapitalization(.words)
+                    .onChange(of: name) { name = String(name.prefix(20)) }
+                keyboardButton(.nickname)
+            }
+            if joining {
+                HStack {
+                    TextField("Three-word game code", text: $invitation)
+                        .focused($field, equals: .invitation).submitLabel(.done)
+                        .textInputAutocapitalization(.never).accessibilityIdentifier("invitation")
+                    keyboardButton(.invitation)
+                }
+            }
+            if let keypad { touchKeys(keypad) }
+        }.textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
+        if !joining {
             VStack(spacing: 10) {
                 Menu {
                     Button("Combine Packs…", systemImage: "square.stack.3d.up") { combining = true }
@@ -194,35 +215,63 @@ struct OnlineRoomView: View {
                     .font(.subheadline)
             }
         }
-        VStack(spacing: 12) {
-            TextField("Nickname", text: $name).accessibilityIdentifier("nickname")
-                .focused($field, equals: .nickname).submitLabel(.done)
-                .onChange(of: name) { name = String(name.prefix(20)) }
-            if joining {
-                TextField("Game code", text: $invitation)
-                    .focused($field, equals: .invitation).submitLabel(.done)
-                    .textInputAutocapitalization(.characters).accessibilityIdentifier("invitation")
-            }
-            DisclosureGroup("Game server", isExpanded: $editingAddress) {
-                TextField("wss://…/play", text: $address)
-                    .focused($field, equals: .address).submitLabel(.done)
-                    .textInputAutocapitalization(.never).keyboardType(.URL)
-                    .padding(.vertical, 6).accessibilityIdentifier("gameServer")
-                Button("Use default server") { address = GuestSession.defaultAddress }
-                    .disabled(address == GuestSession.defaultAddress)
-                Text("Everyone needs the same server. It handles the game and relays your text.")
-                    .font(.footnote)
-            }.font(.subheadline)
-        }.textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
+        DisclosureGroup("Game server", isExpanded: $editingAddress) {
+            TextField("wss://…/play", text: $address)
+                .focused($field, equals: .address).submitLabel(.done)
+                .textInputAutocapitalization(.never).keyboardType(.URL)
+                .textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
+                .padding(.vertical, 6).accessibilityIdentifier("gameServer")
+            Button("Use default server") { address = GuestSession.defaultAddress }
+                .disabled(address == GuestSession.defaultAddress)
+            Text("Everyone needs the same server. It handles the game and relays your text.")
+                .font(.footnote)
+        }.font(.subheadline)
         if let problem = room.problem { Text(problem).foregroundStyle(Edition.coral) }
         Button(joining ? "Join with Code" : "Get Game Code") {
             field = nil
+            keypad = nil
             room.start(address: address, name: nickname, code: joining ? code : nil,
                        settings: Match.Settings(mode: mode, collectionID: collection.id))
         }.buttonStyle(Edition.Action())
-            .disabled(nickname.isEmpty || address.isEmpty || (joining && code.count != 8))
+            .disabled(nickname.isEmpty || address.isEmpty || (joining && code == nil))
         Text("One game, no account. Messages disappear when the game ends.")
             .font(.footnote)
+    }
+
+    @ViewBuilder private func keyboardButton(_ target: Field) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            Button {
+                field = nil
+                shift = target == .nickname && name.isEmpty
+                keypad = keypad == target ? nil : target
+            } label: {
+                Image(systemName: keypad == target ? "keyboard.chevron.compact.down" : "keyboard")
+                    .font(.title2).foregroundStyle(keypad == target ? Edition.mint : Edition.gold)
+                    .frame(width: 44, height: 44)
+            }.accessibilityLabel(target == .nickname ? "Nickname keyboard" : "Game code keyboard")
+        }
+    }
+
+    private func touchKeys(_ target: Field) -> some View {
+        let text = target == .nickname ? $name : $invitation
+        let next = target == .nickname && joining
+        return VStack(spacing: 8) {
+            LetterKeys(text: text, limit: 20, uppercase: shift) { shift = false }
+            HStack {
+                if target == .nickname {
+                    Button { shift.toggle() } label: {
+                        Image(systemName: shift ? "shift.fill" : "shift").frame(minWidth: 44, minHeight: 34)
+                    }.accessibilityLabel("Shift")
+                }
+                Button { text.wrappedValue += " " } label: {
+                    Text("Space").frame(maxWidth: .infinity, minHeight: 34)
+                }.disabled(text.wrappedValue.count >= 20)
+                Button(next ? "Next" : "Done") {
+                    shift = false
+                    keypad = next ? .invitation : nil
+                }.frame(minHeight: 44)
+            }.buttonStyle(.bordered)
+        }.padding(.vertical, 6)
     }
 
     private var conversationBar: some View {
