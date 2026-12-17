@@ -7,6 +7,6 @@ experiments/barrys-bijou/.DS_Store
 experiments/.DS_Store
 .gitignore
 .DS_Store
-experiments/chronology/Chronology.xcodeproj/project.xcworkspace/xcuserdata/badgernomad.xcuserdatad/UserInterfaceState.xcuserstate
+experiments/milestones/*.xcodeproj/**/xcuserdata/
 
 
