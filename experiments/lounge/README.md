@@ -10,8 +10,9 @@ lounge. It does not use GPS, AR anchors or a visit requirement.
 
 The [governance plan](Design/Governance.md) explores how a group can keep
 its identity and records as its stewards change. The [organizational
-ledger](Design/Ledger.md) works through the first case: one person can
-delegate or pass authority to a successor. The [cryptography plan](Design/Cryptography.md)
+ledger](Design/Ledger.md) works through a single ruler's handoff. The
+[finality rule](Design/Finality.md) explains how the ledger settles
+competing appointments. The [cryptography plan](Design/Cryptography.md)
 requires post-quantum protection from the founding event. In the current
 [Spaces pilot](#at-protocol-spaces-pilot), the host manages membership.
 

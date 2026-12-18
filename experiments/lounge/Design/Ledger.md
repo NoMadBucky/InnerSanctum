@@ -1,16 +1,25 @@
 # Organizational ledger: passing the baton
 
 **Planning exercise · 2026-12-17.** Apply the [governance principles](Governance.md#three-principles)
-to the simplest constitution: one person rules until they designate a
-successor. Finalization is constitutive in this model. How to reach finality
-when instructions conflict is an open protocol decision.
+to the simplest constitution: one person rules until a transfer of sovereign
+authority is confirmed. The [finality rule](Finality.md#the-constitutional-rule) makes
+the confirmed ledger decisive when instructions conflict. The mechanism
+for producing that confirmation is open.
 
 ## One ruler, one organization
 
 In the **dictator model**, the current ruler has full authority to act for
 the group, delegate powers, revoke them and name a successor, subject to
-the constitution. Delegation grants a defined power while the ruler remains
-in office. Succession replaces the ruler. Neither transfers a private key.
+the constitution. Alice can submit her decisions directly. Ledger
+confirmation makes them official without requiring anyone else's approval.
+Delegation grants a defined power while the ruler remains in office.
+
+## Passing the torch
+
+The dictator can transfer the sovereign office itself. **One confirmed
+transaction ends Alice's reign and begins Bob's.** Until confirmation,
+Alice rules. From that entry onward, Bob alone holds the office and can
+in turn pass it on. There is no vacancy, shared reign or private key handoff.
 
 Consider one organization's finalized history:
 
@@ -20,8 +29,8 @@ Consider one organization's finalized history:
 | 001 | Alice delegates admission of members to Dana. | Dana can admit members, not appoint a successor. |
 | 002 | Dana admits Eli. | Eli is a member. |
 | 003 | Alice revokes Dana's grant. | Dana loses that power. Eli remains a member. |
-| 004 | Alice designates Bob as successor. | Alice's authority as ruler ends and Bob's begins in the same entry. |
-| 005 | Bob designates Carol as successor. | Carol rules the same organization. Entries 000–004 remain verifiable. |
+| 004 | Alice transfers sovereign authority to Bob. | Bob rules. Alice loses the power to revoke the transfer. |
+| 005 | Bob transfers sovereign authority to Carol. | Carol rules the same organization. Entries 000–004 remain verifiable. |
 
 **The late delegation.** On Monday, after 003, Alice signs a delegation to
 David. On Tuesday, 004 becomes final. On Wednesday, David submits Monday's
@@ -39,11 +48,11 @@ This is a proposed verification procedure, not a chosen wire format.
 Each organization needs one agreed order for its own acts. No global
 ordering of unrelated organizations is required.
 
-1. **Propose.** The signer binds the organization, previous entry's hash,
+1. **Submit.** The signer binds the organization, previous entry's hash,
    next sequence number, action, affected identifiers, claimed capacity,
    [cryptographic profile](Cryptography.md) and supporting evidence to one
    signed instruction. Delivering it on someone's behalf confers no authority.
-2. **Authorize.** A verifier reconstructs the preceding finalized state,
+2. **Verify authority.** A verifier reconstructs the preceding finalized state,
    checks the signer's key at that point, then checks the exact power,
    scope and evidence the constitution requires. Reject stale, replayed
    or out-of-scope instructions. Never silently move a signed proposal
@@ -61,20 +70,16 @@ that uncertainty rather than accept an old mandate.
 ## If Alice names two successors
 
 Suppose that after 003 Alice signs **two** candidates for 004, one naming
-Bob and one naming Carol. Each might be valid in isolation. A hash chain
-exposes the fork. Signatures and timestamps alone cannot choose a winner.
+Bob and one naming Carol. Each might be valid in isolation. Neither the
+signature date nor the order in which a reader receives the instructions
+settles the contest. If Bob's appointment finalizes, the rival instruction
+cannot be retried as 005 under Alice's former authority.
 
-**Illustrative witness rule, not a decision:** require three of four
-independent witnesses to attest the same entry. Witnesses attest order;
-they do not choose the ruler. With a fixed set, at most one dishonest
-witness and honest witnesses durably refusing to sign twice for the same
-position, two sets of three would overlap in at least one honest witness.
-Both successors cannot finalize.
-
-A two-two split can nevertheless stall indefinitely. Neither candidate
-takes effect. The design still needs a way to make progress without allowing
-two winners. If Bob's appointment finalizes, the rival instruction cannot
-be retried as 005 under Alice's former authority.
+The [worked example](Finality.md#two-instructions-for-004) shows how the
+ledger can settle which appointment takes effect. Had Alice instead
+[delegated a power to Bob](Finality.md#alice-replaces-bob-with-carol),
+she could revoke it and appoint Carol through a later confirmed transaction.
+Her authority to do so depends on the office she still holds.
 
 ## First design exercise
 
@@ -86,6 +91,10 @@ participants. The following are acceptance cases for the design:
 | Case | Required result |
 | --- | --- |
 | Dana tries to name a successor at 002. | Refuse: the grant covers admissions only. |
+| Bob's subordinate appointment finalizes. Carol's never does. | Bob retains the appointment until a valid change finalizes. |
+| Alice, still ruler, replaces Bob with Carol by a confirmed act. | Carol takes over. Bob's earlier authorized acts stand. |
+| Alice tries the same replacement after transferring the sovereign office to Bob. | Refuse: Alice no longer rules. |
+| A confirmation reply is lost. | Look up the transaction and verify its proof before inferring the outcome. |
 | Alice signs a handoff without finalization. | Alice remains ruler; Bob has no new powers. |
 | The handoff finalizes, then David submits the older grant. | Bob rules; the late grant fails. Prior valid acts stand. |
 | A directory substitutes a different key for Bob after 004. | Use the binding established by the finalized history. The directory cannot replace it. |
@@ -96,11 +105,9 @@ participants. The following are acceptance cases for the design:
 | Rival appointments arrive in opposite orders. | Accept at most one proven outcome. If proofs conflict, flag the conflict and stop. |
 | The ruler loses their key and no recovery or succession can be completed. | Authority cannot move by administrative reset. The organization may be stuck. |
 
-**Decisions needed next:** Who can submit and finalize an entry? How does
-a split resolve, how does a reader learn the latest finalized entry, and
-how can the witness set change safely? Does succession require acceptance
-by the successor? Which grants survive it? What recovery evidence can the
-constitution recognize if the ruler disappears?
+**Decisions needed next:** Choose the [confirmation mechanism](Finality.md#how-to-prove-confirmation)
+and its trust assumptions. Which grants survive succession? What recovery
+evidence can the constitution recognize if the ruler disappears?
 
 ## Existing work to evaluate
 

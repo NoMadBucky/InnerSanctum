@@ -18,6 +18,9 @@ identity, records and rules.
    act takes effect only when a valid entry is recorded and finalized in
    the organization's ledger. Until then, it has not happened within the
    protocol. A signed instruction can still be pending or rejected.
+   [The ledger settles conflicts](Finality.md#the-constitutional-rule).
+   A later confirmed act can change who holds office without undoing the
+   appointment or the authorized acts of the previous holder.
 2. **Authority from ledger state.** The constitution defines the powers.
    Replaying the finalized history from the founding event identifies who
    holds them. Judge each new act under the rules and appointments in force
