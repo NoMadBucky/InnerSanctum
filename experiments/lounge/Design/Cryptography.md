@@ -37,10 +37,15 @@ our proposed choice in the same NIST security category (3).
   later entries, the preceding finalized state sets the required profile.
 * **Whose key?** At founding or enrollment, verify the person-to-key
   binding and proof of key control. Record distinct signing and encryption
-  keys. At [handoff](Ledger.md#one-ruler-one-organization), bind Bob's
+  keys. At [handoff](Ledger.md#passing-the-torch), bind Bob's
   appointment to his verified key record. His proof of control cannot
   authorize his appointment. Any later replacement needs authorization
   under the preceding state, including when a device is lost.
+* **Which capacity?** Give each [registered witness](Witnesses.md) a
+  separate signing key for this organization. Under the candidate profile,
+  verify individual ML-DSA-65 signatures and SHA-384 commitments to the
+  roster and entry. Alice's signature as ruler cannot count as a witness
+  signature. Preserve retired public keys for checking earlier entries.
 * **What was signed?** Define one unambiguous byte encoding. Bind protocol
   version, purpose, organization, position, predecessor and profile to the
   action and evidence. Distinguish a proposal from a finality vote over it.

@@ -36,6 +36,22 @@ their own keys and state the capacity in which they act. An organizational
 key could sign receipts for other systems, but a verifier that accepts its
 signature alone would bypass the constitution.
 
+## Member witnesses
+
+> The constitution establishes authority. The sovereign exercises authority.
+> The membership collectively preserves the integrity of its exercise.
+
+Every member is eligible to witness, including the ruler, delegates and
+their successors. Participation is voluntary. A member can run software
+that checks instructions against the constitution and attests their order.
+The [registered witnesses](Witnesses.md) supply the proof of finality.
+They have no vote on the merits of an appointment.
+
+The finalized ledger determines membership, governing powers and the
+witness roster separately. Taking office gives Bob no extra witness seat.
+Leaving office costs Alice neither her membership nor her witness seat.
+Only the constitutionally prescribed process can change the roster.
+
 ## What survives a change of steward
 
 Carry forward Key2Web3's idea of a distinct decentralized identifier (DID)
@@ -63,6 +79,8 @@ It is the one entry with no predecessor. A proposed founding record includes:
   the procedure that interprets them, each fixed by content or digest.
 * The initial people, public key bindings, offices and powers, including
   the first ruler and the limits of delegation.
+* The initial consenting member witnesses, their witness keys, the
+  quorum rule and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
 * The initial [cryptographic rules](Cryptography.md), including how to
   replace algorithms while preserving proof of earlier acts.
 * The rules for finalizing entries, changing those rules, succession,

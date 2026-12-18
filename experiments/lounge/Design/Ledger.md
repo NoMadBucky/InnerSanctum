@@ -2,9 +2,9 @@
 
 **Planning exercise · 2026-12-17.** Apply the [governance principles](Governance.md#three-principles)
 to the simplest constitution: one person rules until a transfer of sovereign
-authority is confirmed. The [finality rule](Finality.md#the-constitutional-rule) makes
-the confirmed ledger decisive when instructions conflict. The mechanism
-for producing that confirmation is open.
+authority is confirmed. The [finality rule](Finality.md#the-constitutional-rule)
+makes the confirmed ledger decisive when instructions conflict. The first
+exercise uses [member witnesses](Witnesses.md) to certify the history.
 
 ## One ruler, one organization
 
@@ -21,16 +21,23 @@ transaction ends Alice's reign and begins Bob's.** Until confirmation,
 Alice rules. From that entry onward, Bob alone holds the office and can
 in turn pass it on. There is no vacancy, shared reign or private key handoff.
 
-Consider one organization's finalized history:
+Consider one organization's finalized history. Alice, Bob, Carol, David
+and Dana are founding members. The first four volunteer as witnesses.
+Dana can exercise a delegated power without serving as a witness.
 
 | Entry | Instruction or founding act | Effect of finalization |
 | --- | --- | --- |
 | 000 | Founders adopt the constitution naming Alice. | Alice can act for the organization. |
 | 001 | Alice delegates admission of members to Dana. | Dana can admit members, not appoint a successor. |
-| 002 | Dana admits Eli. | Eli is a member. |
+| 002 | Dana admits Eli. | Eli is eligible to witness. The registered roster still has four members. |
 | 003 | Alice revokes Dana's grant. | Dana loses that power. Eli remains a member. |
 | 004 | Alice transfers sovereign authority to Bob. | Bob rules. Alice loses the power to revoke the transfer. |
 | 005 | Bob transfers sovereign authority to Carol. | Carol rules the same organization. Entries 000–004 remain verifiable. |
+
+At 004, Alice's signature authorizes the transfer. Bob, Carol and David
+can supply the three witness signatures even if Alice goes offline after
+submission. All four remain witnesses through 005. The [roster example](Witnesses.md#eli-joins-and-david-retires)
+continues this history at 006.
 
 **The late delegation.** On Monday, after 003, Alice signs a delegation to
 David. On Tuesday, 004 becomes final. On Wednesday, David submits Monday's
@@ -105,9 +112,10 @@ participants. The following are acceptance cases for the design:
 | Rival appointments arrive in opposite orders. | Accept at most one proven outcome. If proofs conflict, flag the conflict and stop. |
 | The ruler loses their key and no recovery or succession can be completed. | Authority cannot move by administrative reset. The organization may be stuck. |
 
-**Decisions needed next:** Choose the [confirmation mechanism](Finality.md#how-to-prove-confirmation)
-and its trust assumptions. Which grants survive succession? What recovery
-evidence can the constitution recognize if the ruler disappears?
+Continue with the [member witness exercises](Witnesses.md#design-exercises)
+to test the same history across roster changes and outages. Two questions
+remain for the constitution: Which grants survive succession? What evidence
+permits recovery if the ruler disappears?
 
 ## Existing work to evaluate
 

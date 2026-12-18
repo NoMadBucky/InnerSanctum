@@ -66,29 +66,44 @@ exact transaction and [cryptographic profile](Cryptography.md), with the
 proof required by the preceding state. A retry of an already confirmed
 transaction should return its proof without executing it again.
 
-### Open implementation choice
+### Proposed member witness certificate
 
-One registrar could issue signed confirmations if the organization trusts
-it never to certify two histories. To tolerate one dishonest or unavailable
-service, we could instead test four independent automated witnesses. Their
-only function would be to verify and attest the ledger order. Four keys
-under one operator's control would not provide that independence.
+Start with four [registered member witnesses](Witnesses.md). Any three can
+certify an entry. Whether an instruction is authorized and whether it has
+enough witness signatures are separate checks. Even a unanimous certificate
+cannot give Dana the power to name a successor.
 
-In that candidate, the [founding record](Governance.md#founding-event)
-fixes the initial witness set. A certificate requires three distinct
-post-quantum signatures on matching precommits in one round. Any two
-groups of three share at least two witnesses, including at least one
-honest witness under the one-fault assumption. Safety across rounds also
-requires the full [consensus rules for locks and retries](https://arxiv.org/html/1807.04938v3#S3).
-Link entries by their contents so that different valid sets of signatures
-on 004 give the same predecessor for 005.
+1. **Reconstruct the rules.** Start at the recognized founding record.
+   For each later entry, take the constitution, signing keys, witness
+   roster and quorum from its finalized predecessor. Verify the signed
+   instruction under those rules.
+2. **Check the proof.** Each witness signs a distinct message type called a
+   *precommit*, the second voting stage in the proposed consensus procedure.
+   It binds the organization, sequence number, predecessor, entry digest,
+   roster version and digest, cryptographic profile, round and stage.
+   Count one valid signature per registered member on the same precommit.
+   Never combine preliminary votes, rounds or rosters.
+3. **Apply once.** The entry and a sufficient set of matching precommits
+   form the finalized record. Anyone with the evidence can verify it.
+   Link the next entry to the digest of the canonical entry body, excluding
+   the certificate. Two different qualifying triples for 004 must yield
+   the same predecessor for 005.
+
+Any two triples out of four overlap in at least two witnesses. With at
+most one faulty witness, at least one in the overlap is honest and will
+not precommit conflicting entries in the same round. Across rounds, use
+the full [Tendermint rules for locks and retries](https://arxiv.org/html/1807.04938v3#S3)
+as a design reference. A timeout can start another round but cannot on its
+own release a lock. Collecting three unrelated receipts would lose that
+protection. The consensus implementation is still open.
 
 ## When evidence is missing
 
 * **Partition.** With a fresh 2–2 network split, neither side can make a
   certificate alone. Progress needs three cooperating witnesses, an eligible
   instruction and eventually timely communication. The fault budget is one
-  in total. Two unavailable witnesses can halt the organization. A timeout
+  in total for the four-member roster. Two unavailable witnesses can halt
+  confirmations even though they have no constitutional veto. A timeout
   grants no power to lower the threshold or install replacements.
 * **Stale copy.** A reader holding only 003 can say “Alice held office at
   003.” Bob might already hold a valid 004. For a new organizational act,
