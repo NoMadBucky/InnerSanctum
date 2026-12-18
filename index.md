@@ -25,6 +25,7 @@ description: A local-first personal knowledge bundle for collecting notes and fi
 ## Experiments
 
 * [Barry’s Bijou](experiments/barrys-bijou/README.md) - Local-first SwiftUI experiment for ranking watched Personal films.
+* [Atmosphere Groups](experiments/atmosphere-groups/README.md) - The private Reading Room pilot, isolated Docker lab and disposable two-PDS trial.
 * [lounge.fyi](experiments/lounge/README.md) - Private, invite-only lounges for notes, drawings, and plans.
 * [Organizational trust protocol](experiments/lounge/Design/Governance.md) - Constitutional authority and a [single-ruler ledger exercise](experiments/lounge/Design/Ledger.md).
 

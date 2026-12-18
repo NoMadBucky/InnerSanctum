@@ -1,0 +1,128 @@
+name: innersanctum-atgrp
+
+x-host: &host
+  image: ghcr.io/bluesky-social/group-host:0.15.0@sha256:1478298fcb0614a7a98805a3eb3b9a4e3aa1c42bf127dcef65b2d0c11c24cd11
+  platform: linux/amd64
+  restart: unless-stopped
+
+x-health: &health
+  interval: 30s
+  timeout: 10s
+  start_period: 30s
+  start_interval: 2s
+
+services:
+  # This database has no network interface. Only the local PLC has its socket.
+  directory-db:
+    image: postgres:17
+    network_mode: none
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plc
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: [postgres, -c, "listen_addresses="]
+    volumes:
+      - directory:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "test \"$$(cat /proc/1/comm)\" = postgres && pg_isready -U plc"]
+
+  # Only the proxy publishes ports. The servers use the isolated network.
+  gateway:
+    image: nginx:stable@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442
+    restart: unless-stopped
+    entrypoint: [sh, /etc/nginx/console.sh]
+    ports:
+      - "127.0.0.1:2583:2583"
+      - "127.0.0.1:2600:2600"
+      - "127.0.0.1:2601:2601"
+    networks:
+      edge:
+      inside:
+        aliases: [atgrp.localtest.me]
+    volumes:
+      - ./local/console.sh:/etc/nginx/console.sh:ro
+      - ./local/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+      - tls:/tls
+    healthcheck:
+      <<: *health
+      test: ["CMD", "nginx", "-qt"]
+
+  pds:
+    build: .
+    platform: linux/amd64
+    command: [node, pds.mjs]
+    restart: unless-stopped
+    depends_on:
+      directory-db:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+    networks: [inside]
+    environment:
+      NODE_EXTRA_CA_CERTS: /tls/console.pem
+    volumes:
+      - personal:/data
+      - socket:/var/run/postgresql:ro
+      - tls:/tls:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "Promise.all(['2582/_health','2583/xrpc/_health'].map(async path => { if (!(await fetch('http://localhost:'+path)).ok) process.exit(1) }))"]
+
+  # The DIDs advertise localhost to both servers and the browser. Sharing a
+  # loopback interface lets each server call the other at that same address.
+  groups:
+    <<: *host
+    network_mode: service:pds
+    depends_on:
+      pds:
+        condition: service_healthy
+        restart: true
+    environment:
+      PORT: "2600"
+      PUBLIC_URL: http://localhost:2600
+      CONSOLE_URL: https://atgrp.localtest.me:2601
+      DATA_DIR: /data
+      PLC_URL: http://localhost:2582
+      HANDLE_DOMAIN: .groups.test
+      HANDLE_RESOLVERS: http://localhost:2583
+      SIGNUP_PDS: http://localhost:2583
+      DID_WEB_SCHEME: http
+      DNS_SERVERS: 127.0.0.1:1
+      PDS_CRAWLERS: ""
+      INVITE_REQUIRED: "false"
+    volumes:
+      - groups:/data
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2600/xrpc/_health').then(r => process.exit(r.ok ? 0 : 1))"]
+
+  console:
+    <<: *host
+    command: [node, build]
+    depends_on:
+      groups:
+        condition: service_healthy
+    networks: [inside]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "2601"
+      GROUP_HOST: http://pds:2600
+      ORIGIN: https://atgrp.localtest.me:2601
+      BODY_SIZE_LIMIT: 64M
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2601/').then(r => process.exit(r.ok ? 0 : 1))"]
+
+networks:
+  inside:
+    internal: true
+  edge:
+
+volumes:
+  personal:
+  groups:
+  directory:
+  socket:
+  tls:

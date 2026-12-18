@@ -10,7 +10,7 @@ effect only on ledger confirmation.** No other person, operator or witness
 has discretion to approve or veto the decision on its merits.
 
 This rule covers the ruler's instructions. The constitution separately
-authorizes [personal exits and elections during a vacancy](#confirmation-without-a-ruler).
+authorizes [succession, exits and revival](#confirmation-without-a-ruler).
 
 1. **Alice decides.** She signs and submits her instruction against the
    latest confirmed entry.
@@ -66,7 +66,8 @@ Every confirmation binds the organization, sequence number, predecessor
 if any, exact transaction, constitution and [cryptographic profile](Cryptography.md).
 The founding rule governs the first entry. For later entries, use the proof
 required by the preceding state. A retry of a confirmed transaction returns
-its proof without executing it again.
+its proof without executing it again. A [subscriber](Receipts.md) can
+assemble or relay the proof even if the original publisher disappears.
 
 ### Size-based confirmation
 
@@ -74,11 +75,10 @@ For the [first exercise](Ledger.md#one-organization-from-alice-to-bob),
 use a single ordered register for this organization. The ruler's client
 checks the last confirmed entry and submits one instruction at a time.
 
-1. **Solo.** The sovereign witnesses their own act. Their client durably
-   stores the signed instruction and a separate signed confirmation of
-   its recording. No volunteer enrollment or second person is needed.
-   The founder's personal history and the organization's ledger remain
-   separate.
+1. **One remaining steward.** For acts allowed during [stewardship](Governance.md#group-status-and-stewardship),
+   keep the instruction and a separate self-witness confirmation. That
+   proves the steward's part only. It cannot supply the joining person's
+   acceptance, found a group or authorize ordinary group business.
 2. **Multiple members.** Check the ruler's signed instruction and collect
    the [required additional attestations](Witnesses.md#founding-and-quorum)
    on the same entry from distinct eligible witnesses. Record the entry
@@ -99,15 +99,19 @@ choose a different confirmation procedure at founding.
 
 ### Confirmation without a ruler
 
-The [vacancy exercise](Ledger.md#an-impasse-without-a-ruler) uses three
-special proofs. Each is authorized by the **preceding** rules. None
-requires the outgoing ruler, an ordinary ruler's quorum or a Space admin.
+The **preceding** rules authorize the following special proofs. None
+requires cooperation from a former ruler or an administrator session.
 
 | Entry | Required proof in this exercise | Result |
 | --- | --- | --- |
-| Vacancy | The prescribed signed finding for this incumbent, term and cause. | End the term and exclude that person from the election. Apply any prescribed effect on membership. |
-| Voluntary withdrawal | The member's signed choice and their own distinct witness confirmation for that precise exit. | End only their seat or both membership and seat, as chosen. This proof also works while a ruler serves. |
-| Election | Every active witness explicitly signs the same election entry naming one eligible successor and their established key binding. | Fill the vacant office. No additional ratification. |
+| Death or incapacity | The prescribed signed finding for this incumbent, term and cause. Check the designation in force and its eligibility. | Apply the membership rule. With an eligible [named successor](Ledger.md#when-the-designation-matters), transfer the office in this entry. Otherwise record a vacancy if the institution survives. |
+| Voluntary withdrawal | The member's signed choice and distinct self-witness confirmation for that precise exit. | End the seat alone or the membership and seat. Losing the designated membership also raises the successor alert. |
+| Fallback election | In an active group with a vacant office, every active witness explicitly signs the same election entry naming one eligible successor and their established key binding. | Fill the vacant office. No additional ratification. |
+| [Revival](Ledger.md#reviving-group-status) | The steward's authorized admission, self-witness proof and a different person's fresh signed acceptance of the current terms. | Restore group status under the same DID. No automatic designation. |
+
+After every act, count members. Zero is terminal. One means stewardship,
+even if the act settled who holds the office on resumption. A missing
+designation is a warning, never a reason to reject an otherwise valid act.
 
 For an election, bind the vacancy entry, current predecessor, exact active
 roster and candidate. Reconstruct the roster independently. Require at
@@ -133,19 +137,56 @@ each predecessor. The order is separate from permission to leave.
 | --- | --- |
 | David's exit | All votes against V1 are stale. Bob and Carol must choose again, even if they still want Bob. |
 | The unanimous election | Bob rules. David can sign and witness his exit against the new entry. Bob cannot prevent it. |
-| David's exit while Carol also submits an exit | Carol resubmits against the new state. Neither person may sign for the other. If only Bob remains, he must still record his choice to fill the vacancy. |
+| David's exit while Carol also submits an exit | Carol resubmits against the new state. Neither person may sign for the other. If only Bob remains, he is steward and the vacancy persists. |
 
 If any entry leaves zero members, [dissolve](Ledger.md#the-last-exit)
 in that entry. Never reapply an old submission against a new state.
 
-**Open engineering question:** how can readers verify a single order
-without giving the host discretion over exits? Comparing last verified
-positions can expose a fork, as in [Catbird's key-history witness](https://github.com/joshlacal/labyrinth/blob/b44f17cac360cb111af8bc037ebb4bd8d805b3c5/labyrinth-witness/README.md).
-That service checks key changes, not elections. A deterministic sort
-of all known submissions can still change the apparent winner when a
-missing submission arrives. Test a partition with two competing
-confirmations. Neither a hash tie-break nor a host timestamp is authority
-to install an officer or destroy records.
+### One order for different signers
+
+**Proposed contract.** Use one ordered register per organization. A
+member can submit a self-witnessed exit directly, including during a
+vacancy. Two checks must succeed together:
+
+1. **Permission.** Verify the exact act, signatures and applicable
+   witness evidence under the named predecessor. David alone supplies
+   the constitutional evidence for his departure.
+2. **Position.** Record the act only if that predecessor is still the
+   last finalized entry and the organization is still open. Make the
+   comparison and append indivisible. Bind the proof of order to the
+   organization, position, predecessor, entry digest, ordering rules
+   and key version. A stale submission gets no new position.
+
+[NATS JetStream](https://docs.nats.io/reference/jetstream/api/headers)
+offers a useful analogy: a publisher can require an expected last
+sequence for a subject. [Google Pub/Sub ordering](https://docs.cloud.google.com/pubsub/docs/ordering)
+instead delivers messages for an ordering key in service receipt order
+when configured for it and published in one region. Our check needs the
+digest of the verified predecessor. A broker can deliver both proposals
+successfully even though only one can take effect.
+
+The constitution must specify what proves position. Compare two choices:
+
+* **One trusted register.** A register can serialize different people's
+  acts and sign receipts if trusted to keep one history.
+  Its operator could stall or fork it. [Independent watchers](Receipts.md)
+  can expose conflicting receipts once they compare copies, as in
+  [Catbird's key-history witness](https://github.com/joshlacal/labyrinth/blob/b44f17cac360cb111af8bc037ebb4bd8d805b3c5/labyrinth-witness/README.md).
+  Before relying on succession, the register must be able to operate
+  without the incumbent or the original Space host.
+* **Replicated register.** Test the [agreement procedure below](#optional-separate-witness-certificate)
+  for ordering **every** entry, including competing withdrawals. A
+  replica certifying the position of David's exit has no vote on his
+  right to leave. The ordering participants and their fault assumptions
+  must be explicit. If the same volunteers also run the replicas, test
+  what happens when they withdraw. A lost quorum can prevent recording.
+
+These are alternatives to evaluate. A change of ordering procedure must
+itself finalize under the prior rules. Do not switch to a local register
+during an outage. A disconnected person can stop serving immediately;
+the ledger cannot count their departure until it records it. Test direct
+submission, censorship and repeated competing requests: preventing two
+winners does not guarantee that an exit eventually gets a turn.
 
 ### Optional separate witness certificate
 
@@ -188,7 +229,8 @@ between invalid and incomplete evidence](https://github.com/pfrazee/nbd/blob/c0d
 * **Rejected:** the evidence proves a bad signature, stale predecessor
   or lack of authority. More signatures cannot repair that instruction.
 * **Verified through an entry:** report the office and applicable rules
-  at that position. Replaying it must not trigger [key delivery](Succession.md)
+  at that position. [Compare both history and state](Receipts.md#reconciliation-at-a-common-position)
+  when catching up. Replaying an entry must not trigger [key delivery](Succession.md)
   or other live actions.
 * **Conflicting confirmations:** if two different entries at the same
   position each appear to meet the rule, retain both proofs, identify
@@ -206,7 +248,24 @@ Two limits on progress:
   they have no constitutional veto. A timeout grants no power to lower
   the threshold or install replacements.
 * **Stale copy.** A reader holding only 003 can say “Alice held office at
-  003.” Bob might already hold a valid 004. For a new organizational act,
-  require finalization against its exact predecessor. For a standalone
-  inquiry about current authority, report the last verified position until
-  a freshness procedure is agreed.
+  003.” Bob might already hold a valid 004. Even a unanimous set of
+  replies from stale subscribers cannot rule that out.
+
+### Checking a live claim
+
+For an inquiry, test a [linearizable read](https://etcd.io/docs/v3.6/learning/api_guarantees/#linearizability):
+the ordering procedure certifies a position that was current at some
+point during this request. Bind a fresh, unpredictable challenge to
+the organization, position, digest and ordering configuration in the
+response. Verify continuity from a trusted position. A watcher signing
+a new challenge over a cached entry proves only that the watcher is live.
+
+This requires a trustworthy way to recognize the active ordering keys.
+If a restored register can sign from an old backup, even a fresh challenge
+can produce a stale answer. Without independent evidence of continuity,
+report only the verified history. A [restored S8](Ledger.md#the-last-exit)
+cannot authorize its own return to service.
+
+Even a correct answer can go stale before the next action. For a new
+[release of a record key](Succession.md#when-release-and-succession-race),
+order that action against the transfer itself.

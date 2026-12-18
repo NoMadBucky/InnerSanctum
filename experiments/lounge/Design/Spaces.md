@@ -7,6 +7,11 @@ hosts one AT Protocol account on Cloudflare Workers. They meet at
 and ledger](Governance.md) determine who can act for the institution, even
 if its host disappears.
 
+Start with the [Reading Room trial](../../atmosphere-groups/README.md).
+It uses the reference group host and two local instances of the reference
+PDS. [Choosing a personal host](../../atmosphere-groups/README.md#hosting-our-own-pds)
+can follow that exercise.
+
 ## Where they overlap
 
 ![Cirrus and Atmosphere Groups share AT Protocol identity, OAuth, per-author records, Space credentials and sync.](Spaces.svg)
@@ -47,6 +52,8 @@ acts for the group using his own account. He never signs in as Alice.
   gives the group its own account. Give Alice alone `admin`. For a
   cooperative handoff, test granting Bob that role and removing it from
   Alice in [one batch](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/membership.md).
+  Naming Bob for a future succession must give him **no** admin grant
+  or PLC recovery key. Both confer power before the office changes hands.
   It does not know that exactly one sovereign must reign or how to
   replace an incapacitated one. Its implementation is a Rust server
   with SQLite, separate from Cirrus.
@@ -72,6 +79,43 @@ staged blobs. Adding Groups policy, account management and authorization
 would be engineering work. Cirrus's [standalone host](https://github.com/ascorbic/cirrus/blob/758b7bd8b8df0791cbfca164e264b5eed9822e53/plans/todo/standalone-space-host.md)
 is a draft. A per-Space Durable Object cannot order an organization's
 acts across all its rooms.
+
+## How much reconciliation can we reuse?
+
+Cirrus serves verifiable Space updates. The reference group host also
+maintains a cross-writer index and enforces current permissions. Our
+verifier must establish [why the permissions are due](Receipts.md#reconciliation-at-a-common-position).
+
+| Task | Existing mechanism | What Lounge needs |
+| --- | --- | --- |
+| Detect missed updates | [Cirrus](https://github.com/ascorbic/cirrus/blob/758b7bd8b8df0791cbfca164e264b5eed9822e53/packages/spaces/src/space-do.ts#L1141-L1176) ignores stale writer revisions and queues notifications with the writer update. [Group-host](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/spaces.md#L176-L187) sends best-effort notices with the previous Space revision. | Reuse notifications and writer discovery. Track the last verified organizational entry separately. |
+| Repair a stale copy | [Group-host's index](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/spaces.md#L197-L211) periodically compares writer digests, applies changes and falls back to a full fetch. [Cirrus serves changes and commits](https://github.com/ascorbic/cirrus/blob/758b7bd8b8df0791cbfca164e264b5eed9822e53/packages/spaces/test/routes.test.ts#L1358-L1409). | Use the existing [Space reader](https://atproto.com/guides/space-sync) for independent pulls. A failed fetch can leave the host's [old index intact](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/tests/index.rs#L596-L614). |
+| Serialize writes on one host | The reference host takes a [lock per group DID](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/repo.rs#L106-L133) and checks the [previous repo revision](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/store.rs#L1538-L1565). [Cirrus batches](https://github.com/ascorbic/cirrus/blob/758b7bd8b8df0791cbfca164e264b5eed9822e53/packages/spaces/src/space-do.ts#L271-L299) commit in one Space. | Reuse local serialization. Neither lock proves one order across independent writers or a change of host. An import can reset a repo's operation log. |
+| Reconcile permissions | [Group-host checks current roles at write time](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/signing-in.md#L144-L158) and applies [membership batches atomically](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/membership.md#L93-L103). | Derive and compare the expected grants, including all roles. Check invitations separately: inbox writes occur outside the group's lock. |
+| Prove succession or resolve drift in authority | The [Groups specification](https://www.atmospheregroups.org/spec/#group-governance) leaves governance to the group. A [Space commit](#what-a-verified-read-proves) authenticates a record set to one reader. | Supply constitutional replay, finality, independent witness proofs, state digests and post-quantum key custody. |
+
+For example, at [007](Witnesses.md#eli-joins-and-david-retires) David
+retires from witnessing. Unless the constitution ties a Space permission
+to that service, **no host write is due**. Deleting his membership would
+wrongly eject him. At [S6](Ledger.md#one-organization-from-alice-to-bob)
+he really leaves. Reconcile the membership and access changes at the
+host. The ledger independently establishes that he was the designated
+successor and that the group now needs a replacement.
+
+### Preserving an institution with one steward
+
+One personal account on a PDS needs no group account. The reference
+host can [create a group account with just the founder](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/groups.md#L35-L54).
+Provisioning an account cannot substitute for two people's founding act.
+
+When an existing group falls to one member, preserve the network binding
+and records. Enforce the [steward's limited powers](Governance.md#group-status-and-stewardship)
+across clients. A host administrator or PLC recovery steward does not
+automatically hold that constitutional role. Reuse invitations and join
+requests, but require the incoming person's signed acceptance of the
+current terms before restoring group access. An `org.atgrp.confirmation`
+only concerns roster display. Recreating a Space or reactivating a PDS
+account cannot revive group status.
 
 ## What to reuse from Groups
 
@@ -142,9 +186,10 @@ never briefly enable Bob's old permissions while catching up.
 The [stock host blocks the last administrator from leaving](https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/group_members.rs#L133-L154)
 (`LastConfigurer`). A constitution-aware host needs to represent a
 vacancy, accept [self-witnessed exits](Witnesses.md#voluntary-withdrawal)
-and install the [unanimous choice](Ledger.md#an-impasse-without-a-ruler)
-without a session belonging to the former ruler. It must also handle the
-last exit. These are concrete extensions to test before relying on the
+and install the [named successor](Ledger.md#when-the-designation-matters)
+or [unanimous choice](Ledger.md#an-impasse-without-a-ruler) without
+the former ruler's session. It must also handle the last exit.
+These are concrete extensions to test before relying on the
 host. The ledger and evidence must remain accessible independently.
 
 ## Moderation inside a room
@@ -212,6 +257,9 @@ keeps plaintext from the provider. Minimize identifying metadata too.
   grants, remove the writer and stop issuing new record keys to that
   person. Already issued Space credentials can remain usable until
   expiry. Recheck access locally. The author's own repo stays on their PDS.
+  In [Reading Room](../../atmosphere-groups/README.md#what-survives-alices-departure),
+  Bob could still fetch Alice's note by address after it disappeared from
+  the writer-based feed.
   Track which permissions came from membership, office or an independent
   grant. Ending a witness seat alone need not change any room access.
   As [Quilt proposes](https://github.com/fcjr/quilt/blob/66bd52d99fc349801ef4997a8ebe8a71bfbb5abe/docs/community-spaces.md#L81-L94),

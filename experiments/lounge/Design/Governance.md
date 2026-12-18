@@ -36,19 +36,44 @@ their own keys and state the capacity in which they act. An organizational
 key could sign receipts for other systems, but a verifier that accepts its
 signature alone would bypass the constitution.
 
-## Independent identity from the first member
+## Group status and stewardship
 
-Alice can found an organization by herself. Give the organization its own
-DID, distinct from Alice's personal DID, and bind it to the founding record.
-Alice holds an office in the organization even when she is its only member.
-If Bob eventually becomes its sole member and ruler, he should be able to
-prove continuity without using Alice's key or retaining her account or host.
+One person can use a personal account on a personal data server (PDS).
+**It takes two distinct people to form a group.** A second device, an
+invitation or a second account controlled by Alice does not count. The
+founders adopt one constitution and establish a group DID distinct from
+either person's DID. Their personal histories stay separate.
+
+**One person can be the steward. One person cannot be the group.**
+Group status and continuity of the institution are distinct.
+
+| People remaining | Status after finalization | What follows |
+| --- | --- | --- |
+| Two or more | Active group | Apply the constitution, including any vacancy or successor alert. |
+| One | Stewardship only | Group status ceases. The remaining person preserves the same DID, terms, records and history. |
+| None | Dissolved | Carry out [disposition](#when-the-last-member-leaves). Revival is impossible. |
+
+Count actual memberships, not connected devices, witness seats, PDS
+accounts or administrator roles.
+
+**Revival** occurs when a second distinct person joins and accepts the
+current group terms. Finalize the authorized admission and signed acceptance
+together. An invitation, an old signature or a change to a host's member
+list cannot revive the group. Continue the same ledger under the same
+DID. Rejoining starts a new membership; it restores no former office,
+designation or witness seat.
+
+For the [revival exercise](Ledger.md#reviving-group-status), the founding
+rules let the sole steward preserve records, admit a second person on
+the existing terms and leave. Ordinary group business pauses. Preserve
+any valid office term for resumption; stewardship alone never appoints
+a ruler. This limited set of powers is a proposed constitutional rule.
 
 The first exercise is to prove [continuity from Alice to Bob](Ledger.md#one-organization-from-alice-to-bob)
 using an export of the founding record, applicable rules, key bindings,
 confirmed entries and their proofs. A reader can reconstruct who held
 office at each entry and what they could do. A claim about who rules
-**now** also needs evidence that the history is current.
+**now** also needs [evidence that the history is current](Finality.md#checking-a-live-claim).
 
 ## Member witnesses
 
@@ -61,8 +86,8 @@ at founding. It may adopt the size-based defaults, choose the minimum or
 require stronger evidence for particular acts. A change to the policy
 must satisfy the amendment and confirmation rules already in force.
 
-**As long as there is a member, there is a witness.** A sole sovereign
-can self-witness. Each member can witness their own voluntary exit.
+**As long as there is a member, there is a witness.** A sole steward
+can self-witness permitted acts. Each member can witness their own voluntary exit.
 Witnessing for others is voluntary, including for the ruler, delegates
 and successors. These witnesses check the ruler's instructions against
 the constitution and attest their order. They have no vote on the merits
@@ -73,27 +98,60 @@ witness roster separately. Taking office gives Bob no extra witness seat.
 Passing the baton voluntarily costs Alice neither membership nor her seat.
 Only the constitutionally prescribed process can change the roster.
 
+## Keeping a successor named
+
+In the single-ruler model, **the ruler has a duty to keep a successor
+named. The group's existence does not depend on fulfilling that duty.**
+The founders record the first designation. A serving ruler can replace
+it by a confirmed act. Bind it to the office, the ruler's current term
+and the designated member's [particular membership](Witnesses.md#voluntary-withdrawal).
+It lasts across intervening transactions. It grants no present power,
+additional witness seat, administrator access or right to read records.
+A voluntary [handoff](Ledger.md#passing-the-torch) transfers power now.
+
+### High alert: successor needed
+
+If the designated successor leaves, the **same finalized exit** ends
+the designation and records **Successor needed** with the entry that
+caused it. The ruler remains in office. Ordinary business continues
+under the applicable witness rules. No one may block the departure,
+promote another member by default or dissolve the group on that account.
+
+Show the alert prominently to the ruler and members. Derive it from
+the ledger so it survives missed notifications and restarts. Dismissing
+a notice, rejoining or proposing a name cannot clear it. A confirmed
+designation for the current term clears it. During stewardship the
+alert stays visible. Revival alone does not clear it.
+Retiring from witness service alone does not end a designation.
+
+For example, if Carol is Alice's only fellow member and named successor,
+Carol's exit has two independent effects. Alice becomes sole steward
+and the successor alert opens. When Bob joins and accepts the terms,
+group status resumes. Bob has joined as a member. Becoming Alice's
+successor takes a separate designation.
+
 ## When the ruler dies or becomes incapacitated
 
-**Unless the constitution provides otherwise, all active witnesses must
-unanimously select the new ruler.** Write this default into the founding
-rules. A valid provision for a named successor or another procedure takes
-precedence. A voluntary [handoff](Ledger.md#passing-the-torch) by a serving
-ruler still needs no election.
+1. **Establish the trigger.** Verify the constitution's prescribed finding
+   for this incumbent and term. An unreachable device, lost key or suspended
+   account proves neither death nor incapacity. Apply the prescribed effect
+   on membership. If nobody remains, dissolve. If one remains, enter
+   stewardship; any valid succession determines the office for resumption.
+2. **With an eligible named successor**, the same finalized finding ends
+   the old term and starts the new one. Witnesses verify the designation
+   and finding. No election or outgoing signature is needed. The old
+   designation is spent. The new ruler must name their own successor;
+   until then the new term carries the high alert.
+3. **Without one**, the office falls vacant. In an active group, unless
+   the constitution provides otherwise, [all active witnesses](Witnesses.md#who-selects-a-successor)
+   must unanimously select a new ruler. They cannot act as a collective
+   ruler, rewrite the rules or remove a dissenter. Each choice is explicit.
+   The [confirmed election](Finality.md#confirmation-without-a-ruler)
+   starts a new term with the same duty to name a successor.
 
-1. **Establish the vacancy.** The existing constitution must specify
-   whose evidence establishes death or incapacity and how it finalizes
-   without the ruler. An unreachable device, lost key or suspended account
-   proves neither. The finding must concern the current officeholder and
-   term. Once recorded, that authority ends.
-2. **Choose a successor.** During the vacancy, [active witnesses](Witnesses.md#who-selects-a-successor)
-   have one additional power: choosing the next ruler. They cannot act as
-   a collective ruler, rewrite the rules or remove a dissenter. Each person
-   must make the choice explicitly. Software can verify it automatically.
-3. **Resume ordinary government.** The [confirmed election](Finality.md#confirmation-without-a-ruler)
-   fills the same office in the same organization. No key or account passes
-   from the former ruler. Recovery from incapacity does not by itself
-   reverse a finalized succession.
+The [worked examples](Ledger.md#when-the-designation-matters) compare
+these outcomes. Recovery from incapacity does not by itself reverse a
+finalized succession.
 
 **A witness can end their own membership, never create it.** Even while
 the office is vacant, a witness can [witness their own voluntary exit](Witnesses.md#voluntary-withdrawal)
@@ -108,8 +166,8 @@ different disposition, carry it out instead. For example, it could name
 an archive to receive the minutes. The archive does not inherit the office
 or become the organization.
 
-Count the members left by the finalized act. The last member, including
-a sole sovereign, can witness that last exit. Neither an empty online
+Count the members left by the finalized act. The sole steward can
+witness that last exit. Neither an empty online
 roster nor the loss of the last administrator establishes dissolution.
 In a group with several rooms, leaving one room need not end membership.
 
@@ -128,9 +186,11 @@ continue when its people or circumstances change.
 | Situation | What the constitution needs to settle |
 | --- | --- |
 | The sole ruler loses a device. | How can the same person establish a replacement key? Recovery of a key and transfer of an office are separate acts. |
-| The ruler dies or becomes incapacitated. | Which findings count, when does incapacity create a vacancy, and what happens to membership? Does the group adopt the unanimous default or specify another path? |
+| The ruler names a successor. | Who is eligible, what acceptance is necessary and what events end eligibility? |
+| The ruler dies or becomes incapacitated. | Which findings count, what happens to membership and what fallback applies if the designation has lapsed? |
 | The ruler leaves while others remain. | Does the office require membership? If departure vacates it, which existing succession procedure applies? A personal exit cannot name a successor. |
 | The only other member is unavailable. | Does the organization wait, or is there a previously adopted recovery procedure with independent evidence? Silence alone cannot establish a vacancy. |
+| One person remains. | What can the steward do, who may join on the current terms and which offices resume on revival? |
 | A delegate acts or the ruler changes. | Who may witness the delegate's act, and which existing grants survive succession? Requiring the ruler to sign every delegated act would defeat autonomous delegation. |
 | A successor takes custody. | Which official records must be recoverable, who keeps copies and how does the successor obtain authorized decryption keys? Personal records stay outside the transfer. |
 | The last member leaves. | Does the default deletion apply, or does the constitution direct another disposition? How will custodians carry it out without a remaining officer? |
@@ -153,9 +213,11 @@ for each enduring subject. The identifier method is still open.
 | Office | The presidency, for example | Occupant, term or vacancy |
 | Document | The item across revisions | Content identifier (CID) for each version, custody and readers |
 
-Authorship remains a historical fact. Writing the minutes gives the author
-no permanent editing power. A successor can certify a later revision without
-acquiring the predecessor's identity or taking credit for earlier work.
+**Succession transfers the office, never the predecessor's identity or
+private keys.** The successor acts with their own verified keys. Authorship
+remains a historical fact. A successor can certify a later revision of the
+minutes without taking credit for earlier work. The constitution determines
+which rights to earlier records follow the office.
 
 ## Founding event
 
@@ -164,8 +226,9 @@ It is the one entry with no predecessor. A proposed founding record includes:
 
 * The written constitution, its machine-checkable rules and the version of
   the procedure that interprets them, each fixed by content or digest.
-* The initial people, public key bindings, offices and powers, including
-  the first ruler and the limits of delegation.
+* At least two founding members, their public key bindings, offices and
+  powers, including the first ruler, named successor in this model and
+  limits of delegation.
 * The confirmation policy, self-witness keys, the initial volunteers
   for service to others and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
 * The initial [cryptographic rules](Cryptography.md), including how to
@@ -225,6 +288,8 @@ keys for future versions when read access ends. No revocation can recall a
 copy already decrypted. The [minutes exercise](Succession.md) tests what
 a successor can recover without the founder's devices or the original host.
 
-The [single-ruler exercise](Ledger.md#first-design-exercise) comes first.
-Board votes, other governance models, encrypted custody and integration with
-an application or hosting provider follow only after the handoff is understood.
+First establish what [an ordinary Atmosphere group](../../atmosphere-groups/README.md)
+can do with its own account and membership roles. The first constitutional
+exercise is the [single-ruler handoff](Ledger.md#first-design-exercise).
+Board votes, other governance models, encrypted custody and integration of
+the protocol with an application or host follow once the handoff is understood.

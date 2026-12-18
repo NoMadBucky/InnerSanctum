@@ -1,0 +1,10 @@
+credentials-file: /run/tunnel.json
+metrics: 127.0.0.1:2000
+ingress:
+  - hostname: pds.lounge.fyi
+    service: http://gateway:8080
+  - hostname: reader.lounge.fyi
+    service: http://gateway:8080
+  - hostname: reading.lounge.fyi
+    service: http://gateway:8080
+  - service: http_status:404

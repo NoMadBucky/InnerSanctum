@@ -7,9 +7,8 @@ requirements and the person who rules. A four-person committee is optional.
 ## Founding and quorum
 
 For the ruler's own acts, count **distinct people, including the ruler**.
-In a solo space the ruler signs the act and self-witnesses its recording.
-One person supplies both proofs and counts once. In a larger space
-the proposed minimum is the ruler plus one other registered member witness.
+An active group needs at least two people. The proposed minimum is
+the ruler plus one other registered member witness.
 The group can keep that minimum as it grows or adopt stricter rules, for
 example requiring more witnesses to transfer sovereignty or amend the
 constitution than to make an ordinary appointment.
@@ -20,7 +19,7 @@ the ledger entry with a [separate witness key](Cryptography.md#what-a-verifier-m
 
 | Members | People required | Other witnesses required |
 | --- | --- | --- |
-| 1 | 1 | 0 |
+| 1 (stewardship only) | 1 | 0 |
 | 2 | 2 | 1 |
 | 3 | 2 | 1 |
 | 4 | 3 | 2 |
@@ -28,6 +27,10 @@ the ledger entry with a [separate witness key](Cryptography.md#what-a-verifier-m
 | 6 | 5 | 4 |
 | 7 | 5 | 4 |
 
+The one-person row applies only to the steward's authorized part of
+[preservation, revival or exit](Governance.md#group-status-and-stewardship).
+One person supplies distinct authorization and recording proofs and
+counts once. A joining member must separately accept the terms.
 For four or more members this continues the earlier recommendation of
 `floor(2 × N / 3) + 1` people. Two of three is an explicit small-group
 rule. These are defaults, not a universal fault-tolerance guarantee.
@@ -47,7 +50,7 @@ uses a different constitutional choice: a separate quorum of volunteers.
 
 | Status | How it begins | What it permits |
 | --- | --- | --- |
-| Member | Founding or confirmed admission | Witness one's own exit and volunteer to witness for others. A sole ruler also witnesses their own acts. |
+| Member | Founding or confirmed admission | Witness one's own exit and volunteer to witness for others. A sole steward can self-witness permitted stewardship acts. |
 | Applicant | Member submits a signed request and proves control of a witness key. | Catch up on the ledger and demonstrate readiness. |
 | Registered witness | The finalized roster includes the member and their key. | Supply one member's attestation under the applicable policy. |
 | Retired volunteer | A confirmed roster change ends service to others. | Retain membership and the right to self-witness. Earlier signatures remain verifiable. |
@@ -61,15 +64,21 @@ the constitution must say if an interested party is ineligible and how
 to meet the rule in that case. Witnessing and accepting office are distinct.
 
 An absent member still counts. If the required people cannot be reached,
-the act waits. In particular, the ruler of a two-person space cannot treat
-it as solo because the other member is offline. An unavailable witness
+the act waits. In particular, a two-person group cannot enter stewardship
+because the other member is offline. An unavailable witness
 can block progress without having a constitutional right to veto anything.
 
 ## Who selects a successor
 
-Under the [default vacancy rule](Governance.md#when-the-ruler-dies-or-becomes-incapacitated),
-start with the registered witnesses in the last finalized state. The
-confirmed finding disqualifies the deceased or incapacitated ruler from
+The ruler names a successor while in office. With a valid designation,
+witnesses verify the prescribed trigger and the resulting transfer.
+They do not vote again. A missing designation while the ruler serves
+produces a [high alert](Governance.md#high-alert-successor-needed), not
+an election.
+
+For a [fallback election](Governance.md#when-the-ruler-dies-or-becomes-incapacitated)
+in an active group, start with the registered witnesses in the last
+finalized state. The confirmed finding disqualifies the former ruler from
 participating, even if they held a witness seat. The finding's effect on
 their membership is a separate constitutional question.
 
@@ -81,14 +90,14 @@ by blocking someone, dropping a writer or hiding their posts.
 * **Two or more active witnesses:** every one must select the same eligible
   successor. Abstaining, disagreeing or remaining silent leaves the office
   vacant. Choosing a ruler is a personal decision, never an automated vote.
-* **One:** that witness can decide alone. In the exercise, any eligible
-  existing member can be selected, including the witness. Taking office
+* **One elector among two or more members:** that witness can decide
+  alone. In the exercise, any eligible existing member can be selected,
+  including the witness. Taking office
   confers no membership; the candidate's membership must already be proven.
 
-Every member can still self-witness. The number of **eligible electors**
-can differ from the number of members. A sole sovereign can act alone;
-a sole surviving member who does not hold office still needs a valid
-path to it. If all volunteers retire, a reserve electorate would need
+Every member can still self-witness. A sole remaining member is a
+steward, not a one-person electorate. If all volunteers retire while
+the group is active, a reserve electorate would need
 prior constitutional authority. An empty ballot can never elect anyone.
 With no members, [dissolution](Governance.md#when-the-last-member-leaves) applies.
 
@@ -102,7 +111,7 @@ The default distinguishes two explicit choices:
 | Personal act | Effect once recorded |
 | --- | --- |
 | Resign from service to others | End the voluntary registration. Retain membership, self-witnessing and a place in the ordinary size count. |
-| Leave the organization | End membership and any witness registration together. In the single-space exercise this is leaving the space. |
+| Leave the organization | End membership, any witness registration and any designation as successor together. Recompute group status and the successor alert. |
 
 Verify both the member's instruction and their separate self-witness
 confirmation against the **existing** membership and any seat. Bind them to
@@ -128,8 +137,9 @@ Disconnecting from Lounge is not this act.
 
 1. **Catch up.** Verify the ledger from the recognized founding record or
    a trusted checkpoint. Derive the current offices, grants, witness keys
-   and roster version. A disconnected device can report what was true at
-   its last verified entry.
+   and roster version. [Reconcile the history and resulting state](Receipts.md#reconciliation-at-a-common-position)
+   before signing against the predecessor. A disconnected device can
+   report what was true at its last verified entry.
 2. **Check the act.** Independently verify its predecessor, signatures,
    constitutional authority and evidence. Disclose only the evidence
    needed to check the act. Witnessing grants no record decryption rights.
@@ -193,9 +203,10 @@ that vote.
    certify the other's positions.
 
 If the old quorum is lost, this procedure stalls. No operator can reset
-it. A group adopting this profile must specify how to order unilateral
-exits alongside quorum-certified acts. A self-witnessed exit alone does
-not offer the fault tolerance of a three-of-four certificate.
+it. A group adopting this profile must specify [how to order unilateral
+exits](Finality.md#one-order-for-different-signers) alongside quorum-certified
+acts. A self-witnessed exit alone does not offer the fault tolerance of
+a three-of-four certificate.
 
 ## Eli joins and David retires
 
@@ -237,6 +248,10 @@ For the separate quorum exercise:
 1. **Replay on paper.** Give two readers the same founding record and
    evidence through 007 in different delivery orders. Each must derive the
    same ruler, membership, active roster and next quorum at every entry.
+   Drop the last notification for one reader. It must discover 007
+   without waiting for 008. Then give it a faulty membership list that
+   omits David. It must detect the mismatch and restore his membership
+   in its local view without readmitting him or restoring his witness seat.
 2. **Challenge the proofs.** Substitute Alice's instruction for her witness
    vote, count two devices for one seat, include Eli at 006, use David at
    008 and mix rounds or roster versions. None may supply a missing vote.

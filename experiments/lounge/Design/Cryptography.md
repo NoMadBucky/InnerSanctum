@@ -41,8 +41,8 @@ our proposed choice in the same NIST security category (3).
   appointment to his verified key record. His proof of control cannot
   authorize his appointment. Any later replacement needs authorization
   under the preceding state, including when a device is lost.
-* **Which capacity?** A [solo confirmation](Finality.md#size-based-confirmation)
-  is the sovereign's self-witness signature on a distinct recording message.
+* **Which capacity?** A [sole steward's confirmation](Finality.md#size-based-confirmation)
+  is a self-witness signature on a distinct recording message.
   Bind a separate witness key for each member of this organization.
   Verify individual ML-DSA-65 signatures and SHA-384 commitments under
   the candidate profile.
@@ -54,10 +54,14 @@ our proposed choice in the same NIST security category (3).
   action and evidence. Distinguish a proposal from a finality vote over it.
   Reject unknown profiles, missing proofs and attempts to fall back to a
   weaker algorithm.
-* **What happens without a ruler?** Give a [vacancy finding, personal
-  exit, self-witness confirmation and election](Finality.md#confirmation-without-a-ruler)
+* **What changes hands?** Distinguish naming a successor for a term
+  from transferring the office immediately. Bind the designation to
+  the candidate's membership term. Give [findings, exits, self-witness
+  confirmations, elections and revival](Finality.md#confirmation-without-a-ruler)
   distinct signing purposes. Bind each exit to the membership and seat
   being surrendered, each choice to the vacancy, electorate and candidate.
+  Bind an incoming member's acceptance to this organization, admission,
+  predecessor and exact terms digest. Old consent cannot revive a group.
   Verify the same post-quantum profile throughout. An AT account signature,
   [Space authentication code](Spaces.md#what-a-verified-read-proves) or
   login cannot substitute for any of these proofs.

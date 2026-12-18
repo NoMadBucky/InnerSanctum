@@ -8,19 +8,29 @@ lounge. It does not use GPS, AR anchors or a visit requirement.
 
 ## Planning: who can act for a group?
 
+Start with the [standalone Atmosphere Groups trial](../atmosphere-groups/README.md).
+It exercises invitations, a private conversation and a change of admin
+across two local PDSes. The [hosting comparison](../atmosphere-groups/README.md#hosting-our-own-pds)
+explains when we would need a personal server of our own.
+
 The [governance plan](Design/Governance.md) explores how a group can keep
 its identity and records as its stewards change. The [organizational
 ledger](Design/Ledger.md) works through a single ruler's handoff. The
 [finality rule](Design/Finality.md) explains how the ledger settles
 competing appointments. The [member witness plan](Design/Witnesses.md)
-shows how groups choose their confirmation rules, starting with a
-[one-person organization](Design/Ledger.md#one-organization-from-alice-to-bob).
+shows how groups choose their confirmation rules. Two people can found a
+group. With one remaining, [stewardship preserves the institution](Design/Governance.md#group-status-and-stewardship)
+until a second person [joins and accepts its terms](Design/Ledger.md#reviving-group-status)
+or the last person leaves.
 The [cryptography plan](Design/Cryptography.md)
-requires post-quantum protection from the founding event. The [vacancy
-exercise](Design/Ledger.md#an-impasse-without-a-ruler) covers unanimous
-succession, self-witnessed exits and [dissolution](Design/Ledger.md#the-last-exit).
+requires post-quantum protection from the founding event. Compare
+[named succession and a missing successor](Design/Ledger.md#when-the-designation-matters),
+the [unanimous fallback](Design/Ledger.md#an-impasse-without-a-ruler)
+and [dissolution](Design/Ledger.md#the-last-exit).
 The [minutes exercise](Design/Succession.md) asks what Bob can prove and
 recover if Alice's devices and the original host are gone.
+The [publication exercise](Design/Receipts.md) applies KERI's witness
+and watcher model to a handoff delivered over pub/sub.
 
 The [Atmosphere Groups and Cirrus map](Design/Spaces.md) compares a
 group account with a personal data server on Cloudflare Workers. It maps
