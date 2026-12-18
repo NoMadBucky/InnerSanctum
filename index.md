@@ -26,6 +26,7 @@ description: A local-first personal knowledge bundle for collecting notes and fi
 
 * [Barry’s Bijou](experiments/barrys-bijou/README.md) - Local-first SwiftUI experiment for ranking watched Personal films.
 * [lounge.fyi](experiments/lounge/README.md) - Private, invite-only lounges for notes, drawings, and plans.
+* [Organizational trust protocol](experiments/lounge/Design/Governance.md) - Constitutional authority and a [single-ruler ledger exercise](experiments/lounge/Design/Ledger.md).
 
 ## Archive
 

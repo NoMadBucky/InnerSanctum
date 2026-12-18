@@ -1,0 +1,120 @@
+# Constitutional authority for a trusted space
+
+**Design decisions · 2026-12-17.** This protocol grew out of the
+[lounge.fyi](../README.md) and Key2Web3 discussions. The first case is a
+single ruler passing authority to a successor. The [ledger plan](Ledger.md)
+works through that handoff. Implementation and hosting decisions are on hold.
+
+> The individual is self-sovereign. The organization is constitutionally sovereign.
+
+An organization should be able to replace every founder, officer and service
+provider and still prove who can act for it and what it has done. A person
+keeps their identity when they leave office. The organization keeps its
+identity, records and rules.
+
+## Three principles
+
+1. **Constitutive finality.** In the single-ruler model, an organizational
+   act takes effect only when a valid entry is recorded and finalized in
+   the organization's ledger. Until then, it has not happened within the
+   protocol. A signed instruction can still be pending or rejected.
+2. **Authority from ledger state.** The constitution defines the powers.
+   Replaying the finalized history from the founding event identifies who
+   holds them. Judge each new act under the rules and appointments in force
+   immediately **before** that entry. Ledger order governs, even when
+   signatures bear earlier dates.
+3. **Separation of identity and authority.** A valid signature establishes
+   use of a key. A verified key binding connects that key to an identifier.
+   Neither establishes the right to act for the organization. That requires
+   an office or delegation covering the particular act at that point in history.
+
+The organization needs no all-powerful administrative key. People sign with
+their own keys and state the capacity in which they act. An organizational
+key could sign receipts for other systems, but a verifier that accepts its
+signature alone would bypass the constitution.
+
+## What survives a change of steward
+
+Carry forward Key2Web3's idea of a distinct decentralized identifier (DID)
+for each enduring subject. The identifier method is still open.
+
+| Subject | What stays identifiable | What can change |
+| --- | --- | --- |
+| Person | The individual | Keys, memberships and appointments |
+| Organization | The entity created at founding | Stewards and service providers |
+| Trusted space | The group's shared space | Host, participants and access |
+| Constitution | The governing instrument | Versions adopted by valid amendments |
+| Office | The presidency, for example | Occupant, term or vacancy |
+| Document | The item across revisions | Content identifier (CID) for each version, custody and readers |
+
+Authorship remains a historical fact. Writing the minutes gives the author
+no permanent editing power. A successor can certify a later revision without
+acquiring the predecessor's identity or taking credit for earlier work.
+
+## Founding event
+
+The founding event binds the original authority to the original rules.
+It is the one entry with no predecessor. A proposed founding record includes:
+
+* The written constitution, its machine-checkable rules and the version of
+  the procedure that interprets them, each fixed by content or digest.
+* The initial people, public key bindings, offices and powers, including
+  the first ruler and the limits of delegation.
+* The initial [cryptographic rules](Cryptography.md), including how to
+  replace algorithms while preserving proof of earlier acts.
+* The rules for finalizing entries, changing those rules, succession,
+  amendments, key changes, recovery and dissolution.
+* Evidence that the founders adopted this exact record.
+
+One option is to derive the organization's identifier from a cryptographic
+hash of a precisely encoded founding record. Substituting a different
+constitution or initial authority would produce a different identifier.
+Later amendments and key changes extend the original history.
+
+**Post-quantum protection starts at entry 000.** Every path that can
+establish or change authority, finalize an act or release a confidential
+record must meet the applicable NIST standards and current recommendations.
+The founding record pins the exact rules so independent readers can replay
+them. A change in guidance prompts review; only a constitutionally authorized
+act can change the rules.
+
+Participants still need a trusted way to recognize the founding record.
+Cryptography cannot establish who legitimately founded a real-world group,
+whether the executable rules express the written text faithfully, or whether
+an external event occurred. The constitution must say whose evidence counts
+when a decision depends on an outside fact.
+
+## Execute the rules or amend them
+
+These are the only two paths. **An amendment cannot authorize its own
+adoption.** The existing amendment procedure governs even a proposal to
+change that procedure. The same constraint applies to emergency powers,
+recovery, changes to the verifier and replacement of witnesses. Founders,
+operators and key custodians have no implicit override.
+
+For example, a later board model might require a two-thirds vote to remove
+the president and make the vice-president acting president. Finalizing a
+valid removal would trigger both changes without the outgoing president's
+cooperation. The evidence must establish the required vote. Unanimous
+signatures from key custodians would not substitute for it. Loss of office
+need not mean loss of membership.
+
+## Implications for Lounge and private records
+
+The [current pilot](../README.md#at-protocol-spaces-pilot) uses Atmosphere
+sign-in and a host-managed AT Protocol Space. A login, a Space grant and a
+constitutional mandate answer different questions. [Spaces](https://atproto.com/specs/space)
+store each author's contributions with that author's provider. The group
+will need an independently recoverable copy of its official records.
+
+Authority to act and ability to decrypt also differ. The useful Key2Web3
+idea is to encrypt an item once and wrap its content key separately for
+each authorized reader. Its prototype upload path still exposed the original
+file to the server. For confidential records, encrypt before upload, provide
+an organization-controlled recovery path for permitted history, and use fresh
+keys for future versions when read access ends. No revocation can recall a
+copy already decrypted. Keep key custody separate from the power to govern.
+
+The [single-ruler exercise](Ledger.md#first-design-exercise) comes first.
+Board votes, other governance models, encrypted custody and integration with
+an application or hosting provider follow only after the handoff is understood.

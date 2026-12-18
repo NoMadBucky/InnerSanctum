@@ -6,6 +6,15 @@ plans with RSVPs, and **Marginalia**: handwritten notes on paper or photos
 with optional place hints. The web version shows the drawing to the whole
 lounge. It does not use GPS, AR anchors or a visit requirement.
 
+## Planning: who can act for a group?
+
+The [governance plan](Design/Governance.md) explores how a group can keep
+its identity and records as its stewards change. The [organizational
+ledger](Design/Ledger.md) works through the first case: one person can
+delegate or pass authority to a successor. The [cryptography plan](Design/Cryptography.md)
+requires post-quantum protection from the founding event. In the current
+[Spaces pilot](#at-protocol-spaces-pilot), the host manages membership.
+
 ## Try two seats on one computer
 
 Use Node 24 LTS or newer (the OAuth dependencies require at least 22.19).
