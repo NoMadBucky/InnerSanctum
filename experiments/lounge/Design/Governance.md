@@ -36,21 +36,59 @@ their own keys and state the capacity in which they act. An organizational
 key could sign receipts for other systems, but a verifier that accepts its
 signature alone would bypass the constitution.
 
+## Independent identity from the first member
+
+Alice can found an organization by herself. Give the organization its own
+DID, distinct from Alice's personal DID, and bind it to the founding record.
+Alice holds an office in the organization even when she is its only member.
+If Bob eventually becomes its sole member and ruler, he should be able to
+prove continuity without using Alice's key or retaining her account or host.
+
+The first exercise is to prove [continuity from Alice to Bob](Ledger.md#one-organization-from-alice-to-bob)
+using an export of the founding record, applicable rules, key bindings,
+confirmed entries and their proofs. A reader can reconstruct who held
+office at each entry and what they could do. A claim about who rules
+**now** also needs evidence that the history is current.
+
 ## Member witnesses
 
 > The constitution establishes authority. The sovereign exercises authority.
 > The membership collectively preserves the integrity of its exercise.
 
-Every member is eligible to witness, including the ruler, delegates and
-their successors. Participation is voluntary. A member can run software
-that checks instructions against the constitution and attests their order.
-The [registered witnesses](Witnesses.md) supply the proof of finality.
-They have no vote on the merits of an appointment.
+**The group decides what constitutes sufficient confirmation.** Its
+constitution fixes the [witness policy](Witnesses.md#founding-and-quorum)
+at founding. It may adopt the size-based defaults, choose the minimum or
+require stronger evidence for particular acts. A change to the policy
+must satisfy the amendment and confirmation rules already in force.
+
+Every member is eligible to volunteer, including the ruler, delegates and
+their successors. Registered witnesses check instructions against the
+constitution and attest their order. They have no vote on the merits of
+an appointment. A solo ruler can finalize an entry without another person.
 
 The finalized ledger determines membership, governing powers and the
 witness roster separately. Taking office gives Bob no extra witness seat.
 Leaving office costs Alice neither her membership nor her witness seat.
 Only the constitutionally prescribed process can change the roster.
+
+## Small-group decisions at founding
+
+The witness count answers only one question: what evidence makes an act
+official? The following choices determine whether the institution can
+continue when its people or circumstances change.
+
+| Situation | What the constitution needs to settle |
+| --- | --- |
+| The sole ruler loses a device. | How can the same person establish a replacement key? Recovery of a key and transfer of an office are separate acts. |
+| The ruler dies or becomes incapacitated. | Can a successor be designated in advance? Who proves the trigger, and how can the transfer finalize without the outgoing ruler? |
+| The only other member is unavailable. | Does the organization wait, or is there a previously adopted recovery procedure with independent evidence? Silence alone cannot establish a vacancy. |
+| A delegate acts or the ruler changes. | Who may witness the delegate's act, and which existing grants survive succession? Requiring the ruler to sign every delegated act would defeat autonomous delegation. |
+| A successor takes custody. | Which official records must be recoverable, who keeps copies and how does the successor obtain authorized decryption keys? Personal records stay outside the transfer. |
+| The last member wants to leave. | Must a successor enter first, can the organization become dormant, or is a final dissolution entry required? Who preserves the history? |
+
+Without a valid route to recovery, the last confirmed state stands and
+further acts may be impossible. The organization retains its identity even
+when nobody can presently exercise its powers.
 
 ## What survives a change of steward
 
@@ -79,8 +117,8 @@ It is the one entry with no predecessor. A proposed founding record includes:
   the procedure that interprets them, each fixed by content or digest.
 * The initial people, public key bindings, offices and powers, including
   the first ruler and the limits of delegation.
-* The initial consenting member witnesses, their witness keys, the
-  quorum rule and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
+* The confirmation policy, any initial consenting witnesses and their
+  keys, and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
 * The initial [cryptographic rules](Cryptography.md), including how to
   replace algorithms while preserving proof of earlier acts.
 * The rules for finalizing entries, changing those rules, succession,

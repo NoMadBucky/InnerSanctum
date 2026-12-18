@@ -13,7 +13,8 @@ its identity and records as its stewards change. The [organizational
 ledger](Design/Ledger.md) works through a single ruler's handoff. The
 [finality rule](Design/Finality.md) explains how the ledger settles
 competing appointments. The [member witness plan](Design/Witnesses.md)
-shows how members can verify the handoff and change the witness roster.
+shows how groups choose their confirmation rules, starting with a
+[one-person organization](Design/Ledger.md#one-organization-from-alice-to-bob).
 The [cryptography plan](Design/Cryptography.md)
 requires post-quantum protection from the founding event. In the current
 [Spaces pilot](#at-protocol-spaces-pilot), the host manages membership.

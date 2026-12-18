@@ -3,8 +3,8 @@
 **Planning exercise · 2026-12-17.** Apply the [governance principles](Governance.md#three-principles)
 to the simplest constitution: one person rules until a transfer of sovereign
 authority is confirmed. The [finality rule](Finality.md#the-constitutional-rule)
-makes the confirmed ledger decisive when instructions conflict. The first
-exercise uses [member witnesses](Witnesses.md) to certify the history.
+makes the confirmed ledger decisive when instructions conflict. Each group
+chooses [what counts as confirmation](Witnesses.md#founding-and-quorum).
 
 ## One ruler, one organization
 
@@ -14,6 +14,37 @@ the constitution. Alice can submit her decisions directly. Ledger
 confirmation makes them official without requiring anyone else's approval.
 Delegation grants a defined power while the ruler remains in office.
 
+## One organization from Alice to Bob
+
+Start with a one-person space. Alice is its founder and first ruler. The
+organization has its own DID and uses the size-based defaults. In this
+example each member volunteers to witness. S0 is the founding entry. The
+last column gives the requirement for the **next** act by the ruler.
+
+| Entry | Act | Ruler authorizing | Other witnesses used | Next requirement |
+| --- | --- | --- | --- | --- |
+| S0 | Found the organization. | Alice | None | Alice alone |
+| S1 | Admit Bob. | Alice | None | Alice and Bob |
+| S2 | Admit Carol. | Alice | Bob | Alice and either other member |
+| S3 | Admit David. | Alice | Carol | Alice and any two others |
+| S4 | Transfer sovereignty to Bob. | Alice | Carol, David | Bob and any two others |
+| S5 | Record David's departure. | Bob | Alice, Carol | Bob and either other member |
+| S6 | Record Carol's departure. | Bob | Alice | Bob and Alice |
+| S7 | Record Alice's departure. | Bob | Alice | Bob alone |
+| S8 | Adopt a new record. | Bob | None | Bob alone |
+
+Admission includes the incoming member's consent and verified keys.
+Departures here are voluntary and include any required notice. Those
+documents are evidence for the act, separate from its witness count.
+Alice witnesses S7 because the two-person rule still applies. If Alice
+has disappeared, Bob cannot use the solo rule to confirm her departure.
+
+**Acceptance test:** Give a reader the founding record and exported proofs
+through S8 after Alice's account and the original host are gone. They
+must be able to identify the same organization, verify the handoff at S4
+and establish Bob's authority at S8. The group's identifier, records and
+past acts survive the complete replacement of its founding membership.
+
 ## Passing the torch
 
 The dictator can transfer the sovereign office itself. **One confirmed
@@ -21,9 +52,11 @@ transaction ends Alice's reign and begins Bob's.** Until confirmation,
 Alice rules. From that entry onward, Bob alone holds the office and can
 in turn pass it on. There is no vacancy, shared reign or private key handoff.
 
-Consider one organization's finalized history. Alice, Bob, Carol, David
-and Dana are founding members. The first four volunteer as witnesses.
-Dana can exercise a delegated power without serving as a witness.
+For a second, independent history, the founders choose the [separate
+witness quorum](Witnesses.md#optional-handoff-for-a-separate-witness-quorum)
+for all entries. Alice, Bob, Carol, David and Dana are founding members.
+The first four volunteer as witnesses. Dana can exercise a delegated power
+without serving as a witness.
 
 | Entry | Instruction or founding act | Effect of finalization |
 | --- | --- | --- |
@@ -90,13 +123,17 @@ Her authority to do so depends on the office she still holds.
 
 ## First design exercise
 
-Give two independent readers the same founding record, instructions and
-proposed proofs in different arrival orders. Ask each to reconstruct the
-ledger, name the current ruler and explain every refusal. Use fictional
-participants. The following are acceptance cases for the design:
+Start with S0–S8, then repeat with 000–005 under the separate quorum rule.
+For each history, give two independent readers the same founding record,
+instructions and proposed proofs in different arrival orders. Ask each to
+reconstruct the ledger, name the current ruler and explain every refusal.
+Use fictional participants. The following are acceptance cases:
 
 | Case | Required result |
 | --- | --- |
+| Alice signs a solo instruction but never records it. | No effect. A signed draft cannot substitute for a finalized ledger entry. |
+| Only Bob signs the departure at S7. | No change. The preceding two-member state still requires Alice. |
+| Bob signs as ruler after S4 and Alice also submits an instruction as ruler. | Only Bob holds the office. Alice can still witness until her departure. |
 | Dana tries to name a successor at 002. | Refuse: the grant covers admissions only. |
 | Bob's subordinate appointment finalizes. Carol's never does. | Bob retains the appointment until a valid change finalizes. |
 | Alice, still ruler, replaces Bob with Carol by a confirmed act. | Carol takes over. Bob's earlier authorized acts stand. |
@@ -113,9 +150,8 @@ participants. The following are acceptance cases for the design:
 | The ruler loses their key and no recovery or succession can be completed. | Authority cannot move by administrative reset. The organization may be stuck. |
 
 Continue with the [member witness exercises](Witnesses.md#design-exercises)
-to test the same history across roster changes and outages. Two questions
-remain for the constitution: Which grants survive succession? What evidence
-permits recovery if the ruler disappears?
+to test roster changes and outages. Use the [small-group decisions](Governance.md#small-group-decisions-at-founding)
+to identify where progress depends on a rule the founders must supply.
 
 ## Existing work to evaluate
 

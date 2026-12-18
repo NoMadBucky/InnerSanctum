@@ -1,14 +1,46 @@
 # Member witnesses
 
-**Planning baseline · 2026-12-17.** Every member of a private group can
-serve as a witness. Members opt in, their software checks the rules, and
-a quorum of registered witnesses certifies the ledger. The [ruler decides](Finality.md#the-constitutional-rule)
-who succeeds them. The witnesses establish whether and where the transfer
-became official.
+**Planning baseline · 2026-12-17.** The organization chooses its own
+confirmation rules. Its identity survives changes in membership, witness
+requirements and the person who rules. A four-person committee is optional.
 
-The first exercise uses four independent volunteers and three signatures.
-The numbers, enrollment checks and handoff procedure below are proposals
-to test before adopting a constitution.
+## Founding and quorum
+
+For the ruler's own acts, count **distinct people, including the ruler**.
+In a solo space the ruler alone can finalize an entry. In a larger space
+the proposed minimum is the ruler plus one other registered member witness.
+The group can keep that minimum as it grows or adopt stricter rules, for
+example requiring more witnesses to transfer sovereignty or amend the
+constitution than to make an ordinary appointment.
+
+The suggested defaults use the number of members in the last confirmed
+state. The ruler signs the instruction. Each additional person attests
+the ledger entry with a [separate witness key](Cryptography.md#what-a-verifier-must-check).
+
+| Members | People required | Other witnesses required |
+| --- | --- | --- |
+| 1 | 1 | 0 |
+| 2 | 2 | 1 |
+| 3 | 2 | 1 |
+| 4 | 3 | 2 |
+| 5 | 4 | 3 |
+| 6 | 5 | 4 |
+| 7 | 5 | 4 |
+
+For four or more members this continues the earlier recommendation of
+`floor(2 × N / 3) + 1` people. Two of three is an explicit small-group
+rule. These are defaults, not a universal fault-tolerance guarantee.
+
+At founding, authenticate the exact [founding record](Governance.md#founding-event)
+and use its initial policy and key bindings. From then on, derive the
+required evidence from the preceding finalized state. Write down which
+acts follow the size table, who may attest, and what rule applies to
+delegates and automatic succession. A rule for a ruler's personal order
+must not accidentally require a missing ruler to sign their own replacement.
+
+The [small-group example](Ledger.md#one-organization-from-alice-to-bob)
+uses these defaults. The [roster example](#eli-joins-and-david-retires)
+uses a different constitutional choice: a separate quorum of volunteers.
 
 ## Who counts
 
@@ -16,47 +48,20 @@ to test before adopting a constitution.
 | --- | --- | --- |
 | Member | Founding or confirmed admission | Inspect the evidence available to members and volunteer to witness. |
 | Applicant | Member submits a signed request and proves control of a witness key. | Catch up on the ledger and demonstrate readiness. |
-| Registered witness | The finalized roster includes the member and their key. | Attest entries under that roster, one signature per member per voting stage and round. |
+| Registered witness | The finalized roster includes the member and their key. | Supply one member's attestation under the applicable policy. |
 | Retired witness | A confirmed roster change ends the registration. | Earlier signatures remain verifiable. Retirement alone does not end membership. |
 
-Holding office and witnessing are independent. Alice can sign an instruction
-as ruler and separately attest it as one registered witness. In the four-seat
-example the witness signatures may omit Alice or Bob, but not both. A member
-may also verify a certificate offline without operating a witness.
+Membership sets the default count. Registration establishes who can supply
+the extra attestations. A second key, device or DID controlled by Alice
+cannot supply the other person. A DID alone cannot establish independent
+control. In a two-person handoff Bob can witness the entry naming him;
+the constitution must say if an interested party is ineligible and how
+to meet the rule in that case. Witnessing and accepting office are distinct.
 
-## Founding and quorum
-
-The founders authenticate the exact [founding record](Governance.md#founding-event),
-including the initial members, each volunteer's consent and verified
-[witness key](Cryptography.md#what-a-verifier-must-check), and the rules
-below. The named founding roster certifies 000. This is the only position
-with no previous roster.
-
-Give each registered witness one equal seat. For the proposed profile, use
-the smallest integer **strictly greater than two thirds of the registered
-roster**: `floor(2 × N / 3) + 1`. A roster version lasts from its activation
-until another confirmed change takes effect. The safety assumption is that
-fewer than a third of the seats can act dishonestly in each roster.
-
-| Registered witnesses | Signatures needed | Witnesses who can be unavailable if all others cooperate |
-| --- | --- | --- |
-| 4 | 3 | 1 |
-| 5 | 4 | 1 |
-| 6 | 5 | 1 |
-| 7 | 5 | 2 |
-
-Count the roster recorded in the ledger, including offline witnesses.
-Recalculating from currently connected devices could let both halves of a
-partition confirm different successors. For this profile, require at least
-four independent volunteers at founding and after any change. Smaller groups
-need an explicit decision about whom to trust before they can use finality.
-
-One person with two devices still has one seat. Check control of each key
-and establish that each applicant represents a distinct member. A DID
-alone cannot establish this. If one operator can sign for two members,
-compromising that operator already exceeds the four-seat fault budget.
-Even properly confirmed admissions could gradually concentrate control.
-Decide what evidence of independence the group will require before founding.
+An absent member still counts. If the required people cannot be reached,
+the act waits. In particular, the ruler of a two-person space cannot treat
+it as solo because the other member is offline. An unavailable witness
+can block progress without having a constitutional right to veto anything.
 
 ## What a witness does
 
@@ -69,12 +74,12 @@ Decide what evidence of independence the group will require before founding.
    needed to check the act. Witnessing grants no record decryption rights.
    If a hidden fact matters, require evidence the constitution recognizes;
    a document digest alone cannot establish that fact.
-3. **Participate automatically.** Follow the [confirmation procedure](Finality.md#proposed-member-witness-certificate).
-   Persist the entry, voting round, locks and signed votes before sending
-   them. Share the entry, votes and resulting proof with peers so the
-   submitter can go offline. A witness recovering from a stale backup must
-   recover its voting state or stop signing. Never run two independent
-   signers for the same seat.
+3. **Participate automatically.** Follow the [chosen confirmation rule](Finality.md#how-to-prove-confirmation).
+   Persist the entry and signing state before releasing an attestation.
+   A round-based procedure also needs durable votes and locks. Share the
+   entry and proof with peers. After restoring a stale backup, recover
+   the signing state or stop signing. Never run two independent signers
+   for the same seat.
 4. **Retain the proof.** Keep the finalized entries, rule versions, public
    keys and certificates independently of the current ruler and host.
    Preserve the last verified position across reconnects. If two histories
@@ -82,11 +87,28 @@ Decide what evidence of independence the group will require before founding.
 
 ## Changing the roster
 
-The proposed constitution lets a member submit their own enrollment or
-retirement without seeking an appointment from the ruler. A forced removal
-or lost-key replacement needs the evidence specified in the constitution.
-The [existing rules](Governance.md#execute-the-rules-or-amend-them) govern
-each change, including any amendment to the quorum formula.
+Use the **old rule to confirm the change, the new rule for the next act**.
+This applies to admissions, departures, witness key changes and amendments.
+The size table can change the count automatically because the constitution
+already prescribes it. Replacing the table requires an [amendment](Governance.md#execute-the-rules-or-amend-them).
+
+Before confirming a change, check that the resulting group will have
+enough eligible volunteers, including after a transfer of office. An
+admission can include the new member's consent and witness key. Those
+facts do not count toward confirming their own admission. Combine an
+exit with any required replacement. Stopping a device never changes the
+confirmed roster. Forced removal or lost-key replacement requires the
+evidence specified in the constitution.
+
+### Optional handoff for a separate witness quorum
+
+For a group choosing a separate quorum, test this more demanding handoff.
+Here `N` counts registered witnesses, including those offline, rather than
+all members. More than two thirds of that roster must certify each entry
+in addition to the actor's authorization. Use four volunteers to test
+tolerance of one dishonest or unavailable witness. A ruler who volunteers
+can cast one separate witness vote. The authorization never doubles as
+that vote.
 
 1. **Describe the change.** Bind the request to the organization, current
    roster version, last confirmed entry, proposed list of member DIDs and
@@ -106,16 +128,13 @@ each change, including any amendment to the quorum formula.
    is `h`. Never combine votes from the two versions or let either one
    certify the other's positions.
 
-A member can stop running a witness at any time. Their seat still counts
-until a change finalizes. If an active witness leaves the group, combine
-membership removal and roster exit in one entry, including a replacement
-if needed. An outgoing witness's individual signature is unnecessary for a
-constitutionally authorized removal if the remaining witnesses meet the old
-quorum. If that quorum is lost, this profile stalls. No operator can reset it.
+An outgoing witness's individual signature is unnecessary for a valid
+removal if the remaining witnesses can meet the old quorum. If that
+quorum is lost, this procedure stalls. No operator can reset it.
 
 ## Eli joins and David retires
 
-Continue the [single-ruler history](Ledger.md#passing-the-torch). Alice,
+Continue the [separate quorum example](Ledger.md#passing-the-torch). Alice,
 Bob, Carol and David are roster 1. Dana admits Eli at 002. Eli is now
 eligible to volunteer. Neither admission nor the transfers of sovereignty
 at 004 and 005 change the roster.
@@ -133,6 +152,15 @@ Alice, Bob and Carol from that group can certify 006. David can certify
 members of roster 3 can certify her next authorized act.
 
 ## Design exercises
+
+First replay the [size-based history](Ledger.md#one-organization-from-alice-to-bob).
+Try to use a new member's attestation one entry too soon, remove an
+unavailable witness under the smaller future threshold, or count two
+keys of the ruler as two people. Refuse all three. Then verify that a
+group of four which chose the minimum can act with two people while
+one using the default needs three.
+
+For the separate quorum exercise:
 
 1. **Replay on paper.** Give two readers the same founding record and
    evidence through 007 in different delivery orders. Each must derive the

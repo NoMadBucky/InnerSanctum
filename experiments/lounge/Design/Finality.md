@@ -23,7 +23,7 @@ the ledger confirms it, even if Alice never receives her copy of the proof.
 
 ## Alice replaces Bob with Carol
 
-Start at 003 in the [ledger example](Ledger.md#one-ruler-one-organization).
+Start at 003 in the [separate quorum example](Ledger.md#passing-the-torch).
 In this branch Alice appoints a membership officer and remains ruler.
 
 | Transaction | Confirmed state |
@@ -55,23 +55,50 @@ Nobody can silently move an instruction signed against 003 to 005.
 
 ## How to prove confirmation
 
-The engineering question is how an independent reader can verify that the
-ledger confirmed exactly one entry at a given position. Two readers may
-have copies of different ages. The shorter verified history must match
-the beginning of the longer one.
+An independent reader first asks whether the entry meets the organization's
+own rules. How well those rules prevent conflicting histories is a separate
+question. Report the rule and evidence actually used at each position.
 
-For the first exercise, treat the ledger as one logical register. A
-confirmation identifies the organization, sequence number, predecessor,
-exact transaction and [cryptographic profile](Cryptography.md), with the
-proof required by the preceding state. A retry of an already confirmed
-transaction should return its proof without executing it again.
+Every confirmation binds the organization, sequence number, predecessor
+if any, exact transaction, constitution and [cryptographic profile](Cryptography.md).
+The founding rule governs the first entry. For later entries, use the proof
+required by the preceding state. A retry of a confirmed transaction returns
+its proof without executing it again.
 
-### Proposed member witness certificate
+### Size-based confirmation
 
-Start with four [registered member witnesses](Witnesses.md). Any three can
-certify an entry. Whether an instruction is authorized and whether it has
-enough witness signatures are separate checks. Even a unanimous certificate
-cannot give Dana the power to name a successor.
+For the [first exercise](Ledger.md#one-organization-from-alice-to-bob),
+use a single ordered register for this organization. The ruler's client
+checks the last confirmed entry and submits one instruction at a time.
+
+1. **Solo.** On recording a valid act, the ruler's client creates and
+   durably stores a signed ledger confirmation distinct from a draft or
+   instruction. No other signer is needed. The founder's personal history
+   and the organization's ledger remain separate.
+2. **Multiple members.** Check the ruler's signed instruction and collect
+   the [required additional attestations](Witnesses.md#founding-and-quorum)
+   on the same entry from distinct eligible witnesses. Record the entry
+   with the complete proof. A submission missing a required witness stays
+   pending. A different key belonging to the ruler cannot fill the gap.
+3. **Replay.** Verify the right to act, the applicable count and each
+   signer's role before applying the entry. Membership or policy changes
+   take effect for subsequent entries. Keep the evidence with the record.
+
+**Limit of the default.** In a three-person space, Alice could sign two
+incompatible orders for the same position. Bob could witness one and Carol
+the other without either witness signing twice. Both sets of signatures
+meet the count. The simple rule relies on the ruler maintaining one history,
+including across devices and backups. It cannot by itself prove that no
+other history exists. Keep independently held copies and compare confirmed
+positions when reconnecting. A group that needs stronger protection can
+choose a different confirmation procedure at founding.
+
+### Optional separate witness certificate
+
+In the [second exercise](Ledger.md#passing-the-torch), three of four
+registered witnesses certify the initial entries in addition to the
+actor's authorization. Even a unanimous certificate cannot give Dana
+the power to name a successor.
 
 1. **Reconstruct the rules.** Start at the recognized founding record.
    For each later entry, take the constitution, signing keys, witness
@@ -99,9 +126,10 @@ protection. The consensus implementation is still open.
 
 ## When evidence is missing
 
-* **Partition.** With a fresh 2–2 network split, neither side can make a
-  certificate alone. Progress needs three cooperating witnesses, an eligible
-  instruction and eventually timely communication. The fault budget is one
+* **Partition under the separate quorum rule.** With a fresh 2–2 network
+  split, neither side can make a certificate alone. Progress needs three
+  cooperating witnesses, an eligible instruction and eventually timely
+  communication. The fault budget is one
   in total for the four-member roster. Two unavailable witnesses can halt
   confirmations even though they have no constitutional veto. A timeout
   grants no power to lower the threshold or install replacements.
@@ -110,7 +138,8 @@ protection. The consensus implementation is still open.
   require finalization against its exact predecessor. For a standalone
   inquiry about current authority, report the last verified position until
   a freshness procedure is agreed.
-* **Conflicting certificates.** If two different valid entries appear
-  certified at 004, the trust assumptions have failed. Preserve both proofs
-  and suspend reliance on the disputed history. No longest-chain rule,
-  administrator or local arrival order can repair it.
+* **Conflicting confirmations.** If two different entries at the same
+  position each appear to meet the rule, retain both proofs, identify
+  the last common entry and suspend reliance on the disputed history.
+  Only a resolution procedure established before the conflict can settle
+  it. Local arrival order and administrator preference have no authority.
