@@ -19,6 +19,7 @@
   <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="modulepreload" href="theatre.js">
+  <link rel="modulepreload" href="ink.js">
   <link rel="preload" href="assets/stage.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="story.css">
   <script type="module" src="story.js"></script>
@@ -26,14 +27,7 @@
 <body>
   <header>
     <a class="brand" href="#beginning" aria-label="Family Nest, back to the beginning">
-      <svg viewBox="0 0 48 44" fill="none" aria-hidden="true">
-        <path d="M23.9 23C11 14.4 12 8.1 16.3 6.5c3-1.1 6.2.5 7.7 3.5 1.4-3 4.6-4.6 7.6-3.5C36 8.1 37 14.4 23.9 23Z" fill="#e96f4f"/>
-        <g stroke="currentColor" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4.8 20.4C10.1 35.4 34 36.7 43.6 20c-1.7 11.7-9.6 18.3-19.8 18.3C13.1 38.3 6.4 31 4.8 20.4Z"/>
-          <path d="M3.6 19c10.5 5.4 25.8 8.4 39.4 3.4m1.6-5.2c-5.8 4.2-11.7 7.6-24.2 9.6M10 25c7.7 5.9 16.2 8.1 24.9 8.5"/>
-        </g>
-        <path d="M11.7 19.5C6 19.2 2.3 16.2 2.5 10c6 .6 9 3.7 9.2 9.5ZM37.2 15.7c0-5.6 3.8-9 8.7-9-1.1 5.3-3.4 8.3-8.7 9Z" fill="#59784c"/>
-      </svg>
+      <img src="assets/icon.png" width="48" height="48" alt="">
       <span>Family Nest</span>
     </a>
     <div class="tools" hidden>
@@ -46,7 +40,7 @@
           <path class="triangle" d="M4 3.5q0-2.3 2-1.1l9.1 5.4q1.9 1.2 0 2.4L6 15.6q-2 1.2-2-1.1Z"/>
           <path class="pause" d="M4 2h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm8 0h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"/>
         </svg>
-        <span>Play story</span>
+        <span>Autoplay</span>
       </button>
     </div>
   </header>
@@ -58,7 +52,7 @@
       <section id="beginning">
         <h1>Spring · Two eggs</h1>
         <p>Two lovebirds take turns watching over a green egg and a golden one. Two flowering twigs are tucked into the weave.</p>
-        <blockquote>Long did I keep you soft and warm,<br>And with my wings kept off all harm,<cite>Anne Bradstreet, 1659</cite></blockquote>
+        <blockquote><span>Long did I keep you soft and warm,<br>And with my wings kept off all harm,</span><cite>Anne Bradstreet, 1659</cite></blockquote>
         <img class="still" alt="The pair in their nest" src="assets/icon.png" width="256" height="256">
       </section>
       <section>
@@ -72,7 +66,7 @@
       <section>
         <h2>Winter · First flights</h2>
         <p>Snow drifts past as the youngsters try their wings, one bolder than the other.</p>
-        <blockquote>Till at the last they felt their wing<br>Mounted the Trees, and learn’d to sing;</blockquote>
+        <blockquote><span>Till at the last they felt their wing<br>Mounted the Trees, and learn’d to sing;</span></blockquote>
       </section>
       <section>
         <h2>Spring · A piece of home</h2>
@@ -85,16 +79,16 @@
       <section>
         <h2>Autumn · Grandchildren</h2>
         <p>Three small voices answer the silver-crested lovebirds from the two new nests.</p>
-        <blockquote>When each of you shall in your nest<br>Among your young ones take your rest,</blockquote>
+        <blockquote><span>When each of you shall in your nest<br>Among your young ones take your rest,</span></blockquote>
       </section>
       <section>
         <h2>Winter · Homecoming</h2>
         <p>Both families fly home through the snow. The grandparents tuck their three grandchildren close.</p>
-        <blockquote>Fly back and sing amidst this Quire.</blockquote>
+        <blockquote><span>Fly back and sing amidst this Quire.</span></blockquote>
       </section>
       <section class="reveal" id="family-nest">
         <h2>Family <em>Nest</em></h2>
-        <p><i>A nest never empties. It grows.</i> A private, secure iPhone app to keep your family close.</p>
+        <p><i><span>A nest never empties. It grows.</span></i> A private, secure iPhone app to keep your family close.</p>
         <strong>Coming soon</strong>
         <span class="description">Spring again. All three generations sing together on the original branch, with both new nests still in view.</span>
         <a class="poem" href="poem.html" aria-label="Read the full poem: In reference to her Children by Anne Bradstreet, 1659">

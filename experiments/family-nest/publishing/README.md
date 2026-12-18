@@ -1,7 +1,7 @@
 # Family Nest public story
 
 <https://familynest.lounge.fyi/> introduces the iPhone app. Scroll, use
-the arrow keys or choose **Play story**. Sound is opt-in. The
+the arrow keys or choose **Autoplay**. Sound is opt-in. The
 [announcement](https://familynest.lounge.fyi/#family-nest) links directly
 to the reunion. Reduced motion shows still seasons, and the HTML story
 is readable without JavaScript.
@@ -61,6 +61,33 @@ in both directions, continuing motion at the reunion, poem navigation,
 reduced motion and the no-script fallback. WebKit also kept its place
 on rotation.
 
+## Ink and Morning Song release
+
+On 2026-12-18 the new Parent Birds close-up became the story's home
+button, favicon and touch icon. [Hand-drawn strokes](../site/ink.js)
+write Bradstreet's four excerpts and the closing line in sequence. The
+HTML retains the words for screen readers and the no-script story.
+Reduced motion shows the finished handwriting immediately.
+
+The `familynest-site` project replaced the static site container using
+the working tree based on `6728ca1`. The image ID was
+`sha256:003bc49913999bd46db90c5432987210415de9af15e6fbb814fefa53da337b32`.
+The public file digest was
+`d436cf269e77d18750f162e393e90dc788042d8c27b20b50158bb25d2120e8eb`.
+The [Seasons image](#seasons-release) was saved as
+`familynest-site-site:previous` for [rollback](#rollback).
+Loopback and public HTTPS returned the expected root and all 60 files
+byte for byte, HTTP 206 with the correct 400 bytes for each of the four
+audio files, and HTTP 404 for all 13 private or unrelated paths.
+
+Public Autoplay completed all nine stops in 53.38 seconds in desktop
+Chromium and 53.35 seconds in iPhone-sized WebKit. Both browsers finished
+all five inscriptions and started all four music layers on the same
+clock. The mix grew from the parents to the full chorus. Replay, manual
+scrolling, continued motion at the reunion, poem navigation, reduced
+motion, keyboard controls and the no-script fallback passed. WebKit
+also kept the reader's place on rotation.
+
 ## Preview and artwork
 
 Serve only `site/` for local development. From this directory:
@@ -79,13 +106,25 @@ The WebP layers and `stage.json` come from [the Blender model](../story-art/mode
 [Morning Song](../story-art/score.py) is an original 16-bar loop at 72 BPM.
 On sound opt-in, Web Audio starts the four parts in sync. Scrolling mixes
 in the fledglings, partners and grandchildren without restarting the music.
-Regeneration is optional and overwrites the corresponding
-assets. Use Python 3.11 with `bpy==4.5.9`, `numpy<2`, Pillow and SciPy,
-plus `ffmpeg` with `libmp3lame` for the score:
+The blue parent's rising clarinet call and the coral parent's flute reply
+sit over soft upright piano, plucked bass and percussion. Mint and gold
+answer on pizzicato viola and marimba. Their partners add bowed cello
+and harp. The grandchildren play plucked violin, piccolo and glockenspiel.
+
+The recordings come from the [Versilian Studios Chamber Orchestra,
+Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)
+([CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE)).
+`--fetch` downloads missing samples to an external directory. Omit it
+when rendering offline from a populated cache. Only the four finished
+MP3s go into the site.
+
+Regeneration is optional and overwrites the corresponding assets. Use
+Python 3.11 with `bpy==4.5.9`, `numpy<2`, Pillow and SciPy, plus `ffmpeg`
+with `libmp3lame` for the score:
 
 ```sh
 python ../story-art/model.py
-python ../story-art/score.py
+python ../story-art/score.py "$HOME/Library/Caches/FamilyNest/VSCO-2-CE" --fetch
 ```
 
 Use `model.py --draft --out PATH` for disposable low-resolution proofs.
@@ -118,7 +157,8 @@ To release an approved update, tag the running image for rollback first:
 
 ```sh
 docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q site)")" familynest-site-site:previous
-docker compose --profile public up -d --build --wait
+docker compose --profile public build site
+docker compose --profile public up -d --no-build --wait site
 ```
 
 ### Verify

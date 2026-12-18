@@ -1,4 +1,5 @@
 import {clamp, ease, theatre} from './theatre.js'
+import {letter} from './ink.js'
 
 const $ = selector => document.querySelector(selector)
 const pages = [...document.querySelectorAll('article section')]
@@ -21,9 +22,13 @@ function score() {
   function blend(p) {
     season = p
     if (!parts) return
-    const together = 1-.75*ease(4,4.91,p)+.75*ease(6.12,6.93,p)
-    const levels = [1, ease(.51,1.42,p)*together, ease(4.38,5.2,p)*(.33+.67*together),
-      ease(5.43,6.09,p)*(.61+.39*together)]
+    const distance = ease(4,4.91,p)-ease(6.12,6.93,p)
+    const levels = [
+      1,
+      ease(.51,1.42,p)*(1-.62*distance),
+      ease(4.38,5.2,p)*(1-.26*distance),
+      ease(5.43,6.09,p)*(1-.1*distance)
+    ]
     parts.forEach(({gain}, i) => gain.setTargetAtTime(.57*levels[i], audio.currentTime, .094))
   }
   function state(on) {
@@ -80,6 +85,7 @@ function score() {
 
 function start(scene) {
   const music = score()
+  document.querySelectorAll('blockquote > span, .reveal i > span').forEach(letter)
   root.style.setProperty('--steps', last)
   root.classList.add('ready')
   controls.hidden = navigation.hidden = next.hidden = false
@@ -106,7 +112,7 @@ function start(scene) {
 
   function updatePlay() {
     play.classList.toggle('playing', playing)
-    play.querySelector('span').textContent = playing ? 'Pause' : active === last ? 'Replay' : 'Play story'
+    play.querySelector('span').textContent = playing ? 'Pause' : active === last ? 'Replay' : 'Autoplay'
   }
 
   function display(p) {

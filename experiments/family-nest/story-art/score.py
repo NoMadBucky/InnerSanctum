@@ -1,71 +1,114 @@
-"""Render the four synchronized parts of Morning Song, 16 bars at 72 BPM."""
+"""Morning Song: four synchronous, looping parts for the Family Nest story."""
 
+import argparse
+from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 import subprocess
+from urllib.parse import quote
+from urllib.request import urlopen
 
 import numpy as np
-from scipy.signal import butter, sosfilt
+from scipy.io import wavfile
+from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("library", type=Path, help="VSCO 2 CE directory or external sample cache")
+parser.add_argument("--fetch", action="store_true", help="Download missing CC0 recordings")
+args = parser.parse_args()
+assets = Path(__file__).resolve().parents[1] / "site/assets"
 rate = 44100
 beat = 60 / 72
 length = round(rate * beat * 64)
-mix = np.zeros((length, 2))
 rng = np.random.default_rng(26)
 
-
-def rolloff(x, hz, kind="lowpass"):
-    return sosfilt(butter(2, hz, fs=rate, output="sos", btype=kind), x, axis=0)
-
-
-def add(note, position, gain, pan=0):
-    # Wrap the tails of the last bar into the first bar instead of cutting them.
-    left = round(beat * rate * position) % length
-    audio = gain * note[:, None] * np.sqrt([1 - pan, 1 + pan])
-    n = min(length - left, len(note))
-    mix[left:left+n] += audio[:n]
-    mix[:len(note)-n] += audio[n:]
-
-
-def key(at, pitch, duration, level, pan, instrument="felt"):
-    t = np.arange(round((duration * beat + 1.35) * rate)) / rate
-    f = 440 * 2 ** ((pitch - 69 + rng.normal(0, .022)) / 12)
-    phase = 2 * np.pi * f * t + .083 * np.sin(2 * np.pi * 2.78 * t)
-    release = np.exp(-5 * np.maximum(t - duration * beat, 0))
-    if instrument == "bass":
-        wave = np.sin(phase) + .24 * np.sin(2 * phase) + .12 * np.sin(3 * phase)
-        env = (1 - np.exp(-58 * t)) * np.exp(-1.67 * t)
-    elif instrument == "bell":
-        wave = np.sin(phase + .19 * np.sin(phase * 2.004) * np.exp(-4 * t))
-        wave += .09 * np.sin(phase * 3.98) * np.exp(-6 * t)
-        env = (1 - np.exp(-94 * t)) * np.exp(-2.26 * t)
-    elif instrument in ("reed", "flute", "cello"):
-        # A slow breath and a hint of vibrato, growing into the sustained note.
-        phase += .132 * np.sin(t * 2 * np.pi * 4.83) * np.minimum(t * 3, 1)
-        wave = np.sin(phase)
-        if instrument == "reed":
-            wave += .19 * np.sin(3*phase) + .054 * np.sin(5*phase)
-        elif instrument == "flute":
-            wave += .104 * np.sin(2*phase) + .021 * np.sin(3*phase)
-            wave += .023 * rolloff(rng.standard_normal(len(t)), [760, 3300], "bandpass")
-        else:
-            for harmonic in range(2, 8):
-                wave += .85 * np.sin(phase*harmonic) / harmonic
-        env = (1 - np.exp(-14*t)) * np.exp(-.68*t)
-        release *= np.exp(-3.5 * np.maximum(t - duration * beat, 0))
-    elif instrument in ("pluck", "marimba", "guitar"):
-        wood = instrument == "marimba"
-        wave = np.sin(phase) + .31*np.sin(phase*(4.013 if wood else 2.002))*np.exp(-6*t)
-        wave += .13*np.sin(phase*(9.23 if wood else 3.01))*np.exp(-9*t)
-        env = (1 - np.exp(-226*t)) * np.exp(-(2.7 if instrument == "guitar" else 5.6)*t)
-    else:
-        wave = .61 * np.sin(phase + .31 * np.sin(phase * 2.001) * np.exp(-3.5 * t))
-        wave += .35 * np.sin(phase * 1.003) + .17 * np.sin(phase * 2.0007)
-        wave += .085 * np.sin(phase * 3.006) * np.exp(-2 * t)
-        env = (1 - np.exp(-79 * t)) * np.exp(-1.23 * t)
-    add(env * wave * release, at, level, pan)
+# Versilian Studios Chamber Orchestra, Community Edition, CC0. Actual
+# sounding MIDI pitches: the sessions use different octave conventions.
+source = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/"
+instruments = {
+    "piano": ("Keys/Upright Nr1/UR1_{}_pp_RR1", {
+        "G2": 42.96, "C3": 47.96, "G3": 54.96, "C4": 59.98, "G4": 66.96, "C5": 71.99}),
+    "bass": ("Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_{}_v1_rr1", {
+        "A#0": 33.92, "C1": 35.83, "D1": 38.08, "E1": 39.86, "F#1": 41.95, "A1": 45.08, "C#2": 49.02}),
+    "clarinet": ("Woodwinds/Clarinet/susLong/DCClar_susLong_{}_v1_rr1_sum", {
+        "F2": 53.01, "A#2": 58.05, "D3": 62.05, "F3": 65, "A#3": 70.04}),
+    "flute": ("Woodwinds/Flute/susNV/LDFlute_susNV_{}_v1_1", {
+        "E3": 63.98, "A3": 69, "C4": 72, "E4": 76, "A4": 81}),
+    "viola": ("Strings/Viola Section/pizz/ViolaEns_pizz_{}_v1_rr1", {
+        "G2": 54.89, "B2": 58.79, "D3": 61.89, "F3": 65.03, "A3": 69, "C4": 72}),
+    "marimba": ("Percussion/Marimba/Marimba_hit_Outrigger_{}_loud_01", {
+        "B2": 59.02, "F3": 65, "C4": 72.04, "G4": 78.98}),
+    "cello": ("Strings/Cello Section/susvib/susvib_{}_v1_1", {
+        "G1": 43, "B1": 47, "D2": 50.02, "F2": 53.01, "A2": 56.98, "C3": 60.02}),
+    "harp": ("Strings/Harp/KSHarp_{}_mf", {
+        "G3": 54.91, "B3": 58.86, "D4": 61.87, "F4": 64.99, "A4": 68.89, "C5": 71.88, "E5": 75.88}),
+    "violin": ("Strings/Solo Violin/Pizz/LLVln_Pizz_{}_p_RR1", {
+        "A4": 68.97, "C5": 71.62, "E5": 76.03, "G5": 78.97, "A5": 80.83}),
+    "piccolo": ("Woodwinds/Piccolo/Stac/piccolo_{}_staccato1", {"A#4": 82.01, "G5": 91.05}),
+    "glock": ("Percussion/Glock/glock_medium_{}", {"G4": 79.08, "C5": 84.12, "G5": 91.12}),
+    "drum": ("Percussion/{}_v1_rr1_Sum", {"BDrumNewhit": 0, "Snare2-HitSN": 1, "Snare2-taps": 2}),
+    "shaker": ("VSCO 1 Percussion/varWood/Camo's Shaker/shake{}", {"1": 1, "2": 2, "3": 3, "4": 4}),
+}
 
 
-# A descending inner voice, with a little three-note call the children echo.
+def filter_band(x, low, high):
+    return sosfilt(butter(2, [low, high], btype="bandpass", fs=rate, output="sos"), x, axis=0)
+
+
+@lru_cache(None)
+def recording(name, take):
+    relative = instruments[name][0].format(take) + ".wav"
+    path = args.library / relative
+    if args.fetch and not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with urlopen(source + quote(relative), timeout=45) as response:
+            path.write_bytes(response.read())
+    hz, raw = wavfile.read(path)
+    assert hz == rate, path
+    stereo = raw[:rate*6].astype(float)
+    if stereo.ndim == 1:
+        stereo = np.column_stack((stereo, stereo))
+    # Leave the hammer, breath and bow noise intact. Remove subsonic rumble
+    # and soften the percussion so it sits behind the close microphones.
+    low = {"bass": 32, "drum": 36, "piano": 60, "cello": 64, "shaker": 2600}.get(name, 117)
+    high = {"drum": 3400, "piano": 6200, "bass": 3000, "marimba": 5300, "glock": 5300}.get(name, 10600)
+    wave = filter_band(stereo, low, high)
+    peak = np.abs(wave).max()
+    start = max(0, np.argmax(np.abs(wave).max(axis=1) > .06*peak) - 600)
+    wave = wave[start:]
+    blocks = wave[:len(wave)//3528*3528].reshape(-1, 3528, 2)
+    loud = np.sqrt((blocks**2).mean(axis=(1, 2))).max()
+    return wave / max(loud, peak*.135)
+
+
+def place(track, name, at, pitch, duration, level, pan):
+    takes = instruments[name][1]
+    take = min(takes, key=lambda k: abs(takes[k]-pitch))
+    wave = recording(name, take)
+    # Let each musician sit just ahead of or behind the beat.
+    position = round((beat*at + rng.normal(0, .009))*rate) % length
+    interval = pitch - takes[take] + rng.normal(0, .012)
+    sustain = name in ("clarinet", "flute", "cello")
+    release = .38 if name == "cello" else .17 if sustain else .32
+    attack = .11 if name == "cello" else .052 if sustain else .002
+    ratio = Fraction(2**(-interval/12)).limit_denominator(640)
+    frames = round((duration*beat+release)*rate)
+    wave = resample_poly(wave[:int(frames/ratio)+50], ratio.numerator, ratio.denominator)[:frames]
+    t = np.arange(len(wave))/rate
+    end = len(wave)/rate
+    envelope = np.minimum(1, t/attack)*np.minimum(1, (end-t)/min(end*.45, release))
+    if sustain:
+        envelope *= .74 + .26*np.sin(np.pi*t/end)
+    mid = wave.mean(axis=1, keepdims=True)
+    wave = mid + .64*(wave-mid)
+    wave *= (level*rng.uniform(.94, 1.06)*envelope[:, None])*np.sqrt([1-pan, 1+pan])
+    # Fold the tail back across the first beat, including the last harp arpeggio.
+    n = min(length-position, len(wave))
+    track[position:position+n] += wave[:n]
+    track[:len(wave)-n] += wave[n:]
+
+
+# A warm Dm9 – G13 – Cmaj9 turn, opening into a second, longer cadence.
 changes = [
     (38, (53, 57, 60, 64)), (43, (53, 57, 59, 64)),
     (36, (52, 55, 59, 62)), (45, (52, 55, 60, 64)),
@@ -73,85 +116,107 @@ changes = [
     (38, (53, 57, 60, 64)), (43, (53, 57, 60, 62)),
     (36, (52, 55, 59, 64)), (35, (50, 55, 57, 62)),
     (33, (52, 55, 60, 64)), (36, (52, 55, 58, 62)),
-    (41, (52, 57, 60, 67)), (40, (52, 55, 59, 62)),
-    (38, (53, 57, 60, 64)), (43, (53, 55, 59, 62)),
+    (41, (52, 57, 60, 67)), (40, (50, 55, 59, 62)),
+    (43, (53, 57, 59, 64)), (36, (52, 55, 59, 64)),
 ]
-calls = [
-    [(1, 69), (1.57, 72), (2.56, 76)], [(1, 74), (2.57, 71)],
-    [(0, 67), (1.56, 64), (2.56, 62)], [(1.54, 60)],
-    [(0, 69), (.57, 72), (1.56, 76)], [(.57, 74), (2.6, 67)],
-    [(.02, 65), (1.02, 64), (1.54, 60)], [(1.57, 62), (2.58, 59)],
+
+# Two bars to a season. Blue's rising third and coral's descending answer
+# trade places halfway through. Each phrase leaves space for the next bird.
+blue = [
+    [(.27,57,.59), (.91,60,.58), (1.55,64,1.5), (5.58,59,1.88)],
+    [(.12,55,1.43), (1.69,59,.73), (2.58,62,1.28), (6.58,60,1.12)],
+    [(1.55,57,.48), (2.11,60,.45), (2.62,64,1.64), (6.03,59,1.41)],
+    [(.09,57,.93), (1.12,55,.42), (1.61,53,1.97), (5.6,55,1.86)],
+    [(2.55,55,.49), (3.11,59,.41), (3.59,62,1.75), (6.58,59,1.17)],
+    [(.57,57,1.23), (2,60,1.28), (5.58,58,.86), (6.56,55,1.14)],
+    [(1.58,57,.47), (2.11,60,.4), (2.57,64,1.62), (6.05,62,1.55)],
+    [(.14,59,.78), (1.05,62,.45), (1.58,64,1.76), (4.1,60,2.63)],
 ]
+coral = [
+    [(2.92,76,.83), (4.08,74,.98), (5.17,71,.65), (6.01,69,1.54)],
+    [(2.73,71,.73), (3.59,72,1.55), (5.58,69,.75), (6.52,67,1.16)],
+    [(.09,69,1.45), (3.69,76,.82), (4.61,74,1.32), (6.16,67,1.42)],
+    [(2.55,69,.85), (3.57,72,1.4), (5.11,74,.92), (6.56,71,1.14)],
+    [(.2,67,.74), (1.05,71,.44), (1.58,76,1.48), (4.5,74,1.7)],
+    [(1.53,72,1.38), (3.1,69,.83), (4.18,67,1.2), (6.26,70,1.12)],
+    [(.05,69,.75), (.97,72,.49), (1.55,76,1.47), (4.63,74,1.28), (6.13,71,1.56)],
+    [(2.12,74,1.22), (3.57,71,.47), (4.12,72,2.42), (7.1,67,.61)],
+]
+cello = [50, 47, 48, 52, 53, 52, 50, 43, 48, 47, 45, 52, 53, 55, 47, 48]
+
+parents, children, partners, chicks = [np.zeros((length, 2)) for _ in range(4)]
+for season in range(8):
+    for voice, part, level, seat in [("clarinet", blue, .114, -.32), ("flute", coral, .089, .32)]:
+        for when, note, hold in part[season]:
+            place(parents, voice, season*8+when, note, hold, level, seat)
+
 for bar, (root, chord) in enumerate(changes):
-    at = 4 * bar
+    at = 4*bar
+    last = bar % 4 == 3
+    # Soft upright, walking fingers, a plucked bass and a swung, muted kit.
     for i, note in enumerate(chord):
-        key(at + i * .025, note, 2.35, .117 - .008 * i, -.37 + .2 * i)
-        if i and bar % 4 != 3:
-            key(at + 2.55 + i * .022, note + (12 if i == 1 else 0), .99, .057, .1 * i)
-    key(at + .04, root, 2.23, .24, 0, "bass")
-    key(at + 2.59, root + (7 if bar % 2 else 12), .77, .124, -.04, "bass")
-    # One phrase shared between the blue bird's reed and the coral bird's flute.
-    for i, (when, note) in enumerate(calls[bar % 8]):
-        reply = (bar + (i == 2)) % 2
-        key(at+when, note, .77 if i == 0 else 1.14, .089, .26 if reply else -.26,
-            "flute" if reply else "reed")
+        place(parents, "piano", at+.031*i, note, 2.95, .081-.006*i, -.28+.173*i)
+    place(parents, "piano", at+1.61, chord[1]+12, 1.13, .043, .17)
+    if not last:
+        for i in (1, 3):
+            place(parents, "piano", at+2.53+.031*i, chord[i], 1.48, .054, .12*i)
+    place(parents, "bass", at+.02, root, 2.09, .174, -.04)
+    if bar % 4 != 2:
+        place(parents, "bass", at+2.64, root+7, .84, .087, -.04)
+    for when, drum, weight in [(0,0,.074), (1.06,1,.029), (2.57,0,.049), (3.06,2,.026)]:
+        place(parents, "drum", at+when, drum, .19, weight, .04)
+    for i in range(8 if not last else 5):
+        place(parents, "shaker", at+i*.5+.079*(i%2), 1+i%4, .17, .012 if i%2 else .007, .34)
 
-# Tape echo and short room reflections on the melodic instruments.
-for delay, level in [(.042, .063), (.091, .092), (.154, .059), (.302, .03), (.625, .075)]:
-    mix += level * np.roll(mix[:, ::-1], round(delay * rate), axis=0)
+    # Mint hops on pizzicato viola. Gold answers on wooden bars, turning
+    # the same rising intervals upside down and stretching the last one.
+    if bar % 2 == 0:
+        for when, note in zip((.57, 1.12, 1.61), (chord[1], chord[2], chord[3])):
+            place(children, "viola", at+when, note, .56, .118, -.58)
+        place(children, "marimba", at+3.53, chord[1]+12, .94, .081, .53)
+    else:
+        for when, note in zip((.56, 1.03, 2.09), (chord[3]+12, chord[2]+12, chord[1]+12)):
+            place(children, "marimba", at+when, note, .79, .087, .53)
+        place(children, "viola", at+2.67, chord[0], .86, .108, -.58)
 
-for bar in range(16):
-    light = .62 if bar < 2 or 8 <= bar < 10 else 1
-    for when in ([0, 2.56] if bar % 2 else [0, 1.76, 2.54]):
-        t = np.arange(19600) / rate
-        kick = np.sin(2 * np.pi * (52 * t + 1.5 * (1 - np.exp(-46 * t))))
-        add(kick * (1 - np.exp(-300 * t)) * np.exp(-12 * t), 4 * bar + when, .29 * light)
-    for when in (1.04, 3.04):
-        t = np.arange(13000) / rate
-        brush = rolloff(rng.standard_normal(len(t)), [780, 4800], "bandpass")
-        tap = .37 * np.sin(2 * np.pi * t * 193) * np.exp(-22 * t)
-        add((tap + brush) * (1 - np.exp(-250*t)) * np.exp(-17*t), 4*bar + when, .128*light, -.12)
-    for i in range(8):
-        t = np.arange(7400) / rate
-        hat = rolloff(rng.standard_normal(len(t)), [5800, 9500], "bandpass")
-        add(hat * np.exp(-37*t), 4*bar + i/2 + .056*(i % 2) + rng.uniform(-.016, .016),
-            (.042 if i % 2 else .025) * light, .29)
+    # A long bowed countermelody and the new partner's answering harp.
+    place(partners, "cello", at+.03, cello[bar], 3.15 if last else 3.72, .081, -.37)
+    for i, note in enumerate((chord[1], chord[3], chord[2]+12)):
+        place(partners, "harp", at+(1.57 if bar%2 else 2.57)+i*.33, note, 1.92, .073, .47)
 
-mix += rolloff(rng.standard_normal(mix.shape), 7000) * .0021
-for _ in range(340):
-    t = np.arange(400) / rate
-    add(rng.standard_normal(len(t)) * np.exp(-810*t), rng.uniform(0, 64),
-        rng.uniform(.001, .024), rng.uniform(-.82, .82))
-parts = {"morning-song": rolloff(np.tanh(1.56 * mix), 9100)}
-for group in ("fledglings", "partners", "grandchildren"):
-    mix = np.zeros_like(mix)
-    for bar, (root, chord) in enumerate(changes):
-        at = 4 * bar
-        phrase = calls[bar % 8]
-        if group == "fledglings":
-            # A quick pizzicato answer on the left, a wooden echo on the right.
-            for i, (_, note) in enumerate(phrase):
-                key(at + .51 + i*.51, note-12, .49, .144, -.53, "pluck")
-            for i, note in enumerate((phrase[-1][1], phrase[0][1])):
-                key(at + 2.61 + i*.49, note, .41, .109, .54, "marimba")
-        elif group == "partners":
-            key(at+.09, chord[0], 2.66, .059, -.38, "cello")
-            for i, note in enumerate(chord[1:]):
-                key(at+1.61+i*.51, note, .96, .081, .43, "guitar")
-        else:
-            # The third chick completes its siblings' little rising call.
-            for i, pan in enumerate((-.44, .39, .05)):
-                note = phrase[min(i, len(phrase)-1)][1] if i < 2 else chord[-1]+12
-                key(at + (.13, 1.56, 2.58)[i], note + (12 if i < 2 else 0), .71, .044, pan, "bell")
-    for delay, level in [(.078, .12), (.16, .093), (.613, .13)]:
-        mix += level*np.roll(mix[:, ::-1], round(delay*rate), axis=0)
-    parts[group] = rolloff(mix, 9100)
+    # Three small solos across the stereo field: a high plucked violin, a
+    # chirping double pickup, then a single bell completing the family call.
+    if bar % 2 == 0:
+        place(chicks, "violin", at+.1, chord[1]+12, .64, .096, -.49)
+        place(chicks, "violin", at+.64, chord[2]+12, .74, .081, -.49)
+        place(chicks, "piccolo", at+2.08, chord[2]+24, .27, .041, .41)
+        place(chicks, "piccolo", at+2.55, chord[3]+24, .31, .048, .41)
+    else:
+        place(chicks, "glock", at+.17, chord[1]+24, 2.34, .047, .02)
+        place(chicks, "violin", at+3.1, chord[1]+12, .65, .085, -.49)
 
-# Leave headroom even with all the families singing at once.
-gain = .85 / max(np.abs(sum(parts.values())).max(), np.abs(parts["morning-song"]).max())
-for name, part in parts.items():
-    output = Path(__file__).resolve().parents[1] / f"site/assets/{name}.mp3"
+
+def room(track):
+    # Diffuse stereo reflections. Use circular convolution so the room tone
+    # continues over the loop boundary just like the instruments.
+    echo = fftconvolve(track, impulse, axes=0)
+    echo[:len(echo)-length] += echo[length:]
+    wet = echo[:length]
+    return track + wet*(.24*track.std()/wet.std())
+
+
+t = np.arange(round(rate*1.84))/rate
+impulse = filter_band(rng.normal(size=(len(t), 2)), 150, 6300)
+impulse *= (np.exp(-t*3.86)*np.clip((t-.021)*42, 0, 1))[:, None]
+parts = {"morning-song": room(parents), "fledglings": room(children),
+         "partners": room(partners), "grandchildren": room(chicks)}
+# Apply a single gentle master gain across all possible combinations, so
+# bringing the family together never clips or changes the parents' timbre.
+peak = np.max(sum(np.abs(track) for track in parts.values()))
+for name, track in parts.items():
+    pcm = (track * (.9/peak)).astype("<f4")
+    print(f"{name}: {20*np.log10(pcm.std()):.1f} dB RMS")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(rate),
                     "-ac", "2", "-i", "-", "-metadata", "title=Morning Song · " + name, "-metadata",
-                    "artist=Family Nest", "-c:a", "libmp3lame", "-q:a", "4", str(output)],
-                   input=(gain*part).astype("<f4").tobytes(), check=True)
+                    "artist=Family Nest", "-c:a", "libmp3lame", "-q:a", "3", str(assets / (name+".mp3"))],
+                   input=pcm.tobytes(), check=True)
