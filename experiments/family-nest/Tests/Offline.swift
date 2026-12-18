@@ -73,6 +73,10 @@ enum Offline {
         let days = agenda.events.filter(\.allDay)
         precondition(days.count == 1 && days[0].title == "Weekend")
         precondition(Calendar.current.dateComponents([.day], from: days[0].start, to: days[0].end).day == 2)
+        let shared = agenda.forFamily()
+        precondition(shared.events.map(\.start) == agenda.events.map(\.start))
+        let encoded = try JSONEncoder().encode(shared)
+        precondition(!String(decoding: encoded, as: UTF8.self).contains("series"))
         rejects(try CalendarFeed.parse(Data("<html>Sign in</html>".utf8)))
         print("Private iCal URL, recurrence across DST, exceptions, unfolding and 30-day window verified.")
     }
@@ -113,6 +117,11 @@ enum Offline {
             case "https://family.example/v1/session", "https://family.example/v1/sign-out":
                 precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(session)")
                 return Data("{\(profile)}".utf8)
+            case "https://family.example/v1/calendar":
+                precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(session)")
+                let query = try JSONDecoder().decode([String: String].self, from: body)
+                precondition(query == ["zone": TimeZone.current.identifier])
+                return Data(#"{"events":[{"id":"0","title":"Tea","start":1800000000,"end":1800000900,"allDay":false}],"incomplete":false}"#.utf8)
             default: preconditionFailure("Unexpected sign-in destination")
             }
         }!
@@ -127,6 +136,8 @@ enum Offline {
         rejects(try attempt.flow.exchange(URL(string: callback + "&error=denied")!))
         let (signedIn, token) = try await identity.finish(attempt, callback: URL(string: callback)!)
         let resumed = try await identity.resume(token)
+        let agenda = try await identity.calendar(token)
+        precondition(agenda.events.first?.start.timeIntervalSince1970 == 1800000000)
         precondition(token == session && signedIn.account == id && resumed.account == id && resumed.did == signedIn.did)
         try await identity.signOut(token)
         print("Google identity scopes, challenge, callback, credential isolation and returning profile verified.")

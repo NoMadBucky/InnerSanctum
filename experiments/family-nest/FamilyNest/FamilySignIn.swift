@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 struct FamilySignIn: View {
@@ -7,6 +8,9 @@ struct FamilySignIn: View {
     @State private var notice: String?
     @State private var retry = false
     @State private var locked = true
+    #if NEST_PREVIEW
+    @State private var example = false
+    #endif
 
     private let identity: FamilyIdentity? = {
         func setting(_ key: String) -> String {
@@ -22,7 +26,7 @@ struct FamilySignIn: View {
     var body: some View {
         Group {
             if let profile, let identity {
-                SignedInNest(profile: profile, clientID: identity.clientID, signOut: signOut)
+                SignedInNest(profile: profile, identity: identity, signOut: signOut)
                     .id(profile.account)
                     .disabled(locked)
                     .overlay {
@@ -49,6 +53,14 @@ struct FamilySignIn: View {
     }
 
     private var welcome: some View {
+        GeometryReader { bounds in
+            welcomeContent(height: bounds.size.height)
+            .scrollBounceBehavior(.basedOnSize)
+            .background(LinearGradient(colors: [.nest.opacity(0.09), .clear], startPoint: .top, endPoint: .bottom))
+        }
+    }
+
+    private func welcomeContent(height: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 18) {
                 Image("ParentBirds")
@@ -58,8 +70,13 @@ struct FamilySignIn: View {
                     .accessibilityHidden(true)
                 Text("Family Nest").font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .padding(.top, 6)
+                #if NEST_PREVIEW
+                Text("Sign in with your invited Google account. Your family calendar opens automatically.")
+                    .foregroundStyle(.secondary)
+                #else
                 Text("Use the Google account your family invited.")
                     .foregroundStyle(.secondary)
+                #endif
                 if busy {
                     ProgressView("Checking your account…").frame(minHeight: 52)
                 } else {
@@ -85,17 +102,26 @@ struct FamilySignIn: View {
                         if retry { Button("Retry saved session") { Task { await resume() } } }
                     }
                 }
+                #if NEST_PREVIEW
+                Button("View a sample calendar") { example = true }
+                    .sheet(isPresented: $example) {
+                        NavigationStack {
+                            SharedCalendar(identity: nil)
+                                .toolbar { Button("Done") { example = false } }
+                        }
+                    }
+                Text("Only invited accounts can see family events. The sample uses fictional events.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.top, 12)
+                #else
                 Text("New phone? Sign in with the same Google account to restore your profile. Your message history stays encrypted.")
                     .font(.footnote).foregroundStyle(.secondary).padding(.top, 12)
+                #endif
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: 320)
             .padding(28)
-            .frame(maxWidth: .infinity)
-            .containerRelativeFrame(.vertical) { height, _ in max(560, height) }
+            .frame(maxWidth: .infinity, minHeight: height)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(LinearGradient(colors: [.nest.opacity(0.09), .clear], startPoint: .top, endPoint: .bottom))
     }
 
     private func resume() async {
@@ -143,7 +169,11 @@ struct FamilySignIn: View {
         } catch FamilyIdentity.Failure.denied {
             notice = "That account couldn’t be verified for this family. Choose the Google account originally invited."
         } catch {
+            #if NEST_PREVIEW
+            notice = "Couldn’t sign in. Check your internet connection or try again later."
+            #else
             notice = "Couldn’t complete Google sign-in. Please try again."
+            #endif
         }
     }
 
@@ -160,6 +190,35 @@ struct FamilySignIn: View {
             }
         } catch {
             notice = "Couldn’t clear the saved session. Unlock this iPhone and try again."
+        }
+    }
+}
+
+@MainActor
+final class SignInBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let window: UIWindow
+
+    init?(application: UIApplication) {
+        guard let scene = application.connectedScenes.first(where: { $0.activationState == .foregroundActive })
+            as? UIWindowScene, let window = scene.keyWindow else { return nil }
+        self.window = window
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
+
+    func open(_ flow: GoogleOAuth.Authorization) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            let session = ASWebAuthenticationSession(url: flow.signIn, callback: .customScheme(flow.scheme)) { url, _ in
+                if let url { continuation.resume(returning: url) }
+                else { continuation.resume(throwing: CancellationError()) }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = true
+            guard session.canStart else {
+                continuation.resume(throwing: GoogleCalendar.Problem.authorization)
+                return
+            }
+            if !session.start() { continuation.resume(throwing: GoogleCalendar.Problem.authorization) }
         }
     }
 }

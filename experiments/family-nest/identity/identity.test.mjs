@@ -18,7 +18,7 @@ const roster = {
 const { privateKey, publicKey } = await generateKeyPair('RS256')
 const keys = createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: 'offline' }] })
 
-async function setup(t) {
+async function setup(t, calendar) {
   const dir = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'nest-identity-'))
   const path = join(dir, 'accounts.sqlite')
   initialize(path, roster)
@@ -33,7 +33,7 @@ async function setup(t) {
   }
   async function start() {
     db = openDirectory(path)
-    server = identityService(db, client, keys, () => time)
+    server = identityService(db, client, keys, () => time, calendar)
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
   }
@@ -141,4 +141,32 @@ test('only a fresh, correctly signed, verified and allowlisted Google identity w
   const session = await s.signIn({})
   s.advance(12 * 3600)
   await s.post('session', {}, 401, session.token)
+})
+
+test('only active family sessions can read the agenda, including at delivery time', async t => {
+  let reads = 0
+  const expected = { events: [], incomplete: false }
+  const s = await setup(t, async zone => {
+    reads++
+    if (zone === 'Europe/London') throw new Error('private diagnostic')
+    if (zone === 'America/New_York') s.db().disable('barry')
+    return expected
+  })
+  const input = { zone: 'America/Chicago' }
+  await s.post('calendar', input, 401)
+  await s.post('calendar', input, 401, 'x'.repeat(43))
+  const { token } = await s.signIn({})
+  await s.post('calendar', { ...input, url: 'https://example.org' }, 400, token)
+  await s.post('calendar', { zone: '../../etc' }, 400, token)
+  assert.equal(reads, 0)
+  assert.deepEqual(await s.post('calendar', input, 200, token), expected)
+  await s.post('calendar', { zone: 'Europe/London' }, 503, token)
+  await s.post('calendar', { zone: 'America/New_York' }, 401, token)
+  await s.post('calendar', input, 401, token)
+  assert.equal(reads, 3)
+  const next = await s.signIn({ email: roster.alex.email, sub: 'other', hd: undefined })
+  await s.post('calendar', input, 200, next.token)
+  s.advance(12 * 3600)
+  await s.post('calendar', input, 401, next.token)
+  assert.equal(reads, 4)
 })

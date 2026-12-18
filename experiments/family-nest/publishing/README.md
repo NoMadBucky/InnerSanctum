@@ -88,15 +88,70 @@ scrolling, continued motion at the reunion, poem navigation, reduced
 motion, keyboard controls and the no-script fallback passed. WebKit
 also kept the reader's place on rotation.
 
+## Invitations and waitlist
+
+On 2026-12-18 the [reunion](https://familynest.lounge.fyi/#family-nest)
+gained a tappable QR code. It encodes only
+<https://familynest.lounge.fyi/join>. Anyone can read the instructions or
+join the waitlist. Apple delivers individual TestFlight invitations;
+the public page cannot grant access, identify invitees or read signups.
+The app independently verifies an invited Google account.
+
+The [waitlist](waitlist/server.mjs) accepts an email by same-origin form
+POST at `/waitlist`. New and duplicate addresses get the same response.
+It stores the address and UTC signup time in `/data/waitlist.sqlite`
+in `familynest-site_signups`, a private Docker volume. The service has
+one internal network, no published ports and no access to the account
+directory. Keep the volume through upgrades and rollback. Never use
+`down -v` on this project. To count signups locally without printing
+addresses, from this directory:
+
+```sh
+docker compose exec -T waitlist node -e '
+  const db = new (require("node:sqlite").DatabaseSync)("/data/waitlist.sqlite", {readOnly:true})
+  console.log(db.prepare("SELECT count(*) AS signups FROM signup").get().signups)'
+```
+
+The [web proxy](nginx.conf) also forwards five exact HTTPS POST paths
+to the [Mac service](../identity/README.md#shared-calendar-reader) via
+`host.docker.internal:4782`. The same tunnel terminates HTTPS at
+Cloudflare. Rate limits, body limits, no-store responses and rejection
+of browser origins apply to the app API. The simulator bridge and
+private files have no web routes. Calendar access depends on the Mac's
+logged-in session, Keychain, Docker and Google.
+
+The release used the working tree based on `201ac05`. Image IDs:
+
+* Site: `sha256:6af8c1dab5939b33b05ba47e2ba59e8ad4d8ffcb92d2c2d15494eb7360748450`
+* Waitlist: `sha256:b9850cdaae69a3dac9dda30e8dc06751bf21c7212e75f35100dfc08a2693031d`
+* Public file digest: `8cb2178f0b3572e6b4b246d0aa7542822dd0685fbad0ba3e1443c1741a455342`
+
+Loopback and public HTTPS matched all 63 files plus `/` and `/join`,
+all four audio ranges and 25 excluded paths. Desktop Chromium and mobile
+WebKit played all nine stops with synchronized music in 53.38 and 53.37
+seconds, respectively. Both passed replay, navigation, reduced motion
+and no-script checks. QR decoding from both live screenshots returned
+the join URL. A browser signup was saved, verified and removed. Duplicate
+handling, storage across recreation and throttling were checked in a
+disposable Compose project. Unauthenticated calendar reads returned
+401, invalid proofs returned 403, and responses had `no-store`.
+
 ## Preview and artwork
 
-Serve only `site/` for local development. From this directory:
+Serve only `site/` for the local story preview. From this directory:
 
 ```sh
 python3 -m http.server 4897 --bind 127.0.0.1 --directory ../site
 ```
 
-Open <http://127.0.0.1:4897/>. There is no application build or sign-in.
+Open <http://127.0.0.1:4897/>. Use `/join.html` for a static form preview.
+The `/join` alias and POST endpoints require the web proxy. For local
+integration use an unused project name, e.g.
+`SITE_PORT=18791 docker compose -p nest-demo up --build -d --wait site`.
+Leave the tunnel profile off. Use only fictional signups, with
+`Origin: https://familynest.lounge.fyi` and `X-Forwarded-Proto: https`
+in loopback POST tests. The proxy can still reach the Mac service.
+
 [Story controls](../site/story.js) drive the [canvas scene](../site/theatre.js)
 using one viewport of scroll per season and a separate clock for flights,
 feeding, songs and weather. Art, music and fonts are local. Fraunces and
@@ -150,14 +205,15 @@ cloudflared tunnel --config cloudflared.yml ingress rule https://familynest.loun
 The hostname must match `http://site:8080`; other hosts must hit the
 404 fallback. Only the connector mounts the tunnel's owner-readable UUID
 JSON file from `~/.cloudflared/`. Set `CONNECTOR_UID` to the file owner's
-UID if it differs from 501. Keep the zone certificate outside both
+UID if it differs from 501. Keep the zone certificate outside all
 containers. Reuse the established DNS record and tunnel.
 
-To release an approved update, tag the running image for rollback first:
+To release an approved update, tag both running images for rollback first:
 
 ```sh
 docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q site)")" familynest-site-site:previous
-docker compose --profile public build site
+docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q waitlist)")" familynest-site-waitlist:previous
+docker compose --profile public build site waitlist
 docker compose --profile public up -d --no-build --wait site
 ```
 
@@ -171,6 +227,8 @@ Python `urllib` user agent with Cloudflare error 1010 at first publication.
 ```sh
 curl -fsS http://127.0.0.1:8791/ | cmp - ../site/index.html
 curl -fsS https://familynest.lounge.fyi/ | cmp - ../site/index.html
+curl -fsS https://familynest.lounge.fyi/join | cmp - ../site/join.html
+curl -si -H 'Content-Type: application/json' -d '{"zone":"America/Chicago"}' https://familynest.lounge.fyi/v1/calendar
 curl -fsS -r 0-399 -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/assets/morning-song.mp3
 curl -sS -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/lab/roster.mjs
 curl -sS -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/FamilyNest/PhoneSecrets.swift
@@ -179,17 +237,26 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/FamilyNe
 On desktop and phone, check scrolling in both directions, story playback
 through all nine stops, optional music layers, rotation and replay. Confirm
 motion continues at the announcement and stops with reduced motion enabled.
-Follow the link to the complete poem and return to the reunion.
+Follow the link to the complete poem and return to the reunion. Scan and
+tap the QR. Expect 401 with `{}` and `private, no-store` from the calendar
+probe. Check that neither `/waitlist` nor `/data/waitlist.sqlite` can
+be read with GET.
 
 ### Rollback
 
-For an update, restore the saved image and repeat verification against
-the previous release:
+For the first QR release, restore the saved Ink and Morning Song image
+and verify the old story. `/join` and the app API should then return
+404. Stop the new signup service without removing the volume:
 
 ```sh
 docker image tag familynest-site-site:previous familynest-site-site:latest
-docker compose --profile public up -d --no-build --wait site
+docker compose --profile public up -d --no-build --no-deps --wait site
+docker compose stop waitlist
 ```
+
+For later updates with a previous signup image, restore both saved tags
+and recreate both services with `docker compose up -d --no-build --wait site`
+instead. Check the schema before any downgrade and repeat verification.
 
 For a failed first publication, remove only the new `familynest` CNAME
 after confirming it still targets the UUID above. Run

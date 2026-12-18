@@ -2,13 +2,17 @@ name: familynest-site
 
 services:
   site:
+    depends_on:
+      waitlist:
+        condition: service_healthy
+    networks: [default, signups]
     build:
       context: ../site
       dockerfile: ../publishing/Dockerfile
       additional_contexts:
         webconfig: .
     ports:
-      - "127.0.0.1:8791:8080"
+      - "127.0.0.1:${SITE_PORT:-8791}:8080"
     read_only: true
     tmpfs:
       - /tmp
@@ -17,6 +21,23 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      start_period: 5s
+      start_interval: 1s
+      timeout: 3s
+      retries: 3
+
+  waitlist:
+    build: ./waitlist
+    networks: [signups]
+    volumes:
+      - signups:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.status === 204 ? 0 : 1))"]
       interval: 30s
       start_period: 5s
       start_interval: 1s
@@ -43,3 +64,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
+networks:
+  signups:
+    internal: true
+
+volumes:
+  signups:

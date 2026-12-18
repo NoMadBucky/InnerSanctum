@@ -26,7 +26,7 @@ and component `AGENTS.md` where present before separately authorized source work
 | `design` | <https://design.matterkeep.com/> | `../MatterKeep` · `Guide/design-site/` · `main` | `Guide/design-site/README.md` for component operations and release state |
 | `gallery` | <https://bloniencove.com/> | `../BlonienCove` · repository root · `main` | `README.md` and `main.py` identify the gallery; no current operator runbook found |
 | `milestones` | <https://milestones.lounge.fyi/> · `wss://milestones.lounge.fyi/play` | `.` · `experiments/milestones/` · `main` | [Game server and Cloudflare route](experiments/milestones/Design/Hosting.md) |
-| `family-nest` | <https://familynest.lounge.fyi/> | `.` · `experiments/family-nest/site/` · `main` | [Public story and Cloudflare route](experiments/family-nest/publishing/README.md) |
+| `family-nest` | <https://familynest.lounge.fyi/> · <https://familynest.lounge.fyi/join> | `.` · `experiments/family-nest/` · `main` | [Story, waitlist and Cloudflare route](experiments/family-nest/publishing/README.md) · [Nest Preview sign-in and calendar](experiments/family-nest/identity/README.md) |
 
 ## Last recorded status
 
@@ -44,7 +44,7 @@ those files or contact the services during a hub lookup.
 | `design` | 2026-11-09 | `Guide/design-site/README.md` and `Guide/design-site/docs/signing-c3b-2026-11-09.md` record the running invite-only signing candidate and scoped wallet acceptance. This does not establish deployment of newer editor source. |
 | `gallery` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel route and tailnet reachability on port 4304. This is not a fresh HTTPS check or authenticated gallery acceptance; supervisor and rollback procedure are unconfirmed. |
 | `milestones` | 2026-12-17 | [Build 12 playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) (`4a3588a`) used the dedicated `milestones-lounge` tunnel to `127.0.0.1:8787` on the development Mac. Two guests verified three-word invitations, Guess Along and automatic handoff over `wss://milestones.lounge.fyi/play` with trusted TLS. The HTTPS root returned 404. Both jobs are session-only. |
-| `family-nest` | 2026-12-18 | [Ink and Morning Song release](experiments/family-nest/publishing/README.md#ink-and-morning-song-release) served the handwritten verses, new icon, Autoplay control and four acoustic parts through `familynest-lounge` from Docker on the development Mac. All 60 public files matched over HTTPS, audio ranges returned 206 and 13 private or unrelated paths returned 404. Availability depends on the Mac and Docker. |
+| `family-nest` | 2026-12-18 | [Invitations and waitlist](experiments/family-nest/publishing/README.md#invitations-and-waitlist) added a QR at the reunion, a private signup store and HTTPS access for the calendar pilot. All 63 files matched, signup worked and signed-out calendar reads returned 401. [Nest Preview 0.2 (6)](experiments/family-nest/identity/README.md#private-iphone-preview) was waiting for TestFlight review with four email-only testers and automatic notification selected. Hosting depends on the development Mac, Docker and `familynest-lounge`. |
 
 ## Operating boundary
 

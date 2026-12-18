@@ -385,3 +385,68 @@ nav button:focus-visible span { opacity: 1; transform: none; }
   width: fit-content;
   margin: 2em auto;
 }
+
+/* A tappable invitation on the last branch. Keep the QR's white border intact. */
+.join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  margin: 1em auto;
+  padding: 6px 9px 10px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 20px;
+  box-shadow: 0 5px 24px #31280f26;
+  pointer-events: auto;
+}
+.join img { display: block; border-radius: 14px; margin-bottom: 5px; }
+.join b { color: var(--accent); }
+.poem .short { display: none; }
+.join:hover span { text-decoration: underline; text-underline-offset: .25em; }
+.ready .join {
+  position: absolute;
+  right: 0;
+  bottom: max(3.4vh, env(safe-area-inset-bottom));
+  margin: 0;
+}
+@media (max-height: 540px), (max-width: 900px), (max-aspect-ratio: 9/10) {
+  .ready .join { font-size: 12px; border-radius: 15px; padding: 4px 7px 6px; }
+  .ready .join img { width: 82px; height: 82px; margin-bottom: 0; border-radius: 9px; }
+}
+@media (max-aspect-ratio: 9/10) {
+  .ready .reveal { --base: calc(44px + max(2vh, env(safe-area-inset-bottom))); }
+  .ready .join {
+    bottom: var(--base);
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+    width: min(300px, 92vw);
+    padding: 5px;
+    border-radius: 19px;
+    font-size: 16px;
+    letter-spacing: -.025em;
+  }
+  .ready .join span { flex: 1; margin-bottom: 40px; }
+  .ready .reveal .poem {
+    z-index: 1;
+    bottom: calc(var(--base) + 5px);
+    margin-left: 41px;
+    min-height: 40px;
+    padding: 0;
+    font-size: clamp(11px, 3.3vw, 13px);
+    gap: 6px;
+    background: none;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: .25em;
+  }
+  .ready .poem svg { display: none; }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 9/10) {
+  .ready .poet { display: none; }
+  .ready .poem .short { display: inline; }
+  .ready .join { bottom: max(8px, env(safe-area-inset-bottom)); }
+}

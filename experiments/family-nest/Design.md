@@ -119,7 +119,16 @@ metadata; the local lab covers the cross-PDS content path.
 
 ### Google Calendar
 
-The device pilot supports Google's private iCal subscription address.
+The [calendar-only TestFlight pilot](README.md#nest-preview-on-testflight)
+uses one subscription on the operator's Mac. Its Keychain holds the
+address. The app requests `openid email` only. A current session for one
+of the four reservations authorizes the next 30 days of titles and times
+in the phone's time zone. The Mac checks the session again after fetching
+the feed. The subscription never travels to the phone. Cloudflare terminates
+HTTPS for this pilot, so the edge and origin can see these requests and
+responses. This is distinct from the planned encrypted Spaces transport.
+
+The original Family Nest app supports Google's private iCal subscription address.
 It grants bearer access to the entire exported calendar. Limit it to the
 Google Calendar HTTPS feed path, reject redirects and keep the address
 in device-only Keychain storage. Each phone reads the feed directly with
@@ -277,6 +286,5 @@ adapter. Verify the read-only Google grant with a shared test calendar
 and recovery without the original phone. For messaging, prove that a
 recipient can decrypt an offline delivery, a stranger cannot, and a
 removed device receives no new envelopes. Apply the same checks to
-file keys and expiring check-ins. Use invitation-only TestFlight
-distribution after choosing the Apple team, bundle ID and approved
-HTTPS endpoints.
+file keys and expiring check-ins. Keep this work separate from the
+invitation-only Nest Preview calendar build.

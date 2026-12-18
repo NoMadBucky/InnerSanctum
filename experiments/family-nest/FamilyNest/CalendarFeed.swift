@@ -22,9 +22,17 @@ struct CalendarFeed: Sendable {
         return try Self.parse(data)
     }
 
-    struct Agenda: Sendable {
+    struct Agenda: Codable, Sendable {
         var events: [AgendaEvent] = []
         var incomplete = false
+
+        // Export only the displayed agenda. Google UIDs can contain addresses.
+        func forFamily() -> Self {
+            Self(events: events.enumerated().map { index, event in
+                AgendaEvent(id: String(index), title: event.title, start: event.start,
+                            end: event.end, allDay: event.allDay)
+            }, incomplete: incomplete)
+        }
     }
 
     // Google's export uses IANA time zones, UTC instants and floating all-day

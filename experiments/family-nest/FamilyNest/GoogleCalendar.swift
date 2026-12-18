@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-struct AgendaEvent: Identifiable {
+struct AgendaEvent: Identifiable, Codable, Sendable {
     let id: String
     let title: String
     let start: Date

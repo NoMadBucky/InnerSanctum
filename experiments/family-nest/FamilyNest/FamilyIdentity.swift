@@ -84,6 +84,13 @@ struct FamilyIdentity: Sendable {
         try profile(from: await post("session", token: token))
     }
 
+    func calendar(_ token: String) async throws -> CalendarFeed.Agenda {
+        let data = try await post("calendar", body: ["zone": TimeZone.current.identifier], token: token)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return try decoder.decode(CalendarFeed.Agenda.self, from: data)
+    }
+
     func signOut(_ token: String) async throws {
         _ = try await post("sign-out", token: token)
     }

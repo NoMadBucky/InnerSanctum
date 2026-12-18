@@ -11,8 +11,22 @@ struct FamilyNestApp: App {
 
 struct SignedInNest: View {
     let profile: FamilyIdentity.Profile
-    let clientID: String
+    let identity: FamilyIdentity
     let signOut: () -> Void
+    #if NEST_PREVIEW
+    var body: some View {
+        NavigationStack {
+            SharedCalendar(identity: identity, expired: signOut)
+                .toolbar {
+                    NavigationLink {
+                        FamilyRoster(profile: profile, signOut: signOut)
+                    } label: {
+                        Label("My account · \(profile.person.capitalized)", systemImage: "person.crop.circle")
+                    }
+                }
+        }
+    }
+    #else
     // The simulator/practice character is never an account selector.
     @State private var seat = LabSeat.natalie
     #if DEBUG
@@ -22,7 +36,7 @@ struct SignedInNest: View {
     var body: some View {
         TabView {
             Tab("Calendar", systemImage: "calendar") {
-                AgendaScreen(seat: $seat, profile: profile, clientID: clientID, signOut: signOut)
+                AgendaScreen(seat: $seat, profile: profile, clientID: identity.clientID, signOut: signOut)
             }
             Tab("Messages", systemImage: "bubble.left.and.bubble.right") {
                 #if DEBUG
@@ -55,6 +69,7 @@ struct SignedInNest: View {
                 .navigationTitle(title)
         }
     }
+    #endif
 }
 
 extension Color {
@@ -72,6 +87,7 @@ struct FamilyRoster: View {
             Section {
                 Label(profile.person.capitalized, systemImage: "person.crop.circle.fill")
                     .font(.headline)
+                #if !NEST_PREVIEW
                 if let did = profile.did {
                     LabeledContent("Atmosphere DID") {
                         Text(verbatim: did).font(.footnote.monospaced()).textSelection(.enabled)
@@ -79,13 +95,18 @@ struct FamilyRoster: View {
                 } else {
                     Text("Your Atmosphere identity hasn’t been linked yet.").foregroundStyle(.secondary)
                 }
+                #endif
                 Button("Sign out", role: .destructive, action: signOut)
             } header: {
                 Text("Signed in with Google")
             } footer: {
+                #if NEST_PREVIEW
+                Text("This calendar is read-only. Sign in with the same Google account on a new iPhone to see it again.")
+                #else
                 Text("On a replacement phone, sign in with the same Google account to restore this profile. Encrypted messages still require phone approval. To recover saved history, you’ll need your backup and code.")
+                #endif
             }
-            #if DEBUG
+            #if DEBUG && !NEST_PREVIEW
             Section {
                 ForEach(LabSeat.allCases) { member in
                     VStack(alignment: .leading, spacing: 5) {
@@ -105,6 +126,7 @@ struct FamilyRoster: View {
     }
 }
 
+#if !NEST_PREVIEW
 struct SeatMenu: View {
     @Binding var seat: LabSeat
 
@@ -122,3 +144,4 @@ struct SeatMenu: View {
         .accessibilityLabel("Demo seat: \(seat.name)")
     }
 }
+#endif

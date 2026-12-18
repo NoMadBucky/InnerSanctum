@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Get Family Nest — Invitations &amp; waitlist</title>
+  <meta name="description" content="Already invited? Open your TestFlight invitation. Join the waitlist to hear when Family Nest opens to more families.">
+  <meta name="theme-color" content="#c6e7e9">
+  <link rel="canonical" href="https://familynest.lounge.fyi/join">
+  <link rel="icon" href="/assets/icon.png">
+  <link rel="apple-touch-icon" href="/assets/icon.png">
+  <link rel="stylesheet" href="/story.css">
+  <link rel="stylesheet" href="/join.css">
+</head>
+<body class="reading invite">
+  <main>
+    <a class="return" href="/#family-nest">← Back to the story</a>
+    <div class="pair" aria-hidden="true">
+      <img src="/assets/blue-fly.webp" alt="">
+      <img src="/assets/heart.webp" alt="">
+      <img src="/assets/rose-fly.webp" alt="">
+    </div>
+    <h1>Get Family <em>Nest</em></h1>
+    <p>A private home for your family on iPhone.<br>We’re testing by invitation.</p>
+    <div id="thanks" role="status" tabindex="-1">
+      <h2>You’re on the list.</h2>
+      <p>We’ll email you when Family Nest opens to more families.</p>
+    </div>
+    <form method="post" action="/waitlist">
+      <label for="email">Email address</label>
+      <p class="notice" id="invalid" role="alert">Please check your email address and try again.</p>
+      <p class="notice" id="busy" role="alert">We couldn’t save your email. Please try again in a few minutes.</p>
+      <div class="fields">
+        <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
+               autocapitalize="none" spellcheck="false" placeholder="you@example.com"
+               pattern=".+@.+\..+" maxlength="254" required>
+        <button type="submit">Join the waitlist</button>
+      </div>
+      <small>We’ll use your email only to let you know when more families can join.</small>
+    </form>
+    <aside>
+      <h2>Already invited?</h2>
+      <p>Install <a href="https://apps.apple.com/app/testflight/id899247664" rel="noreferrer">Apple’s TestFlight</a> on your iPhone. Open your private invitation email, tap <strong>View in TestFlight</strong>, then install <strong>Nest Preview</strong>.</p>
+      <p>Sign in with your invited Google account to open the family calendar.</p>
+    </aside>
+  </main>
+</body>
+</html>

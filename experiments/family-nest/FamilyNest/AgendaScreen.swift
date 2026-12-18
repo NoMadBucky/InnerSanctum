@@ -1,4 +1,3 @@
-import AuthenticationServices
 import SwiftUI
 
 struct AgendaScreen: View {
@@ -82,26 +81,7 @@ struct AgendaScreen: View {
                     Label("Some calendar entries couldn’t be displayed.", systemImage: "exclamationmark.triangle")
                 }
                 if lastUpdate != nil || preview {
-                    Section("Next 30 days") {
-                        if events.isEmpty { Text("No scheduled events").foregroundStyle(.secondary) }
-                        ForEach(events) { event in
-                            HStack(spacing: 16) {
-                                VStack {
-                                    Text(event.start, format: .dateTime.month(.abbreviated))
-                                        .font(.caption.weight(.semibold)).textCase(.uppercase)
-                                    Text(event.start, format: .dateTime.day()).font(.title2.weight(.medium))
-                                }
-                                .foregroundStyle(Color.nest)
-                                .frame(minWidth: 44)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(event.title).font(.headline)
-                                    Text(event.timing).font(.subheadline).foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                            .privacySensitive()
-                        }
-                    }
+                    AgendaRows(events: events)
                 }
                 #if DEBUG && targetEnvironment(simulator)
                 Section {
@@ -218,35 +198,6 @@ struct AgendaScreen: View {
             } else {
                 problem = "Can’t open this calendar. Check the ID and your Google sharing permissions."
             }
-        }
-    }
-}
-
-@MainActor
-final class SignInBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
-    private let window: UIWindow
-
-    init?(application: UIApplication) {
-        guard let scene = application.connectedScenes.first(where: { $0.activationState == .foregroundActive })
-            as? UIWindowScene, let window = scene.keyWindow else { return nil }
-        self.window = window
-    }
-
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
-
-    func open(_ flow: GoogleOAuth.Authorization) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: flow.signIn, callback: .customScheme(flow.scheme)) { url, _ in
-                if let url { continuation.resume(returning: url) }
-                else { continuation.resume(throwing: CancellationError()) }
-            }
-            session.presentationContextProvider = self
-            session.prefersEphemeralWebBrowserSession = true
-            guard session.canStart else {
-                continuation.resume(throwing: GoogleCalendar.Problem.authorization)
-                return
-            }
-            if !session.start() { continuation.resume(throwing: GoogleCalendar.Problem.authorization) }
         }
     }
 }

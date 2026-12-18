@@ -6,9 +6,33 @@ shared Spaces; a person's contributions are written on their own PDS.
 See the [design](Design.md) for calendar, Signal Protocol messages, photos
 and documents, location, and the proposed `blonien.lounge.fyi` route.
 
+## Nest Preview on TestFlight
+
+**Nest Preview 0.2 (6)** is the read-only calendar pilot for iPhones
+running iOS 18 or later. The [QR at the reunion](https://familynest.lounge.fyi/#family-nest)
+opens [installation instructions and the waitlist](https://familynest.lounge.fyi/join).
+Joining the waitlist does not issue an invitation or a family account.
+
+1. Once invited, install [TestFlight](https://apps.apple.com/app/testflight/id899247664)
+   and open Apple's individual invitation email on the iPhone. Choose
+   **View in TestFlight** and install **Nest Preview**.
+2. Choose **Sign in with Google** with the invited account. The next 30 days
+   open automatically over Wi-Fi or cellular. No Tailscale, calendar ID,
+   subscription address or access to the phone's personal calendars is needed.
+3. Pull down to refresh. The person button opens **My account** and
+   **Sign out**. A replacement phone signs in the same way. Sessions last
+   12 hours. **View a sample calendar** works offline with fictional events.
+
+The [Mac service](identity/README.md#private-iphone-preview) reads the
+family subscription. The Mac must be online with the operator logged in,
+Keychain accessible, and Docker and the [tunnel](publishing/README.md)
+running. The preview has its own Keychain and installs alongside the
+original Family Nest 0.2 (3). Switching from the old private server address
+requires one new Google sign-in. The practice tabs belong to the main app.
+
 ## Google sign-in and account recovery
 
-The iPhone app requires Google sign-in before opening any tab, including
+The main iPhone app requires Google sign-in before opening any tab, including
 practice. Choose **Sign in with Google** with the invited account. The
 first sign-in pairs its Google account ID with the private reservation.
 Later sign-ins must match both the account ID and the verified address.
@@ -20,16 +44,9 @@ Google sign-in gives no family role, PDS session or message keys.
 [Phone approval and history restore](#messages-and-phone-recovery)
 are separate. The three Docker identities stay in the lab.
 
-**Nest Preview 0.2 (5)** is the signed Google sign-in pilot. Connect the
-iPhone to Tailscale and open **Nest Preview**. The Mac must be online
-with the operator logged in. The [private service](identity/README.md#private-iphone-preview)
-accepts the four reserved family accounts. Barry's existing DID is pinned;
+The service accepts the four reserved family accounts. Barry's existing DID is pinned;
 Natalie, Evan and Alex need confirmed public DIDs before linking. The
 Google Cloud owner account does not grant access to the family.
-
-The preview has its own Keychain and installs alongside Family Nest
-0.2 (3). Connect a calendar separately in the preview. A build without
-sign-in settings stays on the welcome screen.
 
 ## Local family
 
@@ -129,13 +146,13 @@ To revert, stop the gateway and bridge, run the same command with
 
 ### Calendar
 
-The private feed needs no additional Calendar OAuth grant. Its address
+In the main Family Nest app, the private feed needs no additional Calendar OAuth grant. Its address
 grants read access to anyone holding it. The app uses a device-only
 Keychain item scoped to the signed-in profile,
 retrieves the feed over HTTPS without redirects and displays the next
 30 days. Pull to refresh. **Disconnect** removes the stored address
 and clears events. Reset the address in Google to revoke the link for
-everyone. Neither the address nor the events go into Docker.
+everyone. Neither the address nor the events go into the Docker lab.
 Reconnect once after upgrading from a build without sign-in. An old
 unscoped address is never assigned to whoever signs in first.
 
@@ -158,7 +175,7 @@ Google. `primary` explicitly selects the signed-in person's own calendar.
 No Google credentials belong in Docker.
 
 The separate Calendar OAuth flow requests only `calendar.events.readonly`.
-**Disconnect** clears its in-memory session. The preview and offline
+**Disconnect** clears its in-memory session. The main app's sample and offline
 tests use fixtures; live consent requires a configured client.
 
 **Open revision lab** is an independent simulator experiment. Try

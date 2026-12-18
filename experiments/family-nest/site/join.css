@@ -1,0 +1,42 @@
+.invite {
+  padding: max(24px, env(safe-area-inset-top)) 6vw max(40px, env(safe-area-inset-bottom));
+  background:
+    url(assets/cloud.webp) left -7vw top 11vh / min(31vw, 380px) auto no-repeat,
+    url(assets/cloud.webp) right -4vw top 5vh / min(24vw, 320px) auto no-repeat,
+    radial-gradient(ellipse at 72% 27%, #fff3beaa, transparent 38%),
+    linear-gradient(#c6e7e9f5, #fff7e4f5 62vh), url(assets/paper.png);
+}
+.invite main { max-width: 33rem; margin: auto; }
+.invite .return { font-size: .9rem; text-decoration: none; padding: .5em; }
+.invite a:hover { color: #963b21; }
+.pair {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  margin: clamp(12px, 4vh, 48px) auto 14px;
+}
+.pair img { width: clamp(68px, 11vh, 115px); margin: 0; }
+.pair img:nth-child(2) { width: 24px; margin-bottom: 35px; }
+.pair img:last-child { transform: scaleX(-1); }
+.invite h1 { font-size: clamp(32px, 9.6vw, 62px); }
+.invite h2 { font-size: clamp(25px, 6.5vw, 34px); }
+.invite p { line-height: 1.55; margin: .8rem auto; color: #554033; text-wrap: pretty; }
+.invite h1 + p { font-size: clamp(16px, 4.1vw, 19px); text-wrap: balance; }
+.invite form, #thanks { margin: clamp(24px, 4vh, 44px) auto; }
+.invite label { display: block; text-align: left; font-weight: 700; font-size: .94rem; margin: 0 0 .45rem 1rem; }
+.fields { display: flex; gap: 8px; }
+.fields > * { font: inherit; min-height: 52px; border-radius: 40px; padding: 0 22px; }
+.fields input { flex: 1; min-width: 0; border: 1px solid #997560; background: #fffdfa; color: var(--ink); }
+.fields input::placeholder { color: #7b6559; }
+.fields button { background: var(--ink); color: var(--paper); font-weight: 700; }
+.fields button:hover { background: #674330; }
+.invite small { display: block; max-width: 25em; margin: 1em auto; color: #705343; text-wrap: balance; }
+.invite aside { border-top: 1px solid #805a3938; padding: 1.65rem 0 0; }
+.invite aside p { max-width: 28em; }
+#thanks:not(:target), #thanks:target + form, .notice:not(:target) { display: none; }
+.invite .notice { color: #963b21; }
+@media (max-width: 530px) {
+  .fields { flex-direction: column; gap: 10px; }
+  .invite form { max-width: 23em; }
+}

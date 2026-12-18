@@ -4,12 +4,20 @@ This Mac holds the four private reservations in
 `~/Library/Application Support/InnerSanctum/Family Nest/accounts.sqlite`.
 The directory is owner-only and the file is mode `0600`. Keep it out of
 the app, repository, Docker lab, public DIDs and Spaces. No Google account
-is bound until its first successful sign-in. The iPhone receives only its
-own profile and an opaque session token.
+is bound until its first successful sign-in. Authentication returns only
+the phone's own profile and an opaque session token.
 
 ## Private iPhone preview
 
-On 2026-12-18 **Nest Preview 0.2 (5)** was installed alongside Family
+On 2026-12-18 **Nest Preview 0.2 (6)** was installed and launched on the
+iPhone 16e. The [preview target](../NestPreview.xcconfig) uses
+`https://familynest.lounge.fyi` over ordinary Wi-Fi or cellular. A fresh
+owner sign-in was recorded after the change. The app presents the shared
+calendar automatically. Only the original app uses device-specific feed
+setup. The [public QR](../publishing/README.md#invitations-and-waitlist)
+contains no invitation or account identifier.
+
+The earlier **Nest Preview 0.2 (5)** was installed alongside Family
 Nest on the iPhone 16e. Google Auth Platform lists **Nest Preview for
 iPhone** in the **Family Nest** project (External / Testing). The iOS
 client, Apple team and bundle ID matched the signed build. Google's
@@ -25,42 +33,88 @@ and session recovery have been tested offline.
 The Mac's `fyi.lounge.familynest.identity` LaunchAgent runs a tested copy
 of the service in `identity-service/` beside the private database. It
 starts at user login. Editing this checkout does not update that copy.
-Tailscale Serve terminates HTTPS on private port `9443` and forwards to
-`127.0.0.1:4782`. Connect the phone to the same tailnet. The Cloud project
-owner and the family member signing in can be different people.
+The legacy Tailscale route on private port `9443` forwards to the same
+`127.0.0.1:4782` as the new HTTPS proxy. Changing the origin changes the
+session's Keychain key. The Cloud project owner and the family member
+signing in can be different people.
 
-For an approved preview rebuild, read the two settings from the local
-job file. From `experiments/family-nest`, set `BUILD` to a disposable
-build directory and `NUMBER` to the new build number:
+For a preview rebuild, read **only the Google client ID** from the local
+job file. Its origin is for the old pilot. From `experiments/family-nest`,
+set `BUILD` to a new local directory and `NUMBER` to the next build number:
 
 ```sh
 JOB="$HOME/Library/LaunchAgents/fyi.lounge.familynest.identity.plist"
 CLIENT=$(plutil -extract EnvironmentVariables.FAMILY_GOOGLE_CLIENT_ID raw "$JOB")
-ORIGIN=$(plutil -extract EnvironmentVariables.FAMILY_IDENTITY_ORIGIN raw "$JOB")
-xcodebuild -project FamilyNest.xcodeproj -scheme FamilyNest \
-  -configuration Debug -destination 'generic/platform=iOS' \
-  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}" \
-  PRODUCT_BUNDLE_IDENTIFIER=fyi.lounge.familynest.preview \
-  'INFOPLIST_KEY_CFBundleDisplayName=Nest Preview' \
+xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}/DerivedData" \
+  -archivePath "$BUILD/NestPreview.xcarchive" \
   "CURRENT_PROJECT_VERSION=${NUMBER:?}" \
-  "FAMILY_GOOGLE_CLIENT_ID=${CLIENT:?}" "FAMILY_IDENTITY_ORIGIN=${ORIGIN:?}" build
+  "FAMILY_GOOGLE_CLIENT_ID=${CLIENT:?}" archive
 ```
 
-Before installation, check the signed app's `Info.plist` for the
-`.preview` bundle ID and both settings. Launch `fyi.lounge.familynest.preview`.
-The pilot checks verified a fresh challenge over HTTPS, rejection of
-invalid proof and missing sessions, and Google's redirect to sign-in.
-For the end-to-end check, sign in on the phone with the invited account
-and open **Calendar → My account**. Verify the profile again after
-relaunch. A physical phone replacement is a separate test.
+Check the signed app's `Info.plist` for `fyi.lounge.familynest.preview`,
+the correct client and the public HTTPS origin. The archive has no
+Signal package or lab screens. The export setting applies only to this
+target's use of Apple system HTTPS, Keychain and CryptoKit for PKCE.
+The release simulator test opened the sample, checked all-day and timed
+entries and returned to sign-in. For the device check, use the invited
+account, check the agenda and **My account**, then relaunch.
 
-To roll back this pilot with approval, reinstall the signed preview
-build 4. Confirm the port mapping with `tailscale serve status` before
-running `tailscale serve --https=9443 off`. Unload the job with
-`launchctl bootout "gui/$(id -u)" "$JOB"` and move its plist out of
-`LaunchAgents`. Verify the other routes still match their prior state.
-Retire the preview client and dedicated project in Google Cloud only
-after checking for other clients. Preserve the private account database.
+The [App Store Connect record](https://appstoreconnect.apple.com/apps/6849313823/testflight)
+is **Nest Preview**, team `8UZ38XK35F`, SKU `familynest-preview`.
+On 2026-12-18 Apple validated and processed the HTTPS archive for 0.2 (6).
+The development-signed archive and symbols are in Xcode Organizer.
+
+The same day, the **Family** external group was verified against the four
+reserved addresses. Its only build, 0.2 (6), was **Waiting for Review**.
+**Automatically notify testers** was selected for this build. All four
+testers still showed **No Builds Available** pending approval. There was
+no public link. The prerequisite **Internal** group had no testers or builds
+and automatic distribution was off.
+
+Use Xcode-managed signing and preserve the approved build number. Upload,
+review and invitations require approval. Give reviewers the signed-out
+sample instructions. Keep public links off. Never use waitlist addresses.
+Check tester status after review before resending an invitation. To revoke
+testing access, remove the tester or build from the group. An email already
+sent cannot be recalled.
+
+For rollback, expire the affected build in TestFlight and reinstall the
+previous signed build 5 on the paired device if authorized. Restore the
+[prior website image](../publishing/README.md#rollback) to remove public
+API access. Restore the saved `server.mjs` and `service.mjs` together and
+restart the LaunchAgent. Verify the prior sign-in route, preserve the
+private directory and Keychain, and leave unrelated routes alone.
+
+## Shared calendar reader
+
+The signed `calendar-reader` executable sits beside the deployed server
+in the owner-only service directory. It uses the same parser as the
+main iPhone app. To build a candidate from `experiments/family-nest`:
+
+```sh
+swiftc -swift-version 6 -O FamilyNest/{CalendarFeed,GoogleCalendar,FamilyIdentity}.swift \
+  identity/CalendarReader.swift -o "${BUILD:?}/calendar-reader"
+codesign -f -s - -i fyi.lounge.familynest.calendar-reader "$BUILD/calendar-reader"
+```
+
+Install only with approval, mode `0700`. A replacement executable can
+require Keychain reauthorization. For first setup only, pipe the result
+of a local masked prompt directly to `calendar-reader setup` on stdin.
+It checks the feed before adding a non-synchronizing Keychain item and
+refuses to overwrite an existing one. Never log the address, put it on
+the command line, or send it to an app or the web server.
+`calendar-reader check` tests a saved subscription without printing events.
+Resetting the private address at Google revokes all copies.
+
+The service accepts a time zone only, verifies the session, invokes the
+reader with that zone and rechecks authorization before responding. It
+coalesces simultaneous reads in the same zone. The response contains
+titles, times, all-day flags, local row numbers and a partial-result flag.
+Google event identifiers, descriptions and locations are excluded.
+Cloudflare and the web proxy handle the data in transit. Disable caching
+and keep request bodies, responses and authorization headers out of logs.
 
 ## Configure the app
 
@@ -84,8 +138,8 @@ after checking for other clients. Preserve the private account database.
    `http://127.0.0.1:4782`. Debug can take both settings from the scheme's
    Run environment. Missing configuration keeps the app signed out.
 4. After separate deployment approval, route only the identity service's
-   four POST endpoints: `/v1/google/begin`, `/v1/google/finish`,
-   `/v1/session` and `/v1/sign-out`. Suppress caching and request-body
+   five POST endpoints: `/v1/google/begin`, `/v1/google/finish`,
+   `/v1/session`, `/v1/calendar` and `/v1/sign-out`. Suppress caching and request-body
    and authorization logging. The simulator fixture bridge on port 4781
    can impersonate any lab seat and must stay private to the Mac.
 
