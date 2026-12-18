@@ -16,8 +16,17 @@ competing appointments. The [member witness plan](Design/Witnesses.md)
 shows how groups choose their confirmation rules, starting with a
 [one-person organization](Design/Ledger.md#one-organization-from-alice-to-bob).
 The [cryptography plan](Design/Cryptography.md)
-requires post-quantum protection from the founding event. In the current
-[Spaces pilot](#at-protocol-spaces-pilot), the host manages membership.
+requires post-quantum protection from the founding event. The [vacancy
+exercise](Design/Ledger.md#an-impasse-without-a-ruler) covers unanimous
+succession, self-witnessed exits and [dissolution](Design/Ledger.md#the-last-exit).
+The [minutes exercise](Design/Succession.md) asks what Bob can prove and
+recover if Alice's devices and the original host are gone.
+
+The [Atmosphere Groups and Cirrus map](Design/Spaces.md) compares a
+group account with a personal data server on Cloudflare Workers. It maps
+Space access, sync, moderation and deletion to the proposed protocol.
+In the current [Spaces pilot](#at-protocol-spaces-pilot), the host
+manages membership.
 
 ## Try two seats on one computer
 

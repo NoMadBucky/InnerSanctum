@@ -7,7 +7,8 @@ requirements and the person who rules. A four-person committee is optional.
 ## Founding and quorum
 
 For the ruler's own acts, count **distinct people, including the ruler**.
-In a solo space the ruler alone can finalize an entry. In a larger space
+In a solo space the ruler signs the act and self-witnesses its recording.
+One person supplies both proofs and counts once. In a larger space
 the proposed minimum is the ruler plus one other registered member witness.
 The group can keep that minimum as it grows or adopt stricter rules, for
 example requiring more witnesses to transfer sovereignty or amend the
@@ -33,10 +34,10 @@ rule. These are defaults, not a universal fault-tolerance guarantee.
 
 At founding, authenticate the exact [founding record](Governance.md#founding-event)
 and use its initial policy and key bindings. From then on, derive the
-required evidence from the preceding finalized state. Write down which
-acts follow the size table, who may attest, and what rule applies to
-delegates and automatic succession. A rule for a ruler's personal order
-must not accidentally require a missing ruler to sign their own replacement.
+required evidence from the preceding finalized state. The table covers
+orders by a serving ruler. Delegated acts, [personal withdrawals](#voluntary-withdrawal)
+and [succession during a vacancy](#who-selects-a-successor) have their
+own rules.
 
 The [small-group example](Ledger.md#one-organization-from-alice-to-bob)
 uses these defaults. The [roster example](#eli-joins-and-david-retires)
@@ -46,13 +47,14 @@ uses a different constitutional choice: a separate quorum of volunteers.
 
 | Status | How it begins | What it permits |
 | --- | --- | --- |
-| Member | Founding or confirmed admission | Inspect the evidence available to members and volunteer to witness. |
+| Member | Founding or confirmed admission | Witness one's own exit and volunteer to witness for others. A sole ruler also witnesses their own acts. |
 | Applicant | Member submits a signed request and proves control of a witness key. | Catch up on the ledger and demonstrate readiness. |
 | Registered witness | The finalized roster includes the member and their key. | Supply one member's attestation under the applicable policy. |
-| Retired witness | A confirmed roster change ends the registration. | Earlier signatures remain verifiable. Retirement alone does not end membership. |
+| Retired volunteer | A confirmed roster change ends service to others. | Retain membership and the right to self-witness. Earlier signatures remain verifiable. |
 
-Membership sets the default count. Registration establishes who can supply
-the extra attestations. A second key, device or DID controlled by Alice
+Every member has a self-witness key bound at founding or admission.
+Membership sets the default count. Registration establishes who can
+supply the extra attestations. A second key, device or DID controlled by Alice
 cannot supply the other person. A DID alone cannot establish independent
 control. In a two-person handoff Bob can witness the entry naming him;
 the constitution must say if an interested party is ineligible and how
@@ -62,6 +64,65 @@ An absent member still counts. If the required people cannot be reached,
 the act waits. In particular, the ruler of a two-person space cannot treat
 it as solo because the other member is offline. An unavailable witness
 can block progress without having a constitutional right to veto anything.
+
+## Who selects a successor
+
+Under the [default vacancy rule](Governance.md#when-the-ruler-dies-or-becomes-incapacitated),
+start with the registered witnesses in the last finalized state. The
+confirmed finding disqualifies the deceased or incapacitated ruler from
+participating, even if they held a witness seat. The finding's effect on
+their membership is a separate constitutional question.
+
+During this election, keep the roster closed to new seats, reinstatements
+and discretionary removals. Subtract only [confirmed withdrawals](#voluntary-withdrawal).
+An offline witness still counts. A Space host cannot change the electorate
+by blocking someone, dropping a writer or hiding their posts.
+
+* **Two or more active witnesses:** every one must select the same eligible
+  successor. Abstaining, disagreeing or remaining silent leaves the office
+  vacant. Choosing a ruler is a personal decision, never an automated vote.
+* **One:** that witness can decide alone. In the exercise, any eligible
+  existing member can be selected, including the witness. Taking office
+  confers no membership; the candidate's membership must already be proven.
+
+Every member can still self-witness. The number of **eligible electors**
+can differ from the number of members. A sole sovereign can act alone;
+a sole surviving member who does not hold office still needs a valid
+path to it. If all volunteers retire, a reserve electorate would need
+prior constitutional authority. An empty ballot can never elect anyone.
+With no members, [dissolution](Governance.md#when-the-last-member-leaves) applies.
+
+## Voluntary withdrawal
+
+For membership changes, each member may self-witness **only their own
+exit**. This is a standing right, including during an impasse.
+It needs no ruler, countersignature, replacement or agreement on a candidate.
+The default distinguishes two explicit choices:
+
+| Personal act | Effect once recorded |
+| --- | --- |
+| Resign from service to others | End the voluntary registration. Retain membership, self-witnessing and a place in the ordinary size count. |
+| Leave the organization | End membership and any witness registration together. In the single-space exercise this is leaving the space. |
+
+Verify both the member's instruction and their separate self-witness
+confirmation against the **existing** membership and any seat. Bind them to
+the exact enrollment being ended. Reject any added appointment, removal
+of a third party, admission, renewal, return or key substitution. A ruler
+cannot transfer the office by retiring a witness key. A returning member
+needs a fresh admission and registration under the rules then in force.
+
+**Proposed way to identify a term of membership.** [ATSMS](https://github.com/3numlabs/atsms/blob/00f5110a4dc2e3fd78ec291ff45c67f1bda992e0/spec/dgm.md#L37-L46)
+identifies a device's tenure by the act that admitted it. Apply that
+idea to a **person** here. Name their DID, organization and founding or
+admission entry. Name a volunteer seat by that membership and the entry
+that registered it. Rejoining with the same DID creates a new term.
+An old exit, ballot or device cannot silently resume or end the new term.
+
+The right is unilateral; its exercise must still be [recorded in order](Finality.md#confirmation-without-a-ruler).
+An exit endorses no candidate. It takes effect even if the remaining
+members can no longer meet their ordinary threshold. If it ends the last
+membership, apply the [last-exit rule](Ledger.md#the-last-exit) immediately.
+Disconnecting from Lounge is not this act.
 
 ## What a witness does
 
@@ -74,16 +135,19 @@ can block progress without having a constitutional right to veto anything.
    needed to check the act. Witnessing grants no record decryption rights.
    If a hidden fact matters, require evidence the constitution recognizes;
    a document digest alone cannot establish that fact.
-3. **Participate automatically.** Follow the [chosen confirmation rule](Finality.md#how-to-prove-confirmation).
+3. **Automate routine checks.** Follow the [chosen confirmation rule](Finality.md#how-to-prove-confirmation).
+   Never infer an exit or a choice of successor from a routine attestation.
    Persist the entry and signing state before releasing an attestation.
    A round-based procedure also needs durable votes and locks. Share the
    entry and proof with peers. After restoring a stale backup, recover
    the signing state or stop signing. Never run two independent signers
    for the same seat.
-4. **Retain the proof.** Keep the finalized entries, rule versions, public
-   keys and certificates independently of the current ruler and host.
+4. **Retain the proof while the group exists.** Keep finalized entries,
+   rule versions, public keys and certificates independently of the
+   current ruler and host.
    Preserve the last verified position across reconnects. If two histories
    carry conflicting certificates, [retain both and stop](Finality.md#when-evidence-is-missing).
+   Witness copies follow the same disposition rule at dissolution.
 
 ## Changing the roster
 
@@ -92,17 +156,17 @@ This applies to admissions, departures, witness key changes and amendments.
 The size table can change the count automatically because the constitution
 already prescribes it. Replacing the table requires an [amendment](Governance.md#execute-the-rules-or-amend-them).
 
-Before confirming a change, check that the resulting group will have
-enough eligible volunteers, including after a transfer of office. An
-admission can include the new member's consent and witness key. Those
-facts do not count toward confirming their own admission. Combine an
-exit with any required replacement. Stopping a device never changes the
-confirmed roster. Forced removal or lost-key replacement requires the
-evidence specified in the constitution.
+Before a planned change, check that enough volunteers can continue,
+including after a transfer of office. A shortfall cannot prevent a
+voluntary withdrawal. A member may supply consent and proof of key control
+but cannot witness their own admission, retention or reinstatement as a
+member or witness. Forced removal and lost-key replacement require their
+own constitutional evidence. Stopping a device never changes the roster.
 
 ### Optional handoff for a separate witness quorum
 
-For a group choosing a separate quorum, test this more demanding handoff.
+For a group choosing a separate quorum for coordinated roster changes,
+test this more demanding handoff.
 Here `N` counts registered witnesses, including those offline, rather than
 all members. More than two thirds of that roster must certify each entry
 in addition to the actor's authorization. Use four volunteers to test
@@ -128,9 +192,10 @@ that vote.
    is `h`. Never combine votes from the two versions or let either one
    certify the other's positions.
 
-An outgoing witness's individual signature is unnecessary for a valid
-removal if the remaining witnesses can meet the old quorum. If that
-quorum is lost, this procedure stalls. No operator can reset it.
+If the old quorum is lost, this procedure stalls. No operator can reset
+it. A group adopting this profile must specify how to order unilateral
+exits alongside quorum-certified acts. A self-witnessed exit alone does
+not offer the fault tolerance of a three-of-four certificate.
 
 ## Eli joins and David retires
 
@@ -147,9 +212,10 @@ at 004 and 005 change the roster.
 | 007 | David retires as a witness and remains a member. | Alice, Bob, Carol, Eli | 3: Alice, Bob, Carol, Eli (3 of 4) |
 
 At 006, Alice, Bob, Carol and Eli can sign `READY` for roster 2. Only
-Alice, Bob and Carol from that group can certify 006. David can certify
-007 but cannot certify 008. At 008 Carol still rules, and any three
-members of roster 3 can certify her next authorized act.
+Alice, Bob and Carol from that group can certify 006. At 007 David asks
+for a coordinated retirement. The other four certify the change. At 008
+Carol still rules, and any three members of roster 3 can certify her next
+authorized act. David no longer has a vote.
 
 ## Design exercises
 
@@ -159,6 +225,12 @@ unavailable witness under the smaller future threshold, or count two
 keys of the ruler as two people. Refuse all three. Then verify that a
 group of four which chose the minimum can act with two people while
 one using the default needs three.
+
+Replay the [vacancy](Ledger.md#an-impasse-without-a-ruler) with the
+dissenter offline, resigning just their seat, then leaving altogether.
+The first case still needs their choice. The latter two reduce the
+electorate; only the last reduces membership. Try presenting a previous
+exit after readmission. It cannot end the new membership.
 
 For the separate quorum exercise:
 

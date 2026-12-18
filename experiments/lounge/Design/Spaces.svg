@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 596" width="1160" height="596"
+     role="img" aria-labelledby="title description">
+  <title id="title">Where Cirrus and Atmosphere Groups overlap</title>
+  <desc id="description">Cirrus hosts one account on Cloudflare Workers. Atmosphere Groups defines a group account with roles, invitations and moderation. They share AT Protocol identity, OAuth, Spaces, per-author data and synchronization. Our proposed ledger supplies proof of authority, succession and dissolution.</desc>
+  <rect width="1160" height="596" rx="24" fill="#fafbf9"/>
+  <defs>
+    <clipPath id="left"><ellipse cx="394" cy="257" rx="372" ry="236"/></clipPath>
+  </defs>
+  <ellipse cx="394" cy="257" rx="372" ry="236" fill="#dceefa"/>
+  <ellipse cx="766" cy="257" rx="372" ry="236" fill="#fce9d5"/>
+  <ellipse cx="766" cy="257" rx="372" ry="236" fill="#d2ece2" clip-path="url(#left)"/>
+  <g fill="none" stroke-width="2">
+    <ellipse cx="394" cy="257" rx="372" ry="236" stroke="#6097b8"/>
+    <ellipse cx="766" cy="257" rx="372" ry="236" stroke="#c48c52"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-size="24" fill="#1f3443">
+    <g font-weight="bold" font-size="30">
+      <text x="230" y="170" fill="#174e76">Cirrus</text>
+      <text x="580" y="170" fill="#155542">Shared foundation</text>
+      <text x="930" y="170" fill="#884717">Atmosphere Groups</text>
+    </g>
+    <text x="230" y="211">Personal data server</text>
+    <text x="580" y="211">AT Protocol Spaces</text>
+    <text x="930" y="211">Group account standard</text>
+    <path d="M162 245h136 M512 245h136 M862 245h136" stroke="#536b74" stroke-width="2"/>
+    <text x="230" y="291">One hosted account</text>
+    <text x="230" y="332">Cloudflare Workers</text>
+    <text x="230" y="373">Durable Objects and R2</text>
+    <text x="580" y="291">DIDs and OAuth</text>
+    <text x="580" y="332">Per-author records</text>
+    <text x="580" y="373">Credentials and sync</text>
+    <text x="930" y="291">Roles and invitations</text>
+    <text x="930" y="332">Acting as the group</text>
+    <text x="930" y="373">Moderation and appeals</text>
+    <rect x="22" y="516" width="1116" height="60" rx="14" fill="#1f3443"/>
+    <text x="580" y="554" fill="#ffffff">Our proposed ledger: proof of authority, succession and dissolution</text>
+  </g>
+</svg>

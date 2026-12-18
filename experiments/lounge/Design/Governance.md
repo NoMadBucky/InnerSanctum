@@ -10,7 +10,7 @@ works through that handoff. Implementation and hosting decisions are on hold.
 An organization should be able to replace every founder, officer and service
 provider and still prove who can act for it and what it has done. A person
 keeps their identity when they leave office. The organization keeps its
-identity, records and rules.
+identity, records and rules until [the last member leaves](#when-the-last-member-leaves).
 
 ## Three principles
 
@@ -28,8 +28,8 @@ identity, records and rules.
    signatures bear earlier dates.
 3. **Separation of identity and authority.** A valid signature establishes
    use of a key. A verified key binding connects that key to an identifier.
-   Neither establishes the right to act for the organization. That requires
-   an office or delegation covering the particular act at that point in history.
+   Neither establishes the right to act. The constitution must give that
+   person or group the particular power at that point in history.
 
 The organization needs no all-powerful administrative key. People sign with
 their own keys and state the capacity in which they act. An organizational
@@ -61,15 +61,63 @@ at founding. It may adopt the size-based defaults, choose the minimum or
 require stronger evidence for particular acts. A change to the policy
 must satisfy the amendment and confirmation rules already in force.
 
-Every member is eligible to volunteer, including the ruler, delegates and
-their successors. Registered witnesses check instructions against the
-constitution and attest their order. They have no vote on the merits of
-an appointment. A solo ruler can finalize an entry without another person.
+**As long as there is a member, there is a witness.** A sole sovereign
+can self-witness. Each member can witness their own voluntary exit.
+Witnessing for others is voluntary, including for the ruler, delegates
+and successors. These witnesses check the ruler's instructions against
+the constitution and attest their order. They have no vote on the merits
+of the ruler's appointments.
 
 The finalized ledger determines membership, governing powers and the
 witness roster separately. Taking office gives Bob no extra witness seat.
-Leaving office costs Alice neither her membership nor her witness seat.
+Passing the baton voluntarily costs Alice neither membership nor her seat.
 Only the constitutionally prescribed process can change the roster.
+
+## When the ruler dies or becomes incapacitated
+
+**Unless the constitution provides otherwise, all active witnesses must
+unanimously select the new ruler.** Write this default into the founding
+rules. A valid provision for a named successor or another procedure takes
+precedence. A voluntary [handoff](Ledger.md#passing-the-torch) by a serving
+ruler still needs no election.
+
+1. **Establish the vacancy.** The existing constitution must specify
+   whose evidence establishes death or incapacity and how it finalizes
+   without the ruler. An unreachable device, lost key or suspended account
+   proves neither. The finding must concern the current officeholder and
+   term. Once recorded, that authority ends.
+2. **Choose a successor.** During the vacancy, [active witnesses](Witnesses.md#who-selects-a-successor)
+   have one additional power: choosing the next ruler. They cannot act as
+   a collective ruler, rewrite the rules or remove a dissenter. Each person
+   must make the choice explicitly. Software can verify it automatically.
+3. **Resume ordinary government.** The [confirmed election](Finality.md#confirmation-without-a-ruler)
+   fills the same office in the same organization. No key or account passes
+   from the former ruler. Recovery from incapacity does not by itself
+   reverse a finalized succession.
+
+**A witness can end their own membership, never create it.** Even while
+the office is vacant, a witness can [witness their own voluntary exit](Witnesses.md#voluntary-withdrawal)
+without anyone's permission. The [impasse exercise](Ledger.md#an-impasse-without-a-ruler)
+shows how the remaining witnesses can then reach unanimity.
+
+## When the last member leaves
+
+**The organization dies with its last member. By default, delete the
+group and its records.** If the constitution already provides for a
+different disposition, carry it out instead. For example, it could name
+an archive to receive the minutes. The archive does not inherit the office
+or become the organization.
+
+Count the members left by the finalized act. The last member, including
+a sole sovereign, can witness that last exit. Neither an empty online
+roster nor the loss of the last administrator establishes dissolution.
+In a group with several rooms, leaving one room need not end membership.
+
+The last departure and dissolution take effect together. Execute the
+previously authorized [disposition](Ledger.md#the-last-exit) without a
+second vote, a successor or a surviving administrator. No one can bring
+the group back by restoring a backup, acquiring its handle or presenting
+an old appointment. A later association needs a new founding and DID.
 
 ## Small-group decisions at founding
 
@@ -80,15 +128,16 @@ continue when its people or circumstances change.
 | Situation | What the constitution needs to settle |
 | --- | --- |
 | The sole ruler loses a device. | How can the same person establish a replacement key? Recovery of a key and transfer of an office are separate acts. |
-| The ruler dies or becomes incapacitated. | Can a successor be designated in advance? Who proves the trigger, and how can the transfer finalize without the outgoing ruler? |
+| The ruler dies or becomes incapacitated. | Which findings count, when does incapacity create a vacancy, and what happens to membership? Does the group adopt the unanimous default or specify another path? |
+| The ruler leaves while others remain. | Does the office require membership? If departure vacates it, which existing succession procedure applies? A personal exit cannot name a successor. |
 | The only other member is unavailable. | Does the organization wait, or is there a previously adopted recovery procedure with independent evidence? Silence alone cannot establish a vacancy. |
 | A delegate acts or the ruler changes. | Who may witness the delegate's act, and which existing grants survive succession? Requiring the ruler to sign every delegated act would defeat autonomous delegation. |
 | A successor takes custody. | Which official records must be recoverable, who keeps copies and how does the successor obtain authorized decryption keys? Personal records stay outside the transfer. |
-| The last member wants to leave. | Must a successor enter first, can the organization become dormant, or is a final dissolution entry required? Who preserves the history? |
+| The last member leaves. | Does the default deletion apply, or does the constitution direct another disposition? How will custodians carry it out without a remaining officer? |
 
-Without a valid route to recovery, the last confirmed state stands and
-further acts may be impossible. The organization retains its identity even
-when nobody can presently exercise its powers.
+While members remain, the organization retains its identity even when
+nobody can presently exercise its powers. Without an existing route to
+recovery, further acts may be impossible.
 
 ## What survives a change of steward
 
@@ -117,8 +166,8 @@ It is the one entry with no predecessor. A proposed founding record includes:
   the procedure that interprets them, each fixed by content or digest.
 * The initial people, public key bindings, offices and powers, including
   the first ruler and the limits of delegation.
-* The confirmation policy, any initial consenting witnesses and their
-  keys, and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
+* The confirmation policy, self-witness keys, the initial volunteers
+  for service to others and the [procedure for changing the roster](Witnesses.md#changing-the-roster).
 * The initial [cryptographic rules](Cryptography.md), including how to
   replace algorithms while preserving proof of earlier acts.
 * The rules for finalizing entries, changing those rules, succession,
@@ -161,10 +210,11 @@ need not mean loss of membership.
 ## Implications for Lounge and private records
 
 The [current pilot](../README.md#at-protocol-spaces-pilot) uses Atmosphere
-sign-in and a host-managed AT Protocol Space. A login, a Space grant and a
-constitutional mandate answer different questions. [Spaces](https://atproto.com/specs/space)
-store each author's contributions with that author's provider. The group
-will need an independently recoverable copy of its official records.
+sign-in and a host-managed AT Protocol Space. The [Spaces design map](Spaces.md)
+shows how other apps could use the group's identity, moderation and shared
+data. A login, a Space grant and a constitutional mandate answer different
+questions. The group needs independently recoverable official records and
+a way to complete succession even if its Space is unavailable.
 
 Authority to act and ability to decrypt also differ. The useful Key2Web3
 idea is to encrypt an item once and wrap its content key separately for
@@ -172,7 +222,8 @@ each authorized reader. Its prototype upload path still exposed the original
 file to the server. For confidential records, encrypt before upload, provide
 an organization-controlled recovery path for permitted history, and use fresh
 keys for future versions when read access ends. No revocation can recall a
-copy already decrypted. Keep key custody separate from the power to govern.
+copy already decrypted. The [minutes exercise](Succession.md) tests what
+a successor can recover without the founder's devices or the original host.
 
 The [single-ruler exercise](Ledger.md#first-design-exercise) comes first.
 Board votes, other governance models, encrypted custody and integration with

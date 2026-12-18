@@ -42,9 +42,10 @@ our proposed choice in the same NIST security category (3).
   authorize his appointment. Any later replacement needs authorization
   under the preceding state, including when a device is lost.
 * **Which capacity?** A [solo confirmation](Finality.md#size-based-confirmation)
-  uses a distinct signed message for recording the act. Give each registered
-  witness a separate signing key for this organization. Verify individual
-  ML-DSA-65 signatures and SHA-384 commitments under the candidate profile.
+  is the sovereign's self-witness signature on a distinct recording message.
+  Bind a separate witness key for each member of this organization.
+  Verify individual ML-DSA-65 signatures and SHA-384 commitments under
+  the candidate profile.
   Alice counts once as ruler in the size table. Her signature cannot double
   as another person's attestation. Preserve retired public keys for checking
   earlier entries.
@@ -53,14 +54,43 @@ our proposed choice in the same NIST security category (3).
   action and evidence. Distinguish a proposal from a finality vote over it.
   Reject unknown profiles, missing proofs and attempts to fall back to a
   weaker algorithm.
+* **What happens without a ruler?** Give a [vacancy finding, personal
+  exit, self-witness confirmation and election](Finality.md#confirmation-without-a-ruler)
+  distinct signing purposes. Bind each exit to the membership and seat
+  being surrendered, each choice to the vacancy, electorate and candidate.
+  Verify the same post-quantum profile throughout. An AT account signature,
+  [Space authentication code](Spaces.md#what-a-verified-read-proves) or
+  login cannot substitute for any of these proofs.
 * **Who can read?** Encrypt each revision once with a fresh record key.
   Verify each recipient's key and entitlement before wrapping the record
   key for them. Authenticate the organization, item, revision and recipient
   binding in the envelope. Apply the same protection to backups and recovery
   copies. Someone who saves a vulnerable copy of the wrapped key today could
   decrypt the record later, even if we replace that copy tomorrow.
+  [Test the successor's access](Succession.md) separately from election.
+
+### Collecting proofs without changing the act
+
+[badge.blue](https://badge.blue/#multiple-attestations) describes how AT
+Protocol users can attest to the same content in separate records. Adapt
+that idea to a private evidence package. Compute the entry digest from
+the canonical act, including commitments to its required factual evidence,
+before collecting signatures. Adding a witness must not change what
+another witness signed. Bind each signature to that digest, its purpose,
+the signer's capacity and the applicable key binding.
+
+Carry the actual proofs with the export. A link to a former member's
+repository can break. Anyone presenting a different qualifying set of
+witnesses must still prove the same act against the same predecessor.
+Use our post-quantum signatures for that proof. Neither the ECDSA examples
+at badge.blue nor a record CID alone satisfies the founding requirement.
 
 ## Preserving the same organization over time
+
+Preserve the evidence for the life of the organization. At [dissolution](Ledger.md#the-last-exit),
+apply the existing disposition rule to evidence, decryption keys and all
+recovery copies. Destroying one wrapping key cannot erase plaintext or
+other recipients' copies of a record key.
 
 Follow [NIST's crypto agility guidance](https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final).
 Keep an inventory of algorithms, key uses, implementations and affected
@@ -91,7 +121,13 @@ guidance changes. Keep each historical profile available for verification.
 
 [AT Protocol](https://atproto.com/specs/cryptography) uses classical curve
 signatures. Atmosphere sign-in can locate a profile; it cannot establish
-or reset a governance key. [KERI's quantum recovery procedure](https://trustoverip.github.io/kswg-keri-specification/#surprise-quantum-attack-recovery-sqar)
+or reset a governance key. The [December 4 migration plan](https://atproto.com/blog/post-quantum-atproto)
+anticipates ML-DSA and ML-KEM. Proposals for [opt-in ML-DSA keys](https://github.com/bluesky-social/atproto/pull/6150)
+and [PLC rotation keys](https://github.com/did-method-plc/did-method-plc/pull/185)
+were open on December 17. Even a post-quantum network key would prove
+control of an account, not an appointment.
+
+[KERI's quantum recovery procedure](https://trustoverip.github.io/kswg-keri-specification/#surprise-quantum-attack-recovery-sqar)
 addresses rotation after a surprise attack. The [KERIpy 1.3.6 signer](https://github.com/WebOfTrust/keripy/blob/1.3.6/src/keri/core/signing.py#L78-L128)
 uses Ed25519 or ECDSA. A [development revision](https://github.com/WebOfTrust/keripy/blob/0b5c5b95c548007487a373ccf484b729fb8b8fa3/src/keri/core/signing.py#L220-L240)
 adds ML-DSA. Require an end-to-end demonstration covering inception, key

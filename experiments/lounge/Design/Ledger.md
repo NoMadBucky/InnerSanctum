@@ -1,8 +1,8 @@
 # Organizational ledger: passing the baton
 
 **Planning exercise · 2026-12-17.** Apply the [governance principles](Governance.md#three-principles)
-to the simplest constitution: one person rules until a transfer of sovereign
-authority is confirmed. The [finality rule](Finality.md#the-constitutional-rule)
+to a constitution with one sovereign office. It can pass directly to
+a successor or fall vacant. The [finality rule](Finality.md#the-constitutional-rule)
 makes the confirmed ledger decisive when instructions conflict. Each group
 chooses [what counts as confirmation](Witnesses.md#founding-and-quorum).
 
@@ -18,32 +18,106 @@ Delegation grants a defined power while the ruler remains in office.
 
 Start with a one-person space. Alice is its founder and first ruler. The
 organization has its own DID and uses the size-based defaults. In this
-example each member volunteers to witness. S0 is the founding entry. The
+example each member volunteers to witness. S0 records adoption of the
+founding rules. It is not an application to join an existing group. The
 last column gives the requirement for the **next** act by the ruler.
 
-| Entry | Act | Ruler authorizing | Other witnesses used | Next requirement |
+| Entry | Act | Who authorizes | Who witnesses | Next ordinary act requires |
 | --- | --- | --- | --- | --- |
-| S0 | Found the organization. | Alice | None | Alice alone |
-| S1 | Admit Bob. | Alice | None | Alice and Bob |
+| S0 | Found the organization. | Alice | Alice | Alice alone |
+| S1 | Admit Bob. | Alice | Alice | Alice and Bob |
 | S2 | Admit Carol. | Alice | Bob | Alice and either other member |
 | S3 | Admit David. | Alice | Carol | Alice and any two others |
 | S4 | Transfer sovereignty to Bob. | Alice | Carol, David | Bob and any two others |
-| S5 | Record David's departure. | Bob | Alice, Carol | Bob and either other member |
-| S6 | Record Carol's departure. | Bob | Alice | Bob and Alice |
-| S7 | Record Alice's departure. | Bob | Alice | Bob alone |
-| S8 | Adopt a new record. | Bob | None | Bob alone |
+| S5 | David leaves. | David | David | Bob and either other member |
+| S6 | Carol leaves. | Carol | Carol | Bob and Alice |
+| S7 | Alice leaves. | Alice | Alice | Bob alone |
+| S8 | Adopt a new record. | Bob | Bob | Bob alone |
 
 Admission includes the incoming member's consent and verified keys.
-Departures here are voluntary and include any required notice. Those
-documents are evidence for the act, separate from its witness count.
-Alice witnesses S7 because the two-person rule still applies. If Alice
-has disappeared, Bob cannot use the solo rule to confirm her departure.
+S5–S7 each use the [personal exit rule](Witnesses.md#voluntary-withdrawal).
+The departing person signs and self-witnesses, even while Bob rules.
+Bob cannot do the reverse: silence from Alice does not entitle him to
+remove her under the future solo rule.
 
 **Acceptance test:** Give a reader the founding record and exported proofs
 through S8 after Alice's account and the original host are gone. They
 must be able to identify the same organization, verify the handoff at S4
 and establish Bob's authority at S8. The group's identifier, records and
 past acts survive the complete replacement of its founding membership.
+
+## An impasse without a ruler
+
+Branch from S3, **before** Alice voluntarily hands over the office.
+For this exercise the founding constitution names two independent people
+to certify a death. Both must sign the finding. It ends the deceased
+person's membership as well as their term. This is an example of a
+trigger, not a mandatory choice of evidence for every group.
+
+| Entry | What is recorded | Members after | Active witnesses after | Ruler after |
+| --- | --- | --- | --- | --- |
+| V1 | A valid finding establishes Alice's death. | Bob, Carol, David | Bob, Carol, David | Vacant |
+| V2 | David signs and witnesses his own exit from the space. | Bob, Carol | Bob, Carol | Vacant |
+| V3 | Bob and Carol both select Bob against V2. | Bob, Carol | Bob, Carol | Bob |
+| V4 | Bob adopts a record. Carol witnesses it. | Bob, Carol | Bob, Carol | Bob |
+
+At V1 Bob and Carol prefer Bob. David disagrees. **Two of three does
+not elect Bob.** David is free to stay and disagree. He can also leave
+without endorsing Bob or asking permission. At V2 the old preferences
+have no force. Only fresh, unanimous choices from Bob and Carol can
+[confirm V3](Finality.md#confirmation-without-a-ruler). The transition
+requires no new signature from Alice.
+
+Try these variations:
+
+* **Incapacity.** Use the prescribed incapacity finding instead. In this
+  variant Alice remains a member but cannot witness the succession. She
+  still counts for ordinary member-based thresholds after the election.
+* **Retire but stay.** At V2 David resigns only his volunteer seat.
+  Bob and Carol still need to choose again. David remains a member and
+  can still witness his own exit. His membership-based access continues.
+* **One elector.** Instead of V3, Carol also witnesses her own exit.
+  Bob can select himself as an already admitted, eligible member. He
+  acquires no office until he records that choice.
+* **Last member.** After Carol leaves, Bob may instead witness his own
+  exit. The organization ends. If he selects himself first, he can then
+  self-witness ordinary acts as sole sovereign.
+
+After V3, ask a custodian to [release the approved minutes](Succession.md)
+to Bob. Repeat with the old votes, a stale role list and a different
+device key. None of those can substitute for the finalized election
+and Bob's verified key binding.
+
+## The last exit
+
+Continue from S8. Bob is the only member and sovereign. At S9 he signs
+and self-witnesses his departure. **There is no S10.** The rules at S8
+determine the [disposition](Governance.md#when-the-last-member-leaves).
+The same rule applies if the last member leaves during a vacancy.
+
+1. Verify the final act and the resulting empty membership. Apply the
+   terminal state in that act. End all mandates, stop issuing credentials
+   and close access to the organization. A pending exit does nothing.
+2. Carry out any existing disposition instructions. Otherwise delete the
+   group, ledger and proofs, records and attachments, indexes, replicas,
+   backups and recovery keys under organizational control. Include witness
+   copies. Give custodians the authenticated closure instruction before
+   erasing the evidence they need to check it.
+3. Track outstanding work separately from the end of authority. Retry
+   unavailable custodians and [network cleanup](Spaces.md#leaving-and-deletion)
+   without reopening the group. Purge temporary work records on completion.
+   Retaining an archive or permanent receipt requires a provision for it.
+
+**Restore test.** Adapt [Catbird's recovery journal](https://github.com/joshlacal/labyrinth/blob/b44f17cac360cb111af8bc037ebb4bd8d805b3c5/labyrinth-recovery/README.md#L7-L11).
+During cleanup, store the authenticated deletion order outside the
+backup being erased. Interrupt cleanup, restore S8 and require the
+custodian to apply the outstanding order before serving anything.
+
+Default deletion sacrifices later independent replay. It cannot recall
+copies already made by individuals. Once the temporary order is erased,
+an isolated S8 backup cannot tell whether S9 happened. It must not
+resume service without independent evidence of current authority.
+How to establish that freshness for a returning replica remains open.
 
 ## Passing the torch
 
@@ -81,6 +155,19 @@ a fresh grant while he holds office.
 That differs from a grant already finalized before succession. Whether
 such grants attach to the office, the individual ruler or the organization
 is a choice for the founding constitution.
+
+### Proving a delegation
+
+Borrow [Claimstead's distinction between delegation and trust](https://github.com/jedelman/Build-guild/blob/649442b44c34f932ec78304ff0bb35e391062233/notes/designation-primitive.md).
+At 002 Dana cites the exact grant at 001. A reader checks Alice's power
+to issue it, Dana's key, the permitted act and whether that grant still
+applied at 002. In this exercise any further delegation would need
+explicit permission and could not exceed the original grant. Trusting
+Dana to certify a fact about an applicant would give her no power to
+admit one.
+
+Repeat the check after 003. Eli's admission stands, but a queued second
+admission from Dana fails. Revocation ends the power to act again.
 
 ## How an instruction could become an entry
 
@@ -123,7 +210,8 @@ Her authority to do so depends on the office she still holds.
 
 ## First design exercise
 
-Start with S0–S8, then repeat with 000–005 under the separate quorum rule.
+Start with S0–S9, branch at S3 for V1–V4, then repeat with 000–005 under
+the separate quorum rule.
 For each history, give two independent readers the same founding record,
 instructions and proposed proofs in different arrival orders. Ask each to
 reconstruct the ledger, name the current ruler and explain every refusal.
@@ -132,7 +220,11 @@ Use fictional participants. The following are acceptance cases:
 | Case | Required result |
 | --- | --- |
 | Alice signs a solo instruction but never records it. | No effect. A signed draft cannot substitute for a finalized ledger entry. |
-| Only Bob signs the departure at S7. | No change. The preceding two-member state still requires Alice. |
+| Only Bob signs Alice's departure at S7. | Refuse. Only Alice can exercise her right of exit. |
+| David goes offline or loses Space access at V1. | His seat still counts. Bob and Carol cannot elect without him. |
+| David adds an appointment to his exit. | Refuse the combined act. His personal authority covers only his exit. |
+| Bob and Carol reuse choices made before V2. | Refuse. The electorate and predecessor changed. |
+| An old backup or a fresh admission arrives after S9. | No revival. A new group must found a new identity. |
 | Bob signs as ruler after S4 and Alice also submits an instruction as ruler. | Only Bob holds the office. Alice can still witness until her departure. |
 | Dana tries to name a successor at 002. | Refuse: the grant covers admissions only. |
 | Bob's subordinate appointment finalizes. Carol's never does. | Bob retains the appointment until a valid change finalizes. |
