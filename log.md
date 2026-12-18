@@ -1,5 +1,13 @@
 # InnerSanctum Change Log
 
+## 2026-12-18
+
+* **Family Nest:** Added the [SwiftUI prototype](experiments/family-nest/README.md)
+  and [design](experiments/family-nest/Design.md). Three local Docker PDSes
+  share private family Spaces. The simulator exercises encrypted delivery,
+  phone replacement, optional history backups and one-time check-ins.
+  The Google Calendar connection is read-only.
+
 ## 2026-11-25
 
 * **Bijou home pairing:** Replaced long pairing strings with seven-character

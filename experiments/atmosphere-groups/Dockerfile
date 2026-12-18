@@ -9,5 +9,5 @@ RUN npm install --no-save --no-fund --no-audit --ignore-scripts \
     better-sqlite3@12.11.1
 RUN npm rebuild better-sqlite3
 
-COPY trial.mjs reading-room.mjs local/*.mjs ./
+COPY trial.mjs trial-network.mjs reading-room.mjs local/*.mjs ./
 CMD ["node", "trial.mjs"]

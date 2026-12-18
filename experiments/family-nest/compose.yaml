@@ -1,0 +1,134 @@
+# Keep the original Compose namespace: it owns the three existing test DIDs.
+name: family-room-lab
+
+x-health: &health
+  interval: 30s
+  timeout: 10s
+  start_period: 45s
+  start_interval: 2s
+
+x-lab: &lab
+  image: family-nest-lab:0.15.0
+  platform: linux/amd64
+  pull_policy: never
+
+# The servers use separate volumes and share only a network namespace,
+# so every DID resolves to the same internal loopback port for every peer.
+x-personal: &personal
+  <<: *lab
+  network_mode: service:directory
+  depends_on:
+    directory:
+      condition: service_healthy
+      restart: true
+  command: [node, family/server.mjs]
+  healthcheck:
+    <<: *health
+    test: [CMD, node, -e, "fetch('http://localhost:'+process.env.PORT+'/xrpc/_health').then(r => process.exit(r.ok ? 0 : 1))"]
+
+services:
+  directory-db:
+    image: postgres:17@sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f
+    network_mode: none
+    environment:
+      POSTGRES_USER: plc
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: [postgres, -c, "listen_addresses="]
+    volumes:
+      - directory:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, "test \"$$(cat /proc/1/comm)\" = postgres && pg_isready -U plc"]
+
+  directory:
+    <<: *lab
+    build: ../atmosphere-groups
+    command: [node, --input-type=module, -e, "import { startDirectory } from './services.mjs'; await startDirectory()"]
+    networks: [inside]
+    volumes:
+      - socket:/var/run/postgresql:ro
+    depends_on:
+      directory-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://localhost:2582/_health').then(r => process.exit(r.ok ? 0 : 1))"]
+
+  natalie:
+    <<: *personal
+    environment: { PORT: "2583" }
+    volumes: [natalie:/data, ./lab:/home/node/family:ro]
+
+  evan:
+    <<: *personal
+    environment: { PORT: "2584" }
+    volumes: [evan:/data, ./lab:/home/node/family:ro]
+
+  alex:
+    <<: *personal
+    environment: { PORT: "2585" }
+    volumes: [alex:/data, ./lab:/home/node/family:ro]
+
+  groups:
+    <<: *lab
+    network_mode: service:directory
+    depends_on:
+      directory:
+        condition: service_healthy
+        restart: true
+    command: [/usr/local/bin/group-host]
+    environment:
+      PORT: "2600"
+      PUBLIC_URL: http://localhost:2600
+      DATA_DIR: /data
+      PLC_URL: http://localhost:2582
+      HANDLE_DOMAIN: .groups.test
+      HANDLE_RESOLVERS: http://localhost:2583,http://localhost:2584,http://localhost:2585
+      DID_WEB_SCHEME: http
+      DNS_SERVERS: 127.0.0.1:1
+      PDS_CRAWLERS: ""
+      INVITE_REQUIRED: "false"
+    volumes: [groups:/data]
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://localhost:2600/xrpc/_health').then(r => process.exit(r.ok ? 0 : 1))"]
+
+  bridge:
+    <<: *lab
+    network_mode: service:directory
+    depends_on:
+      directory:
+        condition: service_healthy
+        restart: true
+      natalie: { condition: service_healthy }
+      evan: { condition: service_healthy }
+      alex: { condition: service_healthy }
+      groups: { condition: service_healthy }
+    command: [node, family/bridge.mjs]
+    volumes: [bridge:/data, ./lab:/home/node/family:ro]
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4781/health').then(r => process.exit(r.ok ? 0 : 1))"]
+
+  gateway:
+    image: nginx:stable@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442
+    ports: ["127.0.0.1:4781:4781"]
+    networks: [inside, edge]
+    volumes: [./lab/gateway.conf:/etc/nginx/conf.d/default.conf:ro]
+    depends_on:
+      bridge: { condition: service_healthy }
+
+networks:
+  inside:
+    internal: true
+  edge:
+
+volumes:
+  natalie:
+  evan:
+  alex:
+  directory:
+  socket:
+  groups:
+  bridge:

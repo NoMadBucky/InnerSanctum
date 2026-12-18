@@ -20,14 +20,14 @@ export function directory(url) {
   }
 }
 
-async function rpc(url, method, { token, body, query, refusal } = {}) {
+async function rpc(url, method, { token, body, query, refusal, contentType = 'application/json' } = {}) {
   const response = await fetch(`${url}/xrpc/${method}?${new URLSearchParams(query)}`, {
     method: body ? 'POST' : 'GET',
     headers: {
-      ...(body && { 'content-type': 'application/json' }),
+      ...(body && { 'content-type': contentType }),
       ...(token && { authorization: `Bearer ${token}` }),
     },
-    body: JSON.stringify(body),
+    body: contentType === 'application/json' ? JSON.stringify(body) : body,
     signal: AbortSignal.timeout(15_000),
   })
   const text = await response.text()
@@ -53,6 +53,11 @@ export async function account(pds, handle, didResolver, { password = crypto.rand
   return {
     did,
     personal,
+    uploadBlob(bytes) {
+      return rpc(pds, 'com.atproto.repo.uploadBlob', {
+        token: accessJwt, body: bytes, contentType: 'application/octet-stream',
+      })
+    },
     async call(method, body, refusal) {
       const { token } = await personal('com.atproto.server.getServiceAuth', undefined, {
         aud: audience, lxm: method,
@@ -109,10 +114,33 @@ export async function checkPrivateRoom({ group, members, space }, member, didRes
   }
 }
 
-export async function createRoom(alice, bob, didResolver, flush = async () => {}) {
-  const { did: group, members } = await alice.call('org.atgrp.internal.createGroup', {
-    handle: 'reading.groups.test', displayName: 'Reading Room', joinPolicy: 'invite', metaPublicRead: false,
+export async function createPrivateGroup(founder, handle, displayName) {
+  return founder.call('org.atgrp.internal.createGroup', {
+    handle, displayName, joinPolicy: 'invite', metaPublicRead: false,
   })
+}
+
+export async function inviteMember(group, inviter, invitee, didResolver, flush) {
+  const { space: mailbox } = await invitee.personal('com.atproto.space.createSpace', {
+    spaceType: inbox.spaceType, skey: 'self',
+    policy: { $type: 'com.atproto.memberspace.policy', publicWrite: true, publicRead: false },
+  })
+  await checkPrivateSpace(inbox, mailbox, invitee, didResolver, inviter)
+  const { uri: invite } = await inviter.cli('invite', 'send', group, invitee.did, '--message', 'Join us')
+  await flush()
+  const received = []
+  for await (const item of invitee.reader(inbox, mailbox).allRecords()) {
+    if (item.valid && item.repo === group && item.collection === 'org.atgrp.invite') {
+      received.push(`${mailbox}/${item.repo}/${item.collection}/${item.rkey}`)
+    }
+  }
+  assert.deepEqual(received, [invite])
+  const admitted = await invitee.call('org.atgrp.requestJoin', { group, invite: received[0] })
+  assert.equal(admitted.status, 'admitted')
+}
+
+export async function createRoom(alice, bob, didResolver, flush = async () => {}) {
+  const { did: group, members } = await createPrivateGroup(alice, 'reading.groups.test', 'Reading Room')
   assert.equal(new Set([alice.did, bob.did, group]).size, 3)
   assert.equal((await didResolver.resolve(group)).service.find(s => s.id.endsWith('#atproto_pds')).serviceEndpoint, host)
   console.log(`Reading Room: ${group}. Alice is admin.`)
@@ -120,23 +148,7 @@ export async function createRoom(alice, bob, didResolver, flush = async () => {}
   const policy = { publicRead: false, grants: [{ role: 'member', read: true, write: true }] }
   const { space } = await alice.cli('space', 'create', group, chat.spaceType, '--skey', 'books', '--policy', JSON.stringify(policy))
   await checkPrivateRoom({ group, members, space }, alice, didResolver, bob)
-
-  const { space: mailbox } = await bob.personal('com.atproto.space.createSpace', {
-    spaceType: inbox.spaceType, skey: 'self',
-    policy: { $type: 'com.atproto.memberspace.policy', publicWrite: true, publicRead: false },
-  })
-  await checkPrivateSpace(inbox, mailbox, bob, didResolver, alice)
-  const { uri: invite } = await alice.cli('invite', 'send', group, bob.did, '--message', 'Join us')
-  await flush()
-  const received = []
-  for await (const item of bob.reader(inbox, mailbox).allRecords()) {
-    if (item.valid && item.repo === group && item.collection === 'org.atgrp.invite') {
-      received.push(`${mailbox}/${item.repo}/${item.collection}/${item.rkey}`)
-    }
-  }
-  assert.deepEqual(received, [invite])
-  const admitted = await bob.call('org.atgrp.requestJoin', { group, invite: received[0] })
-  assert.equal(admitted.status, 'admitted')
+  await inviteMember(group, alice, bob, didResolver, flush)
   assert.deepEqual(await admins(bob, group), [alice.did])
   console.log('Bob read the invitation on his own PDS and joined as a member.')
 
