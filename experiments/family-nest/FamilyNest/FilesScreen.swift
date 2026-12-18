@@ -1,4 +1,4 @@
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -29,7 +29,7 @@ struct FilesScreen: View {
                     }
                     Button("Choose file", systemImage: "doc") { importing = true }
                 } footer: {
-                    Text("Simulator · \(seat.name). Photos are resized and stripped of metadata. Documents keep their original contents. Up to 1 MB.")
+                    Text("\(FamilyLab.mode) · \(seat.name). Photos are resized and stripped of metadata. Documents keep their original contents. Up to 1 MB.")
                 }
                 .disabled(!chat.connected || chat.busy || loading)
 
@@ -137,6 +137,7 @@ struct FilesScreen: View {
                     if item.outgoing {
                         let audience = LabSeat.allCases.filter { $0 != seat }.map(\.name).formatted()
                         Text("From \(seat.name) to \(audience)")
+                        if FamilyLab.onPhone { Text("Practice only. This stays on this iPhone.").font(.footnote) }
                         Button("Share with family", systemImage: "lock.fill") {
                             Task {
                                 do {

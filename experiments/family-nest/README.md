@@ -6,22 +6,95 @@ shared Spaces; a person's contributions are written on their own PDS.
 See the [design](Design.md) for calendar, Signal Protocol messages, photos
 and documents, location, and the proposed `blonien.lounge.fyi` route.
 
+## Google sign-in and account recovery
+
+The iPhone app requires Google sign-in before opening any tab, including
+practice. Choose **Sign in with Google** with the invited account. The
+first sign-in pairs its Google account ID with the private reservation.
+Later sign-ins must match both the account ID and the verified address.
+On a replacement iPhone, use the same button to recover the same Family
+Nest profile and any linked DID. Check **Calendar → My account** for the
+DID or pending link and to sign out.
+
+Google sign-in gives no family role, PDS session or message keys.
+[Phone approval and history restore](#messages-and-phone-recovery)
+are separate. The three Docker identities stay in the lab.
+
+**Nest Preview 0.2 (5)** is the signed Google sign-in pilot. Connect the
+iPhone to Tailscale and open **Nest Preview**. The Mac must be online
+with the operator logged in. The [private service](identity/README.md#private-iphone-preview)
+accepts the four reserved family accounts. Barry's existing DID is pinned;
+Natalie, Evan and Alex need confirmed public DIDs before linking. The
+Google Cloud owner account does not grant access to the family.
+
+The preview has its own Keychain and installs alongside Family Nest
+0.2 (3). Connect a calendar separately in the preview. A build without
+sign-in settings stays on the welcome screen.
+
 ## Local family
 
 | Person | PDS inside Docker | Role |
 | --- | --- | --- |
-| Natalie | `natalie.test` on `localhost:2583` | Founder and admin |
-| Evan | `evan.test` on `localhost:2584` | Member |
-| Alex | `alex.test` on `localhost:2585` | Member |
+| Natalie | `natalieblonien.lounge.fyi` on `localhost:2583` | Founder and admin |
+| Evan | `evanblonien.lounge.fyi` on `localhost:2584` | Member |
+| Alex | `alexblonien.lounge.fyi` on `localhost:2585` | Member |
 | Barry | Existing account outside this lab | Second admin slot reserved |
 
 The private family group `family.groups.test` has a separate DID and
 host on internal port 2600. Each server has its own Docker volume.
 The local identity directory and the group are isolated from the
-public network. The simulator bridge can act as any test member, so
-use fictional data. Only `127.0.0.1:4781` is published to the Mac.
+public network. The three handles resolve **inside the lab**. No public
+handle proofs or DNS records are provisioned. The simulator bridge can
+act as any test member, so use fictional data. Only `127.0.0.1:4781`
+is published to the Mac.
 
-## Start the prototype
+## Try it on an iPhone
+
+For the pilot, use the [preview build settings](identity/README.md#private-iphone-preview).
+For the main app, after [configuring sign-in](identity/README.md#configure-the-app),
+open `FamilyNest.xcodeproj`, select **FamilyNest**, your development team
+and a paired iPhone running iOS 18 or later. Run the Debug build. The
+bundle ID is `fyi.lounge.familynest`. The Home Screen icon is the two
+parent birds in a nest. Sign in before these checks:
+
+1. **Calendar:** Paste the **Secret address in iCal format** from Google
+   Calendar's **Integrate calendar** settings into the private field.
+   Choose **Connect family calendar**. If already configured, the agenda
+   opens automatically. The account button also shows the test roster.
+2. **Messages:** Send a test message. Switch from Natalie to Evan using
+   the person menu to read and reply. Try the key button for recovery.
+3. **Photos & Files** and **Location:** Switch people to try the recipient
+   side of a transfer or request. A location fix requires explicit action.
+
+The calendar is real and read-only. Each phone connects directly to
+Google. The other three tabs say **Practice on this iPhone**. All three
+test identities run in memory on the same device, so these tabs send
+nothing to other phones. Relaunching resets practice history. The
+simulator can also run this mode with the `-practice` launch argument.
+
+### Repeat a signed install
+
+For another paired iPhone already covered by the development profile,
+enable Developer Mode and unlock it. From `experiments/family-nest`,
+use its exact identifier from `xcrun devicectl list devices`:
+
+```sh
+DEVICE="your-iPhone-identifier"
+BUILD="$TMPDIR/FamilyNest-Device"
+xcodebuild -project FamilyNest.xcodeproj -scheme FamilyNest \
+  -configuration Debug -destination 'generic/platform=iOS' \
+  "FAMILY_GOOGLE_CLIENT_ID=$FAMILY_GOOGLE_CLIENT_ID" \
+  "FAMILY_IDENTITY_ORIGIN=$FAMILY_IDENTITY_ORIGIN" \
+  -derivedDataPath "$BUILD" build
+xcrun devicectl device install app --device "$DEVICE" \
+  "$BUILD/Build/Products/Debug-iphoneos/FamilyNest.app"
+xcrun devicectl device process launch --device "$DEVICE" fyi.lounge.familynest
+```
+
+The app bundle includes the Parent Birds icon and no calendar
+credentials. Configure each device separately.
+
+## Start the Docker prototype
 
 With Docker Desktop and Xcode installed, run from the repository root:
 
@@ -46,20 +119,46 @@ together, including the bridge volume containing test credentials.
 The Compose project name stays fixed across the app rename to preserve
 the original DIDs.
 
+To upgrade an earlier `.test` family, stop `gateway` and `bridge`,
+rebuild `directory` and start the four servers as above. Substitute
+`docker compose run --rm --no-deps bridge node family/setup.mjs handles`
+for the `setup` command. It authenticates by pinned DID and checks both
+directions of the name binding. The command can resume after interruption.
+To revert, stop the gateway and bridge, run the same command with
+`restore-test-handles`, then restart using the old source and image.
+
 ### Calendar
 
-Choose **Preview sample events** to try a timed and an all-day event
-without Google. For real read-only access, enable Google Calendar API
-for a Google Cloud project and create an **iOS OAuth client** for
-`com.example.familynest`. In the Xcode scheme's Run environment set
-`FAMILY_GOOGLE_CLIENT_ID` to that client ID. Start the app, enter the
+The private feed needs no additional Calendar OAuth grant. Its address
+grants read access to anyone holding it. The app uses a device-only
+Keychain item scoped to the signed-in profile,
+retrieves the feed over HTTPS without redirects and displays the next
+30 days. Pull to refresh. **Disconnect** removes the stored address
+and clears events. Reset the address in Google to revoke the link for
+everyone. Neither the address nor the events go into Docker.
+Reconnect once after upgrading from a build without sign-in. An old
+unscoped address is never assigned to whoever signs in first.
+
+For a paired development install, Debug also consumes a one-time
+`Library/Caches/calendar.setup` file in the private app container when
+the signed-in person opens Calendar. It deletes the file and saves the
+address in Keychain before connecting. An existing subscription takes
+precedence. A `calendar.saved`
+receipt in the same directory indicates Keychain read-back and becomes
+`calendar.connected` after a successful fetch. Neither receipt contains
+calendar data. Never put the link in build settings, source files, shell
+arguments or test data.
+
+Choose **Preview sample events** to try timed and all-day events
+without connecting a calendar. To use account-based calendar access,
+enable Google Calendar API for the sign-in project's iOS client. Enter the
 shared calendar ID from Google's **Integrate calendar** settings and
 choose **Connect Google Calendar**. Each person needs read access in
 Google. `primary` explicitly selects the signed-in person's own calendar.
 No Google credentials belong in Docker.
 
-The phone requests only `calendar.events.readonly`. Pull to refresh.
-**Disconnect** clears the in-memory session. The preview and offline
+The separate Calendar OAuth flow requests only `calendar.events.readonly`.
+**Disconnect** clears its in-memory session. The preview and offline
 tests use fixtures; live consent requires a configured client.
 
 **Open revision lab** is an independent simulator experiment. Try
@@ -89,7 +188,7 @@ and provider login recovery still need real-device integration.
   separately. Its name and key travel in Signal envelopes. The limit is
   1 MB after photo resizing and before encryption.
 * **Location:** Ask one member. As that person, decline or choose
-  **Check in once**. Preview a sample pin or use a simulated Core
+  **Check in once**. Preview a sample pin or use a one-time Core
   Location fix, choose precision, and send once. Return to the original
   seat to see the pin. The request and reply expire together after
   15 minutes. There is no background tracking.
@@ -104,7 +203,7 @@ docker run --rm --platform linux/amd64 --network none \
   family-nest-lab:0.15.0 node family/run.mjs
 
 swiftc -swift-version 6 \
-  FamilyNest/{GoogleCalendar,CheckIn,FamilyLab,FamilyMessage,Recovery}.swift \
+  FamilyNest/{GoogleCalendar,FamilyIdentity,CalendarFeed,CheckIn,FamilyLab,FamilyMessage,Recovery}.swift \
   Tests/Offline.swift -o "$TMPDIR/family-nest-offline"
 TZ=America/Chicago "$TMPDIR/family-nest-offline"
 ```
@@ -113,11 +212,12 @@ The **disposable** Alice/Bob trial verifies cross-PDS edits, retries,
 conflicts, departure, outsider denial, sealed delivery, private blobs
 and one-shot replies. It replays the public feeds to check for record
 or blob leaks. No persistent family membership changes. The Swift
-exercise checks Google requests and dates, threshold approvals, replay
+exercise checks private feed validation, recurrence exceptions, DST,
+Google OAuth requests, threshold approvals, replay
 rejection, encrypted backups, attachment integrity and pin expiry.
 
-On December 18, 2026 the iPhone Simulator smoke test opened the
-read-only sample agenda and the separate revision lab, exchanged
+Before the sign-in requirement, the December 18, 2026 iPhone Simulator
+smoke test opened the read-only sample agenda and the separate revision lab, exchanged
 Signal messages across all three seats, replaced Alex's simulated
 phone with Evan's approval, and confirmed that only a new message
 appeared on the replacement. Alex then requested a check-in from
@@ -125,3 +225,8 @@ Natalie. Evan saw no request, and Alex opened the rounded sample pin.
 A second test shared a sample photo as Natalie and opened the encrypted
 attachment as Evan. Recreating the Docker containers preserved the
 three personal DIDs and the group DID.
+
+On the same date, version 0.2 (build 3) installed and launched on an
+iPhone 16e. The device confirmed Keychain read-back and a successful
+read-only calendar fetch. A disposable Docker family also completed
+fresh provisioning, handle rollback and migration with the same DIDs.

@@ -1,4 +1,4 @@
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG
 import SwiftUI
 
 struct MessagesScreen: View {
@@ -18,7 +18,7 @@ struct MessagesScreen: View {
                     Section {
                         Label("\(seat.name) · Signal Protocol", systemImage: "lock.fill")
                             .font(.subheadline.weight(.medium))
-                        Text("Simulator chat with \(LabSeat.allCases.filter { $0 != seat }.map(\.name).formatted()). Each launch starts with fresh phones.")
+                        Text("\(FamilyLab.mode) · Switch people in the top left to read replies. Each launch starts fresh.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if let error = problem ?? chat.problem {

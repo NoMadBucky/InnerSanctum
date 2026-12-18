@@ -1,0 +1,45 @@
+name: familynest-site
+
+services:
+  site:
+    build:
+      context: ../site
+      dockerfile: ../publishing/Dockerfile
+      additional_contexts:
+        webconfig: .
+    ports:
+      - "127.0.0.1:8791:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      start_period: 5s
+      start_interval: 1s
+      timeout: 3s
+      retries: 3
+
+  tunnel:
+    profiles: [public]
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    depends_on:
+      site:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    user: "${CONNECTOR_UID:-501}:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    volumes:
+      - ./cloudflared.yml:/etc/cloudflared/config.yml:ro
+      - type: bind
+        source: ${HOME}/.cloudflared/4fbea9e5-e752-4f4a-93f8-a8b4ae1aceca.json
+        target: /run/secrets/connector.json
+        read_only: true
+        bind:
+          create_host_path: false

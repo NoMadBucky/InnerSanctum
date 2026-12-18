@@ -1,4 +1,4 @@
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG
 import CoreLocation
 import SwiftUI
 
@@ -6,6 +6,7 @@ struct LocationScreen: View {
     @Binding var seat: LabSeat
     @Environment(\.scenePhase) private var phase
     @State private var activity: [CheckIn] = []
+    @State private var practice = PracticeCheckIns()
     @State private var keys: [String: (key: CheckIn.Key, until: Date)] = [:]
     @State private var reply: CheckIn?
     @State private var busy = false
@@ -28,7 +29,7 @@ struct LocationScreen: View {
                 } header: {
                     Text("Request location")
                 } footer: {
-                    Text("Simulator · \(seat.name). They can decline or send one pin. Requests and replies expire after 15 minutes.")
+                    Text("\(FamilyLab.mode) · \(seat.name). They can decline or send one pin. Requests and replies expire after 15 minutes.")
                 }
                 if let problem {
                     Label(problem, systemImage: "exclamationmark.circle")
@@ -91,6 +92,7 @@ struct LocationScreen: View {
             }
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
                 activity.removeAll { $0.expiresAt <= now }
+                practice.expire(now)
                 keys = keys.filter { $0.value.until > now }
                 if let reply, reply.expiresAt <= now { self.reply = nil }
             }
@@ -117,7 +119,12 @@ struct LocationScreen: View {
         busy = true
         defer { if latest == id { busy = false } }
         do {
-            let result: [CheckIn] = try await FamilyLab.request("checkins", as: viewer, change: change)
+            let result: [CheckIn]
+            if FamilyLab.onPhone {
+                result = try practice.update(as: viewer, change: change)
+            } else {
+                result = try await FamilyLab.request("checkins", as: viewer, change: change)
+            }
             guard latest == id, viewer == seat else { return }
             activity = result.filter { $0.expiresAt > .now && ($0.from == viewer || $0.to == viewer) }
             for item in activity where item.from == viewer {
@@ -156,6 +163,7 @@ private struct PinPreview: View {
         NavigationStack {
             Form {
                 Section {
+                    if FamilyLab.onPhone { Text("Practice only. The pin stays on this iPhone.") }
                     Text("Only \(item.from.name) can open this pin, until \(item.expiresAt, style: .time).")
                     Button("Get current location") { fix.locate() }.disabled(fix.waiting)
                     Button("Use sample pin") { fix.sample() }.disabled(fix.waiting)
@@ -231,7 +239,7 @@ private final class SingleFix: NSObject, @preconcurrency CLLocationManagerDelega
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         waiting = false
-        message = "Couldn’t get a current fix. Try a simulated location or the sample pin."
+        message = "Couldn’t get a current fix. Try again or use the sample pin."
     }
 }
 #endif

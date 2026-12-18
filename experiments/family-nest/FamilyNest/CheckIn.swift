@@ -15,6 +15,39 @@ struct CheckInPin: Codable {
     }
 }
 
+/// A private in-memory counterpart to the Docker check-in store for testing
+/// the request, one-use response and expiry on one physical phone.
+struct PracticeCheckIns {
+    private var requests: [CheckIn] = []
+
+    mutating func expire(_ now: Date) {
+        if requests.contains(where: { $0.expiresAt <= now }) { requests.removeAll { $0.expiresAt <= now } }
+    }
+
+    mutating func update(as viewer: LabSeat, change: CheckIn.Change?, now: Date = .now) throws -> [CheckIn] {
+        expire(now)
+        if let change {
+            let invalid = FamilyLab.Failure(message: "This request isn’t available. Try a fresh check-in.")
+            if change.action == "request" {
+                guard let to = change.to, to != viewer, let key = change.publicKey, key.count == 32,
+                      !requests.contains(where: { $0.id == change.id || ($0.from == viewer && $0.to == to && $0.status == nil) })
+                else { throw invalid }
+                requests.append(.init(id: change.id, cid: UUID().uuidString, from: viewer, to: to,
+                                      expiresAt: now.addingTimeInterval(900), publicKey: key, status: nil, box: nil))
+            } else {
+                guard let i = requests.firstIndex(where: { $0.id == change.id && $0.cid == change.cid }),
+                      requests[i].to == viewer, requests[i].status == nil,
+                      (change.action == "decline" && change.box == nil) || (change.action == "share" && change.box != nil)
+                else { throw invalid }
+                let item = requests[i]
+                requests[i] = .init(id: item.id, cid: item.cid, from: item.from, to: item.to, expiresAt: item.expiresAt,
+                                    publicKey: item.publicKey, status: change.box == nil ? .declined : .shared, box: change.box)
+            }
+        }
+        return requests.filter { $0.from == viewer || $0.to == viewer }
+    }
+}
+
 struct CheckIn: Identifiable, Decodable {
     typealias Key = Curve25519.KeyAgreement.PrivateKey
 

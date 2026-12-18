@@ -3,6 +3,15 @@ import SwiftUI
 
 struct AgendaScreen: View {
     @Binding var seat: LabSeat
+    let profile: FamilyIdentity.Profile
+    let clientID: String
+    let signOut: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @State private var address = ""
+    @State private var feed: CalendarFeed?
+    @State private var checked = false
+    @State private var lastUpdate: Date?
+    @State private var incomplete = false
     @State private var calendarID = ""
     @State private var token: String?
     @State private var events: [AgendaEvent] = []
@@ -11,7 +20,6 @@ struct AgendaScreen: View {
     @State private var showingLab = false
     @State private var preview = false
 
-    private let clientID = ProcessInfo.processInfo.environment["FAMILY_GOOGLE_CLIENT_ID"] ?? ""
     private var selection: String { calendarID.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -20,21 +28,32 @@ struct AgendaScreen: View {
                 Section {
                     Label("Google Calendar · Read-only", systemImage: "calendar")
                         .font(.headline)
-                    if preview || token != nil {
-                        Text(preview ? "Sample events · No account connected" : selection)
+                    if preview || token != nil || feed != nil {
+                        Text(preview ? "Sample events · No account connected" :
+                                (feed != nil ? "Family calendar" : selection))
                             .foregroundStyle(.secondary)
-                        Button(preview ? "Close preview" : "Disconnect") {
-                            events.removeAll()
-                            token = nil
-                            preview = false
-                            problem = nil
+                        if let lastUpdate, !preview {
+                            Text("Updated \(lastUpdate, style: .relative) ago").font(.footnote).foregroundStyle(.secondary)
                         }
+                        Button(preview ? "Close preview" : "Disconnect") { disconnect() }
                     } else {
+                        SecureField("Private iCal address", text: $address)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .keyboardType(.URL).privacySensitive()
+                        Button("Connect family calendar") {
+                            guard let link = CalendarFeed(address) else {
+                                problem = "Paste the complete secret iCal address from Google Calendar."
+                                return
+                            }
+                            address = ""
+                            Task { await refresh(connect: link) }
+                        }
+                        .disabled(address.isEmpty)
                         TextField("Shared calendar ID", text: $calendarID)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         Button("Connect Google Calendar") { Task { await refresh() } }
-                            .disabled(selection.isEmpty || GoogleCalendar.Authorization(clientID: clientID) == nil)
+                            .disabled(selection.isEmpty)
                         #if DEBUG
                         Button("Preview sample events") { Task { await refresh(sample: true) } }
                         #endif
@@ -42,19 +61,27 @@ struct AgendaScreen: View {
                 } footer: {
                     if preview {
                         Text("These fictional events use the Google Calendar response format.")
-                    } else if token == nil && GoogleCalendar.Authorization(clientID: clientID) == nil {
-                        Text("Set the Google iOS client ID in the Xcode scheme to connect an account.")
+                    } else if feed != nil {
+                        Text("Pull to refresh. Disconnect removes the private address from this iPhone.")
+                    } else if token == nil {
+                        Text("Use the secret address in iCal format from Google Calendar settings. Anyone with the link can read this calendar. It’s saved in Keychain on this device only.")
                     } else {
                         Text("Only this phone reads the selected calendar. Share it in Google Calendar so each person can connect it here.")
                     }
                 }
-                .disabled(loading)
+                .disabled(loading || !checked)
 
                 if loading {
                     ProgressView("Opening calendar…")
-                } else if let problem {
+                }
+                if let problem {
                     Label(problem, systemImage: "exclamationmark.circle")
-                } else if token != nil || preview {
+                    if feed != nil { Button("Try again") { Task { await refresh() } } }
+                }
+                if incomplete {
+                    Label("Some calendar entries couldn’t be displayed.", systemImage: "exclamationmark.triangle")
+                }
+                if lastUpdate != nil || preview {
                     Section("Next 30 days") {
                         if events.isEmpty { Text("No scheduled events").foregroundStyle(.secondary) }
                         ForEach(events) { event in
@@ -72,6 +99,7 @@ struct AgendaScreen: View {
                                 }
                             }
                             .padding(.vertical, 4)
+                            .privacySensitive()
                         }
                     }
                 }
@@ -86,19 +114,71 @@ struct AgendaScreen: View {
                 #endif
             }
             .navigationTitle("Family Nest")
+            .toolbar {
+                NavigationLink {
+                    FamilyRoster(profile: profile, signOut: signOut)
+                } label: {
+                    Label("My account · \(profile.person.capitalized)", systemImage: "person.crop.circle")
+                }
+            }
+            .task {
+                do {
+                    if !checked {
+                        #if DEBUG
+                        try CalendarFeed.provision(for: profile.account)
+                        #endif
+                        feed = try CalendarFeed.saved(for: profile.account)
+                        checked = true
+                    }
+                    if feed != nil, lastUpdate == nil { await refresh() }
+                } catch {
+                    problem = "Couldn’t open the stored calendar. Unlock this phone and try again."
+                    checked = true
+                }
+            }
+            .onChange(of: phase) { _, current in
+                if current == .active, feed != nil, (lastUpdate ?? .distantPast).timeIntervalSinceNow < -300 {
+                    Task { await refresh() }
+                }
+            }
             .refreshable {
-                if token != nil || preview { await refresh(sample: preview) }
+                if feed != nil || token != nil || preview { await refresh(sample: preview) }
             }
             .sheet(isPresented: $showingLab) { CalendarScreen(seat: $seat) }
         }
     }
 
-    private func refresh(sample: Bool = false) async {
+    private func disconnect() {
+        do {
+            if feed != nil { try CalendarFeed.forget(for: profile.account) }
+            feed = nil
+            token = nil
+            lastUpdate = nil
+            preview = false
+            incomplete = false
+            events = []
+            problem = nil
+        } catch { problem = "Couldn’t remove the calendar address. Try again while the phone is unlocked." }
+    }
+
+    private func refresh(sample: Bool = false, connect: CalendarFeed? = nil) async {
         guard !loading else { return }
         loading = true
         defer { loading = false }
         problem = nil
         do {
+            if let source = connect ?? feed {
+                let agenda = try await source.read()
+                if connect != nil { try source.remember(for: profile.account) }
+                feed = source
+                events = agenda.events
+                incomplete = agenda.incomplete
+                lastUpdate = .now
+                #if DEBUG
+                CalendarFeed.confirmProvisioning()
+                #endif
+                return
+            }
             if sample {
                 let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date.now)!
                 let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
@@ -115,27 +195,35 @@ struct AgendaScreen: View {
                 return
             }
             if token == nil {
-                guard let auth = GoogleCalendar.Authorization(clientID: clientID),
+                guard let auth = GoogleOAuth.Authorization(clientID: clientID, purpose: .calendar),
                       let browser = SignInBrowser(application: .shared) else { throw GoogleCalendar.Problem.authorization }
                 let callback = try await browser.open(auth)
                 token = try await GoogleCalendar.accessToken(auth.exchange(callback))
             }
             guard let token else { return }
             events = try await GoogleCalendar.events(calendarID: selection, token: token)
+            lastUpdate = .now
         } catch GoogleCalendar.Problem.authorization {
             token = nil
             events = []
+            lastUpdate = nil
             problem = "Please reconnect Google Calendar with read-only access."
         } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
+        } catch is PhoneSecrets.Failure {
+            problem = "Couldn’t save the calendar in Keychain. Unlock this phone and try again."
         } catch {
-            events = []
-            problem = "Can’t open this calendar. Check the ID and your Google sharing permissions."
+            if connect != nil || feed != nil {
+                problem = "Couldn’t refresh. Check your connection and the private calendar address."
+            } else {
+                problem = "Can’t open this calendar. Check the ID and your Google sharing permissions."
+            }
         }
     }
 }
 
 @MainActor
-private final class SignInBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
+final class SignInBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
     private let window: UIWindow
 
     init?(application: UIApplication) {
@@ -146,7 +234,7 @@ private final class SignInBrowser: NSObject, ASWebAuthenticationPresentationCont
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
 
-    func open(_ flow: GoogleCalendar.Authorization) async throws -> URL {
+    func open(_ flow: GoogleOAuth.Authorization) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(url: flow.signIn, callback: .customScheme(flow.scheme)) { url, _ in
                 if let url { continuation.resume(returning: url) }
@@ -158,7 +246,7 @@ private final class SignInBrowser: NSObject, ASWebAuthenticationPresentationCont
                 continuation.resume(throwing: GoogleCalendar.Problem.authorization)
                 return
             }
-            session.start()
+            if !session.start() { continuation.resume(throwing: GoogleCalendar.Problem.authorization) }
         }
     }
 }

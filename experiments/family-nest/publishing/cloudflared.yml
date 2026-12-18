@@ -1,0 +1,6 @@
+tunnel: 4fbea9e5-e752-4f4a-93f8-a8b4ae1aceca
+credentials-file: /run/secrets/connector.json
+ingress:
+  - hostname: familynest.lounge.fyi
+    service: http://site:8080
+  - service: http_status:404

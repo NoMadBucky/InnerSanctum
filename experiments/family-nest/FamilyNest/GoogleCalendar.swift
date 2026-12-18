@@ -20,25 +20,30 @@ struct AgendaEvent: Identifiable {
     }
 }
 
-enum GoogleCalendar {
-    static let scope = "https://www.googleapis.com/auth/calendar.events.readonly"
-
-    enum Problem: Error {
-        case authorization, calendar, invalidResponse
-    }
-
-    // One short-lived authorization per connection. No server, client secret or refresh token.
+// Share PKCE and browser validation, never the grants. Only an identity
+// request carries a server nonce, and only the calendar gets calendar access.
+enum GoogleOAuth {
     struct Authorization {
+        enum Purpose {
+            case identity(nonce: String)
+            case calendar
+        }
+
         let clientID: String
         let scheme: String
+        private let purpose: Purpose
         private let state = UUID().uuidString
         private let verifier = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64URL }
         private var redirect: String { "\(scheme):/oauth2redirect/google" }
 
-        init?(clientID: String) {
-            guard clientID.range(of: #"^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$"#,
-                                 options: .regularExpression) != nil else { return nil }
+        static func validClientID(_ value: String) -> Bool {
+            value.range(of: #"^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$"#, options: .regularExpression) != nil
+        }
+
+        init?(clientID: String, purpose: Purpose) {
+            guard Self.validClientID(clientID) else { return nil }
             self.clientID = clientID
+            self.purpose = purpose
             scheme = clientID.split(separator: ".").reversed().joined(separator: ".")
         }
 
@@ -46,10 +51,18 @@ enum GoogleCalendar {
             var url = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
             url.queryItems = [
                 .init(name: "client_id", value: clientID), .init(name: "redirect_uri", value: redirect),
-                .init(name: "response_type", value: "code"), .init(name: "scope", value: scope),
+                .init(name: "response_type", value: "code"),
                 .init(name: "state", value: state), .init(name: "code_challenge_method", value: "S256"),
                 .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(verifier.utf8))).base64URL),
             ]
+            switch purpose {
+            case .identity(let nonce):
+                url.queryItems! += [.init(name: "scope", value: "openid email"),
+                                    .init(name: "nonce", value: nonce),
+                                    .init(name: "prompt", value: "select_account")]
+            case .calendar:
+                url.queryItems!.append(.init(name: "scope", value: GoogleCalendar.scope))
+            }
             return url.url!
         }
 
@@ -61,7 +74,7 @@ enum GoogleCalendar {
                   items.filter({ $0.name == "state" }).map(\.value) == [state],
                   items.filter({ $0.name == "code" }).count == 1,
                   let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
-                throw Problem.authorization
+                throw GoogleCalendar.Problem.authorization
             }
             var body = URLComponents()
             body.queryItems = [
@@ -75,6 +88,14 @@ enum GoogleCalendar {
             request.httpBody = body.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             return request
         }
+    }
+}
+
+enum GoogleCalendar {
+    static let scope = "https://www.googleapis.com/auth/calendar.events.readonly"
+
+    enum Problem: Error {
+        case authorization, calendar, invalidResponse
     }
 
     static func accessToken(_ request: URLRequest) async throws -> String {
@@ -155,10 +176,8 @@ enum GoogleCalendar {
         return events.sorted { $0.start < $1.start }
     }
 
-    private static let session = URLSession(configuration: .ephemeral)
-
     private static func fetch(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await PrivateHTTP.session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return data
         case 401: throw Problem.authorization

@@ -8,8 +8,12 @@ It has its own DID and a group host. Each person has a separate DID and
 Barry brings an existing account. Natalie, Evan and Alex each get a
 separate Docker PDS, volume and test identity. The isolated network
 cannot reach outside providers. It has no stand-in for Barry, and the
-prototype never provisions a second account for him. Confirm which DID
-Barry wants to use before inviting it through a reachable group host.
+prototype never provisions a second account for him. The family app
+reserves his existing DID. Inviting it through a reachable group host
+and accepting the invitation are separate steps.
+The [test roster](README.md#local-family) uses the requested `lounge.fyi`
+names in the local directory. Both the owning PDS and the DID document
+must agree. Local resolution does not establish public handle ownership.
 
 Allow **at most two admins**. Natalie founds the test family; the
 second slot is for Barry after he accepts. Evan and Alex are members.
@@ -37,11 +41,34 @@ devices. Hosts can still observe identifiers, timing, sizes, and some
 membership and delivery metadata. A group DID and handle can be public
 even when all its activity Spaces are private.
 
+## Which account comes back on a new phone?
+
+The [Family Nest sign-in service](identity/README.md) holds four private
+reservations. Google verifies the invited mailbox at first sign-in.
+Pin Google's stable subject to the reservation, which has a permanent
+app ID and at most one confirmed personal DID. Neither a typed handle,
+a changed display name nor a reassigned address can select a different
+person. Keep the email-to-DID association off the public network.
+
+On the replacement phone:
+
+1. Google sign-in restores the existing app profile and its DID. The
+   previous app session stops working at the server.
+2. The user's AT provider still controls login and recovery for that
+   DID. A real client must prove control with AT OAuth and check current
+   membership before asking for Space access.
+3. An enrolled member [approves the new phone](#lost-phones-and-approvals)
+   separately. The encrypted text backup and recovery code are needed
+   for old messages. No Google token can unlock the backup.
+
+Only step 1 is implemented as an app sign-in flow. Steps 2 and 3 use
+isolated test identities and simulated devices in the lab.
+
 ## Proposed route: `blonien.lounge.fyi`
 
 Use this as the family app's HTTPS origin for invitation entry, app
 opening, and OAuth client metadata. Define a separate group DID and
-keep the Groups API on its own service origin. Each person's sign-in
+keep the Groups API on its own service origin. Each person's AT sign-in
 and data stay on their own provider. Moving the app origin or changing
 a handle must not change who belongs to the family.
 
@@ -92,7 +119,18 @@ metadata; the local lab covers the cross-PDS content path.
 
 ### Google Calendar
 
-Use [native OAuth with PKCE](https://developers.google.com/identity/protocols/oauth2/native-app)
+The device pilot supports Google's private iCal subscription address.
+It grants bearer access to the entire exported calendar. Limit it to the
+Google Calendar HTTPS feed path, reject redirects and keep the address
+in device-only Keychain storage. Each phone reads the feed directly with
+an ephemeral session. Expand Google date-based recurrence rules in the
+event's time zone, honoring exclusions, cancellations and moved instances.
+Keep only the upcoming agenda in memory between refreshes. Disconnecting
+one phone removes its local credential; resetting the URL at Google
+invalidates every copy.
+
+For per-person access, use
+[native OAuth with PKCE](https://developers.google.com/identity/protocols/oauth2/native-app)
 and only `calendar.events.readonly`. This scope covers readable events
 across the authorized account. The app uses the calendar ID entered by
 the user, so it needs no calendar-list permission. It calls
@@ -219,7 +257,16 @@ on the next lab read. Group readers can see request and response
 metadata. A recipient can retain a copy of a pin they saw. Before real
 use, verify request keys against enrolled devices outside the bridge.
 
-## First real-device pilot
+## Device testing
+
+The signed 0.2 Debug build includes the calendar and a one-phone
+rehearsal. Its three logical devices use the same Signal encryption,
+attachment protection, signed replacement and one-time pin flows as the
+simulator. Delivery and check-ins stay in memory instead of connecting
+to the Mac's unauthenticated simulator bridge. These test identities
+have no authority over the real family accounts.
+
+### Next: independent phones
 
 Replace the simulator seat selector with scoped AT OAuth and verify
 sign-in, invitations, device enrollment and recovery on two iPhones

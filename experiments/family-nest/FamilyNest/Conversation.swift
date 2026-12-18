@@ -1,4 +1,4 @@
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG
 import CryptoKit
 import FamilySignal
 import Foundation
@@ -6,8 +6,8 @@ import Observation
 
 @MainActor @Observable
 final class Conversation {
-    // Only the simulator has all three logical phones in one process. Their
-    // Signal stores never cross the bridge, and are discarded on relaunch.
+    // Three independent practice identities. Their Signal stores never cross
+    // the bridge, and are discarded on relaunch.
     private struct Phone {
         let signal: LabDevice
         let approval = ApprovalSession.Key()
@@ -49,6 +49,8 @@ final class Conversation {
     private var dids: [String: String] = [:]
     private var phones: [LabSeat: Phone] = [:]
     private var history: [LabSeat: [FamilyMessage]] = [:]
+    private var practiceMail: [LabSeat: [Inbox.Received]] = [:]
+    private var practiceBlobs: [String: Data] = [:]
     private var replacement: (subject: LabSeat, phone: Phone, ceremony: ApprovalSession)?
     private(set) var busy = false
     private(set) var problem: String?
@@ -64,11 +66,29 @@ final class Conversation {
         busy = true
         defer { busy = false }
         do {
-            let inbox: Inbox = try await FamilyLab.request("mail", as: seat)
+            let inbox = try await mailbox(for: seat)
             try receive(inbox, as: seat)
         } catch {
             if !Task.isCancelled { problem = error.localizedDescription }
         }
+    }
+
+    private func mailbox(for seat: LabSeat, sending delivery: Delivery? = nil) async throws -> Inbox {
+        guard FamilyLab.onPhone else {
+            return try await FamilyLab.request("mail", as: seat, change: delivery)
+        }
+        // No network or PDS credentials for a single-iPhone rehearsal. Deliver
+        // ciphertext through the same decryption path as the Spaces lab.
+        if let delivery {
+            for item in delivery.envelopes {
+                practiceMail[item.to, default: []].append(.init(
+                    id: delivery.id, from: seat, sender: delivery.sender, receiver: item.receiver,
+                    preKey: item.preKey, ciphertext: item.ciphertext))
+            }
+            practiceBlobs[delivery.id] = delivery.file
+        }
+        let members = Dictionary(uniqueKeysWithValues: LabSeat.allCases.map { ($0.id, "practice:\($0.id)") })
+        return Inbox(group: "practice:family", dids: members, messages: practiceMail.removeValue(forKey: seat) ?? [])
     }
 
     private func receive(_ inbox: Inbox, as seat: LabSeat) throws {
@@ -112,7 +132,7 @@ final class Conversation {
             return Delivery.Envelope(to: to, receiver: peer.signal.id, preKey: sealed.preKey, ciphertext: sealed.ciphertext)
         }
         let delivery = Delivery(id: message.id, sender: sender.id, group: group, envelopes: envelopes, file: file)
-        let inbox: Inbox = try await FamilyLab.request("mail", as: seat, change: delivery)
+        let inbox = try await mailbox(for: seat, sending: delivery)
         try receive(inbox, as: seat)
         history[seat, default: []].append(message)
     }
@@ -120,6 +140,10 @@ final class Conversation {
     func download(_ message: FamilyMessage, as seat: LabSeat) async throws -> Data {
         struct Blob: Decodable { let file: Data }
         guard let uuid = UUID(uuidString: message.id) else { throw CocoaError(.fileReadCorruptFile) }
+        if FamilyLab.onPhone {
+            guard let bytes = practiceBlobs[message.id] else { throw CocoaError(.fileNoSuchFile) }
+            return try message.decryptFile(bytes)
+        }
         let path = "blob/\(message.from.id)/\(uuid.uuidString.lowercased())"
         let blob: Blob = try await FamilyLab.request(path, as: seat)
         return try message.decryptFile(blob.file)

@@ -2,41 +2,50 @@ import SwiftUI
 
 @main
 struct FamilyNestApp: App {
+    var body: some Scene {
+        WindowGroup {
+            FamilySignIn().tint(Color.nest)
+        }
+    }
+}
+
+struct SignedInNest: View {
+    let profile: FamilyIdentity.Profile
+    let clientID: String
+    let signOut: () -> Void
+    // The simulator/practice character is never an account selector.
     @State private var seat = LabSeat.natalie
-    #if DEBUG && targetEnvironment(simulator)
+    #if DEBUG
     @State private var chat = Conversation()
     #endif
 
-    var body: some Scene {
-        WindowGroup {
-            TabView {
-                Tab("Calendar", systemImage: "calendar") {
-                    AgendaScreen(seat: $seat)
-                }
-                Tab("Messages", systemImage: "bubble.left.and.bubble.right") {
-                    #if DEBUG && targetEnvironment(simulator)
-                    MessagesScreen(seat: $seat, chat: chat).id(seat)
-                    #else
-                    plannedScreen("Messages", icon: "lock.bubble", detail: "Family chat is available in the simulator lab.")
-                    #endif
-                }
-                Tab("Photos & Files", systemImage: "photo.on.rectangle.angled") {
-                    #if DEBUG && targetEnvironment(simulator)
-                    FilesScreen(seat: $seat, chat: chat).id(seat)
-                    #else
-                    plannedScreen("Photos & Files", icon: "photo.on.rectangle", detail: "Sharing is available in the simulator lab.")
-                    #endif
-                }
-                Tab("Location", systemImage: "location") {
-                    #if DEBUG && targetEnvironment(simulator)
-                    LocationScreen(seat: $seat)
-                    #else
-                    plannedScreen("Location", icon: "location.circle",
-                                  detail: "One-time check-ins are available in the simulator lab.")
-                    #endif
-                }
+    var body: some View {
+        TabView {
+            Tab("Calendar", systemImage: "calendar") {
+                AgendaScreen(seat: $seat, profile: profile, clientID: clientID, signOut: signOut)
             }
-            .tint(Color.nest)
+            Tab("Messages", systemImage: "bubble.left.and.bubble.right") {
+                #if DEBUG
+                MessagesScreen(seat: $seat, chat: chat).id(seat)
+                #else
+                plannedScreen("Messages", icon: "lock.bubble", detail: "Family chat is available in the simulator lab.")
+                #endif
+            }
+            Tab("Photos & Files", systemImage: "photo.on.rectangle.angled") {
+                #if DEBUG
+                FilesScreen(seat: $seat, chat: chat).id(seat)
+                #else
+                plannedScreen("Photos & Files", icon: "photo.on.rectangle", detail: "Sharing is available in the simulator lab.")
+                #endif
+            }
+            Tab("Location", systemImage: "location") {
+                #if DEBUG
+                LocationScreen(seat: $seat)
+                #else
+                plannedScreen("Location", icon: "location.circle",
+                              detail: "One-time check-ins are available in the simulator lab.")
+                #endif
+            }
         }
     }
 
@@ -54,6 +63,48 @@ extension Color {
     })
 }
 
+struct FamilyRoster: View {
+    let profile: FamilyIdentity.Profile
+    let signOut: () -> Void
+
+    var body: some View {
+        List {
+            Section {
+                Label(profile.person.capitalized, systemImage: "person.crop.circle.fill")
+                    .font(.headline)
+                if let did = profile.did {
+                    LabeledContent("Atmosphere DID") {
+                        Text(verbatim: did).font(.footnote.monospaced()).textSelection(.enabled)
+                    }
+                } else {
+                    Text("Your Atmosphere identity hasn’t been linked yet.").foregroundStyle(.secondary)
+                }
+                Button("Sign out", role: .destructive, action: signOut)
+            } header: {
+                Text("Signed in with Google")
+            } footer: {
+                Text("On a replacement phone, sign in with the same Google account to restore this profile. Encrypted messages still require phone approval. To recover saved history, you’ll need your backup and code.")
+            }
+            #if DEBUG
+            Section {
+                ForEach(LabSeat.allCases) { member in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("\(member.name) · \(member == .natalie ? "Admin" : "Member")").font(.headline)
+                        Text(verbatim: "@\(member.handle)").foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text("Family test accounts")
+            } footer: {
+                Text("These handles belong to the private Docker lab. The calendar connection is separate.")
+            }
+            #endif
+        }
+        .navigationTitle("My account")
+    }
+}
+
 struct SeatMenu: View {
     @Binding var seat: LabSeat
 
@@ -65,7 +116,7 @@ struct SeatMenu: View {
                 }
             }
         } label: {
-            Label(seat.name, systemImage: "person.crop.circle")
+            Label("Practice: \(seat.name)", systemImage: "person.crop.circle")
                 .labelStyle(.titleAndIcon)
         }
         .accessibilityLabel("Demo seat: \(seat.name)")

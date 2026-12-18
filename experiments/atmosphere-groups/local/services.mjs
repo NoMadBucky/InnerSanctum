@@ -12,7 +12,7 @@ export async function startDirectory() {
   return TestPlc.create({ port: 2582, db })
 }
 
-export async function runPersonalServer(port, handleDomain, didPlcUrl) {
+export async function runPersonalServer(port, handleDomains, didPlcUrl) {
   // The data volume, including these secrets, belongs to just one PDS.
   const path = '/data/pds-secrets.json'
   if (!existsSync(path)) {
@@ -30,7 +30,7 @@ export async function runPersonalServer(port, handleDomain, didPlcUrl) {
     env: {
       ...JSON.parse(readFileSync(path, 'utf8')),
       hostname: 'localhost', port, devMode: true, serviceName: 'Local PDS',
-      serviceHandleDomains: [handleDomain], didPlcUrl, inviteRequired: false,
+      serviceHandleDomains: [handleDomains].flat(), didPlcUrl, inviteRequired: false,
       dataDirectory: '/data', blobstoreDiskLocation: '/data/blobs',
     },
   })

@@ -5,6 +5,7 @@ enum LabSeat: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
+    var handle: String { "\(id)blonien.lounge.fyi" }
 }
 
 struct CalendarSnapshot: Decodable {
@@ -53,6 +54,13 @@ struct CalendarChange: Encodable {
 }
 
 enum FamilyLab {
+    #if targetEnvironment(simulator)
+    static let onPhone = ProcessInfo.processInfo.arguments.contains("-practice")
+    #else
+    static let onPhone = true
+    #endif
+    static var mode: String { onPhone ? "Practice on this iPhone" : "Simulator lab" }
+
     private struct ServerError: Decodable { let message: String }
 
     struct Failure: LocalizedError {

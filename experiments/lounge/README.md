@@ -6,6 +6,13 @@ plans with RSVPs, and **Marginalia**: handwritten notes on paper or photos
 with optional place hints. The web version shows the drawing to the whole
 lounge. It does not use GPS, AR anchors or a visit requirement.
 
+## Idea: who have we both met?
+
+[Bumps](Design/Bumps.md) starts with two people bringing their phones
+together. Keep a private history of people you've met, visit their public
+lounges and follow the connections they've agreed to share. How many
+bumps apart are you?
+
 ## Planning: who can act for a group?
 
 Start with the [standalone Atmosphere Groups trial](../atmosphere-groups/README.md).

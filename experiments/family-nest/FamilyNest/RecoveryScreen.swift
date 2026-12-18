@@ -1,4 +1,4 @@
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -75,7 +75,7 @@ struct RecoveryScreen: View {
                         }
                     }
                 } header: {
-                    Text("Lost phone · Simulator")
+                    Text("Lost phone · \(FamilyLab.mode)")
                 } footer: {
                     Text("Simulate two phones here. Approval replaces \(seat.name)’s chat keys and clears this seat’s history. The helper gets no history or backup code.")
                 }

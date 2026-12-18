@@ -2,6 +2,16 @@
 
 ## 2026-12-18
 
+* **lounge.fyi:** Documented [Bumps](experiments/lounge/Design/Bumps.md),
+  a proposal for remembering people you've met, visiting their public
+  lounges and exploring connections shared by mutual consent.
+* **Family Nest accounts:** Configured [Google sign-in and profile recovery](experiments/family-nest/identity/README.md)
+  for Nest Preview build 5 with a private family directory and Tailscale
+  HTTPS. Verified the first iPhone sign-in against Barry's original DID.
+* **Family Nest on iPhone:** Added a [signed-device test path](experiments/family-nest/README.md#try-it-on-an-iphone),
+  read-only Google iCal subscriptions in device-only Keychain storage,
+  and a single-phone sharing rehearsal. Migrated the three local PDS
+  handles while preserving the personal and group DIDs.
 * **Family Nest:** Added the [SwiftUI prototype](experiments/family-nest/README.md)
   and [design](experiments/family-nest/Design.md). Three local Docker PDSes
   share private family Spaces. The simulator exercises encrypted delivery,

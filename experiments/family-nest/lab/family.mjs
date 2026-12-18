@@ -13,14 +13,37 @@ const didResolver = directory(directoryURL)
 const activities = { calendar: calendarSchema, checkins: checkInSchema, mail: mailSchema }
 const policy = { publicRead: false, grants: [{ role: 'member', read: true, write: true }] }
 
-async function signIn({ id, port }, create) {
+async function signIn({ id, port }, create, identifier) {
   const file = `/data/${id}.password`
   if (create && !existsSync(file)) {
     writeFileSync(file, randomBytes(24).toString('base64url'), { flag: 'wx', mode: 0o600 })
   }
   const password = readFileSync(file, 'utf8')
-  const session = await account(`http://localhost:${port}`, `${id}.test`, didResolver, { password, create })
+  const session = await account(`http://localhost:${port}`, identifier, didResolver, { password, create })
   return { ...session, id }
+}
+
+// An existing lab predates the family handles. Authenticate by pinned DID so
+// an interrupted change can resume even if only the directory has been updated.
+export async function changeHandles(legacy) {
+  const { dids } = JSON.parse(readFileSync(path, 'utf8'))
+  const changes = []
+  for (const member of members) {
+    const { id, handle } = member
+    const did = dids[id]
+    assert.match(did, /^did:plc:[a-z2-7]{24}$/)
+    const seat = await signIn(member, false, did)
+    assert.equal(seat.did, did)
+    const session = await seat.personal('com.atproto.server.getSession')
+    const { alsoKnownAs } = await didResolver.resolve(did)
+    const names = [`${id}.test`, handle]
+    assert.ok(names.includes(session.handle) && names.some(name => alsoKnownAs.includes(`at://${name}`)))
+    const target = legacy ? names[0] : handle
+    if (session.handle !== target || !alsoKnownAs.includes(`at://${target}`)) {
+      changes.push(() => seat.personal('com.atproto.identity.updateHandle', { handle: target }))
+    }
+  }
+  for (const change of changes) await change()
 }
 
 async function provision(seats) {
@@ -37,11 +60,18 @@ async function provision(seats) {
 }
 
 // Never silently replace a lost identity or repair an unexpected membership change.
-export async function openFamily({ setup = false, check = false } = {}) {
+export async function openFamily({ setup = false, check = false, legacy = false } = {}) {
   const create = setup && !existsSync(path)
   if (!create && !existsSync(path)) throw new Error('Run node family/setup.mjs setup first')
   const seats = new Map()
-  for (const member of members) seats.set(member.id, await signIn(member, create))
+  for (const member of members) {
+    const handle = legacy ? `${member.id}.test` : member.handle
+    const seat = await signIn(member, create, handle)
+    assert.ok((await didResolver.resolve(seat.did)).alsoKnownAs.includes(`at://${handle}`))
+    const resolution = await seat.personal('com.atproto.identity.resolveHandle', undefined, { handle })
+    assert.equal(resolution.did, seat.did)
+    seats.set(member.id, seat)
+  }
   if (create) await provision(seats)
   const { group, dids } = JSON.parse(readFileSync(path, 'utf8'))
   for (const [id, seat] of seats) assert.equal(seat.did, dids[id])

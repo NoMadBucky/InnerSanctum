@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>FAMILY_GOOGLE_CLIENT_ID</key>
+	<string>$(FAMILY_GOOGLE_CLIENT_ID)</string>
+	<key>FAMILY_IDENTITY_ORIGIN</key>
+	<string>$(FAMILY_IDENTITY_ORIGIN)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Preview one check-in. You choose whether to send it to the person who asked.</string>
 	<key>NSAppTransportSecurity</key>
