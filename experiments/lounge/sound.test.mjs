@@ -6,8 +6,8 @@ import { limit, newKey } from './src/soundKeys.ts'
 // Simulate a 48 kHz speaker and a separate mic. The start of the message
 // deliberately doesn't line up with the worklet's 1024-sample boundaries.
 async function hear(packet, rate, high = false) {
-  const tx = await modem()
-  const rx = await modem(rate)
+  const tx = modem()
+  const rx = modem(rate)
   const waveform = tx.encode(packet, high)
   const signal = new Float32Array(Math.ceil(waveform.length * rate / 48000) + 8192)
   for (let i = 0; i * 48000 / rate < waveform.length - 1; i++) {

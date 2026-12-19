@@ -1,3 +1,5 @@
+import { sessionChanged } from './signOut'
+
 // A quiet room needs no HTTP polls. Refresh after every (re)connection to
 // cover changes between fetching the initial state and subscribing.
 export function subscribe(path: 'home' | 'party' | 'mix', refresh: () => void, offline: () => void, here = '') {
@@ -29,7 +31,7 @@ export function subscribe(path: 'home' | 'party' | 'mix', refresh: () => void, o
     ws.onclose = event => {
       if (ws !== socket) return
       socket = undefined
-      if (event.code === 4001) return location.reload()
+      if (event.code === 4001) return sessionChanged()
       offline()
       retry = window.setTimeout(connect, wait)
       wait = Math.min(wait * 2, 30_000)

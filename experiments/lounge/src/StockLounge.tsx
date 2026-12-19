@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Headphones, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Avatar } from './ui'
 import { play, tracks } from './Radio'
@@ -12,22 +12,28 @@ export function Deck({ soundtrack }: { soundtrack?: string }) {
 }
 
 function SpotifyDeck({ path }: { path: string }) {
-  const [loaded, setLoaded] = useState(false)
+  const deck = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
   const kind = path.split('/')[1]
-  return <section className="den-deck soundtrack" aria-label="Lounge radio">
+  // The button can be the last visible thing below the cabin. Reveal the
+  // expanded deck once, without moving the page on chat or presence updates.
+  useLayoutEffect(() => {
+    if (open) deck.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
+  return <section ref={deck} className="den-deck soundtrack" aria-label="Lounge radio">
     <div className="row between">
       <div>
         <strong>Lounge soundtrack</strong>
-        <small><a href={`https://open.spotify.com${path}`} target="_blank" rel="noreferrer">Spotify {kind} ↗</a></small>
+        <small><a href={`https://open.spotify.com${path}`} target="_blank" rel="noreferrer">Open {kind} on Spotify ↗</a></small>
       </div>
-      <button className={loaded ? 'secondary' : 'primary'} aria-expanded={loaded} onClick={() => setLoaded(!loaded)}>
-        {loaded ? 'Close player' : 'Load Spotify player'}
+      <button className={open ? 'secondary' : 'primary'} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Close player' : 'Load Spotify player'}
       </button>
     </div>
-    {loaded && <iframe className="spotify" src={`https://open.spotify.com/embed${path}`}
+    {open && <iframe className="spotify" src={`https://open.spotify.com/embed${path}`}
       title={`Spotify ${kind} player`} width="100%" height={kind === 'track' ? 152 : 352}
       allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-      loading="lazy" referrerPolicy="no-referrer" />}
+      referrerPolicy="no-referrer" />}
   </section>
 }
 

@@ -1,4 +1,7 @@
+import { GGWave, getDefaultParameters, ProtocolId } from 'ggwave-js'
+
 const modemRate = 48000
+export class AudioProblem extends Error {}
 
 // ggwave-js decodes at 48 kHz even when sampleRateInp is set. Keep the
 // fractional sample position across worklet frames, including at 44.1 kHz.
@@ -21,15 +24,16 @@ function inputConverter(rate: number) {
   }
 }
 
-export async function modem(rate = modemRate) {
-  const { GGWave, getDefaultParameters, ProtocolId } = await import('ggwave-js')
+// Load the codec with the controls. A tap should never have to fetch a
+// second JS bundle before starting playback or asking for the microphone.
+export function modem(rate = modemRate) {
   const codec = new GGWave(getDefaultParameters())
   const convert = inputConverter(rate)
   return {
     encode(packet: Uint8Array, high = false) {
       const protocol = high ? ProtocolId.GGWAVE_PROTOCOL_ULTRASOUND_FAST : ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST
       const samples = codec.initTx(packet, protocol, 15) && codec.encode()
-      if (!samples) throw new Error('Couldn’t encode this message.')
+      if (!samples) throw new AudioProblem('Couldn’t encode this sound. Try again.')
       return samples
     },
     decode(frame: Float32Array) {
@@ -54,9 +58,8 @@ export function signalTimes(duplex: boolean, seconds: number) {
 
 export async function transmit(audio: AudioContext, signal: AbortSignal, packet: Uint8Array,
   high = false, times = [0]) {
-  const radio = await modem()
   if (signal.aborted) return
-  const pcm = radio.encode(packet, high)
+  const pcm = modem().encode(packet, high)
   const buffer = audio.createBuffer(1, pcm.length, modemRate)
   buffer.getChannelData(0).set(pcm)
   const at = audio.currentTime + .05
@@ -75,7 +78,7 @@ export async function transmit(audio: AudioContext, signal: AbortSignal, packet:
 }
 
 export async function listen(audio: AudioContext, signal: AbortSignal, receive: (packet: Uint8Array) => void) {
-  const radio = await modem(audio.sampleRate)
+  const radio = modem(audio.sampleRate)
   if (signal.aborted) return
   await microphone(audio, signal, frame => {
     const packet = radio.decode(frame)
@@ -83,21 +86,50 @@ export async function listen(audio: AudioContext, signal: AbortSignal, receive: 
   })
 }
 
-export async function microphone(audio: AudioContext, signal: AbortSignal,
-  receive: (frame: Float32Array) => void, voice = false) {
-  await audio.resume()
-  await audio.audioWorklet.addModule('/mic.js')
-  signal.throwIfAborted()
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: voice, autoGainControl: voice, noiseSuppression: voice, channelCount: 1 },
+export async function microphone(audio: AudioContext, signal: AbortSignal, receive: (frame: Float32Array) => void) {
+  if (signal.aborted) return
+  if (!navigator.mediaDevices?.getUserMedia || !audio.audioWorklet || !window.AudioWorkletNode) {
+    throw new AudioProblem('Microphone input is unavailable. Open the HTTPS page directly in Safari or Chrome.')
+  }
+  // Permission prompts cannot be cancelled. Settle the caller immediately
+  // on Stop, but still release any stream granted afterwards.
+  let problem = 'No microphone input. Allow access when prompted, check your microphone and try again.'
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => fail(new AudioProblem(problem)), 12_000)
+    function cleanup() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', ready)
+    }
+    function ready() { cleanup(); resolve() }
+    function fail(error: unknown) { cleanup(); reject(error) }
+    signal.addEventListener('abort', ready)
+    async function connect() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false, channelCount: 1 },
+      })
+      const stop = () => stream.getTracks().forEach(t => t.stop())
+      if (signal.aborted) return stop()
+      signal.addEventListener('abort', stop, { once: true })
+      problem = 'Couldn’t load the microphone processor. Check your connection and reload this page.'
+      try {
+        await audio.audioWorklet.addModule('/mic.js')
+      } catch { throw new AudioProblem(problem) }
+      if (signal.aborted) return
+      problem = 'No audio received. Check your microphone and try again.'
+      const node = new AudioWorkletNode(audio, 'microphone')
+      signal.addEventListener('abort', () => node.port.close(), { once: true })
+      node.onprocessorerror = () => fail(new AudioProblem('Microphone processing failed. Reload this page and try again.'))
+      // Don't report "listening" until the processor delivers its first frame.
+      const frame = (e: MessageEvent<Float32Array>) => { if (!signal.aborted) receive(e.data) }
+      node.port.onmessage = e => {
+        node.port.onmessage = frame
+        ready()
+        frame(e)
+      }
+      audio.createMediaStreamSource(stream).connect(node).connect(audio.destination)
+    }
+    void connect().catch(fail)
   })
-  const stop = () => stream.getTracks().forEach(t => t.stop())
-  if (signal.aborted) return stop()
-  signal.addEventListener('abort', stop, { once: true })
-  const node = new AudioWorkletNode(audio, 'microphone')
-  signal.addEventListener('abort', () => node.port.close(), { once: true })
-  node.port.onmessage = e => { if (!signal.aborted) receive(e.data) }
-  audio.createMediaStreamSource(stream).connect(node).connect(audio.destination)
 }
 
 export function chime(audio: AudioContext, notes: number[], step = .16) {

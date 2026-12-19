@@ -1,19 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, CalendarDays, ChevronDown, DoorOpen, Hand,
   LockKeyhole, MapPin, Maximize2, MessageCircle, Minimize2, Music2, RadioTower, Radar,
-  Sofa, Users, X } from 'lucide-react'
+  Sofa, Users } from 'lucide-react'
 import { AppContext, Avatar, Modal, useApp, when } from './ui'
 import { request } from './api'
 import { Composer } from './Composer'
 import { Post, WriteBar } from './Feed'
 import { Plans, PlanDialog } from './Plans'
 import { Deck, StockLounge } from './StockLounge'
-import { Alias, Echoes, MyProfile, OnAir, SharePlace, Welcome } from './DenDialogs'
+import { Alias, Echoes, MyProfile, OnAir, SharePlace, SignOut, Welcome } from './DenDialogs'
 import { chime } from './sound'
 import { phone } from './phone'
 import { Voice } from './Voice'
 import keyMark from '../party/key.svg'
-import couch from '../den/couch.svg?no-inline'
+import hummingbird from '../den/hummingbird.svg?no-inline'
 import './den.css'
 
 const SonicMail = lazy(() => import('./SonicMail').then(m => ({ default: m.SonicMail })))
@@ -85,8 +85,8 @@ function Door({ open, mobile }: { open: Open; mobile: boolean }) {
 function Cabin() {
   const { room } = useApp()
   const [focus, setFocus] = useState(false)
-  const [joke, setJoke] = useState(-1)
-  const jokes = ['What’s a badger’s favorite key? The burrow key.', 'I was going to tell a time travel joke. You didn’t like it.', 'My couch has a great backstory. Mostly loose change.']
+  const [dancing, setDancing] = useState(false)
+  const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
   useEffect(() => {
     function exit(e: KeyboardEvent) { if (e.key === 'Escape') setFocus(false) }
     window.addEventListener('keydown', exit)
@@ -96,15 +96,22 @@ function Cabin() {
     <div className="vista">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
-        <img src="/api/den/fire.webp" alt="A sleeping badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
+        <img src="/api/den/fire.webp" alt="A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
       </picture>
       {room!.prints?.map(print => <a key={print.spot} className={`wall-print ${print.spot}`}
         href={print.href} target="_blank" rel="noreferrer" title={`${print.title} ↗`}
         aria-label={`${print.title} (opens in a new tab)`}>
         <img src={print.image} alt={print.alt} />
       </a>)}
-      <button className="badger" aria-label="Ask the badger for a dad joke" title="Wake the badger" onClick={() => setJoke((joke + 1) % jokes.length)} />
-      {joke >= 0 && <button className="bubble" onClick={() => setJoke(-1)}>{jokes[joke]}<X /></button>}
+      {room!.television && <a className="television" href={room!.television} target="_blank" rel="noreferrer"
+        title="Open Plex · Tailscale and Plex access required ↗"
+        aria-label="Open Plex in a new tab · Requires Tailscale and Plex access">
+        <img src="/api/den/tv.webp" alt="" />
+      </a>}
+      <button className="badger" aria-label={badgerAction} title={badgerAction}
+        onClick={() => setDancing(!dancing)}>
+        <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
+      </button>
       <button className="expand icon" aria-label={focus ? 'Exit full view' : 'Full view'} onClick={() => setFocus(!focus)}>
         {focus ? <Minimize2 /> : <Maximize2 />}</button>
     </div>
@@ -207,7 +214,7 @@ export default function Den({ offline }: { offline: boolean }) {
     if (!special) return
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!
     const previous = icon.href
-    icon.href = couch
+    icon.href = hummingbird
     return () => { icon.href = previous }
   }, [special])
   useEffect(() => {
@@ -256,6 +263,7 @@ export default function Den({ offline }: { offline: boolean }) {
           <button className="row seat" onClick={() => open('switch')} aria-label="Your lounges and profile">
             {home.personal?.seats && <small>Preview</small>}<Avatar person={home.me} /><ChevronDown />
           </button>
+          {home.me.username && <SignOut />}
         </div>
       </header>
       <main className="den-page">

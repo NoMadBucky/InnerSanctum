@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ruby-throated hummingbird</title>
+  <defs>
+    <linearGradient id="wing" x1="0" y1="1" x2=".72" y2="0">
+      <stop stop-color="#153453"/>
+      <stop offset=".4" stop-color="#008b88"/>
+      <stop offset=".72" stop-color="#3adc8e"/>
+      <stop offset="1" stop-color="#eeff88"/>
+    </linearGradient>
+    <linearGradient id="back" x2=".8" y2=".65">
+      <stop stop-color="#c9f55c"/>
+      <stop offset=".5" stop-color="#00bb76"/>
+      <stop offset="1" stop-color="#005456"/>
+    </linearGradient>
+    <linearGradient id="ruby" x2=".65" y2="1">
+      <stop stop-color="#ff9966"/>
+      <stop offset=".42" stop-color="#ff1746"/>
+      <stop offset="1" stop-color="#a00046"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#102639" stroke-width="1.8" stroke-linejoin="round">
+    <path fill="url(#back)" d="M28 32Q19 20 29 1q8 14 4 28L25 50 9 62l6-12L2 56l19-20Z"/>
+    <path fill="url(#back)" d="M15 49q6-20 17-26c4-10 15-10 18-3l13 3-14 1C44 40 31 48 15 49Z"/>
+    <path fill="#fff2c8" stroke="none" d="M24 46q6-2 10-16l12-3q-7 15-22 19Z"/>
+    <path fill="url(#ruby)" stroke="none" d="M34 26q7-4 15-3-2 10-12 14Z"/>
+    <path fill="url(#wing)" d="M30 35C15 34 5 25 1 4c5 5 17 9 24 14q9 7 5 17Z"/>
+  </g>
+  <path fill="#0c4d5a" d="M5 11q6 11 21 17Q12 20 5 11m4 10q7 9 17 10Q15 27 9 21"/>
+  <path fill="#c1fc78" d="M4 8q21 9 24 16Q23 19 13 15Zm32 13q5-8 12-1-6-3-12 1"/>
+  <circle cx="41" cy="21.5" r="2.8" fill="#0f1d31"/>
+  <circle cx="42" cy="20.7" r="1" fill="#fff"/>
+</svg>

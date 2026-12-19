@@ -15,6 +15,10 @@ you can tune Radio, try the sample lounge under **Features**, sign in,
 visit authorized lounges and manage sharing. Use a phone for meetings,
 Sonic mail and Marco Polo. There is no app to install.
 
+Choose **Sign out** on the home page, in **Account**, or in the lounge
+header to end this browser session. Your saved keys and delivered Sonic
+mail stay on this device.
+
 ### First meeting
 
 1. Sign in with Atmosphere or a passkey. New users can create an account
@@ -23,7 +27,9 @@ Sonic mail and Marco Polo. There is no app to install.
    first and use **Account → Your profile → Sign-in methods**.
 2. **Signal & listen** is optional. Broadcast, listen or do both for
    30 seconds or five minutes in the foreground. A temporary signal says
-   **Member** or **Seeking to join**. It grants no access.
+   **Member** or **Seeking to join**. It grants no access. Listening starts
+   when the phone receives microphone input. Signaling alone and playing
+   a knock use only the speaker. Choose **Stop** to cancel, even at startup.
 3. On the member's phone choose **Meet by sound → Start a knock**. The
    other person chooses **Listen for a knock**. Play the knock, have them
    accept, then listen for their reply. Compare usernames, phrase and key
@@ -52,13 +58,20 @@ is required. **Barry’s Subkey card** takes visitors to Subkey, where
 confirmed members see the card if Barry’s chosen audience includes them.
 The host can use **Your profile → Edit your Subkey card → Public · all
 Subkey members** to include every member. Individual copies stay separate.
-Only Barry and his Lounge Crew can go inside and follow the two wall links.
+Only Barry and his direct Lounge Crew can go inside. Tap the Hine’s Emerald
+print or the loon to open its link. Tap the sleeping badger to wake him
+for a dance, or tap again to let him sleep. With reduced motion he strikes
+a pose instead. The [private TV](party/README.md#private-tv) opens Plex
+in a new tab when configured. Visitors need their own Tailscale and Plex
+access.
 
 In a hosted lounge, paste a Spotify share link or embed code into
 **Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
-Each listener chooses **Load Spotify player**. A change stops the previous
-player; clearing the soundtrack restores local piano. Subkey’s five-era
-Radio is separate.
+Choose **Load Spotify player** to reveal the controls. If Spotify only
+offers a preview, use the direct Spotify link or sign in to Spotify in the
+same browser and reload the player. Playback depends on the listener's
+account and browser. A change stops the previous player; clearing the
+soundtrack restores local piano. Subkey’s five-era Radio is separate.
 
 ### Sonic mail and storage
 

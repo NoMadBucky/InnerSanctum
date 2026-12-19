@@ -1,5 +1,6 @@
 import { subscribe } from '../src/updates'
 import { phone } from '../src/phone'
+import { signOut } from '../src/signOut'
 
 // A browser OAuth result or display name is never evidence of lounge access.
 // Render only the current server session's own room and live direct grants.
@@ -56,20 +57,25 @@ async function call(path, data) {
   return res.json()
 }
 
-function action(text, target) {
-  const button = document.createElement(typeof target === 'string' ? 'a' : 'button')
-  button.textContent = text
-  if (typeof target === 'string') button.href = target
-  else button.onclick = async () => {
+function accountAction(button, target) {
+  button.onclick = async () => {
     button.disabled = true
     try {
       await target()
-      location.reload()
     } catch {
+      button.disabled = false
       dialog.close()
       el('notice').textContent = 'Couldn’t update your session. Reload to try again.'
     }
   }
+}
+accountAction(el('sign-out'), signOut)
+
+function action(text, target) {
+  const button = document.createElement(typeof target === 'string' ? 'a' : 'button')
+  button.textContent = text
+  if (typeof target === 'string') button.href = target
+  else accountAction(button, target)
   el('member-actions').append(button)
 }
 
@@ -93,13 +99,14 @@ function draw({ username, rooms, seats, pending, sonic }) {
     action('Your profile', '#profile')
     action('Lounge Crew & Earshots', '#meet')
     if (phone.matches) action('Device check', '#devices')
-    if (!seats) action('Sign out', () => call('sign-out', {}))
+    action('Sign out', signOut)
   }
   if (seats) for (const seat of seats) {
     action(seat, async () => {
       await call('start', {})
       await call('seat', { seat })
       sessionStorage.removeItem('den')
+      location.reload()
     })
   }
   if (pending) {

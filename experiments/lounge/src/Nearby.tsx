@@ -80,9 +80,7 @@ export function DeviceCheck() {
       }, 1300)}>Test speaker</button>
       <button className="secondary" disabled={active} onClick={() => start(async (audio, signal) => {
         setLevel(0)
-        setStatus('Loading the audio decoder…')
-        const radio = await modem(audio.sampleRate)
-        if (signal.aborted) return
+        const radio = modem(audio.sampleRate)
         setStatus('Allow microphone access, then speak or clap.')
         let frames = 0
         await microphone(audio, signal, frame => {
@@ -101,31 +99,38 @@ export function DeviceCheck() {
 }
 
 export function Nearby({ meet }: { meet: () => void }) {
-  const { home, setError } = useApp()
+  const { home } = useApp()
   return <Modal title="Scan the room">
-    <Signals member={!!home.personal?.contacts} meet={meet} setError={setError} />
+    <Signals member={!!home.personal?.contacts} meet={meet} />
   </Modal>
 }
 
 function PlayCode({ code, label }: { code: string; label: string }) {
   const { start, stop, active } = useSound()
-  return <button className="primary" disabled={active} onClick={() => start(async (audio, signal) => {
+  if (active) return <button className="danger" onClick={stop}>Playing · Stop</button>
+  return <button className="primary" onClick={() => start(async (audio, signal) => {
     await transmit(audio, signal, encode(code))
     if (!signal.aborted) stop()
-  })}><RadioTower />{active ? 'Playing…' : label}</button>
+  }, 8000)}><RadioTower />{label}</button>
 }
 
 function HearCode({ prefix, label, heard }: { prefix: string; label: string; heard: (code: string) => void }) {
   const { start, stop, active } = useSound()
   const { busy } = useApp()
-  return active ? <button className="danger" onClick={stop}>Listening · Stop</button> :
-    <button className="secondary" disabled={busy} onClick={() => start((audio, signal) =>
-      listen(audio, signal, packet => {
-        const text = decode(packet)
-        if (!isCode(text, prefix)) return
-        stop()
-        heard(text.slice(prefix.length))
-      }))}><AudioLines />{label}</button>
+  const [listening, setListening] = useState(false)
+  return active ? <button className="danger" onClick={stop}>{listening ? 'Listening' : 'Starting microphone'} · Stop</button> :
+    <button className="secondary" disabled={busy} onClick={() => {
+      setListening(false)
+      void start(async (audio, signal) => {
+        await listen(audio, signal, packet => {
+          const text = decode(packet)
+          if (!isCode(text, prefix)) return
+          stop()
+          heard(text.slice(prefix.length))
+        })
+        if (!signal.aborted) setListening(true)
+      })
+    }}><AudioLines />{label}</button>
 }
 
 function Receive({ signIn }: { signIn: () => void }) {

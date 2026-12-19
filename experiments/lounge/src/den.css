@@ -38,6 +38,7 @@
 .den-bar nav button, .seat { font-size: 14px; color: var(--muted); min-height: 42px; gap: 8px; border-radius: 25px }
 .den-bar nav button[aria-pressed=true], .den-bar nav button:hover:not(:disabled) { background: #ffbf8e15; color: var(--green) }
 .seat small { margin-right: 3px }
+.den .sign-out { font-size: 14px; min-height: 44px; color: var(--green); white-space: nowrap }
 .den-title { margin-block: clamp(22px, 4vh, 48px); flex-wrap: wrap; gap: 18px }
 .den-title h1 { font-size: clamp(32px, 4vw, 58px); margin-bottom: 10px }
 .den-title h1 + .row { gap: 18px }
@@ -73,9 +74,9 @@
   box-shadow: 0 10px 36px #100b131f;
 }
 .vista { position: relative; aspect-ratio: 5 / 3 }
-.vista picture img { width: 100%; image-rendering: pixelated }
-/* Match the two frames in both 480 × 288 cabin scenes. */
-.wall-print { position: absolute }
+.vista img { width: 100%; image-rendering: pixelated }
+/* Native pixel coordinates in both 480 × 288 cabin scenes. */
+.wall-print, .television, .badger { position: absolute }
 .wall-print.lamp {
   left: calc(100% * 13 / 480); top: calc(100% * 61 / 288);
   width: calc(100% * 49 / 480); transform-origin: left center;
@@ -85,20 +86,43 @@
   width: calc(100% * 68 / 480); transform-origin: right center;
 }
 .wall-print img { width: 100%; box-shadow: 1px 2px 4px #10091b66 }
-.wall-print::before {
+.television {
+  left: calc(100% * 32 / 480); top: calc(100% * 181 / 288);
+  width: calc(100% * 45 / 480);
+}
+.wall-print::before, .television::before, .badger::before {
   content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: max(44px, 100%); height: max(44px, 100%);
 }
-.wall-print:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; scale: 2 }
+.wall-print:focus-visible, .television:focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
+.wall-print:focus-visible { scale: 2 }
 @media (hover: hover) {
   .wall-print:hover { scale: 2; box-shadow: 0 4px 18px #10091b99 }
+  .television:hover { filter: brightness(1.3) }
+  .badger:hover { box-shadow: 0 0 12px 5px #ffdc9970 }
 }
 @media (prefers-reduced-motion: no-preference) {
   .wall-print { transition: scale .16s ease-out }
 }
-.badger { position: absolute; inset: 60% 47% 27% 39%; border-radius: 50% }
-.badger:hover, .badger:focus-visible { box-shadow: 0 0 12px 5px #ffdc9970 }
-.bubble { position: absolute; left: 43%; bottom: 41%; transform: translateX(-50%); border-radius: 16px 16px 2px; background: #ffefd5; color: #372131; padding: 12px 16px; font-size: 14px; width: min(280px, 78%); text-align: left; box-shadow: 0 8px 25px #1c132e55 }
+.badger {
+  left: calc(100% * 180 / 480); bottom: calc(100% * 83 / 288);
+  width: calc(100% * 80 / 480); aspect-ratio: 2; border-radius: 50%;
+}
+/* 48 square frames include the clean cushion under the sleeping pet. */
+.badger img {
+  position: absolute; bottom: 0; left: 0; aspect-ratio: 1;
+  object-fit: cover; animation: badger-dance 4.7s steps(47);
+}
+@keyframes badger-dance {
+  from { object-position: left }
+  to { object-position: right }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badger img { animation: badger-pose 2s }
+  @keyframes badger-pose {
+    from, to { object-position: calc(100% * 9 / 47) center }
+  }
+}
 .den .expand { position: absolute; right: 12px; bottom: 12px; background: #10091ba8; color: white }
 .den .expand:hover:not(:disabled) { background: #1d1427 }
 .cabin.focus {
@@ -131,10 +155,13 @@
 .door h1 { font-size: clamp(38px, 4vw, 58px) }
 .door .stack > svg { color: var(--green) }
 .den dialog::backdrop { background: #0d0815ab; backdrop-filter: blur(6px) }
-.den .soundtrack { display: grid; gap: 10px }
+.den .soundtrack { display: grid; gap: 10px; scroll-margin-block: 12px }
 .soundtrack .row { flex-wrap: wrap }
 .soundtrack button { padding-inline: 14px }
 .den .spotify { border: 0; border-radius: 12px }
+@media (max-height: 480px) {
+  .den .spotify { height: 152px }
+}
 @media (max-height: 640px) {
   .focus .spotify { height: 152px }
 }
@@ -186,9 +213,10 @@
   .den-title .den-button svg { width: 16px }
   .cabin, .den-grid { gap: 10px }
   .vista, .den-deck, .den-chat, .stock-scene { border-radius: 16px }
-  .bubble { padding: 8px 12px; font-size: 12px }
   .den .door { align-items: end; padding: 20px; margin-top: 18px; background-image: linear-gradient(transparent 16%, #160f26ed 58%, #160f26), url('../den/dusk.webp'); background-position: 80% center }
 }
 @media (max-width: 370px) {
+  .den-bar .seat small { display: none }
+  .den-bar > .row { gap: 6px }
   .den .actions .den-button svg, .den-bar nav svg { display: none }
 }

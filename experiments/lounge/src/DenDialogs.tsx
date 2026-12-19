@@ -5,6 +5,7 @@ import { request, type CardAudience, type FeedAudience, type Room } from './api'
 import { CardDialog, CardEditor, type Card } from './SubkeyCard'
 import { Audience } from './Audience'
 import { HostedSpace } from './HostedSpace'
+import { signOut } from './signOut'
 
 type KeyList = { fresh: boolean; keys: { ref: string; name: string; created: number }[] }
 function SignInMethods() {
@@ -93,6 +94,20 @@ function FeedChoice() {
   </>
 }
 
+export function SignOut() {
+  const { busy, setError } = useApp()
+  const [leaving, setLeaving] = useState(false)
+  return <button type="button" className="sign-out" disabled={busy || leaving} onClick={async () => {
+    setLeaving(true)
+    try {
+      await signOut()
+    } catch {
+      setLeaving(false)
+      setError('Couldn’t sign out. Check your connection and try again.')
+    }
+  }}>{leaving ? 'Signing out…' : 'Sign out'}</button>
+}
+
 export function Alias({ done }: { done: () => void }) {
   const { run, busy } = useApp()
   return <form onSubmit={async e => {
@@ -103,7 +118,7 @@ export function Alias({ done }: { done: () => void }) {
       placeholder="Generate an alias for me" minLength={3} maxLength={24} /></label>
     <small>Leave it blank for a random alias. Or use 3–24 letters or numbers, with hyphens or underscores inside. You can change it later.</small>
     <button className="primary" disabled={busy}>Continue</button>
-    <button type="button" onClick={async () => { await request('sign-out', {}); location.replace('/party/') }}>Sign out</button>
+    <SignOut />
   </form>
 }
 
@@ -130,6 +145,7 @@ export function Welcome({ done }: { done: () => void }) {
       <FeedChoice />
       {(card || home.me.did) && <button className="primary" disabled={busy}>Save choices</button>}
       <button type="button" className="secondary" disabled={busy} onClick={() => finish({})}>Skip for now</button>
+      <SignOut />
       {error && <p role="alert" className="error">{error}</p>}
     </form>
     <a href="/party/terms.html" target="_blank" rel="noreferrer">Membership & privacy</a>
@@ -166,11 +182,7 @@ export function MyProfile() {
       <button className="primary" disabled={busy}>Save changes</button>
     </form>
     <a href="/party/terms.html" target="_blank" rel="noreferrer">Membership & privacy</a>
-    {home.oauth && <button className="secondary" onClick={async () => {
-      await request('sign-out', {})
-      sessionStorage.removeItem('den')
-      location.replace('/party/')
-    }}>Sign out</button>}
+    <SignOut />
   </Modal>
 }
 

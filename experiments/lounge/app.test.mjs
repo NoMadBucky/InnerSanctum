@@ -53,19 +53,26 @@ async function preview(t, store = previewStore()) {
 }
 
 test('the recipient scans the inviter’s QR; joining Subkey and joining a crew require separate consent', async t => {
-  const seat = await preview(t)
+  const store = previewStore()
+  store.setPlexHost('media.example.ts.net')
+  const seat = await preview(t, store)
   const host = await seat('Host')
   const other = await seat('Host')
   const guest = await seat('New visitor')
   const second = await seat('Second degree')
   const room = 'badgernomad'
   const cabin = '/api/den/cabin.webp'
-  const { prints } = (await host.home()).rooms.find(r => r.id === room)
+  const { prints, television } = (await host.home()).rooms.find(r => r.id === room)
   assert.equal(prints.length, 2)
-  const artwork = [cabin, ...prints.map(p => p.image)]
-  await second.send(cabin, undefined, 404)
+  assert.equal(television, '/api/den/tv')
+  const artwork = [cabin, '/api/den/fire.webp', '/api/den/badger.webp', '/api/den/tv.webp', ...prints.map(p => p.image)]
+  async function locked(visitor) {
+    for (const path of [...artwork, television]) await visitor.send(path, undefined, 404)
+    assert.ok(!(await visitor.home()).rooms.some(r => r.id === room))
+  }
+  await locked(second)
+  await locked(guest)
   await second.act('chat', { room, text: 'Hello?' }, 404)
-  assert.ok(!(await second.home()).rooms.some(r => r.id === room))
   const a = await newKey(), b = await newKey()
   await host.act('offer', {}, 404)
   const { personal: { offer: { code } } } = await host.act('offer', { publicKey: a.share })
@@ -114,17 +121,19 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const ask = await host.act('photo-ask', { peer: guest.me.id })
   await guest.act('photo-cancel', { id: ask.personal.photos.request.id })
   assert.ok((await guest.home()).personal.met.some(p => p.id === host.me.id))
-  await guest.send(cabin, undefined, 404)
+  await locked(guest)
   await host.act('invite-crew', { peer: guest.me.id })
   await host.act('confirm-crew', { peer: guest.me.id }, 404)
   await host.act('accept-crew', { peer: guest.me.id }, 404)
   await guest.act('accept-crew', { peer: host.me.id })
-  for (const path of artwork) await guest.send(path, undefined, 404)
+  await locked(guest)
   await host.act('confirm-crew', { peer: guest.me.id })
   await host.act('photo-ask', { peer: guest.me.id }, 404)
   const { rooms } = await guest.home()
   const peerRoom = rooms.find(r => r.owner === guest.me.id)
   assert.equal(peerRoom.prints, undefined)
+  assert.deepEqual(rooms.filter(r => r.television === television).map(r => r.id), [room])
+  assert.ok(!JSON.stringify(rooms).includes('.ts.net'))
   assert.deepEqual(rooms.find(r => r.id === room).prints, prints)
   assert.ok((await host.home()).rooms.some(r => r.id === peerRoom.id))
   for (const path of artwork) {
@@ -133,12 +142,41 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
     assert.equal(media.headers.get('content-type'), 'image/webp')
     assert.ok((await media.arrayBuffer()).byteLength > 0)
   }
+  const redirect = await guest.send(television, undefined, 303)
+  assert.equal(redirect.headers.get('location'), 'https://media.example.ts.net:8443/web/index.html')
+  assert.equal(redirect.headers.get('referrer-policy'), 'no-referrer')
+  assert.match(redirect.headers.get('cache-control'), /no-store/)
   await guest.act('disconnect-peer', { peer: host.me.id })
-  for (const path of artwork) await guest.send(path, undefined, 404)
+  await locked(guest)
   assert.ok(!(await guest.home()).rooms.some(r => r.prints))
   assert.ok((await guest.home()).personal.contacts)
   await host.act('invite-crew', { peer: guest.me.id }, 404)
   await host.act('chat', { room: peerRoom.id, text: 'Hello?' }, 404)
+})
+
+test('private TV requires a configured Serve host and a live session, including after sign-out', async t => {
+  const store = previewStore()
+  const seat = await preview(t, store)
+  const owner = await seat('Host')
+  const crew = await seat('Passkey only')
+  const tv = '/api/den/tv'
+  assert.ok(!(await owner.home()).rooms.some(r => r.television))
+  await owner.send(tv, undefined, 404)
+  for (const host of ['example.org', 'https://media.example.ts.net', 'media.example.ts.net:443', 'media.example.ts.net/other']) {
+    assert.throws(() => store.setPlexHost(host), /SUBKEY_PLEX_HOST/)
+  }
+  store.setPlexHost('media.example.ts.net')
+  await owner.send(tv, undefined, 303)
+  await crew.send(tv, undefined, 303)
+  for (const path of ['/api/mix', '/api/home?party=1']) {
+    assert.doesNotMatch(JSON.stringify(await crew.send(path)), /television|\.ts\.net/)
+  }
+  const cookie = crew.cookie()
+  await crew.send('/api/sign-out', {})
+  for (const path of [tv, '/api/home', '/api/den/cabin.webp', '/api/den/tv.webp']) {
+    await crew.send(path, undefined, 401, { cookie })
+  }
+  await owner.send(tv, undefined, 303)
 })
 
 async function confirm(host, guest, meetOnly = false) {

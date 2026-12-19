@@ -142,8 +142,9 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
       if (!store.seats && !photoActor(req).agent) throw new Problem('Connect your personal Space first.', 403)
       next()
     })
+    app.get('/api/den/tv', (req, res) => res.status(303).location(store.television(req.person)).end())
     app.get('/api/den/:art', (req, res) => {
-      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'loon.webp', 'spinner.webp'].includes(req.params.art)) {
+      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'loon.webp', 'spinner.webp', 'tv.webp', 'badger.webp'].includes(req.params.art)) {
         throw new Problem('Unavailable.', 404)
       }
       res.sendFile(`${import.meta.dirname}/den/${req.params.art}`)
@@ -192,16 +193,16 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
     res.json({ ...await home(req), ...result })
   })
 
+  const login = identity(store, oauth, passkeys, { spaces: !!spaces, photos: !!store.personal })
+  function forget(req) {
+    grants.delete(digest(req.token))
+    login.forget(req)
+  }
+  if (oauth || store.seats) app.post('/api/sign-out', (req, res) => {
+    forget(req)
+    res.clearCookie(cookie, cookieOptions).json({})
+  })
   if (oauth) {
-    const login = identity(store, oauth, passkeys, { spaces: !!spaces, photos: !!store.personal })
-    function forget(req) {
-      grants.delete(digest(req.token))
-      login.forget(req)
-    }
-    app.post('/api/sign-out', (req, res) => {
-      forget(req)
-      res.clearCookie(cookie, cookieOptions).json({})
-    })
     if (passkeys) {
       app.get('/api/passkeys', (req, res) => res.json(passkeys.list(req)))
       app.post('/api/passkeys/:purpose/options', async (req, res) => {

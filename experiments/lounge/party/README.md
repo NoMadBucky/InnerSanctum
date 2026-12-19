@@ -56,7 +56,7 @@ opens `/#barry-card` on `subkey.party`. Only that origin handles passkeys,
 OAuth and private reads. `/api/cards/badgernomad` checks current membership
 and the actual cabin owner’s card audience on every read. The card link
 does not grant entry. The separate Crew check governs the cabin, both
-prints, their destinations and the host’s music.
+prints, their destinations, the badger, the TV and the host’s music.
 
 After `npm run build`, dry-run the two additional targets with
 `npx wrangler@4 deploy --dry-run --config porch/wrangler.jsonc` and
@@ -69,6 +69,29 @@ handoff. Verify card and cabin denials on the public host and for signed-out
 hub requests. On a failed first release remove only the newly created
 custom domains and their new Workers. Check that the handle still resolves
 and the affected web routes are gone. Roll back the hub separately.
+
+## Private TV
+
+The TV appears only inside Barry’s cabin when the hub has the
+`SUBKEY_PLEX_HOST` secret. Use the verified Tailscale machine’s full
+`*.ts.net` name without a scheme, port, trailing dot, path or token.
+Keep it out of source control, public assets and the public entrance.
+Fictional preview seats ignore the environment setting.
+
+`GET /api/den/tv` checks the session and current direct Crew grant again
+before issuing a private, non-cacheable 303 to HTTPS on port 8443 at
+`/web/index.html`. The shorter `/web/` can redirect to plain HTTP behind
+the proxy. The browser opens Plex directly. Subkey handles no media or
+Plex credentials. Signing out or disconnecting closes access to the
+Subkey link. Tailscale and Plex control access to the destination itself.
+
+On the Plex machine, `tailscale serve status` should show a tailnet-only
+HTTPS listener on 8443 proxying to `http://127.0.0.1:32400`. Verify a
+trusted certificate and a 200 for `/web/index.html` from another tailnet
+device. An unauthenticated `/library/sections` must return 401 or 403.
+Keep Funnel off. No public DNS route is needed. For an approved rollback
+of this listener only, use `tailscale serve --https=8443 off` and recheck
+Serve status. Omit the hub secret to disable the TV.
 
 ## Administrator mail
 
@@ -125,14 +148,18 @@ From `experiments/lounge`:
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
    [Staging](stage.mjs) excludes the authenticated shell, cabin scenes,
-   wall prints, source maps, secrets and database. Inspect the bundle.
+   wall prints, TV, dance frames, source maps, secrets and database.
+   Inspect the bundle.
 2. In a disposable Worker with fictional identities, verify cold restarts
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
-   In the cabin, check both framed links and the couch tab icon. Verify
-   that changing the host's soundtrack replaces the player for visitors
-   and that Spotify loads only on request.
+   In the cabin, check both framed links, the hummingbird icon, the dance
+   and reduced motion. Test direct TV and art denials before confirmation,
+   after disconnection and after sign-out. Verify Spotify loads only on
+   request and a new soundtrack closes the previous player. Check both
+   sides of a knock and all scanner modes on phones, including Stop during
+   permission prompts, denial, timeouts and retry.
 3. Confirm the custom domain, Worker, bindings and rollback version with
    `npx wrangler@4 deployments status --config party/wrangler.jsonc`.
    If approved, deploy the tested configuration. Supply new secrets

@@ -11,7 +11,7 @@ const unavailable = () => new Problem('This lounge is unavailable.', 404)
 const features = ['post', 'reply', 'delete', 'heart', 'pin', 'plan', 'cancel', 'rsvp', 'seen', 'save']
 // Send the destinations only with the authorized cabin, never in the public bundle.
 const cabinPrints = [
-  { spot: 'lamp', image: '/api/den/spinner.webp', alt: 'A brass fishing spinner on deep teal',
+  { spot: 'lamp', image: '/api/den/spinner.webp', alt: 'Hine’s Emerald with a silver and gold prop, shimmering skirt and chartreuse tail',
     title: 'Musky Theory', href: 'https://muskytheory.com/' },
   { spot: 'mantel', image: '/api/den/loon.webp', alt: 'A common loon gliding across green water',
     title: 'Barry’s photography portfolio', href: 'https://adobe.ly/3VVBUwg' },
@@ -80,6 +80,7 @@ export class PersonalStore extends Store {
   present = new Map()
   callers = new Map()
   videoOffers = new Map()
+  #plex
 
   constructor(file, ownerDid, limits = pilotLimits) {
     if (!isValidDid(ownerDid ?? '')) throw new Error('Set SUBKEY_OWNER_DID to the verified host DID.')
@@ -439,6 +440,23 @@ export class PersonalStore extends Store {
     return id === 'badgernomad' ? 'Barry’s Lounge' : `${name}’s lounge`
   }
 
+  // The private destination stays server-side until a fresh Crew check at
+  // click time. Never accept a URL, Plex token or redirect from a visitor.
+  setPlexHost(host) {
+    this.#plex = undefined
+    if (!host) return
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2}ts\.net$/.test(host)) {
+      throw new Error('Expected a Tailscale machine name in SUBKEY_PLEX_HOST.')
+    }
+    // Plex redirects /web/ back to HTTP behind Serve. Use the HTTPS page directly.
+    this.#plex = `https://${host}:8443/web/index.html`
+  }
+
+  television(person) {
+    if (!this.#plex || !this.access(person, 'badgernomad')) throw unavailable()
+    return this.#plex
+  }
+
   own(person) {
     return this.db.prepare('SELECT id FROM rooms WHERE owner=?').get(person)?.id
   }
@@ -647,7 +665,10 @@ export class PersonalStore extends Store {
         spotify: links?.spotify, music: links?.music,
       }
       room.name = this.roomName(room.id, owner.name)
-      if (room.id === 'badgernomad') room.prints = cabinPrints
+      if (room.id === 'badgernomad') {
+        room.prints = cabinPrints
+        if (this.#plex) room.television = '/api/den/tv'
+      }
       room.members = room.members.filter(p => this.access(p.id, room.id))
       // Only people present are visible to guests, never the host's address book.
       room.members = room.members.filter(p => this.present.has(`${room.id}:${p.id}`))

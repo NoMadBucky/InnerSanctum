@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { subscribe } from './updates'
+import { sessionChanged } from './signOut'
 
 export type Person = { id: string; name: string; avatar: string | null; did?: string | null; username?: string }
 export type Contact = Person & { card?: string; sentCard?: string }
@@ -19,6 +20,7 @@ export type Room = {
   notes: Note[]; plans: Plan[]; seen: string; pending?: boolean; spaceUri: string | null
   profile?: Person & { social: string; music?: string; spotify?: string }
   prints?: { spot: 'lamp' | 'mantel'; image: string; alt: string; title: string; href: string }[]
+  television?: string
   messages?: (Entry & { text: string; knock: boolean; answer?: boolean })[]
   voices?: string[]; announcing?: boolean
   pins?: { author: Person; lat: number; lon: number; until: number }[]
@@ -72,7 +74,7 @@ export async function request(path: string, data?: object) {
   })
   const result = await response.json()
   if (!response.ok) {
-    if (response.status === 401) location.reload()
+    if (response.status === 401) sessionChanged()
     throw new Error(result.error)
   }
   return result

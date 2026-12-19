@@ -21,6 +21,7 @@ if (!preview) {
 }
 const file = site?.secure ? 'subkey-live.sqlite' : 'subkey.sqlite'
 const store = preview ? previewStore() : new PersonalStore(`${directory}/${file}`, process.env.SUBKEY_OWNER_DID)
+if (!preview) store.setPlexHost(process.env.SUBKEY_PLEX_HOST)
 const app = express()
 app.disable('x-powered-by')
 if (!site?.secure) {

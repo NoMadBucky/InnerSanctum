@@ -15,10 +15,13 @@ import cabin from '../den/cabin.webp'
 import fire from '../den/fire.webp'
 import loon from '../den/loon.webp'
 import spinner from '../den/spinner.webp'
+import tv from '../den/tv.webp'
+import badger from '../den/badger.webp'
 
 const cabinArt = new Map([
   ['/api/den/cabin.webp', cabin], ['/api/den/fire.webp', fire],
   ['/api/den/loon.webp', loon], ['/api/den/spinner.webp', spinner],
+  ['/api/den/tv.webp', tv], ['/api/den/badger.webp', badger],
 ])
 export const origin = 'https://subkey.party'
 const cookie = '__Host-subkey'
@@ -74,6 +77,7 @@ export class Membership {
       metadataRoot: '/', callback: `${origin}/oauth/callback`, turn: cloudflareTurn(env) }
     const db = durableDatabase(storage)
     this.store = new PersonalStore(db, env.SUBKEY_OWNER_DID)
+    this.store.setPlexHost(env.SUBKEY_PLEX_HOST)
     this.passkeys = new Passkeys(this.store, site)
     this.contact = new Contact(this.store, env)
     this.canContact = !!(env.EMAIL && env.SUBKEY_CONTACT_TO)
@@ -199,6 +203,7 @@ export class Membership {
     if (!person || store.who(token) !== person) throw ended()
     if (!post) {
       if (path === '/api/home') return json(home())
+      if (path === '/api/den/tv') return redirect(store.television(person))
       if (path === '/api/hosting') return json(store.hosting(person))
       if (path === '/api/cards/badgernomad') return json(store.cards(person, 'badgernomad'))
       if (path === '/api/passkeys') return json(passkeys.list(req))
