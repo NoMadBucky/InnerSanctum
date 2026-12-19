@@ -4,7 +4,7 @@ import { request, type Person, type Contact as ContactInfo } from './api'
 import { CardDialog } from './SubkeyCard'
 import { Code, ScanCode } from './Codes'
 import { chime, listen, microphone, modem, transmit } from './sound'
-import { useSound } from './useSound'
+import { useSound, webAudioProblem } from './useSound'
 import { Signals } from './Signals'
 import { CameraShot } from './MarcoPolo'
 import { Avatar, Modal, useApp } from './ui'
@@ -70,9 +70,11 @@ export function DeviceCheck() {
   const [level, setLevel] = useState(0)
   const [status, setStatus] = useState('')
   const available = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia &&
-    !!window.AudioContext && !!window.AudioWorkletNode && !!crypto.subtle
+    !!window.AudioWorkletNode && !!crypto.subtle
+  const problem = webAudioProblem() || (!available &&
+    'Open this page over HTTPS in a current browser such as Safari or Chrome. This browser is missing media or security features.')
   return <Modal title="Device check">
-    {!available ? <p>Open this page over HTTPS in a current browser such as Safari or Chrome. This browser is missing media or security features.</p> : <>
+    {problem ? <p>{problem}</p> : <>
       <p>Keep this page open and use your phone speaker. These checks stay on this device.</p>
       <button className="secondary" disabled={active} onClick={() => start(async audio => {
         chime(audio, [523, 659, 784, 1047])

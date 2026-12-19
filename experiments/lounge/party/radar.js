@@ -8,6 +8,11 @@ let rings = []
 let first = 1
 let selected = 0
 
+export function showMemberTotal(total) {
+  el('members').textContent = total.toLocaleString()
+  el('member-label').textContent = total === 1 ? 'member' : 'members'
+}
+
 function draw() {
   drawRadar(pen, rings, first, selected ? depth => depth === selected : undefined)
 }
@@ -62,12 +67,19 @@ async function open() {
     }
     rings = data.rings
     const total = rings.reduce((sum, count) => sum + count, 0)
+    // The home page may have stayed open across the day boundary.
+    showMemberTotal(total)
     el('radar-total').textContent = `${total.toLocaleString()} ${total === 1 ? 'member' : 'members'} · 1 at center`
-    const date = new Date(`${data.day}T00:00:00Z`).toLocaleDateString(undefined, {
-      timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
+    // The server freezes the first count each UTC day. Show the next
+    // boundary in the viewer's time zone, even across daylight saving.
+    const next = new Date(`${data.day}T00:00:00Z`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    const when = next.toLocaleString(undefined, {
+      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })
-    el('radar-date').textContent = `${data.preview ? 'Fictional preview · ' : ''}Daily snapshot · ${date} UTC` +
-      (rings.some(n => n > 100) ? ' · Up to 100 blips per ring.' : '')
+    el('radar-date').textContent = (data.preview ? 'Fictional preview · ' : '') +
+      `For privacy, radar and the member total update once a day. Reopen after ${when} for the next count.` +
+      (rings.some(n => n > 100) ? ' Up to 100 blips per ring.' : '')
     page(1)
   } catch {
     if (current === request) el('radar-total').textContent = 'Radar unavailable. Try again later.'

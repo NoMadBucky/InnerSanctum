@@ -1,5 +1,5 @@
 import { phone } from '../src/phone'
-import './radar.js'
+import { showMemberTotal } from './radar.js'
 
 const el = id => document.getElementById(id)
 // The production site and the connected local preview use server sessions.
@@ -26,8 +26,7 @@ async function refreshCounts() {
     const { members, visitors } = await response.json()
     if (![members, visitors].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error()
     visited = true
-    el('members').textContent = members.toLocaleString()
-    el('member-label').textContent = members === 1 ? 'member' : 'members'
+    showMemberTotal(members)
     el('visitors').textContent = visitors.toLocaleString()
     el('visitor-label').textContent = visitors === 1 ? 'visitor' : 'visitors'
     document.querySelector('.totals').hidden = false

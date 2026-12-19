@@ -180,6 +180,34 @@ From `experiments/lounge`:
 
 ## Release record
 
+### Phone audio, sign-out and Barry’s cabin
+
+On 2026-12-18, Cloudflare reported 100% traffic for both releases of
+`3ce64d8`:
+
+* 22:41 CST · [Subkey](https://subkey.party/) · `subkey-party` ·
+  `982e7665-d711-439c-85e6-9ae2cb8ef28a`. Rollback:
+  `37241bcb-2fc2-4694-81d1-77dd30bf3e1b`. The release added the private
+  TV secret and retained the SQLite and email bindings and both prior secrets.
+* 22:42 CST · [Barry’s Lounge](https://badgernomad.lounge.fyi/) ·
+  `badgernomad-lounge` · `0947dfcf-90d7-4466-b4f7-ad00d765d831`. Rollback:
+  `66c474cd-9a70-4d43-8306-4b87faca024c` with `porch/wrangler.jsonc`.
+
+HTTPS checks matched 58 hub assets, its 404 page, seven entrance assets
+and the page policies. Some entrance responses included a Cloudflare
+analytics tag blocked by the page policy. The hummingbird, eight feed
+entries, Bluesky post link, card sign-in prompt and handle lookup worked.
+The bare root returned a non-cacheable 302 to Subkey over HTTP and HTTPS.
+
+The hub passed OAuth handoffs, passkey challenge, counts, radar and
+WebSocket sign-out checks. Signed-out requests, guests and revoked cookies
+could not open the TV or any of the six cabin images. A disposable Worker
+verified owner and direct Crew access. All three scanner modes started and
+stopped in production Chromium with simulated input and muted output.
+Testers subsequently reported working iPhone listening and a successful
+invitation after resolving a [Lockdown Mode restriction](../README.md#iphone-lockdown-mode).
+Signed-in Plex playback still needs confirmation.
+
 ### Lounge update and public entrance
 
 On 2026-12-18 at 21:56 CST, Cloudflare reported 100% traffic on each

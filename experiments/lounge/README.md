@@ -48,7 +48,10 @@ mail stay on this device.
 
 **Echo 1** is a friend of a Crew member; Echoes use the shortest current
 Crew path. The public **Party radar** counts original invitation steps
-instead. It publishes no names, paths or locations.
+instead. It publishes no names, paths or locations. Membership starts at
+final confirmation. Look in **Earshots** to check a new meeting right
+away. For privacy, radar and the public member total share one snapshot
+per UTC day. Reopen radar after the local time shown for the next count.
 
 ### Barry’s Lounge
 
@@ -116,6 +119,26 @@ measure physical range or rule out relays. Some phones filter the high
 band. Marco Polo uses relative melody strength, not measured distance.
 Try two physical phones before relying on a combination of browsers,
 especially for recording playback and storage after a restart.
+
+### iPhone Lockdown Mode
+
+[Lockdown Mode](https://support.apple.com/en-us/105120) can block Web
+Audio before a microphone prompt appears. A tester confirmed that audio
+worked with the restriction lifted. Safari supports a site-specific
+exception for `subkey.party`. The app checks audio availability locally;
+it cannot tell which setting caused a restriction.
+
+**Future experiment: send only.** In desktop WebKit with Web Audio,
+media devices and IndexedDB unavailable, the browser encoded a synthetic
+audible discovery signal as AAC in MP4 and played it through a muted
+`<audio>` element. The modem recovered the code after decoding the file.
+Next, test playback with Lockdown Mode on and a second phone listening
+over the air. This is not a working alternative for a full meeting:
+[WebKit’s restrictions](https://github.com/WebKit/WebKit/blob/eada1810d54792594841962ed2884ba80c03fda7/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml)
+also affect the live microphone, QR camera and local key storage.
+A broadcast alone never admits anyone.
+
+### Other experiments
 
 The preview can simulate photo consent before capture and approval of the
 exact photo before saving. Real saves need a separate OAuth grant and an

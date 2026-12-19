@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { AudioProblem } from './sound'
 import { useApp } from './ui'
 
+export function webAudioProblem() {
+  if (typeof window.AudioContext !== 'function') {
+    return 'Web Audio is unavailable. On iPhone, Lockdown Mode can block it. Try another device for sound.'
+  }
+}
+
 // Some phone browsers need a source started during the tap. A running
 // context is usable even if the promise from resume() is still pending.
 async function wakeAudio(audio: AudioContext, signal: AbortSignal) {
@@ -54,6 +60,8 @@ export function useAudioSession(setError: (message: string) => void) {
 
   async function start(run: (ctx: AudioContext, signal: AbortSignal) => Promise<void>, duration = 30_000) {
     stop()
+    const problem = webAudioProblem()
+    if (problem) return setError(problem)
     setError('')
     setActive(true)
     const { signal } = job.current = new AbortController()
