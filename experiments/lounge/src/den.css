@@ -115,7 +115,7 @@
   width: calc(100% * 31 / 45); height: calc(100% * 24 / 51);
   clip-path: polygon(10% 0, 90% 0, 100% 13%, 100% 87%, 90% 100%, 10% 100%, 0 87%, 0 13%);
 }
-.wall-print::before, .television::before, .badger::before, .magazine::before, .hi-fi::before {
+.wall-print::before, .television::before, .badger::before, .cabin-fox::before, .magazine::before, .hi-fi::before {
   content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: max(44px, 100%); height: max(44px, 100%);
 }
@@ -131,9 +131,22 @@
   .television:hover span { scale: 2; filter: brightness(1.1) }
   .hi-fi:hover, .magazine:hover, .floor-lamp:hover { border-radius: 4px; box-shadow: 0 0 14px #ffdc9999 }
   .badger:hover { box-shadow: 0 0 12px 5px #ffdc9970 }
+  .cabin-fox[aria-disabled=false]:hover canvas { filter: drop-shadow(0 0 4px #ffdc99) }
 }
 @media (prefers-reduced-motion: no-preference) {
   .wall-print, .television span { transition: scale .16s ease-out }
+}
+.cabin-fox {
+  position: absolute; border-radius: 50%;
+  width: calc(100% * 56 / 480); height: calc(100% * 40 / 288);
+}
+.cabin-fox[aria-disabled=true] { cursor: default }
+/* Align the frame's paw anchor (48, 61) with (28, 34) in the smaller hit area. */
+.cabin-fox canvas {
+  position: absolute; image-rendering: pixelated; pointer-events: none;
+  max-width: none; max-height: none; border-radius: 0;
+  left: calc(-100% * 20 / 56); top: calc(-100% * 27 / 40);
+  width: calc(100% * 96 / 56); height: calc(100% * 72 / 40);
 }
 .badger {
   left: calc(100% * 180 / 480); bottom: calc(100% * 83 / 288);
@@ -156,6 +169,9 @@
   }
 }
 .scene-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px }
+@media (max-width: 390px) {
+  .vista .scene-actions { right: 3px; bottom: 3px }
+}
 .den .scene-actions .icon { width: 44px; height: 44px; background: #10091bbf; color: white }
 .den .scene-actions .icon:hover:not(:disabled) { background: #1d1427 }
 .den .scene-actions .icon[aria-expanded=true] { background: var(--green); color: #381b25 }
@@ -189,6 +205,10 @@ body:has(.lounge-stage.focus) { overflow: hidden }
   .focus .vista { width: min(100%, 100dvh * 5 / 3) }
   .focus .stock-scene { width: min(100%, 100dvh * 760 / 260) }
   .focus .scene-actions { position: fixed; bottom: var(--bottom); right: var(--right); z-index: 1 }
+  @media (max-height: 600px) {
+    /* Keep the hearth clear on short landscape screens. */
+    .focus:not(.show-music) .vista .scene-actions { flex-direction: column }
+  }
   .focus:not(.show-music) .den-deck { display: none }
   .focus.show-music .den-deck {
     --controls: calc(54px + var(--bottom));

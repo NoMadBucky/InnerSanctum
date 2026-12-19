@@ -66,7 +66,8 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const { prints, television } = (await host.home()).rooms.find(r => r.id === room)
   assert.equal(prints.length, 2)
   assert.equal(television, '/api/den/tv')
-  const artwork = [cabin, '/api/den/fire.webp', '/api/den/lamp-off.webp', '/api/den/badger.webp', '/api/den/tv.webp', ...prints.map(p => p.image)]
+  const artwork = [cabin, '/api/den/fire.webp', '/api/den/lamp-off.webp', '/api/den/badger.webp',
+    '/api/den/flex.webp', '/api/den/tv.webp', ...prints.map(p => p.image)]
   async function locked(visitor) {
     for (const path of [...artwork, television]) await visitor.send(path, undefined, 404)
     assert.ok(!(await visitor.home()).rooms.some(r => r.id === room))

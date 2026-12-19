@@ -60,7 +60,7 @@ opens `/#barry-card` on `subkey.party`. Only that origin handles passkeys,
 OAuth and private reads. `/api/cards/badgernomad` checks current membership
 and the actual cabin owner’s card audience on every read. The card link
 does not grant entry. The separate Crew check governs the cabin, both
-prints, their destinations, the badger, the TV and the host’s music.
+prints, their destinations, the badger, Flex, the TV and the host’s music.
 
 After `npm run build`, dry-run the two additional targets with
 `npx wrangler@4 deploy --dry-run --config porch/wrangler.jsonc` and
@@ -165,7 +165,7 @@ From `experiments/lounge`:
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
    [Staging](stage.mjs) excludes the authenticated shell, cabin scenes,
-   wall prints, lamp overlay, TV, dance frames, source maps, secrets and
+   wall prints, lamp overlay, TV, badger and fox frames, source maps, secrets and
    database. The Movies application is separate from `dist/pilot`.
    Inspect the bundle.
 2. In a disposable Worker with fictional identities, verify cold restarts
@@ -174,6 +174,8 @@ From `experiments/lounge`:
    contact handling, quotas and authorization of direct media requests.
    In the cabin, check both framed links, the blue magazine, hummingbird
    icon, dance, lamp toggle and lights in full view and reduced motion.
+   Tap Flex at both ends of his walk. Check that rotation keeps him in
+   place and reduced motion skips the walk.
    Test direct TV, `/api/den/marquee` and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify and Lofi Cafe
    load only on request. Switch stations, use the hi-fi and change the

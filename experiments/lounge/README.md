@@ -79,6 +79,11 @@ or tap again to let him sleep. With reduced motion the nearest lights glow
 briefly and the badger holds a pose. The blue magazine beside the laptop
 opens Barry’s public Bluesky posts in a new tab.
 
+Tap Flex, the fox curled up on the sofa back, to send him to the fireplace.
+He pads along the cushions, hops down via the armrest and settles by the
+fire. Tap him there to bring him back to the window. With reduced motion
+he switches spots instantly.
+
 The [private TV](party/README.md#private-tv) shows a pixel-art **Movie of
 the day**. Tap the TV to open **Movies**, then choose the featured title
 or browse the library. The family pilot uses your lounge access. You don’t

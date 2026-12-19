@@ -9,6 +9,7 @@ import { Post, WriteBar } from './Feed'
 import { Plans, PlanDialog } from './Plans'
 import { Deck, StockLounge } from './StockLounge'
 import { Television } from './Television'
+import { Flex } from './Flex'
 import { Alias, Echoes, MyProfile, OnAir, SharePlace, SignOut, Welcome } from './DenDialogs'
 import { chime } from './sound'
 import { landscapePhone, phone } from './phone'
@@ -115,7 +116,7 @@ function Garland() {
   </button>
 }
 
-function LoungeView({ open, auto }: { open: Open; auto: boolean }) {
+function LoungeView({ open, auto, fox }: { open: Open; auto: boolean; fox: ReactNode }) {
   const { room } = useApp()
   const stage = useRef<HTMLDivElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
@@ -178,12 +179,12 @@ function LoungeView({ open, auto }: { open: Open; auto: boolean }) {
   return <div ref={stage} className={'lounge-stage' + (full ? ' focus' : '') + (music ? ' show-music' : '')}
     role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? room!.name : undefined}>
     {room!.id === 'badgernomad'
-      ? <Cabin revealMusic={() => { if (full) setMode('music') }}>{controls}</Cabin>
+      ? <Cabin fox={fox} revealMusic={() => { if (full) setMode('music') }}>{controls}</Cabin>
       : <StockLounge host={room!.profile!} about={() => open('host')}>{controls}</StockLounge>}
   </div>
 }
 
-function Cabin({ children, revealMusic }: { children: ReactNode; revealMusic: () => void }) {
+function Cabin({ children, fox, revealMusic }: { children: ReactNode; fox: ReactNode; revealMusic: () => void }) {
   const { room } = useApp()
   const [dancing, setDancing] = useState(false)
   const [lit, setLit] = useState(true)
@@ -212,6 +213,7 @@ function Cabin({ children, revealMusic }: { children: ReactNode; revealMusic: ()
       {room!.magazine && <a className="magazine" href={room!.magazine} target="_blank" rel="noreferrer"
         title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab" />}
       {room!.television && <Television href={room!.television} movies={room!.movies} />}
+      {fox}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
         onClick={() => setDancing(!dancing)}>
         <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
@@ -304,6 +306,7 @@ export default function Den({ offline }: { offline: boolean }) {
     return ''
   })
   const [tab, setTab] = useState(0)
+  const [foxByFire, setFoxByFire] = useState(false)
   const [plan, setPlan] = useState('')
   const special = room?.id === 'badgernomad'
   const [calling, setCalling] = useState(false)
@@ -394,7 +397,8 @@ export default function Den({ offline }: { offline: boolean }) {
             </div>
           </section>
           {tab === 0 && <div className="den-grid">
-            <LoungeView open={open} auto={!view && !voice && !invite} />
+            <LoungeView open={open} auto={!view && !voice && !invite}
+              fox={<Flex byFire={foxByFire} onMove={setFoxByFire} />} />
             <Chat open={open} mobile={mobile} />
           </div>}
           {tab === 1 && <div className="stack den-notes">

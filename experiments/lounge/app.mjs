@@ -151,7 +151,9 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
       res.set('Content-Security-Policy', policy).send(html)
     })
     app.get('/api/den/:art', (req, res) => {
-      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'lamp-off.webp', 'loon.webp', 'spinner.webp', 'tv.webp', 'badger.webp'].includes(req.params.art)) {
+      if (!store.access(req.person, 'badgernomad') || ![
+        'fire.webp', 'cabin.webp', 'lamp-off.webp', 'loon.webp', 'spinner.webp', 'tv.webp', 'badger.webp', 'flex.webp',
+      ].includes(req.params.art)) {
         throw new Problem('Unavailable.', 404)
       }
       res.sendFile(`${import.meta.dirname}/den/${req.params.art}`)
