@@ -65,7 +65,7 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
   app.use((req, res, next) => {
     req.token = cookieToken(req, cookie)
     req.person = store.who(req.token)
-    if (store.personal && ((req.method === 'POST' && req.path !== '/api/start') || req.path === '/oauth/callback')) {
+    if (store.personal && ((req.method === 'POST' && !['/api/start', '/api/den/movie-access'].includes(req.path)) || req.path === '/oauth/callback')) {
       res.on('finish', () => { if (res.statusCode < 400) store.changed?.() })
     }
     next()
@@ -114,6 +114,7 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
     res.json(await home(req))
   })
   if (store.personal) app.get('/api/mix', (req, res) => res.json(store.mix(req.person)))
+  if (store.movies) app.post('/api/den/movie-access', (req, res) => res.json(store.movies.authorize(req.get('authorization'), req.body)))
   app.use('/api', (req, _res, next) => {
     if (!req.person) throw new Problem('Your session ended. Reload to start again.', 401)
     next()
@@ -142,9 +143,13 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
       if (!store.seats && !photoActor(req).agent) throw new Problem('Connect your personal Space first.', 403)
       next()
     })
-    app.get('/api/den/tv', (req, res) => res.status(303).location(store.television(req.person)).end())
+    app.get('/api/den/tv', (req, res) => {
+      if (!store.movies) return res.status(303).location(store.television(req.person)).end()
+      const { html, policy } = store.movies.open(req.token)
+      res.set('Content-Security-Policy', policy).send(html)
+    })
     app.get('/api/den/:art', (req, res) => {
-      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'loon.webp', 'spinner.webp', 'tv.webp', 'badger.webp'].includes(req.params.art)) {
+      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'lamp-off.webp', 'loon.webp', 'spinner.webp', 'tv.webp', 'badger.webp'].includes(req.params.art)) {
         throw new Problem('Unavailable.', 404)
       }
       res.sendFile(`${import.meta.dirname}/den/${req.params.art}`)

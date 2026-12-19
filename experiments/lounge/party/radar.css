@@ -1,7 +1,9 @@
 @import '../src/scope.css';
 
 .attendance { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: clamp(6px,1.7vh,24px) }
-.attendance .totals:not([hidden]) { margin: 0 }
+#member-as-of, #radar-total time { color: #d4cae8; font-size: min(1em, 13px); font-weight: 400 }
+#member-as-of { display: inline-block }
+#radar-total time { display: block; margin-top: 2px }
 [data-radar] { font-size: 14px; color: var(--accent); gap: 7px }
 [data-radar] svg { width: 18px; stroke-width: 1.7 }
 [data-radar]:hover { text-decoration: underline; text-underline-offset: 4px }
@@ -32,10 +34,9 @@
 #pages button { width: 44px; font-size: 21px }
 #pages button:disabled { opacity: .4 }
 @media (max-width: 730px), (max-aspect-ratio: 1/1) {
-  .attendance { justify-content: center; gap: 0 14px; margin-top: 5px }
+  .attendance { justify-content: center; gap: 0 14px; margin-top: 12px }
   .attendance [data-radar] { font-size: 12px; gap: 4px }
-  .attendance .totals:not([hidden]) { gap: 10px }
-  .attendance .totals > span + span { padding-left: 10px }
+  .attendance .totals > span + span { padding-right: 14px }
 }
 @media (max-width: 600px) {
   #radar { padding: 22px; font-size: 15px }

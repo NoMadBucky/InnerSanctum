@@ -36,7 +36,7 @@ export class DoorCounts extends DurableObject {
       const response = await this.members.handle(request)
       if (path === '/api/nearby') {
         await this.schedule(this.members.store.signals.prune())
-      } else if ((request.method === 'POST' && path !== '/api/contact') || path === '/oauth/callback') {
+      } else if ((request.method === 'POST' && !['/api/contact', '/api/den/movie-access'].includes(path)) || path === '/oauth/callback') {
         this.members.store.changed?.()
         await this.schedule(Date.now() + 120_000)
       }

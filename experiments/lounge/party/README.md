@@ -38,6 +38,10 @@ or camera access for meetings. One-time location pins are lounge-only.
   scoped to `/counts`. The server keeps a hash and expiry. `GET /counts`
   doesn't renew the window. The member total and `/radar` come from the
   same anonymous invitation histogram frozen on first use each UTC day.
+  Both endpoints return its UTC `day` and `asOf` minute. The page displays
+  that minute in local time. A snapshot from an older Worker shows only
+  its UTC date until rollover. The single `radar_time` row is saved with
+  the histogram, keeping the original `radar` table compatible with rollback.
 
 ## Public lounge domains
 
@@ -72,9 +76,19 @@ and the affected web routes are gone. Roll back the hub separately.
 
 ## Private TV
 
-The TV appears only inside Barry’s cabin when the hub has the
-`SUBKEY_PLEX_HOST` secret. Use the verified Tailscale machine’s full
-`*.ts.net` name without a scheme, port, trailing dot, path or token.
+The TV appears only inside Barry’s cabin. The optional
+[Movies service](../movies/README.md) opens a read-only library using
+the existing Subkey login. It takes precedence when `SUBKEY_MOVIES_ORIGIN`
+and `SUBKEY_MOVIES_KEY` are configured together. The Worker checks the
+session and current direct Crew grant at handoff and on each playback
+request. Only the separate service handles the Plex viewer credential
+and media. The service is not enabled by the cabin artwork release alone.
+
+### Existing Plex Web link
+
+With only `SUBKEY_PLEX_HOST`, the TV opens Plex Web. Use the verified
+Tailscale machine’s full `*.ts.net` name without a scheme, port, trailing
+dot, path or token.
 Keep it out of source control, public assets and the public entrance.
 Fictional preview seats ignore the environment setting.
 
@@ -148,16 +162,19 @@ From `experiments/lounge`:
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
    [Staging](stage.mjs) excludes the authenticated shell, cabin scenes,
-   wall prints, TV, dance frames, source maps, secrets and database.
+   wall prints, lamp overlay, TV, dance frames, source maps, secrets and
+   database. The Movies application is separate from `dist/pilot`.
    Inspect the bundle.
 2. In a disposable Worker with fictional identities, verify cold restarts
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
-   In the cabin, check both framed links, the hummingbird icon, the dance
-   and reduced motion. Test direct TV and art denials before confirmation,
+   In the cabin, check both framed links, the hummingbird icon, the dance,
+   lamp toggle and Christmas lights, including full view and reduced motion.
+   Test direct TV and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify loads only on
-   request and a new soundtrack closes the previous player. Check both
+   request via the record player or the deck, and a new soundtrack closes
+   the previous player. Check both
    sides of a knock and all scanner modes on phones, including Stop during
    permission prompts, denial, timeouts and retry.
 3. Confirm the custom domain, Worker, bindings and rollback version with

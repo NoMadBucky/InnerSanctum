@@ -1,0 +1,79 @@
+import { timingSafeEqual } from 'node:crypto'
+import { digest, Problem, secret } from '../store.mjs'
+
+const missing = () => new Problem('Movies unavailable.', 404)
+export const movieLifetime = 6 * 3_600_000
+
+export function movieConfig(env) {
+  const origin = env.SUBKEY_MOVIES_ORIGIN
+  const key = env.SUBKEY_MOVIES_KEY
+  if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin) || new URL(origin).origin !== origin ||
+      new URL(origin).hostname === 'subkey.party' || !/^[\w-]{43}$/.test(key)) {
+    throw new Error('Set a dedicated HTTPS SUBKEY_MOVIES_ORIGIN and private SUBKEY_MOVIES_KEY.')
+  }
+  return { origin, key }
+}
+
+// One pending handoff and one playback pass per login. Only hashes are
+// stored. Deleting the original Subkey session also deletes both of these.
+export function moviePasses(store, env) {
+  if (!env.SUBKEY_MOVIES_ORIGIN && !env.SUBKEY_MOVIES_KEY) return
+  const { origin, key } = movieConfig(env)
+  const { db } = store
+  db.exec(`CREATE TABLE IF NOT EXISTS movie_passes (
+    session TEXT NOT NULL REFERENCES sessions(hash) ON DELETE CASCADE,
+    kind TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,
+    PRIMARY KEY(session, kind)
+  )`)
+
+  function issue(session, kind, duration) {
+    const token = secret()
+    db.prepare('INSERT OR REPLACE INTO movie_passes VALUES (?,?,?,?)')
+      .run(session, kind, digest(token), Date.now() + duration)
+    return token
+  }
+
+  return {
+    // POST to the configured cinema so the single-use code never goes
+    // into a URL, referrer, public asset or room directory.
+    open(token) {
+      const person = store.who(token)
+      if (!person || !store.access(person, 'badgernomad')) throw missing()
+      const code = issue(digest(token), 'code', 60_000)
+      const nonce = secret()
+      return {
+        policy: `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action ${origin}; script-src 'nonce-${nonce}'`,
+        html: `<!doctype html><html lang="en"><meta charset="utf-8"><title>Opening Movies…</title>
+          <form action="${origin}/enter" method="post" autocomplete="off">
+            <input type="hidden" name="code" value="${code}"><button>Open Movies</button>
+          </form><script nonce="${nonce}">document.forms[0].submit()</script></html>`,
+      }
+    },
+    // Only the movie server can exchange a code or validate a playback
+    // cookie. It never receives a Subkey identity or the lounge session.
+    authorize(authorization, body) {
+      if (!timingSafeEqual(Buffer.from(digest(authorization ?? '')), Buffer.from(digest(`Bearer ${key}`)))) throw missing()
+      const kind = body?.code ? 'code' : 'pass'
+      const token = body?.[kind]
+      if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) throw missing()
+      const now = Date.now()
+      const row = db.prepare(`SELECT session, person FROM movie_passes p JOIN sessions s ON s.hash=p.session
+        WHERE p.hash=? AND kind=? AND p.expires>? AND s.expires>?`).get(digest(token), kind, now, now)
+      if (!row || !store.access(row.person, 'badgernomad')) throw missing()
+      if (kind === 'pass') {
+        if (body.close === true) {
+          db.prepare('DELETE FROM movie_passes WHERE hash=?').run(digest(token))
+          return { closed: true }
+        }
+        return { valid: true }
+      }
+      return store.transaction(() => {
+        if (!db.prepare('DELETE FROM movie_passes WHERE hash=?').run(digest(token)).changes) throw missing()
+        return { pass: issue(row.session, 'pass', movieLifetime) }
+      })
+    },
+    revoke(person) {
+      db.prepare('DELETE FROM movie_passes WHERE session IN (SELECT hash FROM sessions WHERE person=?)').run(person)
+    },
+  }
+}

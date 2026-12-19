@@ -7,10 +7,28 @@ const pageSize = palette.length
 let rings = []
 let first = 1
 let selected = 0
+let shownDay = ''
 
-export function showMemberTotal(total) {
+const localTime = {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+}
+
+function countTime({ day, asOf }) {
+  if (!asOf || !Number.isFinite(Date.parse(asOf))) return day ? `· ${day} UTC snapshot` : '· daily snapshot'
+  const time = document.createElement('time')
+  time.dateTime = asOf
+  time.textContent = `as of ${new Date(asOf).toLocaleString(undefined, { ...localTime, year: 'numeric' })}`
+  return time
+}
+
+export function showMemberTotal(total, snapshot) {
+  // A slower /counts request can arrive after radar has crossed midnight UTC.
+  const day = snapshot.day ?? ''
+  if (day < shownDay) return
+  shownDay = day
   el('members').textContent = total.toLocaleString()
   el('member-label').textContent = total === 1 ? 'member' : 'members'
+  el('member-as-of').replaceChildren(countTime(snapshot))
 }
 
 function draw() {
@@ -68,15 +86,14 @@ async function open() {
     rings = data.rings
     const total = rings.reduce((sum, count) => sum + count, 0)
     // The home page may have stayed open across the day boundary.
-    showMemberTotal(total)
-    el('radar-total').textContent = `${total.toLocaleString()} ${total === 1 ? 'member' : 'members'} · 1 at center`
+    showMemberTotal(total, data)
+    const label = `${total.toLocaleString()} ${total === 1 ? 'member' : 'members'} · 1 at center`
+    el('radar-total').replaceChildren(`${label} `, countTime(data))
     // The server freezes the first count each UTC day. Show the next
     // boundary in the viewer's time zone, even across daylight saving.
     const next = new Date(`${data.day}T00:00:00Z`)
     next.setUTCDate(next.getUTCDate() + 1)
-    const when = next.toLocaleString(undefined, {
-      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-    })
+    const when = next.toLocaleString(undefined, localTime)
     el('radar-date').textContent = (data.preview ? 'Fictional preview · ' : '') +
       `For privacy, radar and the member total update once a day. Reopen after ${when} for the next count.` +
       (rings.some(n => n > 100) ? ' Up to 100 blips per ring.' : '')

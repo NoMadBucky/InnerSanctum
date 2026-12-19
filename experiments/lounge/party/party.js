@@ -23,10 +23,11 @@ async function refreshCounts() {
       headers: { 'X-Subkey': 'counter' }, signal: AbortSignal.timeout(8000),
     })
     if (!response.ok) throw new Error()
-    const { members, visitors } = await response.json()
+    const data = await response.json()
+    const { members, visitors } = data
     if (![members, visitors].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error()
     visited = true
-    showMemberTotal(members)
+    showMemberTotal(members, data)
     el('visitors').textContent = visitors.toLocaleString()
     el('visitor-label').textContent = visitors === 1 ? 'visitor' : 'visitors'
     document.querySelector('.totals').hidden = false

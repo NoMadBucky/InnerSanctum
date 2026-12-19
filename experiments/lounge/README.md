@@ -51,7 +51,8 @@ Crew path. The public **Party radar** counts original invitation steps
 instead. It publishes no names, paths or locations. Membership starts at
 final confirmation. Look in **Earshots** to check a new meeting right
 away. For privacy, radar and the public member total share one snapshot
-per UTC day. Reopen radar after the local time shown for the next count.
+per UTC day. The **as of** label shows the snapshot’s date and time in
+your time zone. Reopen radar after the time shown for the next count.
 
 ### Barry’s Lounge
 
@@ -61,20 +62,31 @@ is required. **Barry’s Subkey card** takes visitors to Subkey, where
 confirmed members see the card if Barry’s chosen audience includes them.
 The host can use **Your profile → Edit your Subkey card → Public · all
 Subkey members** to include every member. Individual copies stay separate.
-Only Barry and his direct Lounge Crew can go inside. Tap the Hine’s Emerald
-print or the loon to open its link. Tap the sleeping badger to wake him
-for a dance, or tap again to let him sleep. With reduced motion he strikes
-a pose instead. The [private TV](party/README.md#private-tv) opens Plex
-in a new tab when configured. Visitors need their own Tailscale and Plex
-access.
+
+Only Barry and his direct Lounge Crew can go inside. Tap a Christmas light
+to send a sparkle along the strand. Tap the standing lamp to turn it off
+or on. Those changes are just for your visit. The Hine’s Emerald and loon
+prints open their links. Tap the sleeping badger to wake him for a dance,
+or tap again to let him sleep. With reduced motion the nearest lights glow
+briefly and the badger holds a pose.
+
+The [private TV](party/README.md#private-tv) opens a new tab. **Open
+Movies** takes you straight to the movie shelves using your lounge access.
+Search by title, pick a movie and press Play. Choose **Web playback** if
+the original file won’t play. **Sign out of Movies** closes just that
+session. Signing out of Subkey ends both. Until the Movies service is
+configured, **Open Plex** requires separate Tailscale and Plex access.
 
 In a hosted lounge, paste a Spotify share link or embed code into
 **Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
-Choose **Load Spotify player** to reveal the controls. If Spotify only
-offers a preview, use the direct Spotify link or sign in to Spotify in the
+Choose **Load Spotify player** or tap the cabin’s record player to reveal
+the controls. Tap the record player again to find the open player without
+restarting it. If Spotify only offers a preview, use the direct Spotify
+link or sign in to Spotify in the
 same browser and reload the player. Playback depends on the listener's
 account and browser. A change stops the previous player; clearing the
-soundtrack restores local piano. Subkey’s five-era Radio is separate.
+soundtrack restores local piano, which the record player starts and
+pauses. Subkey’s five-era Radio is separate.
 
 ### Sonic mail and storage
 

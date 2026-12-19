@@ -1,0 +1,32 @@
+:root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; color: #fff3db; background: #181520 }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: radial-gradient(ellipse at 12% 0, #60314a77, transparent 65%) no-repeat; background-size: 100% 75vh }
+main { margin: auto; width: min(1240px, 92%); padding: 4vh 0 10vh }
+header, form:not([hidden]), nav:not([hidden]) { display: flex; gap: 10px; align-items: center; justify-content: space-between }
+header, nav { flex-wrap: wrap }
+header { margin: 24px 0 }
+#exit { padding-inline: 0; background: transparent; border: none; font-size: 14px }
+h1, h2, p { margin: 0 }
+h1 { letter-spacing: -.065em; font-size: clamp(40px, 6vw, 72px) }
+a, button, select { color: #ffba7a; text-underline-offset: 4px }
+button, input, select { font: inherit; padding: 10px 16px; border: 1px solid #ffcca445; border-radius: 24px; background: #251d2d }
+button { font-weight: 600; cursor: pointer; flex-shrink: 0 }
+button:disabled { opacity: .45; cursor: default }
+button:hover:not(:disabled), a:hover { color: white }
+:focus-visible { outline: 3px solid #ffba7a; outline-offset: 3px }
+p, small { color: #d3bfc2 }
+#titles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(155px, 42vw), 1fr)); gap: 24px 4%; margin-block: 20px 40px }
+#titles button { padding: 0; background: none; color: inherit; border: 0; text-align: left; align-self: start; border-radius: 10px; overflow-wrap: anywhere }
+small { display: block; font-weight: 400 }
+.cover { display: grid; place-items: center; margin-bottom: 10px; aspect-ratio: 2/3; border-radius: 10px; background: linear-gradient(145deg,#623944,#302438); overflow: hidden; box-shadow: 0 6px 16px #12091766 }
+.cover::before, img { grid-area: 1/1 }
+.cover::before { content: '▶'; font-size: 30px; color: #ffba7a }
+img { width: 100%; height: 100%; object-fit: cover }
+#titles button:is(:hover,:focus-visible) .cover { outline: 2px solid #ffba7a }
+dialog { width: min(94%, 960px); padding: clamp(16px, 3vw, 32px); border: 1px solid #ffcca445; border-radius: 20px; background: #251d2d; color: inherit }
+dialog::backdrop { background: #080610de }
+dialog form { float: right; margin: 0 0 10px 12px }
+dialog button { font-size: 24px; padding: 3px 14px }
+dialog p:not(:empty), video, select { margin-top: 14px }
+video { width: 100%; aspect-ratio: 16/9; max-height: 61svh; object-fit: contain; background: black; border-radius: 10px }
+select { max-width: 100%; min-height: 44px }

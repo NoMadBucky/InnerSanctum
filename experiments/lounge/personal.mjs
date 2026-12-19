@@ -143,7 +143,7 @@ export class PersonalStore extends Store {
       return { one: () => rows[0] }
     } }
     this.signals = new Broadcasts(sql, !!this.temp)
-    this.snapshot = new PartyRadar(sql)
+    this.snapshot = new PartyRadar(this)
     const existing = this.db.prepare(`SELECT owner, did FROM rooms LEFT JOIN identities ON owner=person
       WHERE id='badgernomad'`).get()
     if (existing && existing.did !== ownerDid) throw new Error('This den belongs to another DID.')
@@ -502,6 +502,7 @@ export class PersonalStore extends Store {
     for (const [host, member] of [[person, peer], [peer, person]]) {
       const room = this.own(host)
       if (!room) continue
+      if (room === 'badgernomad') this.movies?.revoke(member)
       super.action(host, 'remove', { room, member })
       this.locations.delete(`${room}:${member}`)
       this.present.delete(`${room}:${member}`)
@@ -667,7 +668,8 @@ export class PersonalStore extends Store {
       room.name = this.roomName(room.id, owner.name)
       if (room.id === 'badgernomad') {
         room.prints = cabinPrints
-        if (this.#plex) room.television = '/api/den/tv'
+        if (this.#plex || this.movies) room.television = '/api/den/tv'
+        if (this.movies) room.movies = true
       }
       room.members = room.members.filter(p => this.access(p.id, room.id))
       // Only people present are visible to guests, never the host's address book.

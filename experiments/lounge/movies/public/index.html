@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#181520">
+    <title>Movies · Barry’s Lounge</title>
+    <link rel="stylesheet" href="/movies.css">
+    <script type="module" src="/movies.js"></script>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Lounge">
+        <a href="https://subkey.party/lounge#room=badgernomad" rel="noreferrer">← Barry’s Lounge</a>
+        <button id="exit">Sign out of Movies</button>
+      </nav>
+      <header>
+        <h1>Movies</h1>
+        <form role="search">
+          <input type="search" aria-label="Movie title" placeholder="Search movies" maxlength="120">
+          <button>Search</button>
+        </form>
+      </header>
+      <p role="status" id="status">Opening the library…</p>
+      <div id="titles"></div>
+      <nav id="pages" aria-label="Movie pages" hidden>
+        <button id="back">← Previous</button>
+        <button id="next">Next →</button>
+      </nav>
+    </main>
+    <dialog aria-labelledby="title">
+      <form method="dialog"><button aria-label="Close movie">×</button></form>
+      <h2 id="title"></h2>
+      <p id="info"></p>
+      <video controls playsinline preload="metadata" hidden></video>
+      <select aria-label="Movie version or part" hidden></select>
+      <p role="status" id="playback"></p>
+      <p id="summary"></p>
+    </dialog>
+  </body>
+</html>

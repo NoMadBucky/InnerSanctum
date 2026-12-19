@@ -76,7 +76,23 @@
 .vista { position: relative; aspect-ratio: 5 / 3 }
 .vista img { width: 100%; image-rendering: pixelated }
 /* Native pixel coordinates in both 480 × 288 cabin scenes. */
-.wall-print, .television, .badger { position: absolute }
+.wall-print, .television, .badger, .lamp-off, .floor-lamp, .turntable, .garland { position: absolute }
+.lamp-off { inset: 0; pointer-events: none }
+.garland { top: 0; left: 0; width: 100%; height: calc(100% * 53 / 288) }
+.den .garland svg { width: 100%; height: 100%; overflow: visible; pointer-events: none }
+.garland path { fill: #fff8ca; opacity: 0; transform-box: fill-box; transform-origin: center; shape-rendering: crispEdges }
+.garland:focus-visible { outline-offset: -4px }
+.floor-lamp {
+  left: calc(100% * 54 / 480); top: calc(100% * 91 / 288);
+  width: calc(100% * 66 / 480); height: calc(100% * 51 / 288);
+}
+.turntable {
+  left: calc(100% * 14 / 480); top: calc(100% * 143 / 288);
+  width: calc(100% * 58 / 480); height: calc(100% * 33 / 288);
+}
+.turntable::before {
+  content: ''; position: absolute; width: max(36px, 100%); height: max(24px, 100%);
+}
 .wall-print.lamp {
   left: calc(100% * 13 / 480); top: calc(100% * 61 / 288);
   width: calc(100% * 49 / 480); transform-origin: left center;
@@ -99,6 +115,7 @@
 @media (hover: hover) {
   .wall-print:hover { scale: 2; box-shadow: 0 4px 18px #10091b99 }
   .television:hover { filter: brightness(1.3) }
+  .turntable:hover, .floor-lamp:hover { border-radius: 50%; box-shadow: 0 0 14px #ffdc9970 }
   .badger:hover { box-shadow: 0 0 12px 5px #ffdc9970 }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,16 +1,22 @@
-const day = 86_400_000
+const visitWindow = 86_400_000
 export const today = () => new Date(Date.now()).toISOString().slice(0, 10)
 
-// Public snapshots contain just a UTC day and a histogram. Array index is
-// distance in original invitations, starting at the single anonymous origin.
+// The timestamp belongs to the whole histogram, never to a member. Array
+// index is distance in original invitations from the anonymous origin.
 export class PartyRadar {
-  constructor(sql) {
-    this.sql = sql
-    sql.exec('CREATE TABLE IF NOT EXISTS radar (id INTEGER PRIMARY KEY, day TEXT NOT NULL, rings TEXT NOT NULL)')
+  constructor(store) {
+    this.store = store
+    this.db = store.db
+    // Keep radar's three columns intact: older Workers insert by position.
+    // A snapshot written by one of them has a known day but no known time.
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS radar (id INTEGER PRIMARY KEY, day TEXT NOT NULL, rings TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS radar_time (id INTEGER PRIMARY KEY, day TEXT NOT NULL, asOf TEXT NOT NULL);
+    `)
   }
   read() {
-    const row = this.sql.exec('SELECT max(day) AS day, rings FROM radar WHERE id=1').one()
-    return { day: row.day, rings: row.rings ? JSON.parse(row.rings) : [] }
+    const row = this.db.prepare('SELECT day, asOf, rings FROM radar LEFT JOIN radar_time USING (id, day) WHERE id=1').get()
+    return row ? { ...row, rings: JSON.parse(row.rings) } : { day: null, asOf: null, rings: [] }
   }
   published() {
     // The first admission exists before invitations open. Seed it once,
@@ -26,18 +32,23 @@ export class PartyRadar {
         throw new Error('Invalid invitation count')
       }
     }
-    // A single frozen view each day; never reveal successive individual joins.
-    this.sql.exec(`INSERT INTO radar VALUES (1,?,?) ON CONFLICT(id)
-      DO UPDATE SET day=excluded.day, rings=excluded.rings WHERE excluded.day>radar.day`, today(), JSON.stringify(rings))
-    return this.read()
+    // Freeze the count and its publication minute together on first use.
+    const asOf = new Date().toISOString().slice(0, 16) + 'Z'
+    const day = asOf.slice(0, 10)
+    return this.store.transaction(() => {
+      const { changes } = this.db.prepare(`INSERT INTO radar VALUES (1,?,?) ON CONFLICT(id)
+        DO UPDATE SET day=excluded.day, rings=excluded.rings WHERE excluded.day>radar.day`).run(day, JSON.stringify(rings))
+      if (changes) this.db.prepare('INSERT OR REPLACE INTO radar_time VALUES (1,?,?)').run(day, asOf)
+      return this.read()
+    })
   }
 }
 
 export async function radarRequest(request, counter) {
   const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
   if (request.method !== 'GET') return new Response(null, { status: 405, headers })
-  const { day, rings } = await counter.radar()
-  return Response.json({ day, rings }, { headers })
+  const { day, asOf, rings } = await counter.radar()
+  return Response.json({ day, asOf, rings }, { headers })
 }
 
 // The Worker and the disposable preview share this rolling-window logic.
@@ -54,10 +65,11 @@ export class Counter {
   }
   summary(key, now = Date.now()) {
     this.prune(now)
-    if (key) this.sql.exec('INSERT OR REPLACE INTO visits VALUES (?,?)', key, now + day)
-    const members = this.radar().rings.reduce((sum, n) => sum + n, 0)
+    if (key) this.sql.exec('INSERT OR REPLACE INTO visits VALUES (?,?)', key, now + visitWindow)
+    const { day, asOf, rings } = this.radar()
+    const members = rings.reduce((sum, n) => sum + n, 0)
     const { visitors } = this.sql.exec('SELECT count(*) AS visitors FROM visits').one()
-    return { members, visitors }
+    return { members, day, asOf, visitors }
   }
 }
 

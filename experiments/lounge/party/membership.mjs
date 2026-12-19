@@ -3,6 +3,7 @@ import { identity } from '../identity.mjs'
 import { oauthClient } from '../oauth.mjs'
 import { Passkeys } from '../passkeys.mjs'
 import { PersonalStore } from '../personal.mjs'
+import { moviePasses } from '../movies/passes.mjs'
 import { photoScope } from '../spaces.mjs'
 import { digest, Problem } from '../store.mjs'
 import { cloudflareTurn } from '../turn.mjs'
@@ -17,11 +18,13 @@ import loon from '../den/loon.webp'
 import spinner from '../den/spinner.webp'
 import tv from '../den/tv.webp'
 import badger from '../den/badger.webp'
+import lampOff from '../den/lamp-off.webp'
 
 const cabinArt = new Map([
   ['/api/den/cabin.webp', cabin], ['/api/den/fire.webp', fire],
   ['/api/den/loon.webp', loon], ['/api/den/spinner.webp', spinner],
   ['/api/den/tv.webp', tv], ['/api/den/badger.webp', badger],
+  ['/api/den/lamp-off.webp', lampOff],
 ])
 export const origin = 'https://subkey.party'
 const cookie = '__Host-subkey'
@@ -78,6 +81,7 @@ export class Membership {
     const db = durableDatabase(storage)
     this.store = new PersonalStore(db, env.SUBKEY_OWNER_DID)
     this.store.setPlexHost(env.SUBKEY_PLEX_HOST)
+    this.store.movies = moviePasses(this.store, env)
     this.passkeys = new Passkeys(this.store, site)
     this.contact = new Contact(this.store, env)
     this.canContact = !!(env.EMAIL && env.SUBKEY_CONTACT_TO)
@@ -147,6 +151,9 @@ export class Membership {
     })
     const upload = ['/api/do/post', '/api/do/photo-review', '/api/do/send-note'].includes(path)
     const body = post ? await input(request, upload ? 1_433_600 : 65_536) : {}
+    if (post && path === '/api/den/movie-access' && store.movies) {
+      return Response.json(store.movies.authorize(request.headers.get('authorization'), body), { headers })
+    }
     const person = token && store.who(token)
     const req = { token, person, body }
     const meta = new Headers(headers)
@@ -203,7 +210,13 @@ export class Membership {
     if (!person || store.who(token) !== person) throw ended()
     if (!post) {
       if (path === '/api/home') return json(home())
-      if (path === '/api/den/tv') return redirect(store.television(person))
+      if (path === '/api/den/tv') {
+        if (!store.movies) return redirect(store.television(person))
+        const { html, policy } = store.movies.open(token)
+        meta.set('Content-Type', 'text/html; charset=utf-8')
+        meta.set('Content-Security-Policy', policy)
+        return new Response(html, { headers: meta })
+      }
       if (path === '/api/hosting') return json(store.hosting(person))
       if (path === '/api/cards/badgernomad') return json(store.cards(person, 'badgernomad'))
       if (path === '/api/passkeys') return json(passkeys.list(req))

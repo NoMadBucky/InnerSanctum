@@ -82,10 +82,46 @@ function Door({ open, mobile }: { open: Open; mobile: boolean }) {
   </section>
 }
 
+// Bulb centers in both native 480 × 288 scenes. Keep the strand one large
+// touch / keyboard target and start the sparkle at the point of contact.
+const bulbs = [
+  [0,24], [16,32], [31,44], [46,47], [61,49], [76,46], [91,41], [107,37], [123,41], [139,38],
+  [155,35], [171,29], [188,22], [204,16], [222,22], [239,30], [256,36], [274,37], [291,35], [308,35],
+  [326,30], [343,26], [360,28], [376,40], [392,47], [409,47], [425,48], [441,40], [457,31], [474,17],
+]
+
+function Garland() {
+  return <button className="garland" title="Twinkle the Christmas lights" aria-label="Twinkle the Christmas lights"
+    onClick={event => {
+      const bar = event.currentTarget
+      const { left, width } = bar.getBoundingClientRect()
+      const tap = event.detail ? (event.clientX - left) * 480 / width : 240
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      bar.querySelectorAll('path').forEach((star, i) => {
+        star.getAnimations().forEach(animation => animation.cancel())
+        const distance = Math.abs(bulbs[i][0] - tap)
+        if (still && distance > 24) return
+        star.animate(still ? { opacity: [.85, .85] } : {
+          opacity: [0, 1, .9, 0], transform: ['scale(.35)', 'scale(1.2)', 'scale(.9)', 'scale(.2)'],
+        }, { duration: still ? 700 : 450, delay: still ? 0 : distance * 2.4, easing: 'ease-out' })
+      })
+    }}>
+    <svg viewBox="0 0 480 53" preserveAspectRatio="none" aria-hidden="true">
+      {bulbs.map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`}>
+        <path d="M-1-10h2v7h2v2h5v2H3v2H1v7h-2V3h-2V1h-5v-2h5v-2h2zM5-6h2v2H5zm-12 10h2v2h-2z" />
+      </g>)}
+    </svg>
+  </button>
+}
+
 function Cabin() {
   const { room } = useApp()
   const [focus, setFocus] = useState(false)
   const [dancing, setDancing] = useState(false)
+  const [lit, setLit] = useState(true)
+  const turntable = useRef<() => void>(null)
+  const recordAction = room!.profile?.music ? 'Open Spotify on the record player' : 'Play or pause lounge radio'
+  const tvAction = room!.movies ? 'Open Movies in a new tab' : 'Open Plex in a new tab · Requires Tailscale and Plex access'
   const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
   useEffect(() => {
     function exit(e: KeyboardEvent) { if (e.key === 'Escape') setFocus(false) }
@@ -98,14 +134,18 @@ function Cabin() {
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
         <img src="/api/den/fire.webp" alt="A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
       </picture>
+      <img className="lamp-off" hidden={lit} src="/api/den/lamp-off.webp" alt="" />
+      <button className="floor-lamp" aria-label="Standing lamp" aria-pressed={lit}
+        title={lit ? 'Turn off the standing lamp' : 'Turn on the standing lamp'} onClick={() => setLit(!lit)} />
       {room!.prints?.map(print => <a key={print.spot} className={`wall-print ${print.spot}`}
         href={print.href} target="_blank" rel="noreferrer" title={`${print.title} ↗`}
         aria-label={`${print.title} (opens in a new tab)`}>
         <img src={print.image} alt={print.alt} />
       </a>)}
+      <Garland />
+      <button className="turntable" aria-label={recordAction} title={recordAction} onClick={() => turntable.current?.()} />
       {room!.television && <a className="television" href={room!.television} target="_blank" rel="noreferrer"
-        title="Open Plex · Tailscale and Plex access required ↗"
-        aria-label="Open Plex in a new tab · Requires Tailscale and Plex access">
+        title={`${tvAction} ↗`} aria-label={tvAction}>
         <img src="/api/den/tv.webp" alt="" />
       </a>}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
@@ -115,7 +155,7 @@ function Cabin() {
       <button className="expand icon" aria-label={focus ? 'Exit full view' : 'Full view'} onClick={() => setFocus(!focus)}>
         {focus ? <Minimize2 /> : <Maximize2 />}</button>
     </div>
-    <Deck soundtrack={room!.profile?.music} />
+    <Deck soundtrack={room!.profile?.music} turntable={turntable} />
   </div>
 }
 

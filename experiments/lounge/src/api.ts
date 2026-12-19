@@ -21,6 +21,7 @@ export type Room = {
   profile?: Person & { social: string; music?: string; spotify?: string }
   prints?: { spot: 'lamp' | 'mantel'; image: string; alt: string; title: string; href: string }[]
   television?: string
+  movies?: boolean
   messages?: (Entry & { text: string; knock: boolean; answer?: boolean })[]
   voices?: string[]; announcing?: boolean
   pins?: { author: Person; lat: number; lon: number; until: number }[]

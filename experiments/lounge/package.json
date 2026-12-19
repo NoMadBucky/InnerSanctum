@@ -34,6 +34,7 @@
     "@simplewebauthn/server": "^14.2.1",
     "express": "^5.2.1",
     "ggwave-js": "^0.4.3",
+    "hls.js": "^1.7.5",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.0.0",
     "qrcode": "^1.5.4",

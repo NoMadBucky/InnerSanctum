@@ -7,6 +7,7 @@ import { SpaceService, spaceNetwork } from './space-service.mjs'
 import { cidForRawBytes, parseCid } from '@atproto/lex-data'
 import { Store } from './store.mjs'
 import { previewStore } from './personal.mjs'
+import { moviePasses } from './movies/passes.mjs'
 import { capacity } from './hosting.mjs'
 import { newKey } from './src/soundKeys.ts'
 import { openNote, sealNote } from './src/noteKeys.ts'
@@ -65,7 +66,7 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const { prints, television } = (await host.home()).rooms.find(r => r.id === room)
   assert.equal(prints.length, 2)
   assert.equal(television, '/api/den/tv')
-  const artwork = [cabin, '/api/den/fire.webp', '/api/den/badger.webp', '/api/den/tv.webp', ...prints.map(p => p.image)]
+  const artwork = [cabin, '/api/den/fire.webp', '/api/den/lamp-off.webp', '/api/den/badger.webp', '/api/den/tv.webp', ...prints.map(p => p.image)]
   async function locked(visitor) {
     for (const path of [...artwork, television]) await visitor.send(path, undefined, 404)
     assert.ok(!(await visitor.home()).rooms.some(r => r.id === room))
@@ -177,6 +178,55 @@ test('private TV requires a configured Serve host and a live session, including 
     await crew.send(path, undefined, 401, { cookie })
   }
   await owner.send(tv, undefined, 303)
+})
+
+test('movie handoffs are one-use, Crew-only and tied to the original session', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const store = previewStore()
+  const key = 'a'.repeat(43)
+  const origin = 'https://movies.example.org'
+  store.movies = moviePasses(store, { SUBKEY_MOVIES_KEY: key, SUBKEY_MOVIES_ORIGIN: origin })
+  const seat = await preview(t, store)
+  const host = await seat('Host')
+  const crew = await seat('Passkey only')
+  const second = await seat('Second degree')
+  const guest = await seat('New visitor')
+  const tv = '/api/den/tv'
+  await guest.send(tv, undefined, 404)
+  await second.send(tv, undefined, 404)
+  assert.doesNotMatch(JSON.stringify(await crew.home()), /movies\.example\.org|Bearer /)
+  const check = (data, status = 200, auth = key) =>
+    guest.send('/api/den/movie-access', data, status, { Authorization: `Bearer ${auth}` })
+  async function ticket(viewer) {
+    const page = await viewer.send(tv)
+    assert.match(page.headers.get('content-security-policy'), /form-action https:\/\/movies\.example\.org;/)
+    assert.match(page.headers.get('cache-control'), /no-store/)
+    const text = await page.text()
+    assert.ok(text.includes(`action="${origin}/enter" method="post"`) && !text.includes(key))
+    return { code: text.match(/name="code" value="([\w-]{43})"/)[1] }
+  }
+  const expired = await ticket(crew)
+  t.mock.timers.tick(60_000)
+  await check(expired, 404)
+  const timed = await check(await ticket(crew))
+  t.mock.timers.tick(6 * 3_600_000)
+  await check(timed, 404)
+  const closed = await check(await ticket(crew))
+  assert.deepEqual(await check({ ...closed, close: true }), { closed: true })
+  await check(closed, 404)
+  const code = await ticket(crew)
+  await check(code, 404, 'wrong')
+  const pass = await check(code)
+  await check(code, 404)
+  assert.deepEqual(await check(pass), { valid: true })
+  const pending = await ticket(crew)
+  await host.act('disconnect-peer', { peer: crew.me.id })
+  await check(pass, 404)
+  await check(pending, 404)
+  await crew.send(tv, undefined, 404)
+  const owner = await check(await ticket(host))
+  await host.send('/api/sign-out', {})
+  await check(owner, 404)
 })
 
 async function confirm(host, guest, meetOnly = false) {
@@ -304,6 +354,20 @@ test('either Earshot can remove recordings; limits and expiry apply before mailb
   assert.deepEqual((await host.home()).personal.sonic, [])
 })
 
+test('a date-only radar stays frozen until the first count of the next UTC day', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 31, 23, 45, 12) })
+  const store = previewStore()
+  t.after(() => store.db.close())
+  // The previous Worker saved the day but not the time of its count.
+  store.db.exec(`INSERT INTO radar VALUES (1,'2026-12-31','[1]')`)
+  assert.deepEqual(store.radar(), { day: '2026-12-31', asOf: null, rings: [1] })
+  t.mock.timers.tick(32 * 60_000)
+  const snapshot = { day: '2027-01-01', asOf: '2027-01-01T00:17Z', rings: [1, 2, 1] }
+  assert.deepEqual(store.radar(), snapshot)
+  t.mock.timers.tick(3_600_000)
+  assert.deepEqual(store.radar(), snapshot)
+})
+
 test('a second-generation invitation stays at its original depth through a shorter path, a new meeting and a disconnection', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 18, 12) })
   const db = previewStore()
@@ -312,7 +376,7 @@ test('a second-generation invitation stays at its original depth through a short
   const friend = await seat('Friend')
   const guest = await seat('New visitor')
   const radar = () => host.send('/radar')
-  const initial = { day: '2026-12-18', rings: [1, 2, 1], preview: true }
+  const initial = { day: '2026-12-18', asOf: '2026-12-18T12:00Z', rings: [1, 2, 1], preview: true }
   assert.deepEqual(await radar(), initial)
   await confirm(friend, guest)
   await guest.act('onboard', { shareSocial: true, feedDepth: '2' })
@@ -334,7 +398,7 @@ test('a second-generation invitation stays at its original depth through a short
   assert.equal((await host.home()).personal.echoes.length, 0)
   await guest.send('/api/den/cabin.webp')
   t.mock.timers.tick(86_400_000)
-  assert.deepEqual(await radar(), { day: '2026-12-19', rings: [1, 2, 2], preview: true })
+  assert.deepEqual(await radar(), { day: '2026-12-19', asOf: '2026-12-19T12:00Z', rings: [1, 2, 2], preview: true })
   await host.act('disconnect-peer', { peer: guest.me.id })
   await guest.send('/api/den/cabin.webp', undefined, 404)
   assert.equal((await host.home()).personal.echoes.length, 1)
@@ -343,7 +407,7 @@ test('a second-generation invitation stays at its original depth through a short
   await guest.act('profile', { shareSocial: false })
   assert.ok(!JSON.stringify(await friend.home()).includes(guest.me.did))
   t.mock.timers.tick(86_400_000)
-  assert.deepEqual(await radar(), { day: '2026-12-20', rings: [1, 2, 2], preview: true })
+  assert.deepEqual(await radar(), { day: '2026-12-20', asOf: '2026-12-20T12:00Z', rings: [1, 2, 2], preview: true })
   assert.throws(() => db.db.prepare('UPDATE admissions SET depth=1 WHERE person=?').run(guest.me.id))
 })
 

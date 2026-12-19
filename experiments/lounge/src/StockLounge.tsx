@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Headphones, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Avatar } from './ui'
 import { play, tracks } from './Radio'
@@ -7,14 +7,21 @@ import './stock.css'
 
 // Only one source can play. A new selection unmounts the previous player
 // and requires a fresh opt-in before contacting Spotify.
-export function Deck({ soundtrack }: { soundtrack?: string }) {
-  return soundtrack ? <SpotifyDeck key={soundtrack} path={soundtrack} /> : <PianoDeck />
+type Turntable = { turntable?: Ref<() => void> }
+
+export function Deck({ soundtrack, turntable }: Turntable & { soundtrack?: string }) {
+  return soundtrack ? <SpotifyDeck key={soundtrack} path={soundtrack} turntable={turntable} /> :
+    <PianoDeck turntable={turntable} />
 }
 
-function SpotifyDeck({ path }: { path: string }) {
+function SpotifyDeck({ path, turntable }: Turntable & { path: string }) {
   const deck = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
   const kind = path.split('/')[1]
+  useImperativeHandle(turntable, () => () => {
+    if (open) deck.current?.scrollIntoView({ block: 'nearest' })
+    else setOpen(true)
+  }, [open])
   // The button can be the last visible thing below the cabin. Reveal the
   // expanded deck once, without moving the page on chat or presence updates.
   useLayoutEffect(() => {
@@ -38,9 +45,10 @@ function SpotifyDeck({ path }: { path: string }) {
 }
 
 // The public tour and lounges without a soundtrack play entirely locally.
-function PianoDeck() {
+function PianoDeck({ turntable }: Turntable) {
   const [track, setTrack] = useState(1)
   const [on, setOn] = useState(false)
+  useImperativeHandle(turntable, () => () => setOn(playing => !playing), [])
   useEffect(() => {
     if (!on) return
     const stop = play(tracks[track])
