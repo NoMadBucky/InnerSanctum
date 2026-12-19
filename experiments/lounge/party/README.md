@@ -205,6 +205,26 @@ From `experiments/lounge`:
 
 ## Release record
 
+### Cabin and daily movie
+
+On 2026-12-19 at 16:20 CST, `subkey-party` switched 100% of traffic to
+`53174eb4-fd66-4cfb-8c7c-e68082fb1c89` (`cabin-2026-12-19`, source
+`4feecdf`). The [Movies gateway](../movies/README.md#catalog-and-daily-tv-preview)
+went first. Rollback: `90098a98-0791-4687-b1ba-5f5a47423444`, retaining
+the database and five secrets, then the previous gateway image and sources.
+
+The cabin now has a vintage hi-fi, a blue magazine linking to Barry’s
+public posts and a pixelated daily TV pick. Phones use native mute for
+Lofi Cafe. The iPhone simulator verified audible and silent states on a
+live stream, including recovery after a muted start. Physical iPhone
+confirmation is pending.
+
+All 58 public HTTPS files and HTML policies matched the build. The lounge
+music policy, OAuth metadata, counts and radar passed. Signed-out visitors,
+guests and revoked sessions were denied the preview, TV and seven private
+images. The deployed Worker, private shell and artwork matched the tested
+bundle.
+
 ### Family Movies
 
 On 2026-12-19 at 12:55 CST, `subkey-party` switched 100% of traffic to

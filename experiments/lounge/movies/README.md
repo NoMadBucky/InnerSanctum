@@ -21,7 +21,7 @@ expanding the Crew, disable Movies or give it a separate audience.
 
 ## Catalog and daily TV preview
 
-These changes are in source, pending a coordinated gateway and hub release.
+Live since the [2026-12-19 cabin update](../party/README.md#cabin-and-daily-movie).
 The [catalog](catalog.mjs) reads the configured movie section in batches
 and retains only shelf metadata in memory for one minute. Search and sort
 apply before pagination. Name follows Plex’s sort title. Release defaults
@@ -41,13 +41,20 @@ before asking Plex for a 96 × 144 thumbnail. Only the title, a bounded
 inline image and expiry reach the cabin. The TV draws a title card if
 the poster fails and shows **Movies** if the preview is unavailable.
 
-For an approved update, retain the current gateway image and production
-Compose settings. Rebuild just `gateway` with the new runtime sources,
-keeping the existing read-only credential mount. Verify unsigned denials,
-sorting across pages, search, the featured title and playback. Then
-release the hub, confirm the TV matches the feature and recheck access
-after sign-out. To roll back this update, restore the prior Movies-enabled
-Worker and gateway image, preserving the database and credentials.
+On Nazgul, `subkey-movies-release:4feecdf` (`01349ff904e8`) passed checks
+before and after replacing just `gateway`. All five orders and search
+worked with the 215-title library. Plex supplied a JPEG thumbnail and
+two direct MP4 ranges. The protected gateway preview matched the pick.
+The public preview URL denied an unsigned request. The production Compose
+file and read-only credential mount were retained.
+
+For an approved rollback of this update, restore the previous Movies-enabled
+hub version listed in the release record. Restore the prior `gateway/`
+sources from `.gateway-before-4feecdf` in the project directory. Retag
+`subkey-movies-rollback:a7d148f` (`71e6142c2acd`) as `subkey-movies-gateway`
+and recreate only `gateway` with `--no-build`. Keep the database, production
+Compose file and credential mount. Recheck unsigned denials and family
+playback.
 
 ## How access works
 
