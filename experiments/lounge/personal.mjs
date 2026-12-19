@@ -668,6 +668,7 @@ export class PersonalStore extends Store {
       room.name = this.roomName(room.id, owner.name)
       if (room.id === 'badgernomad') {
         room.prints = cabinPrints
+        room.magazine = 'https://badgernomad.lounge.fyi/#feed'
         if (this.#plex || this.movies) room.television = '/api/den/tv'
         if (this.movies) room.movies = true
       }

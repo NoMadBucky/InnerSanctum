@@ -15,6 +15,22 @@ button:disabled { opacity: .45; cursor: default }
 button:hover:not(:disabled), a:hover { color: white }
 :focus-visible { outline: 3px solid #ffba7a; outline-offset: 3px }
 p, small { color: #d3bfc2 }
+.shelves, #sorting:not([hidden]), #featured:not([hidden]) { display: flex; align-items: center; gap: 10px }
+.shelves { margin-top: 22px; justify-content: space-between; flex-wrap: wrap }
+#sorting { max-width: 100%; flex: 0 1 auto }
+#sorting label, #status { color: #d3bfc2; font-size: 14px; white-space: nowrap }
+#sort {
+  appearance: none; flex: 1; height: 44px; color: #fff3db; padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, #ffba7a 50%), linear-gradient(135deg, #ffba7a 50%, transparent 50%);
+  background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+#order { min-height: 44px; background: transparent }
+#featured { width: 100%; padding: 9px 18px 9px 10px; text-align: left; border-radius: 16px; overflow-wrap: anywhere;
+  background: linear-gradient(100deg, #5a3746, #342538 50%, #251d2d); color: #fff3db; font-size: 18px }
+#featured .cover { flex: none; width: 44px; margin: 0 4px 0 0; border-radius: 7px }
+#featured small { color: #ffc485; text-transform: uppercase; letter-spacing: .1em; font-size: 11px; font-weight: 700 }
+#featured::after { content: '▶'; margin-left: auto; color: #ffba7a; font-size: 15px }
+#featured:hover { border-color: #ffba7a }
 #titles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(155px, 42vw), 1fr)); gap: 24px 4%; margin-block: 20px 40px }
 #titles button { padding: 0; background: none; color: inherit; border: 0; text-align: left; align-self: start; border-radius: 10px; overflow-wrap: anywhere }
 small { display: block; font-weight: 400 }
@@ -27,6 +43,20 @@ dialog { width: min(94%, 960px); padding: clamp(16px, 3vw, 32px); border: 1px so
 dialog::backdrop { background: #080610de }
 dialog form { float: right; margin: 0 0 10px 12px }
 dialog button { font-size: 24px; padding: 3px 14px }
-dialog p:not(:empty), video, select { margin-top: 14px }
+dialog p:not(:empty), video, dialog select { margin-top: 14px }
 video { width: 100%; aspect-ratio: 16/9; max-height: 61svh; object-fit: contain; background: black; border-radius: 10px }
 select { max-width: 100%; min-height: 44px }
+@media (max-width: 560px) {
+  main { padding-top: 12px }
+  header, .shelves { margin: 12px 0 }
+  header form, #sorting { width: 100% }
+  input { flex: 1 }
+  #sorting:not([hidden]) { gap: 6px }
+  #sort { padding-left: 10px }
+  #order { padding-inline: 9px; font-size: 14px }
+  #status { white-space: normal }
+  #titles { margin-top: 12px }
+}
+@media (max-width: 380px) {
+  #sorting label { position: absolute; clip-path: inset(50%) }
+}

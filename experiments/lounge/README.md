@@ -76,13 +76,25 @@ to send a sparkle along the strand. Tap the standing lamp to turn it off
 or on. Those changes are just for your visit. The Hine’s Emerald and loon
 prints open their links. Tap the sleeping badger to wake him for a dance,
 or tap again to let him sleep. With reduced motion the nearest lights glow
-briefly and the badger holds a pose.
+briefly and the badger holds a pose. The blue magazine beside the laptop
+opens Barry’s public Bluesky posts in a new tab.
 
-Tap the [private TV](party/README.md#private-tv) to open **Movies** in a
-new tab. The family pilot uses your lounge access. You don’t need a Plex
-login or Tailscale. Search by title, pick a movie and press Play. Choose
-**Web playback** if the original file won’t play. **Sign out of Movies**
-closes just that session. Signing out of Subkey ends both.
+The [private TV](party/README.md#private-tv) shows a pixel-art **Movie of
+the day**. Tap the TV to open **Movies**, then choose the featured title
+or browse the library. The family pilot uses your lounge access. You don’t
+need a Plex login or Tailscale. Sort by name, release date, audience rating
+or critic rating, or choose **Random**. The button beside the list reverses
+the order or shuffles again. Search keeps your chosen order. Choose **Web
+playback** if the original file won’t play. **Sign out of Movies** closes
+just that session. Signing out of Subkey ends both.
+
+#### Cabin roadmap
+
+* Next: link selected photos or albums from the Synology photo library
+  inside the cabin, with read-only access for the intended viewers.
+* Longer term, once the cameras are running: explore an optional private
+  livestream in the cabin. Let the host choose when to go live and who
+  can watch.
 
 ### Lounge music
 
@@ -90,17 +102,19 @@ In the cabin or a standard lounge, choose **Load Lofi Cafe**, pick a
 station and press **Play**. [Lofi Cafe](https://loficafe.net/embed)
 offers Chilling, Studying, Working, Gaming, Sleeping and Japanese Lofi.
 Changing stations stops the old stream. Press **Play** on the new one
-or use **Open station** to listen in a separate tab. Your selection
-doesn’t change the host’s soundtrack or anyone else’s music.
+or use **Open station** to listen in a separate tab. On phones, use
+**Mute** to silence the music and **Unmute** to return to the live stream.
+Use the phone’s buttons for volume. Your selection doesn’t change the host’s
+soundtrack or anyone else’s music.
 
 To set your lounge’s soundtrack, paste a Spotify share link or embed code into
 **Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
-Choose **Load Spotify player** or tap the cabin’s record player to reveal
-the controls. Tap the record player again to find the open player without
+Choose **Load Spotify player** or tap the cabin’s vintage hi-fi to reveal
+the controls. Tap the hi-fi again to find the open player without
 restarting it. If Spotify only offers a preview, use the direct Spotify
 link or sign in to Spotify in the same browser and reload the player.
 Playback depends on the listener's account and browser. Clearing the
-soundtrack restores local piano, which the record player starts and pauses.
+soundtrack restores local piano, which the hi-fi starts and pauses.
 
 Only one source plays in the deck at a time. Switching sources, changing
 the host’s soundtrack or leaving the lounge closes the previous player.
@@ -174,7 +188,8 @@ A broadcast alone never admits anyone.
 The preview can simulate photo consent before capture and approval of the
 exact photo before saving. Real saves need a separate OAuth grant and an
 owner-only `party.subkey.contacts` Space. Private PDS saves and relayed
-calls have separate release checks. Livestreaming is deferred.
+calls have separate release checks. See the [cabin roadmap](#cabin-roadmap)
+for future photo and camera ideas.
 
 [Ambient discovery in noisy rooms](Design/AmbientDiscovery.md) is a future
 experiment: can shared background sounds help when the phones' own signals

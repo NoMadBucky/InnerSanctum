@@ -21,7 +21,21 @@
           <button>Search</button>
         </form>
       </header>
-      <p role="status" id="status">Opening the library…</p>
+      <button id="featured" hidden></button>
+      <div class="shelves">
+        <div id="sorting">
+          <label for="sort">Sort by</label>
+          <select id="sort">
+            <option value="name">Name</option>
+            <option value="release">Release date</option>
+            <option value="audience">Audience rating</option>
+            <option value="critic">Critic rating</option>
+            <option value="random">Random</option>
+          </select>
+          <button id="order">A–Z</button>
+        </div>
+        <p role="status" id="status">Opening the library…</p>
+      </div>
       <div id="titles"></div>
       <nav id="pages" aria-label="Movie pages" hidden>
         <button id="back">← Previous</button>

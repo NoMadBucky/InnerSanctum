@@ -19,6 +19,36 @@ This pilot is for immediate family. The access check uses Barry’s direct
 Crew, so keep that audience family-only while Movies is enabled. Before
 expanding the Crew, disable Movies or give it a separate audience.
 
+## Catalog and daily TV preview
+
+These changes are in source, pending a coordinated gateway and hub release.
+The [catalog](catalog.mjs) reads the configured movie section in batches
+and retains only shelf metadata in memory for one minute. Search and sort
+apply before pagination. Name follows Plex’s sort title. Release defaults
+to newest first, falling back to year. Audience and critic scores use
+`audienceRating` and `rating` out of ten. Unknowns stay last in either
+direction. Random keeps the same shuffle across pages until reshuffled.
+
+The gateway cycles through a shuffled list of movies with artwork, changing
+at midnight in Chicago. If no covers exist, all titles are eligible. The
+same pick appears on the cabin TV and the first unfiltered catalog page.
+`GET /api/den/marquee` checks the Subkey session and cabin grant before
+and after fetching the preview. The Worker requests only `/marquee` from
+the configured gateway, with a dedicated credential derived from the
+existing shared key. It follows no redirects, sends no browser credentials
+and issues no movie passes. The gateway rechecks the library and movie
+before asking Plex for a 96 × 144 thumbnail. Only the title, a bounded
+inline image and expiry reach the cabin. The TV draws a title card if
+the poster fails and shows **Movies** if the preview is unavailable.
+
+For an approved update, retain the current gateway image and production
+Compose settings. Rebuild just `gateway` with the new runtime sources,
+keeping the existing read-only credential mount. Verify unsigned denials,
+sorting across pages, search, the featured title and playback. Then
+release the hub, confirm the TV matches the feature and recheck access
+after sign-out. To roll back this update, restore the prior Movies-enabled
+Worker and gateway image, preserving the database and credentials.
+
 ## How access works
 
 * `GET /api/den/tv` on Subkey checks the current session and Barry’s direct

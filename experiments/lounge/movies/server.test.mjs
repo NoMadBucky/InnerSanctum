@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { request } from 'node:http'
 import { httpsCheck, movieServer } from './server.mjs'
+import { movieConfig } from './passes.mjs'
 
 test('HTTPS trial verifies proxy headers without accepting a movie pass or serving files', async t => {
   const env = { SUBKEY_MOVIES_ORIGIN: 'https://movies.example.org' }
@@ -25,7 +26,7 @@ test('HTTPS trial verifies proxy headers without accepting a movie pass or servi
     for await (const chunk of res) text += chunk
     return text
   }
-  for (const path of ['/', '/enter', '/movies.js', '/catalog', '/play/1/2']) {
+  for (const path of ['/', '/enter', '/movies.js', '/catalog', '/marquee', '/play/1/2']) {
     assert.equal(await check(path), 'Subkey Movies: HTTPS check only.')
   }
   assert.equal(await check('/', 'other.example.org'), 'Forbidden')
@@ -43,7 +44,7 @@ test('the Movies gateway limits direct playback, covers and seeks to the permitt
   let valid = true
   const other = 'b'.repeat(43)
   let libraries = [{ type: 'movie', key: '26' }, { type: 'show', key: '27' }]
-  let session, decision
+  let session, decision, imageSize = 5
   const reads = []
   const app = movieServer(env, async (url, options) => {
     assert.equal(options.redirect, 'error')
@@ -81,10 +82,16 @@ test('the Movies gateway limits direct playback, covers and seeks to the permitt
     }
     if (pathname === `${base}session/${session}/base/00000.ts`) return new Response('segment')
     if (pathname === '/library/sections/26/all') {
-      assert.equal(searchParams.get('title'), 'Snow & Ice')
-      assert.equal(options.headers['X-Plex-Container-Start'], '24')
+      assert.equal(searchParams.get('sort'), 'titleSort:asc')
+      assert.equal(options.headers['X-Plex-Container-Start'], '0')
       return Response.json({ MediaContainer: { Metadata: [movie, { ...movie, type: 'episode' }] } },
-        { headers: { 'X-Plex-Container-Total-Size': '25' } })
+        { headers: { 'X-Plex-Container-Total-Size': '2' } })
+    }
+    if (pathname === '/photo/:/transcode') {
+      assert.equal(searchParams.get('url'), movie.thumb)
+      assert.equal(searchParams.get('width'), '96')
+      assert.ok(!url.includes(env.PLEX_VIEWER_TOKEN))
+      return new Response('a'.repeat(imageSize), { headers: { 'Content-Type': 'image/jpeg' } })
     }
     if (pathname === movie.thumb) return new Response('cover', { headers: { 'Content-Type': 'image/jpeg' } })
     if (pathname === movie.Media[0].Part[0].key) {
@@ -113,16 +120,35 @@ test('the Movies gateway limits direct playback, covers and seeks to the permitt
     return { text, headers: res.headers }
   }
   await send('/catalog', 403)
+  const preview = { Authorization: `Bearer ${movieConfig(env).marqueeKey}` }
+  await send('/marquee', 403)
+  await send('/marquee', 403, 'GET', { Authorization: `Bearer ${env.SUBKEY_MOVIES_KEY}` })
+  await send('/catalog', 403, 'GET', preview)
+  assert.equal(reads.length, 0)
+  await send('/marquee', 404, 'GET', preview)
   await send('/play/1049/827', 403)
   await send('/enter', 503, 'POST', { 'Content-Type': 'application/x-www-form-urlencoded' })
   libraries = libraries.slice(0, 1)
   const { headers } = await send('/enter', 303, 'POST', { 'Content-Type': 'application/x-www-form-urlencoded' })
   assert.equal(headers.location, '/')
   assert.match(headers['set-cookie'][0], /HttpOnly; Secure; SameSite=Lax/)
+  const screen = await send('/marquee', 200, 'GET', preview)
+  assert.ok(!screen.headers['set-cookie'])
+  assert.match(screen.headers['cache-control'], /no-store/)
+  assert.equal(JSON.parse(screen.text).poster, 'data:image/jpeg;base64,YWFhYWE=')
+  imageSize = 32_001
+  assert.equal(JSON.parse((await send('/marquee', 200, 'GET', preview)).text).poster, null)
   cookie = headers['set-cookie'][0].split(';')[0]
-  const list = JSON.parse((await send('/catalog?start=24&q=Snow%20%26%20Ice')).text)
-  assert.equal(list.total, 25)
+  await send('/marquee', 403)
+  await send('/catalog?sort=titleSort:asc', 400)
+  await send('/catalog?sort=release&sort=critic', 400)
+  await send('/catalog?direction=sideways', 400)
+  await send('/catalog?sort=random&seed=a&seed=b', 400)
+  const list = JSON.parse((await send('/catalog')).text)
+  assert.equal(list.total, 1)
   assert.equal(list.movies.length, 1)
+  assert.equal(list.featured.movie.title, JSON.parse(screen.text).title)
+  assert.equal(list.featured.until, JSON.parse(screen.text).until)
   assert.equal((await send('/cover/1049')).text, 'cover')
   assert.deepEqual(JSON.parse((await send('/movie/1049')).text).versions[0].parts, ['827'])
   await send('/movie/99', 404)
@@ -155,7 +181,7 @@ test('the Movies gateway limits direct playback, covers and seeks to the permitt
   assert.equal((await send(segment)).text, 'segment')
   valid = false
   const before = reads.length
-  for (const path of ['/catalog', '/movie/1049', '/cover/1049', '/play/1049/827', start, track, segment]) await send(path, 403)
+  for (const path of ['/catalog', '/marquee', '/movie/1049', '/cover/1049', '/play/1049/827', start, track, segment]) await send(path, 403)
   assert.equal(reads.length, before)
 })
 

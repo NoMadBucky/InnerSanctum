@@ -82,8 +82,10 @@ the existing Subkey login. It takes precedence when `SUBKEY_MOVIES_ORIGIN`
 and `SUBKEY_MOVIES_KEY` are configured together. The Worker checks the
 session and current direct Crew grant at handoff and on each playback
 request. Only the separate service handles the Plex viewer credential
-and media. The immediate-family pilot uses Barry’s entire direct Crew as
-its audience.
+and video. The [daily TV preview](../movies/README.md#catalog-and-daily-tv-preview)
+returns a title and a small thumbnail through the same access check,
+without creating a playback session. The immediate-family pilot uses
+Barry’s entire direct Crew as its audience.
 
 ### Existing Plex Web link
 
@@ -170,12 +172,17 @@ From `experiments/lounge`:
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
-   In the cabin, check both framed links, the hummingbird icon, the dance,
-   lamp toggle and Christmas lights, including full view and reduced motion.
-   Test direct TV and art denials before confirmation,
+   In the cabin, check both framed links, the blue magazine, hummingbird
+   icon, dance, lamp toggle and lights in full view and reduced motion.
+   Test direct TV, `/api/den/marquee` and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify and Lofi Cafe
-   load only on request. Switch stations, use the record player and
-   change the host’s soundtrack. Confirm the previous player stops.
+   load only on request. Switch stations, use the hi-fi and change the
+   host’s soundtrack. Confirm the previous player stops. On iPhone, test
+   mute and unmute before and after rotation. Also start a station muted:
+   if iOS suspends it, **Unmute** should rejoin the stream in one tap.
+   After an explicit **Pause**, unmuting should stay silent. Touch players
+   use the provider’s `https://radio.loficafe.net/listen/` MP3s on Play.
+   Check the lounge’s `media-src` policy and the desktop embed separately.
    Check both sides of a knock and all scanner modes on phones, including
    Stop during permission prompts, denial, timeouts and retry.
 3. Confirm the custom domain, Worker, bindings and rollback version with

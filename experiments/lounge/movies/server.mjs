@@ -5,16 +5,15 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { digest } from '../store.mjs'
-import { movieConfig, movieLifetime, movieOrigin } from './passes.mjs'
+import { catalog, id, thumbnail } from './catalog.mjs'
+import { acceptsKey, movieConfig, movieLifetime, movieOrigin, smallBody } from './passes.mjs'
 import { mountStreams } from './streams.mjs'
 
 const hub = 'https://subkey.party'
 const plex = 'http://127.0.0.1:32400'
-const pageSize = 24
 const cookie = '__Host-movies'
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax', path: '/' }
 const denied = 'Reopen the TV in your lounge to watch movies.'
-const id = value => /^[1-9]\d{0,15}$/.test(String(value))
 const notFound = () => new Error('Movie unavailable')
 const types = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mov: 'video/quicktime' }
 
@@ -57,7 +56,7 @@ export function httpsCheck(env) {
 }
 
 export function movieServer(env, transport = fetch) {
-  const { origin, key } = movieConfig(env)
+  const { origin, key, marqueeKey } = movieConfig(env)
   const { PLEX_MOVIE_SECTION: section, PLEX_VIEWER_TOKEN: token } = env
   if (!id(section) || !token) throw new Error('Set PLEX_MOVIE_SECTION and PLEX_VIEWER_TOKEN on the movie server.')
   const app = behindProxy(origin)
@@ -90,6 +89,12 @@ export function movieServer(env, transport = fetch) {
     return data
   }
 
+  const library = catalog(metadata, section)
+  async function onlyMovies() {
+    const { Directory: libraries } = await metadata('/library/sections/all')
+    return libraries?.length === 1 && libraries[0].type === 'movie' && String(libraries[0].key) === section
+  }
+
   // A valid ratingKey elsewhere on this server is not enough. Recheck the
   // parent movie and configured section even on a direct cover or seek.
   async function movie(ratingKey) {
@@ -110,6 +115,29 @@ export function movieServer(env, transport = fetch) {
     throw notFound()
   }
 
+  // The hub may read one small preview, never an arbitrary movie or URL.
+  // Pass the local thumbnail path to Plex without putting tokens in URLs.
+  async function miniPoster(item) {
+    const url = thumbnail(item)
+    if (!url) return null
+    const params = new URLSearchParams({ url, width: '96', height: '144', format: 'jpeg' })
+    const response = await read(`/photo/:/transcode?${params}`, {}, AbortSignal.timeout(3000))
+    const type = response.headers.get('Content-Type')?.toLowerCase()
+    if (!/^image\/(jpeg|webp|png)$/.test(type)) throw notFound()
+    const bytes = await smallBody(response, 32_000)
+    return `data:${type};base64,${bytes.toString('base64')}`
+  }
+
+  app.get('/marquee', async (req, res) => {
+    if (!acceptsKey(req.get('authorization'), marqueeKey)) return res.status(403).send(denied)
+    if (!await onlyMovies()) throw notFound()
+    const pick = await library.today()
+    if (!pick) throw notFound()
+    const item = await movie(pick.movie.id)
+    const poster = await miniPoster(item).catch(() => null)
+    res.json({ title: pick.movie.title, poster, until: pick.until })
+  })
+
   app.post('/enter', express.urlencoded({ extended: false, limit: 256 }), async (req, res) => {
     const code = req.body?.code
     if (typeof code !== 'string' || !/^[\w-]{43}$/.test(code)) return res.sendStatus(400)
@@ -117,8 +145,7 @@ export function movieServer(env, transport = fetch) {
     if (!/^[\w-]{43}$/.test(pass)) return res.status(403).send(denied)
     // Fail closed on a misconfigured share, even if the extra libraries
     // could never be reached through the individual movie routes.
-    const { Directory: libraries } = await metadata('/library/sections/all')
-    if (libraries?.length !== 1 || libraries[0].type !== 'movie' || String(libraries[0].key) !== section) {
+    if (!await onlyMovies()) {
       return res.status(503).send('The movie library needs attention from the host.')
     }
     res.cookie(cookie, pass, { ...cookieOptions, maxAge: movieLifetime })
@@ -142,20 +169,9 @@ export function movieServer(env, transport = fetch) {
   mountStreams(app, read, metadata, findPart)
   app.use(express.static(`${import.meta.dirname}/public`, { etag: false, lastModified: false, cacheControl: false }))
   app.get('/catalog', async (req, res) => {
-    const { start = '0', q = '' } = req.query
-    if (typeof start !== 'string' || !/^\d{1,7}$/.test(start) || typeof q !== 'string' || q.length > 120) return res.sendStatus(400)
-    const query = new URLSearchParams({ type: '1', sort: 'titleSort:asc' })
-    if (q.trim()) query.set('title', q.trim())
-    const data = await metadata(`/library/sections/${section}/all?${query}`, {
-      'X-Plex-Container-Start': start, 'X-Plex-Container-Size': String(pageSize),
-    })
-    if (String(data.librarySectionID ?? section) !== section) throw notFound()
-    const items = data.Metadata ?? []
-    const movies = items.filter(m => m.type === 'movie' && id(m.ratingKey) &&
-      String(m.librarySectionID ?? section) === section).map(m => ({
-      id: String(m.ratingKey), title: m.title, year: m.year, cover: !!m.thumb,
-    }))
-    res.json({ movies, total: Number(data.totalSize ?? items.length), pageSize })
+    const page = await library.page(req.query)
+    if (!page) return res.sendStatus(400)
+    res.json(page)
   })
   app.get('/movie/:id', async (req, res) => {
     const item = await movie(req.params.id)
@@ -165,8 +181,8 @@ export function movieServer(env, transport = fetch) {
     })
   })
   app.get('/cover/:id', async (req, res) => {
-    const { thumb } = await movie(req.params.id)
-    if (!/^\/library\/metadata\/\d+\/thumb(?:\/\d+)?$/.test(thumb) || thumb.split('/')[3] !== req.params.id) throw notFound()
+    const thumb = thumbnail(await movie(req.params.id))
+    if (!thumb) throw notFound()
     const image = await read(thumb)
     const type = image.headers.get('Content-Type')
     if (!image.ok || !/^image\/(jpeg|webp|png)$/i.test(type)) throw notFound()

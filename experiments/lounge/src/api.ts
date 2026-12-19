@@ -20,6 +20,7 @@ export type Room = {
   notes: Note[]; plans: Plan[]; seen: string; pending?: boolean; spaceUri: string | null
   profile?: Person & { social: string; music?: string; spotify?: string }
   prints?: { spot: 'lamp' | 'mantel'; image: string; alt: string; title: string; href: string }[]
+  magazine?: string
   television?: string
   movies?: boolean
   messages?: (Entry & { text: string; knock: boolean; answer?: boolean })[]

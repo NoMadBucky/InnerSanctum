@@ -29,11 +29,12 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
   const passkeys = site && new Passkeys(store, site)
   const cookie = site?.cookie ?? store.cookie ?? 'lounge'
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: !!site?.secure, path: '/' }
+  const radio = store.personal ? ' https://radio.loficafe.net/listen/' : ''
   app.disable('x-powered-by')
   app.disable('etag')
   app.use((req, res, next) => {
     res.set({
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:${radio}; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
@@ -143,6 +144,7 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
       if (!store.seats && !photoActor(req).agent) throw new Problem('Connect your personal Space first.', 403)
       next()
     })
+    if (store.movies) app.get('/api/den/marquee', async (req, res) => res.json(await store.movies.marquee(req.token)))
     app.get('/api/den/tv', (req, res) => {
       if (!store.movies) return res.status(303).location(store.television(req.person)).end()
       const { html, policy } = store.movies.open(req.token)

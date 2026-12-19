@@ -8,6 +8,7 @@ import { Composer } from './Composer'
 import { Post, WriteBar } from './Feed'
 import { Plans, PlanDialog } from './Plans'
 import { Deck, StockLounge } from './StockLounge'
+import { Television } from './Television'
 import { Alias, Echoes, MyProfile, OnAir, SharePlace, SignOut, Welcome } from './DenDialogs'
 import { chime } from './sound'
 import { landscapePhone, phone } from './phone'
@@ -186,9 +187,8 @@ function Cabin({ children, revealMusic }: { children: ReactNode; revealMusic: ()
   const { room } = useApp()
   const [dancing, setDancing] = useState(false)
   const [lit, setLit] = useState(true)
-  const turntable = useRef<() => void>(null)
-  const recordAction = room!.profile?.music ? 'Open Spotify on the record player' : 'Play or pause lounge radio'
-  const tvAction = room!.movies ? 'Open Movies in a new tab' : 'Open Plex in a new tab · Requires Tailscale and Plex access'
+  const hiFi = useRef<() => void>(null)
+  const musicAction = room!.profile?.music ? 'Open Spotify on the hi-fi' : 'Play or pause lounge radio on the hi-fi'
   const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
   return <div className="cabin">
     <div className="vista">
@@ -205,21 +205,20 @@ function Cabin({ children, revealMusic }: { children: ReactNode; revealMusic: ()
         <img src={print.image} alt={print.alt} />
       </a>)}
       <Garland />
-      <button className="turntable" aria-label={recordAction} title={recordAction} onClick={() => {
+      <button className="hi-fi" aria-label={musicAction} title={musicAction} onClick={() => {
         if (room!.profile?.music) revealMusic()
-        turntable.current?.()
+        hiFi.current?.()
       }} />
-      {room!.television && <a className="television" href={room!.television} target="_blank" rel="noreferrer"
-        title={`${tvAction} ↗`} aria-label={tvAction}>
-        <img src="/api/den/tv.webp" alt="" />
-      </a>}
+      {room!.magazine && <a className="magazine" href={room!.magazine} target="_blank" rel="noreferrer"
+        title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab" />}
+      {room!.television && <Television href={room!.television} movies={room!.movies} />}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
         onClick={() => setDancing(!dancing)}>
         <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
       </button>
       {children}
     </div>
-    <Deck soundtrack={room!.profile?.music} turntable={turntable} />
+    <Deck soundtrack={room!.profile?.music} hiFi={hiFi} />
   </div>
 }
 

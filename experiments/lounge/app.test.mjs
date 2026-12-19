@@ -7,7 +7,7 @@ import { SpaceService, spaceNetwork } from './space-service.mjs'
 import { cidForRawBytes, parseCid } from '@atproto/lex-data'
 import { Store } from './store.mjs'
 import { previewStore } from './personal.mjs'
-import { moviePasses } from './movies/passes.mjs'
+import { movieConfig, moviePasses } from './movies/passes.mjs'
 import { capacity } from './hosting.mjs'
 import { newKey } from './src/soundKeys.ts'
 import { openNote, sealNote } from './src/noteKeys.ts'
@@ -133,6 +133,8 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const { rooms } = await guest.home()
   const peerRoom = rooms.find(r => r.owner === guest.me.id)
   assert.equal(peerRoom.prints, undefined)
+  assert.deepEqual(rooms.filter(r => r.magazine).map(r => [r.id, r.magazine]),
+    [[room, 'https://badgernomad.lounge.fyi/#feed']])
   assert.deepEqual(rooms.filter(r => r.television === television).map(r => r.id), [room])
   assert.ok(!JSON.stringify(rooms).includes('.ts.net'))
   assert.deepEqual(rooms.find(r => r.id === room).prints, prints)
@@ -149,7 +151,7 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   assert.match(redirect.headers.get('cache-control'), /no-store/)
   await guest.act('disconnect-peer', { peer: host.me.id })
   await locked(guest)
-  assert.ok(!(await guest.home()).rooms.some(r => r.prints))
+  assert.ok(!(await guest.home()).rooms.some(r => r.prints || r.magazine))
   assert.ok((await guest.home()).personal.contacts)
   await host.act('invite-crew', { peer: guest.me.id }, 404)
   await host.act('chat', { room: peerRoom.id, text: 'Hello?' }, 404)
@@ -169,6 +171,7 @@ test('private TV requires a configured Serve host and a live session, including 
   store.setPlexHost('media.example.ts.net')
   await owner.send(tv, undefined, 303)
   await crew.send(tv, undefined, 303)
+  await owner.send('/api/den/marquee', undefined, 404)
   for (const path of ['/api/mix', '/api/home?party=1']) {
     assert.doesNotMatch(JSON.stringify(await crew.send(path)), /television|\.ts\.net/)
   }
@@ -185,15 +188,30 @@ test('movie handoffs are one-use, Crew-only and tied to the original session', a
   const store = previewStore()
   const key = 'a'.repeat(43)
   const origin = 'https://movies.example.org'
-  store.movies = moviePasses(store, { SUBKEY_MOVIES_KEY: key, SUBKEY_MOVIES_ORIGIN: origin })
+  const env = { SUBKEY_MOVIES_KEY: key, SUBKEY_MOVIES_ORIGIN: origin }
+  const { marqueeKey } = movieConfig(env)
+  const pick = { title: 'Snow', poster: 'data:image/jpeg;base64,ZmFrZQ==', until: Date.now() + 8 * 3_600_000 }
+  let requests = 0, during
+  store.movies = moviePasses(store, env, async (url, options) => {
+    requests++
+    assert.equal(url, `${origin}/marquee`)
+    assert.equal(options.redirect, 'error')
+    assert.deepEqual(options.headers, { Authorization: `Bearer ${marqueeKey}` })
+    await during?.()
+    return Response.json({ ...pick, extra: key })
+  })
   const seat = await preview(t, store)
   const host = await seat('Host')
   const crew = await seat('Passkey only')
   const second = await seat('Second degree')
   const guest = await seat('New visitor')
   const tv = '/api/den/tv'
+  const screen = '/api/den/marquee'
   await guest.send(tv, undefined, 404)
   await second.send(tv, undefined, 404)
+  await guest.send(screen, undefined, 404)
+  await second.send(screen, undefined, 404)
+  assert.equal(requests, 0)
   assert.doesNotMatch(JSON.stringify(await crew.home()), /movies\.example\.org|Bearer /)
   const check = (data, status = 200, auth = key) =>
     guest.send('/api/den/movie-access', data, status, { Authorization: `Bearer ${auth}` })
@@ -216,16 +234,25 @@ test('movie handoffs are one-use, Crew-only and tied to the original session', a
   await check(closed, 404)
   const code = await ticket(crew)
   await check(code, 404, 'wrong')
+  await check(code, 404, marqueeKey)
+  assert.deepEqual(await crew.send(screen), pick)
   const pass = await check(code)
   await check(code, 404)
+  assert.deepEqual(await crew.send(screen), pick)
   assert.deepEqual(await check(pass), { valid: true })
   const pending = await ticket(crew)
-  await host.act('disconnect-peer', { peer: crew.me.id })
+  during = () => host.act('disconnect-peer', { peer: crew.me.id })
+  await crew.send(screen, undefined, 404)
+  during = null
+  await crew.send(screen, undefined, 404)
+  assert.equal(requests, 3)
   await check(pass, 404)
   await check(pending, 404)
   await crew.send(tv, undefined, 404)
   const owner = await check(await ticket(host))
+  assert.deepEqual(await host.send(screen), pick)
   await host.send('/api/sign-out', {})
+  await host.send(screen, undefined, 401)
   await check(owner, 404)
 })
 

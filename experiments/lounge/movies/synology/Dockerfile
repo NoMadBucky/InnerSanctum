@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY store.mjs spaces.mjs starter.mjs ./
-COPY movies/server.mjs movies/passes.mjs movies/streams.mjs ./movies/
+COPY movies/server.mjs movies/catalog.mjs movies/passes.mjs movies/streams.mjs ./movies/
 COPY movies/public/ ./movies/public/
 USER node
 CMD ["node", "--env-file=/run/gateway.env", "movies/server.mjs"]
