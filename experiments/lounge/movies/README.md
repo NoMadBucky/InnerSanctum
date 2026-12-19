@@ -10,8 +10,8 @@ requires Tailscale and a Plex login until this service is enabled.
 
 * `GET /api/den/tv` on Subkey checks the current session and Barry’s direct
   Crew grant or ownership. It submits a one-use, 60-second code by form
-  POST to the configured HTTPS origin. The browser receives neither
-  a Plex token nor the server’s address.
+   POST to the configured HTTPS origin. The browser sees the Movies
+   endpoint, never a Plex token or the internal Plex URL.
 * The [gateway](server.mjs) exchanges the code with the Worker at
   `POST /api/den/movie-access`. It sets a secure, HTTP-only, host-only
   movie cookie for up to six hours. The [Worker](passes.mjs) stores hashes,
@@ -71,3 +71,65 @@ and `SUBKEY_PLEX_HOST`, stop the gateway and remove its dedicated HTTPS
 route. Revoke the viewer grant and gateway secrets. Check that the former
 Movies URL is unavailable, the authorized TV opens the prior Plex Web
 destination, and signed-out and indirect viewers remain denied.
+
+## Synology DSM 7 HTTPS trial
+
+This path uses an existing TCP 443 forward to the NAS and DSM’s
+[reverse proxy](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/system_login_portal_advanced?version=7).
+It needs no new router forward. Check for a conflicting hostname in
+Web Station and Login Portal. Direct DNS publishes the home IP. Review
+existing public services separately before linking that address to Subkey.
+Agree on the exact hostname, changes, checks and rollback before going live.
+
+1. From `experiments/lounge` on the development Mac, replace the example
+   hostname below. The [packager](synology/pack.sh) copies only the listed
+   runtime sources, dependency manifests and container configuration.
+   The archive contains no credentials or cabin media.
+
+   ```sh
+   sh movies/synology/pack.sh movies.example.org > movies/synology/subkey-movies.zip
+   ```
+
+2. Extract the ZIP in a new, private `docker/subkey-movies` folder on the
+   NAS, outside any web root. `docker-compose.yml` and `gateway/` should be
+   side by side. In [Container Manager → Project → Create](https://kb.synology.com/en-us/DSM/help/ContainerManager/docker_project?version=7),
+   name the project `subkey-movies`, choose that folder and use the
+   supplied [Compose file](synology/docker-compose.yml). Leave Web Station
+   integration off. Build and start. The host network lets the container
+   share the NAS loopback. Check for **Movies HTTPS check listening on
+   loopback port 4780**. Stop on a port conflict. This mode cannot serve
+   the catalog or contact Plex or Subkey.
+3. Under **Control Panel → Login Portal → Advanced → Reverse Proxy**,
+   create one rule named **Subkey Movies**. Source: **HTTPS**, the exact
+   hostname, **443**. Destination: **HTTP**, **127.0.0.1**, **4780**.
+   Use HTTP/1.1 and pass through backend error pages. DSM must preserve
+   the request host and set `X-Forwarded-Proto` from the HTTPS connection.
+   Never forward 4780 on the router or point this rule at Plex or DSM.
+4. For the approved name only, create a **DNS-only** A record to the
+   public IPv4 address. Check for stale IPv6 records and arrange DNS
+   updates if the address changes. In **Control Panel → Security →
+   Certificate**, add a new [Let’s Encrypt certificate](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/connection_certificate?version=7)
+   for that name. DSM needs inbound TCP 80 for issuance and renewal of a
+   custom domain. Under **Settings → Configure** assign the certificate
+   to the new reverse proxy rule only. Keep the existing default.
+5. From a phone on cellular with Tailscale off, open the HTTPS origin.
+   Require a trusted certificate and **Subkey Movies: HTTPS check only.**
+   with HTTP 403 at `/`, `/catalog` and `/play/1/2`. A generic 403, a
+   DSM sign-in page or a certificate warning fails this check. Confirm
+   existing sites still work. To undo this trial, remove the new DNS
+   record, stop the project, then remove only its rule and dedicated
+   certificate once cached DNS expires. Recheck the existing sites.
+
+### Enable playback separately
+
+After a successful trial and approval, create `.env.gateway` next to the
+Compose file, outside `gateway/`. Restrict it to the gateway user (numeric
+UID 1000, mode 0600). Include only `PLEX_VIEWER_TOKEN`, `PLEX_MOVIE_SECTION`
+and `SUBKEY_MOVIES_KEY` as `NAME=value` lines. The viewer’s server token
+is distinct from the account token. Never copy the sign-in `.env` to DSM.
+In the project YAML remove the `command` override and uncomment the
+read-only mount. Recreate the container. Its [default command](synology/Dockerfile)
+loads the file at runtime. Verify the unsigned denials again, then follow
+the hub checks above. The gateway requests unbuffered delivery with
+`X-Accel-Buffering: no`; verify actual seeks and mid-stream revocation
+through DSM. Start with one direct-play film before testing conversion.

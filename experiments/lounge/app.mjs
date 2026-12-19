@@ -123,7 +123,7 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
     app.use((_req, res, next) => {
       const socket = site ? `${site.secure ? 'wss' : 'ws'}://${site.host}` : 'ws://127.0.0.1:*'
       res.set('Content-Security-Policy', res.get('Content-Security-Policy') +
-        `; connect-src 'self' ${socket} https://public.api.bsky.app; frame-src https://open.spotify.com`)
+        `; connect-src 'self' ${socket} https://public.api.bsky.app; frame-src https://open.spotify.com https://loficafe.net/embed/`)
       next()
     })
     app.post('/api/sonic-mail', (req, res) => res.json(store.mail(req.person, req.token, req.body)))

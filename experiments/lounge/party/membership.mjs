@@ -31,7 +31,7 @@ const cookie = '__Host-subkey'
 const headers = {
   'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://subkey.party https://public.api.bsky.app; frame-src https://open.spotify.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://subkey.party https://public.api.bsky.app; frame-src https://open.spotify.com https://loficafe.net/embed/; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self)',
 }
 const missing = () => new Problem('Unavailable.', 404)

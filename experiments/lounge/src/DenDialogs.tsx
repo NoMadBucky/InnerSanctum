@@ -177,7 +177,7 @@ export function MyProfile() {
       <label>Share a Spotify profile with my Crew<input type="url" name="spotify" defaultValue={mine?.spotify && `https://open.spotify.com${mine.spotify}`} placeholder="https://open.spotify.com/user/…" /></label>
       <label>Lounge soundtrack<input name="music" maxLength={512} autoCapitalize="none" spellCheck={false}
         defaultValue={mine?.music && `https://open.spotify.com${mine.music}`} placeholder="Spotify link or embed code" /></label>
-      <small>Paste a public playlist, album, artist or track. Only your Crew sees the player, and each listener chooses when to load it. Leave blank for lo-fi piano.</small>
+      <small>Paste a public playlist, album, artist or track. Leave blank for lo-fi piano. Your Crew can also tune in to Lofi Cafe. Each listener chooses what to load.</small>
       </>}
       <button className="primary" disabled={busy}>Save changes</button>
     </form>

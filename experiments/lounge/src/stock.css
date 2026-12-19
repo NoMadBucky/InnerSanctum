@@ -3,6 +3,7 @@
 .stock-scene img { width: 100%; display: block }
 .stock-host { padding: 5px 11px }
 .den-deck { padding: 14px 18px; gap: 9px }
+.den-deck .piano { flex: 1 0 min(100%, 300px); gap: 9px }
 .den-deck img { width: 56px; aspect-ratio: 1; border-radius: 9px; margin-right: 5px }
 .den-deck small, .stock-host small { display: block; margin-top: 2px }
 .den-deck .waves { margin: 0 12px; max-width: 210px }
@@ -13,6 +14,7 @@
 @media (max-width: 680px) {
   .stock { gap: 10px }
   .den-deck { padding: 10px; gap: 3px; font-size: 14px }
+  .den-deck .piano { gap: 3px }
   .den-deck small { font-size: 11px }
   .den-deck img { width: 42px }
   .den-deck .icon { width: 31px }

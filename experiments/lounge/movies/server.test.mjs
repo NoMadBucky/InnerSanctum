@@ -2,7 +2,35 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { request } from 'node:http'
-import { movieServer } from './server.mjs'
+import { httpsCheck, movieServer } from './server.mjs'
+
+test('HTTPS trial verifies proxy headers without accepting a movie pass or serving files', async t => {
+  const env = { SUBKEY_MOVIES_ORIGIN: 'https://movies.example.org' }
+  assert.throws(() => movieServer(env), /SUBKEY_MOVIES_KEY/)
+  assert.throws(() => httpsCheck({ SUBKEY_MOVIES_ORIGIN: 'https://subkey.party' }))
+  const server = httpsCheck(env).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  async function check(path, host = 'movies.example.org', proto = 'https') {
+    const req = request({ host: '127.0.0.1', port: server.address().port, path,
+      method: path === '/enter' ? 'POST' : 'GET',
+      headers: { host, 'X-Forwarded-Proto': proto, cookie: `__Host-movies=${'p'.repeat(43)}` },
+    })
+    req.end()
+    const [res] = await once(req, 'response')
+    assert.equal(res.statusCode, 403)
+    assert.equal(res.headers['set-cookie'], undefined)
+    assert.match(res.headers['cache-control'], /no-store/)
+    let text = ''
+    for await (const chunk of res) text += chunk
+    return text
+  }
+  for (const path of ['/', '/enter', '/movies.js', '/catalog', '/play/1/2']) {
+    assert.equal(await check(path), 'Subkey Movies: HTTPS check only.')
+  }
+  assert.equal(await check('/', 'other.example.org'), 'Forbidden')
+  assert.equal(await check('/', 'movies.example.org', 'http'), 'Forbidden')
+})
 
 test('the Movies gateway limits direct playback, covers and seeks to the permitted movie section', async t => {
   const env = {
@@ -106,6 +134,7 @@ test('the Movies gateway limits direct playback, covers and seeks to the permitt
   await send('/library/parts/827/123/file.mp4', 404)
   const film = await send('/play/1049/827', 206, 'GET', { Range: 'bytes=12-15' })
   assert.equal(film.text, 'film')
+  assert.equal(film.headers['x-accel-buffering'], 'no')
   assert.equal(film.headers['content-range'], 'bytes 12-15/500')
   assert.ok(!film.headers['set-cookie'] && !film.headers['x-plex-token'])
   assert.equal(reads.filter(path => path.includes('/parts/')).length, 1)

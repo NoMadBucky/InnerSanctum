@@ -77,16 +77,28 @@ the original file won’t play. **Sign out of Movies** closes just that
 session. Signing out of Subkey ends both. Until the Movies service is
 configured, **Open Plex** requires separate Tailscale and Plex access.
 
-In a hosted lounge, paste a Spotify share link or embed code into
+### Lounge music
+
+In the cabin or a standard lounge, choose **Load Lofi Cafe**, pick a
+station and press **Play**. [Lofi Cafe](https://loficafe.net/embed)
+offers Chilling, Studying, Working, Gaming, Sleeping and Japanese Lofi.
+Changing stations stops the old stream. Press **Play** on the new one
+or use **Open station** to listen in a separate tab. Your selection
+doesn’t change the host’s soundtrack or anyone else’s music.
+
+To set your lounge’s soundtrack, paste a Spotify share link or embed code into
 **Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
 Choose **Load Spotify player** or tap the cabin’s record player to reveal
 the controls. Tap the record player again to find the open player without
 restarting it. If Spotify only offers a preview, use the direct Spotify
-link or sign in to Spotify in the
-same browser and reload the player. Playback depends on the listener's
-account and browser. A change stops the previous player; clearing the
-soundtrack restores local piano, which the record player starts and
-pauses. Subkey’s five-era Radio is separate.
+link or sign in to Spotify in the same browser and reload the player.
+Playback depends on the listener's account and browser. Clearing the
+soundtrack restores local piano, which the record player starts and pauses.
+
+Only one source plays in the deck at a time. Switching sources, changing
+the host’s soundtrack or leaving the lounge closes the previous player.
+External players load only on request. The public **Features** sample
+uses local piano. Subkey’s five-era Radio is separate.
 
 ### Sonic mail and storage
 

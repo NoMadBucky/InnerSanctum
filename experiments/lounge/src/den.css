@@ -172,10 +172,31 @@
 .door h1 { font-size: clamp(38px, 4vw, 58px) }
 .door .stack > svg { color: var(--green) }
 .den dialog::backdrop { background: #0d0815ab; backdrop-filter: blur(6px) }
-.den .soundtrack { display: grid; gap: 10px; scroll-margin-block: 12px }
-.soundtrack .row { flex-wrap: wrap }
-.soundtrack button { padding-inline: 14px }
-.den .spotify { border: 0; border-radius: 12px }
+.den .soundtrack { container-type: inline-size; display: grid; gap: 10px; scroll-margin-block: 12px }
+.deck-controls, .cafe-station { flex-wrap: wrap; gap: 8px }
+.deck-title { margin-right: auto }
+.deck-controls > button { padding-inline: 14px; min-height: 44px }
+.deck-controls .secondary[aria-expanded=true] { color: var(--green); background: #ffbf8e15 }
+.cafe-station { font-size: 14px; border-top: 1px solid var(--line); padding-top: 10px }
+.cafe-station label { gap: 10px }
+.cafe-station select { width: auto; height: 44px }
+.cafe-station a { display: inline-flex; align-items: center; min-height: 44px }
+.soundtrack iframe { border: 0; border-radius: 12px }
+@container (max-width: 640px) {
+  .den-deck .waves { display: none }
+}
+@container (max-width: 510px) {
+  .deck-title { width: 100% }
+  .deck-controls > button { flex: 1 0 auto; padding-inline: 8px }
+}
+@container (max-width: 320px) {
+  .deck-controls > button { font-size: 13px }
+  .deck-controls > button svg { display: none }
+  .den-deck .piano { gap: 3px }
+  .den-deck img { width: 42px }
+  .cafe-station, .cafe-station label { gap: 5px; font-size: 12px }
+  .cafe-station select { padding-inline: 6px }
+}
 @media (max-height: 480px) {
   .den .spotify { height: 152px }
 }
@@ -184,14 +205,14 @@
 }
 /* Let the cabin keep its width on a landscape phone with the player open. */
 @media (min-width: 560px) and (min-aspect-ratio: 3/2) {
-  .cabin.focus:has(.spotify) {
+  .cabin.focus:has(.soundtrack iframe) {
     grid-template-columns: minmax(0, 1fr) clamp(300px, 40vw, 440px);
     grid-template-rows: auto;
     align-items: center;
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
   }
-  .focus:has(.spotify) .vista { width: min(100%, (100dvh - 24px) * 5 / 3); height: auto }
-  .focus .soundtrack:has(.spotify) { width: 100% }
+  .focus:has(.soundtrack iframe) .vista { width: min(100%, (100dvh - 24px) * 5 / 3); height: auto }
+  .focus .soundtrack:has(iframe) { width: 100% }
 }
 .den video { max-height: 36svh; width: 100%; object-fit: contain; border-radius: 14px; background: #181520 }
 .den [hidden] { display: none }

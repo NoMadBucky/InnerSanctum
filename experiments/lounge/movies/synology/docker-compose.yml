@@ -1,0 +1,16 @@
+services:
+  gateway:
+    build: ./gateway
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    environment:
+      # Replace only the example origin with the approved HTTPS origin.
+      SUBKEY_MOVIES_ORIGIN: "https://movies.example.org"
+    # HTTPS trial: no credentials, no upstream connections, no library.
+    command: ["node", "movies/server.mjs", "--check-https"]
+    # For approved playback, remove the command above and enable this mount:
+    # volumes:
+    #   - ./.env.gateway:/run/gateway.env:ro

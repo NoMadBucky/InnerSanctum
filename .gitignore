@@ -11,6 +11,9 @@ experiments/milestones/*.xcodeproj/**/xcuserdata/
 experiments/milestones/.build/
 experiments/milestones/.swiftpm/
 experiments/lounge/node_modules/
+experiments/lounge/**/.env
+experiments/lounge/**/.env.*
+experiments/lounge/movies/synology/subkey-movies.zip
 experiments/lounge/**/.wrangler/
 experiments/lounge/dist/
 experiments/lounge/data/

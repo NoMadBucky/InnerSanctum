@@ -5,7 +5,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { digest } from '../store.mjs'
-import { movieConfig, movieLifetime } from './passes.mjs'
+import { movieConfig, movieLifetime, movieOrigin } from './passes.mjs'
 import { mountStreams } from './streams.mjs'
 
 const hub = 'https://subkey.party'
@@ -31,14 +31,36 @@ function versions(movie) {
   }).sort((a, b) => Number(b.preferred) - Number(a.preferred))
 }
 
-export function movieServer(env, transport = fetch) {
-  const { origin, key } = movieConfig(env)
-  const { PLEX_MOVIE_SECTION: section, PLEX_VIEWER_TOKEN: token } = env
-  if (!id(section) || !token) throw new Error('Set PLEX_MOVIE_SECTION and PLEX_VIEWER_TOKEN on the movie server.')
+function behindProxy(origin) {
   const host = new URL(origin).host
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
+  app.use((req, res, next) => {
+    res.set({
+      'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
+      'X-Accel-Buffering': 'no', // Keep Synology's nginx from spooling video past revocation.
+      'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    })
+    if (req.get('host') !== host || req.get('x-forwarded-proto') !== 'https') return res.sendStatus(403)
+    next()
+  })
+  return app
+}
+
+// Test routing and TLS before provisioning a viewer or the shared key.
+// This mode has no playback routes, files, handoff or upstream transport.
+export function httpsCheck(env) {
+  return behindProxy(movieOrigin(env)).use((_req, res) =>
+    res.status(403).type('text').send('Subkey Movies: HTTPS check only.'))
+}
+
+export function movieServer(env, transport = fetch) {
+  const { origin, key } = movieConfig(env)
+  const { PLEX_MOVIE_SECTION: section, PLEX_VIEWER_TOKEN: token } = env
+  if (!id(section) || !token) throw new Error('Set PLEX_MOVIE_SECTION and PLEX_VIEWER_TOKEN on the movie server.')
+  const app = behindProxy(origin)
 
   async function authorize(body) {
     const response = await transport(`${hub}/api/den/movie-access`, {
@@ -88,15 +110,6 @@ export function movieServer(env, transport = fetch) {
     throw notFound()
   }
 
-  app.use((req, res, next) => {
-    res.set({
-      'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
-      'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    })
-    if (req.get('host') !== host || req.get('x-forwarded-proto') !== 'https') return res.sendStatus(403)
-    next()
-  })
   app.post('/enter', express.urlencoded({ extended: false, limit: 256 }), async (req, res) => {
     const code = req.body?.code
     if (typeof code !== 'string' || !/^[\w-]{43}$/.test(code)) return res.sendStatus(400)
@@ -200,5 +213,7 @@ export function movieServer(env, transport = fetch) {
 }
 
 if (import.meta.main) {
-  movieServer(process.env).listen(4780, '127.0.0.1', () => console.log('Movies listening on loopback port 4780.'))
+  const check = process.argv[2] === '--check-https'
+  const app = check ? httpsCheck(process.env) : movieServer(process.env)
+  app.listen(4780, '127.0.0.1', () => console.log(`Movies${check ? ' HTTPS check' : ''} listening on loopback port 4780.`))
 }

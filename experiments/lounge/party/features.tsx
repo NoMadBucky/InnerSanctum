@@ -51,7 +51,7 @@ function Preview() {
   const [going, setGoing] = useState(false)
   const about = useRef<HTMLDialogElement>(null)
   return <>
-    <StockLounge host={host} about={() => about.current!.showModal()} />
+    <StockLounge localOnly host={host} about={() => about.current!.showModal()} />
     <div className="board">
       <div className="tabs row" role="group" aria-label="Explore the lounge">
         {tabs.map(({ label, icon: Icon }, i) => <button key={label} aria-pressed={i === tab} onClick={() => setTab(i)}>

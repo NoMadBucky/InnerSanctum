@@ -4,13 +4,19 @@ import { digest, Problem, secret } from '../store.mjs'
 const missing = () => new Problem('Movies unavailable.', 404)
 export const movieLifetime = 6 * 3_600_000
 
-export function movieConfig(env) {
+export function movieOrigin(env) {
   const origin = env.SUBKEY_MOVIES_ORIGIN
-  const key = env.SUBKEY_MOVIES_KEY
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin) || new URL(origin).origin !== origin ||
-      new URL(origin).hostname === 'subkey.party' || !/^[\w-]{43}$/.test(key)) {
-    throw new Error('Set a dedicated HTTPS SUBKEY_MOVIES_ORIGIN and private SUBKEY_MOVIES_KEY.')
+      new URL(origin).hostname === 'subkey.party') {
+    throw new Error('Set a dedicated HTTPS SUBKEY_MOVIES_ORIGIN.')
   }
+  return origin
+}
+
+export function movieConfig(env) {
+  const origin = movieOrigin(env)
+  const key = env.SUBKEY_MOVIES_KEY
+  if (!/^[\w-]{43}$/.test(key)) throw new Error('Set a private SUBKEY_MOVIES_KEY.')
   return { origin, key }
 }
 

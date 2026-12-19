@@ -172,11 +172,11 @@ From `experiments/lounge`:
    In the cabin, check both framed links, the hummingbird icon, the dance,
    lamp toggle and Christmas lights, including full view and reduced motion.
    Test direct TV and art denials before confirmation,
-   after disconnection and after sign-out. Verify Spotify loads only on
-   request via the record player or the deck, and a new soundtrack closes
-   the previous player. Check both
-   sides of a knock and all scanner modes on phones, including Stop during
-   permission prompts, denial, timeouts and retry.
+   after disconnection and after sign-out. Verify Spotify and Lofi Cafe
+   load only on request. Switch stations, use the record player and
+   change the host’s soundtrack. Confirm the previous player stops.
+   Check both sides of a knock and all scanner modes on phones, including
+   Stop during permission prompts, denial, timeouts and retry.
 3. Confirm the custom domain, Worker, bindings and rollback version with
    `npx wrangler@4 deployments status --config party/wrangler.jsonc`.
    If approved, deploy the tested configuration. Supply new secrets
