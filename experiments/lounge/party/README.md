@@ -119,6 +119,16 @@ From `experiments/lounge`:
 
 ## Release record
 
-On 2026-12-18 (local time), public-only version
-`8b95f515-6c14-4d04-95b6-e0cc35bc0006` served `subkey.party` at 100%.
+On 2026-12-18 at 21:11 CST, Cloudflare reported connected beta version
+`e76c69e1-7a89-4628-acd2-da9742f2c70f` at 100% on `subkey.party`.
+The existing counter object retained the rolling visitor count. Radar
+and the public total both showed one founding member. HTTPS checks
+verified 58 public assets, the 404 page, browser policies, the contact
+form and validation, provider login and signup handoffs, a passkey
+challenge, signal labels and cancellation, WebSocket sign-out and
+private-access denials. The owner still needs to finish provider sign-in
+and register a physical passkey. Calls and private PDS saves are disabled.
+
+The previous public-only release and agreed rollback target for that
+deployment was `8b95f515-6c14-4d04-95b6-e0cc35bc0006`.
 The earlier counter-enabled version was `934b06ac-8274-47ea-ac70-00361eaaa95d`.
