@@ -76,13 +76,14 @@ and the affected web routes are gone. Roll back the hub separately.
 
 ## Private TV
 
-The TV appears only inside Barry’s cabin. The optional
+The TV appears only inside Barry’s cabin. The
 [Movies service](../movies/README.md) opens a read-only library using
 the existing Subkey login. It takes precedence when `SUBKEY_MOVIES_ORIGIN`
 and `SUBKEY_MOVIES_KEY` are configured together. The Worker checks the
 session and current direct Crew grant at handoff and on each playback
 request. Only the separate service handles the Plex viewer credential
-and media. The service is not enabled by the cabin artwork release alone.
+and media. The immediate-family pilot uses Barry’s entire direct Crew as
+its audience.
 
 ### Existing Plex Web link
 
@@ -196,6 +197,44 @@ From `experiments/lounge`:
    membership API requests.
 
 ## Release record
+
+### Family Movies
+
+On 2026-12-19 at 12:55 CST, `subkey-party` switched 100% of traffic to
+`90098a98-0791-4687-b1ba-5f5a47423444` (`movies-2026-12-19`).
+Rollback: `73ad250b-fdcb-4d76-9818-1f9c8e15321f`, retaining the database
+and restoring the [unmounted gateway trial](../movies/README.md#synology-dsm-7-https-trial).
+The secret-only version added the Movies origin and shared key together.
+The Worker script, SQLite namespace, email binding and original secrets
+were retained. The Plex viewer token stays on the movie server.
+
+All 58 public files and HTML policies matched. Counts and radar agreed.
+Signed-out, guest and revoked sessions were denied the TV and seven cabin
+images. The gateway denied unsigned media, invalid handoffs and invalid
+cookies. The host confirmed the catalog, direct playback, seeking and
+Movies sign-out on cellular without Tailscale or a separate Plex login.
+
+### Landscape lounges, cabin animation and music
+
+On 2026-12-19 at 11:56 CST, Cloudflare reported 100% traffic on
+[Subkey](https://subkey.party/) for `73ad250b-fdcb-4d76-9818-1f9c8e15321f`
+(`landscape-2026-12-19`). Rollback: `1dadfe67-ea1c-4314-9c6f-d3c40d26489c`.
+The SQLite and email bindings and all three existing secrets were retained.
+The TV uses the existing Plex Web link. The separate Movies gateway is in
+HTTPS check mode.
+
+HTTPS checks matched 58 public assets, the 404 page and the page policies.
+The date-only snapshot matched the public member total. Provider handoffs,
+passkey challenge, temporary signal cancellation and WebSocket sign-out
+passed. Signed-out requests, guests and revoked sessions were denied the TV
+and all seven cabin images.
+
+In disposable lounges, touch rotation opened full view for both scenes in
+Chromium and WebKit. Returning to portrait preserved the chat draft and
+selected music. Brave also verified native fullscreen and keyboard exit.
+The cabin added interactive lights and turntable controls, a shimmering
+ink-blue lake and a knee-bend dance that settles back to sleep. Lofi Cafe
+stations load on request.
 
 ### Radar timing and Web Audio guidance
 

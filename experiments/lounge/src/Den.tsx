@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, CalendarDays, ChevronDown, DoorOpen, Hand,
-  LockKeyhole, MapPin, Maximize2, MessageCircle, Minimize2, Music2, RadioTower, Radar,
-  Sofa, Users } from 'lucide-react'
+  LockKeyhole, MapPin, Maximize2, MessageCircle, Music2, RadioTower, Radar,
+  Sofa, Users, X } from 'lucide-react'
 import { AppContext, Avatar, Modal, useApp, when } from './ui'
 import { request } from './api'
 import { Composer } from './Composer'
@@ -10,7 +10,7 @@ import { Plans, PlanDialog } from './Plans'
 import { Deck, StockLounge } from './StockLounge'
 import { Alias, Echoes, MyProfile, OnAir, SharePlace, SignOut, Welcome } from './DenDialogs'
 import { chime } from './sound'
-import { phone } from './phone'
+import { landscapePhone, phone } from './phone'
 import { Voice } from './Voice'
 import keyMark from '../party/key.svg'
 import hummingbird from '../den/hummingbird.svg?no-inline'
@@ -114,25 +114,87 @@ function Garland() {
   </button>
 }
 
-function Cabin() {
+function LoungeView({ open, auto }: { open: Open; auto: boolean }) {
   const { room } = useApp()
-  const [focus, setFocus] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
+  const expandButton = useRef<HTMLButtonElement>(null)
+  const [mode, setMode] = useState<'room' | 'scene' | 'music'>(auto && landscapePhone.matches ? 'scene' : 'room')
+  const [canFullscreen, setCanFullscreen] = useState(document.fullscreenEnabled)
+  const full = mode !== 'room'
+  const music = mode === 'music'
+
+  // Rotate once per orientation change. Exiting in landscape must stick,
+  // and opening the keyboard in portrait must not take over the chat.
+  useEffect(() => {
+    function rotate() {
+      if (!landscapePhone.matches) setMode('room')
+      else if (auto && !document.querySelector('dialog[open], input:focus, textarea:focus, [contenteditable]:focus')) setMode('scene')
+    }
+    landscapePhone.addEventListener('change', rotate)
+    return () => landscapePhone.removeEventListener('change', rotate)
+  }, [auto])
+
+  useEffect(() => {
+    if (!full) return
+    const element = stage.current!
+    const button = expandButton.current!
+    button.focus({ preventScroll: true })
+    function exit(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setMode('room')
+    }
+    function changed(e: Event) {
+      if (e.target === element && !document.fullscreenElement) setMode('room')
+    }
+    window.addEventListener('keydown', exit)
+    element.addEventListener('fullscreenchange', changed)
+    return () => {
+      window.removeEventListener('keydown', exit)
+      element.removeEventListener('fullscreenchange', changed)
+      if (document.fullscreenElement === element) void document.exitFullscreen().catch(() => {})
+      button.focus({ preventScroll: true })
+    }
+  }, [full])
+
+  // Only a user gesture can hide browser chrome. The viewport layout works
+  // on rotation and in browsers without element fullscreen, including iPhone.
+  function expand() {
+    if (!full) setMode('scene')
+    if (canFullscreen && matchMedia('(orientation: landscape)').matches) {
+      void stage.current?.requestFullscreen({ navigationUI: 'hide' }).catch(() => setCanFullscreen(false))
+    }
+  }
+  const label = full ? 'Exit full view' : 'Full view'
+  const controls = <div className="scene-actions">
+    {full && canFullscreen && <button className="icon browser-full" aria-label="Enter browser fullscreen"
+      title="Enter browser fullscreen" onClick={expand}><Maximize2 /></button>}
+    {full && <button className="icon music-toggle" aria-label="Music controls" title="Music controls"
+      aria-expanded={music} onClick={() => setMode(music ? 'scene' : 'music')}><Music2 /></button>}
+    <button ref={expandButton} className="icon expand" aria-label={label} title={label}
+      onClick={full ? () => setMode('room') : expand}>
+      {full ? <X /> : <Maximize2 />}
+    </button>
+  </div>
+  return <div ref={stage} className={'lounge-stage' + (full ? ' focus' : '') + (music ? ' show-music' : '')}
+    role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? room!.name : undefined}>
+    {room!.id === 'badgernomad'
+      ? <Cabin revealMusic={() => { if (full) setMode('music') }}>{controls}</Cabin>
+      : <StockLounge host={room!.profile!} about={() => open('host')}>{controls}</StockLounge>}
+  </div>
+}
+
+function Cabin({ children, revealMusic }: { children: ReactNode; revealMusic: () => void }) {
+  const { room } = useApp()
   const [dancing, setDancing] = useState(false)
   const [lit, setLit] = useState(true)
   const turntable = useRef<() => void>(null)
   const recordAction = room!.profile?.music ? 'Open Spotify on the record player' : 'Play or pause lounge radio'
   const tvAction = room!.movies ? 'Open Movies in a new tab' : 'Open Plex in a new tab · Requires Tailscale and Plex access'
   const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
-  useEffect(() => {
-    function exit(e: KeyboardEvent) { if (e.key === 'Escape') setFocus(false) }
-    window.addEventListener('keydown', exit)
-    return () => window.removeEventListener('keydown', exit)
-  }, [])
-  return <div className={'cabin' + (focus ? ' focus' : '')}>
+  return <div className="cabin">
     <div className="vista">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
-        <img src="/api/den/fire.webp" alt="A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
+        <img src="/api/den/fire.webp" alt="A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire. Sunset glints on the ink-blue mountain lake outside." />
       </picture>
       <img className="lamp-off" hidden={lit} src="/api/den/lamp-off.webp" alt="" />
       <button className="floor-lamp" aria-label="Standing lamp" aria-pressed={lit}
@@ -143,7 +205,10 @@ function Cabin() {
         <img src={print.image} alt={print.alt} />
       </a>)}
       <Garland />
-      <button className="turntable" aria-label={recordAction} title={recordAction} onClick={() => turntable.current?.()} />
+      <button className="turntable" aria-label={recordAction} title={recordAction} onClick={() => {
+        if (room!.profile?.music) revealMusic()
+        turntable.current?.()
+      }} />
       {room!.television && <a className="television" href={room!.television} target="_blank" rel="noreferrer"
         title={`${tvAction} ↗`} aria-label={tvAction}>
         <img src="/api/den/tv.webp" alt="" />
@@ -152,8 +217,7 @@ function Cabin() {
         onClick={() => setDancing(!dancing)}>
         <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
       </button>
-      <button className="expand icon" aria-label={focus ? 'Exit full view' : 'Full view'} onClick={() => setFocus(!focus)}>
-        {focus ? <Minimize2 /> : <Maximize2 />}</button>
+      {children}
     </div>
     <Deck soundtrack={room!.profile?.music} turntable={turntable} />
   </div>
@@ -331,7 +395,7 @@ export default function Den({ offline }: { offline: boolean }) {
             </div>
           </section>
           {tab === 0 && <div className="den-grid">
-            {special ? <Cabin /> : <StockLounge host={room.profile!} about={() => open('host')} />}
+            <LoungeView open={open} auto={!view && !voice && !invite} />
             <Chat open={open} mobile={mobile} />
           </div>}
           {tab === 1 && <div className="stack den-notes">

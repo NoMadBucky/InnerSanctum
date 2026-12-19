@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Coffee, Headphones, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Avatar } from './ui'
 import { play, tracks } from './Radio'
@@ -100,11 +100,14 @@ function Piano({ on, toggle }: { on: boolean; toggle: () => void }) {
   </div>
 }
 
-export function StockLounge({ host, about, localOnly }: {
-  host: NonNullable<Room['profile']>; about: () => void; localOnly?: boolean
+export function StockLounge({ host, about, localOnly, children }: {
+  host: NonNullable<Room['profile']>; about: () => void; localOnly?: boolean; children?: ReactNode
 }) {
   return <div className="stock">
-    <div className="stock-scene"><img src="./room.svg" alt="A sunny reading nook with a sofa and a turntable" /></div>
+    <div className="stock-scene">
+      <img src="./room.svg" alt="A sunny reading nook with a sofa and a turntable" />
+      {children}
+    </div>
     <div className="stock-host row">
       <Avatar person={host} />
       <div className="grow"><strong>{host.name}</strong>

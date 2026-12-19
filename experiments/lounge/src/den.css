@@ -73,7 +73,8 @@
   background: var(--paper);
   box-shadow: 0 10px 36px #100b131f;
 }
-.vista { position: relative; aspect-ratio: 5 / 3 }
+.vista, .stock-scene { position: relative }
+.vista { aspect-ratio: 5 / 3 }
 .vista img { width: 100%; image-rendering: pixelated }
 /* Native pixel coordinates in both 480 × 288 cabin scenes. */
 .wall-print, .television, .badger, .lamp-off, .floor-lamp, .turntable, .garland { position: absolute }
@@ -125,32 +126,81 @@
   left: calc(100% * 180 / 480); bottom: calc(100% * 83 / 288);
   width: calc(100% * 80 / 480); aspect-ratio: 2; border-radius: 50%;
 }
-/* 48 square frames include the clean cushion under the sleeping pet. */
+/* 48 frames, 90ms per step. Hold the clear last frame until React hides
+   the strip, or the browser briefly paints its center across two poses. */
 .badger img {
   position: absolute; bottom: 0; left: 0; aspect-ratio: 1;
-  object-fit: cover; animation: badger-dance 4.7s steps(47);
+  object-fit: cover; object-position: left;
+  animation: badger-dance 4.23s steps(47) forwards;
 }
 @keyframes badger-dance {
-  from { object-position: left }
   to { object-position: right }
 }
 @media (prefers-reduced-motion: reduce) {
-  .badger img { animation: badger-pose 2s }
+  .badger img { animation: badger-pose 2s forwards }
   @keyframes badger-pose {
     from, to { object-position: calc(100% * 9 / 47) center }
   }
 }
-.den .expand { position: absolute; right: 12px; bottom: 12px; background: #10091ba8; color: white }
-.den .expand:hover:not(:disabled) { background: #1d1427 }
-.cabin.focus {
-  position: fixed; inset: 0; z-index: 1; background: #100c17;
-  align-content: safe center; justify-items: center; overflow: auto;
-  grid-template-columns: 100%;
-  grid-template-rows: minmax(80px, 60vw) max-content;
+.scene-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px }
+.den .scene-actions .icon { width: 44px; height: 44px; background: #10091bbf; color: white }
+.den .scene-actions .icon:hover:not(:disabled) { background: #1d1427 }
+.den .scene-actions .icon[aria-expanded=true] { background: var(--green); color: #381b25 }
+.lounge-stage:fullscreen .browser-full { display: none }
+body:has(.lounge-stage.focus) { overflow: hidden }
+.den:has(.lounge-stage.focus) :is(.den-bar, .den-page > :not(.den-grid), .den-chat) { visibility: hidden }
+.lounge-stage.focus {
+  position: fixed; inset: 0; height: 100dvh; z-index: 1; background: #100c17;
+  overflow: auto; overscroll-behavior: contain;
   padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
-.focus .vista { height: 100%; border: none; border-radius: 0 }
+.focus > :is(.cabin, .stock) {
+  min-height: 100%; grid-template-columns: 100%;
+  align-content: safe center; justify-items: center;
+}
+.focus :is(.vista, .stock-scene) { width: 100%; border: none; border-radius: 0 }
+.focus .stock-host { display: none }
 .focus .den-deck { width: min(95%, 760px) }
+@media (orientation: portrait) {
+  .scene-actions :is(.music-toggle, .browser-full) { display: none }
+}
+@media (orientation: landscape) {
+  /* Fit the whole scene at its native ratio so every hotspot stays aligned.
+     Keep the player mounted while its controls are tucked away. */
+  .lounge-stage.focus {
+    --bottom: max(10px, env(safe-area-inset-bottom));
+    --right: max(10px, env(safe-area-inset-right));
+    padding: 0; overflow: hidden;
+  }
+  .focus > :is(.cabin, .stock) { height: 100%; grid-template-rows: 100%; align-items: center }
+  .focus .vista { width: min(100%, 100dvh * 5 / 3) }
+  .focus .stock-scene { width: min(100%, 100dvh * 760 / 260) }
+  .focus .scene-actions { position: fixed; bottom: var(--bottom); right: var(--right); z-index: 1 }
+  .focus:not(.show-music) .den-deck { display: none }
+  .focus.show-music .den-deck {
+    --controls: calc(54px + var(--bottom));
+    max-height: calc(100dvh - var(--controls) - 8px);
+    margin-bottom: var(--controls); overflow: auto; overscroll-behavior: contain;
+  }
+  @media (min-width: 560px) {
+    .focus.show-music > :is(.cabin, .stock) {
+      grid-template-columns: minmax(0, 1fr) clamp(300px, 40vw, 440px);
+      padding-inline: max(10px, env(safe-area-inset-left)) var(--right);
+    }
+    .focus.show-music .den-deck { width: 100% }
+  }
+  @media (max-width: 559px) {
+    .focus.show-music .den-deck { grid-area: 1 / 1; z-index: 1 }
+    .focus.show-music :is(.vista, .stock-scene) { grid-area: 1 / 1 }
+  }
+  @media (max-height: 360px) {
+    .den .focus .soundtrack { gap: 5px; padding-block: 5px }
+    .focus .deck-controls { row-gap: 3px }
+    .focus .deck-title strong { display: none }
+    .focus .deck-title small { margin: 0; font-size: 11px }
+    .focus .cafe-station { padding-top: 4px }
+  }
+}
 .disc { border-radius: 50%; width: 40px; height: 40px; flex: none }
 .den .disc svg { width: 16px; height: 16px }
 .den-chat { display: flex; flex-direction: column; min-height: 370px }
@@ -202,17 +252,6 @@
 }
 @media (max-height: 640px) {
   .focus .spotify { height: 152px }
-}
-/* Let the cabin keep its width on a landscape phone with the player open. */
-@media (min-width: 560px) and (min-aspect-ratio: 3/2) {
-  .cabin.focus:has(.soundtrack iframe) {
-    grid-template-columns: minmax(0, 1fr) clamp(300px, 40vw, 440px);
-    grid-template-rows: auto;
-    align-items: center;
-    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
-  }
-  .focus:has(.soundtrack iframe) .vista { width: min(100%, (100dvh - 24px) * 5 / 3); height: auto }
-  .focus .soundtrack:has(iframe) { width: 100% }
 }
 .den video { max-height: 36svh; width: 100%; object-fit: contain; border-radius: 14px; background: #181520 }
 .den [hidden] { display: none }

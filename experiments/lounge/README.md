@@ -54,6 +54,14 @@ away. For privacy, radar and the public member total share one snapshot
 per UTC day. The **as of** label shows the snapshot’s date and time in
 your time zone. Reopen radar after the time shown for the next count.
 
+### Full view
+
+Turn your phone sideways in a lounge to fill the browser with the scene.
+Tap the music note to show or hide the player. Turn upright or tap **Exit
+full view** to return to chat. Your draft and music selection stay in place.
+On browsers that can hide their toolbars, tap **Enter browser fullscreen**.
+You can also open **Full view** manually and press Escape to leave it.
+
 ### Barry’s Lounge
 
 The [public entrance](https://badgernomad.lounge.fyi/)
@@ -70,12 +78,11 @@ prints open their links. Tap the sleeping badger to wake him for a dance,
 or tap again to let him sleep. With reduced motion the nearest lights glow
 briefly and the badger holds a pose.
 
-The [private TV](party/README.md#private-tv) opens a new tab. **Open
-Movies** takes you straight to the movie shelves using your lounge access.
-Search by title, pick a movie and press Play. Choose **Web playback** if
-the original file won’t play. **Sign out of Movies** closes just that
-session. Signing out of Subkey ends both. Until the Movies service is
-configured, **Open Plex** requires separate Tailscale and Plex access.
+Tap the [private TV](party/README.md#private-tv) to open **Movies** in a
+new tab. The family pilot uses your lounge access. You don’t need a Plex
+login or Tailscale. Search by title, pick a movie and press Play. Choose
+**Web playback** if the original file won’t play. **Sign out of Movies**
+closes just that session. Signing out of Subkey ends both.
 
 ### Lounge music
 

@@ -1,10 +1,23 @@
 # Barry’s private Movies service
 
-**Status: local integration only.** The TV can open a searchable Movies
-page in a new tab without a separate Plex sign-in. Tests use a simulated
-[Plex Media Server API](https://developer.plex.tv/pms/) and sample video.
-The existing [Plex Web link](../party/README.md#existing-plex-web-link)
-requires Tailscale and a Plex login until this service is enabled.
+**Status: live family pilot.** On 2026-12-19 the [hub release](../party/README.md#family-movies)
+enabled one-click playback. The restricted non-owner viewer saw one
+library with 215 movies. The library and section both reported sync
+disabled. The gateway mounted its UID 1000, mode 0600 file read-only
+and received HTTP 206 at two offsets of a direct-play MP4.
+
+With Wi-Fi and Tailscale off, the host confirmed that the TV opened the
+catalog without a Plex login, playback and seeking worked, and signing
+out of Movies blocked the catalog after reload. Unsigned requests to
+the active gateway get HTTP 403 and **Reopen the TV in your lounge to
+watch movies.** The HTTPS-only trial has a different denial message.
+Public-hostname requests from the development Mac sometimes timed out;
+the private route to DSM with the same TLS hostname worked. Confirm
+home-network routing and real HLS conversion separately.
+
+This pilot is for immediate family. The access check uses Barry’s direct
+Crew, so keep that audience family-only while Movies is enabled. Before
+expanding the Crew, disable Movies or give it a separate audience.
 
 ## How access works
 
@@ -41,10 +54,18 @@ requires Tailscale and a Plex login until this service is enabled.
    grants owner access.
 2. On the Plex host only, supply `PLEX_VIEWER_TOKEN` for that viewer
    and `PLEX_MOVIE_SECTION` (the numeric library key). Verify the viewer
-   sees exactly that section at `/library/sections/all`. Use the
-   `X-Plex-Token` header. Keep the token out of URLs, logs, browser assets,
-   chat, the Worker and the repository. The service contacts only loopback
-   port 32400 and the Subkey authorization endpoint.
+   sees exactly that section at `/library/sections/all`. Confirm that
+   **Allow Downloads** is off in Plex and that `allowSync` is false on
+   both the library list and the movie directory. The [Plex examples](https://support.plex.tv/articles/201638786-plex-media-server-url-commands/)
+   show a movie results page with `allowSync="1"` even when the directory
+   has `allowSync="0"`; check the directory for the restriction. Use the
+   `X-Plex-Token` header. Use the server-specific `accessToken` from
+   [Plex resource discovery](https://developer.plex.tv/pms/). The gateway
+   does not renew it. If it stops working, reauthorize the viewer, recheck
+   its library access and recreate the container with the replacement token.
+   Keep tokens out of URLs, logs, browser assets, chat, the Worker and the
+   repository. The service contacts only loopback port 32400 and the Subkey
+   authorization endpoint.
 3. Choose a dedicated HTTPS origin reachable by Crew browsers without
    Tailscale. Configure `SUBKEY_MOVIES_ORIGIN` (origin only, no trailing
    slash) and `SUBKEY_MOVIES_KEY` (32 random bytes encoded as unpadded
@@ -66,11 +87,15 @@ requires Tailscale and a Plex login until this service is enabled.
    Monitor gateway upload, Plex conversion load and Worker usage. Six-second
    segments alone can require about 600 authorization checks per hour.
 
-For rollback, restore the prior Worker version with its original bindings
-and `SUBKEY_PLEX_HOST`, stop the gateway and remove its dedicated HTTPS
-route. Revoke the viewer grant and gateway secrets. Check that the former
-Movies URL is unavailable, the authorized TV opens the prior Plex Web
-destination, and signed-out and indirect viewers remain denied.
+For an approved playback rollback, restore the prior Worker version with
+its original bindings and `SUBKEY_PLEX_HOST`, retaining the database.
+Restore the [trial Compose configuration](synology/docker-compose.yml)
+with the approved origin, the `--check-https` command and no credential
+mount. Recreate only `gateway` with its existing image. Check the trial
+denials below, the [Plex Web fallback](../party/README.md#existing-plex-web-link)
+for the authorized TV, and denials for signed-out and indirect viewers.
+Removing the HTTPS route and revoking the viewer are separate teardown
+steps.
 
 ## Synology DSM 7 HTTPS trial
 
