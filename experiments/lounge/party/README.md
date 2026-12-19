@@ -180,6 +180,21 @@ From `experiments/lounge`:
 
 ## Release record
 
+### Radar timing and Web Audio guidance
+
+On 2026-12-18 at 23:17 CST, Cloudflare reported 100% traffic on
+[Subkey](https://subkey.party/) for `6edd967`, version
+`1dadfe67-ea1c-4314-9c6f-d3c40d26489c`. Rollback:
+`982e7665-d711-439c-85e6-9ae2cb8ef28a`. The database and email bindings
+and all three secrets were retained.
+
+The live radar showed the next UTC boundary in local time and matched
+the public member total. With Web Audio unavailable in a simulated phone
+browser, the scanner explained the possible Lockdown Mode restriction
+without registering a signal. HTTPS checks matched 58 assets, the 404
+page and page policies. Sign-in handoffs, passkey challenge, signal
+cancellation, WebSocket sign-out and private-access denials passed.
+
 ### Phone audio, sign-out and Barry’s cabin
 
 On 2026-12-18, Cloudflare reported 100% traffic for both releases of
