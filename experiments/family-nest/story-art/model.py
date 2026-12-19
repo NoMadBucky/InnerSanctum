@@ -181,7 +181,8 @@ colors = {
     "mint": ("8ac292", "56a586", "388573", "fff0c9"),
     "honey": ("ffbf4b", "f29638", "d9722a", "fff1c6"),
     "lilac": ("b7a0de", "8c79c5", "7863a4", "fff0d5"),
-    "peach": ("ffad78", "ee8053", "d15f47", "ffeecc"),
+    "peach": ("ff9434", "f66b23", "d54c1f", "ffeecc"),
+    "pink": ("ff8db8", "ed5893", "c23b7b", "fff0dd"),
 }
 
 

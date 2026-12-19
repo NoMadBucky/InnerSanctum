@@ -1,0 +1,51 @@
+@import '../src/contacts.css';
+
+#tools {
+  --green: var(--accent);
+  --muted: #d7cce3;
+  --line: #ffffff32;
+  --display: Space, sans-serif;
+  overflow-wrap: anywhere;
+}
+#tools * { min-width: 0 }
+#tools dialog { padding: clamp(17px, 5vw, 28px); max-height: 92dvh }
+#tools h2 { font-size: 26px; line-height: 1.1 }
+#tools :is(p, h2) { margin: 0 }
+#tools :is(.stack, .modal-body, form:not(.row), label) { display: flex; flex-direction: column; gap: 16px }
+#tools .row { display: flex; align-items: center; gap: 10px }
+#tools label.row { flex-direction: row }
+#tools .between { justify-content: space-between }
+#tools .grow { flex: 1 }
+#tools :is(label, button) { font-size: 14px; font-weight: 600 }
+#tools label { gap: 6px }
+#tools :is(input, textarea, select) {
+  background: #0c081f;
+  border: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border-radius: 12px;
+  width: 100%;
+}
+#tools input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent) }
+#tools :is(.primary, .secondary, .danger) { border-radius: 28px; padding: 8px 14px }
+#tools .primary { background: var(--accent); color: #120c24 }
+#tools .secondary { border: 1px solid var(--line) }
+#tools .danger { background: #902b50; color: white }
+#tools button:disabled { opacity: .6; cursor: default }
+#tools .listen, #tools summary { color: var(--accent); cursor: pointer }
+#tools small { font-size: 13px; color: var(--muted) }
+#tools .did { display: block; margin-top: 3px }
+#tools .copy { white-space: pre-wrap }
+#tools .icon { width: 40px; flex: none }
+#tools .avatar { width: 35px; height: 35px; border-radius: 50%; flex: none; object-fit: cover }
+#tools .initials { display: grid; place-items: center; background: #ffffff24; font-size: 13px }
+#tools canvas { display: block; max-width: 100%; margin: auto; border-radius: 12px }
+#tools video { width: 100%; max-height: 36svh; border-radius: 14px; background: #100920 }
+#tools meter { width: 100% }
+#tools .error { color: #ffaaa3 }
+#tools .encounter .row { flex-wrap: wrap }
+#tools .card-designs button[aria-pressed=true] { color: var(--accent); border-color: currentColor }
+#tools .contact-actions button { padding: 0 }
+#tools .tool-status { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: #160f2b; padding: 8px 16px }

@@ -1,0 +1,149 @@
+@import '@fontsource-variable/space-grotesk/index.css';
+@import './contacts.css';
+
+.den {
+  --ink: #fff3db;
+  --paper: #251d2d;
+  --card: #2d2332;
+  --green: #ffba7a;
+  --muted: #c5b2b6;
+  --rust: #ff986e;
+  --line: #ffffff21;
+  --edge: clamp(16px, 5vw, 96px);
+  background: radial-gradient(ellipse at 25% 25%, #39233977, transparent 70%), #181520;
+  color: var(--ink);
+  min-height: 100svh;
+  color-scheme: dark;
+  padding: 0 var(--edge) max(36px, env(safe-area-inset-bottom));
+}
+.den a { color: var(--green); text-underline-offset: 3px }
+.den .icon, .den .hint, .den .prompt, .den .post footer button { color: var(--muted) }
+.den .icon:hover:not(:disabled), .den .menu button:hover { color: var(--ink); background: var(--line) }
+.den .primary, .den .disc, .den .primary:hover:not(:disabled) { color: #381b25; background: var(--green) }
+.den .primary:hover:not(:disabled), .disc:hover:not(:disabled) { filter: brightness(1.12) }
+.den .secondary { border-color: #ffcca445; color: var(--ink); text-decoration: none; text-align: center }
+.den :is(input, textarea, select) { border-color: var(--line); background: #17131f }
+.den :is(input, textarea)::placeholder { color: #b09fa9 }
+.den :focus-visible { outline-color: var(--green) }
+.den .initials { background: #654052; color: #ffdcaf }
+.den .remove { color: #ff9b93 }
+.den :is(.avatar, .icon) { width: 35px; height: 35px }
+.den :is(button, h2) svg { width: 18px; height: 18px }
+.den-bar, .den-page { max-width: 1400px; margin: auto; padding: 0 }
+.den-page > * { max-width: none }
+.den-bar { min-height: 80px; border-bottom: 1px solid var(--line) }
+.den a.den-logo { font: 700 27px/1 'Space Grotesk Variable', sans-serif; letter-spacing: -.06em; gap: 8px; color: inherit; text-decoration: none }
+.den-logo img { width: 40px; filter: hue-rotate(48deg) brightness(1.3) }
+.den-bar nav { flex-direction: row; gap: 4px }
+.den-bar nav button, .seat { font-size: 14px; color: var(--muted); min-height: 42px; gap: 8px; border-radius: 25px }
+.den-bar nav button[aria-pressed=true], .den-bar nav button:hover:not(:disabled) { background: #ffbf8e15; color: var(--green) }
+.seat small { margin-right: 3px }
+.den-title { margin-block: clamp(22px, 4vh, 48px); flex-wrap: wrap; gap: 18px }
+.den-title h1 { font-size: clamp(32px, 4vw, 58px); margin-bottom: 10px }
+.den-title h1 + .row { gap: 18px }
+.den-title h1 + .row button, .chat-title button { font-size: 13px; gap: 6px; color: var(--muted) }
+.den-title h1 + .row svg { width: 15px; height: 15px; color: var(--green) }
+.den-button { font-size: 14px; font-weight: 600; background: #ffedd509; border: 1px solid var(--line); border-radius: 28px; padding: 11px 16px; white-space: nowrap }
+.den-button svg, .chat-title svg, .den .listen { color: var(--green) }
+.den .actions > :last-child.den-button { background: var(--green); color: #3e1c23 }
+.den .actions > :last-child.den-button svg { color: inherit }
+.den .actions > :last-child.den-button:hover { filter: brightness(1.12) }
+.voice { max-width: 230px }
+.voice small { display: block; margin-top: 4px }
+.video-invite { flex-wrap: wrap; max-width: 365px; padding: 14px; border-radius: 18px; background: var(--card) }
+.call-pictures { position: relative }
+.call-pictures figure { margin: 0; display: grid; place-items: center; background: #16101d; border-radius: 15px; overflow: hidden }
+.call-pictures figure:first-child { height: clamp(135px, 36dvh, 320px) }
+.call-pictures figure:last-child { position: absolute; top: 8px; right: 8px; width: 34%; height: 36%; border: 1px solid var(--line) }
+.den .call-pictures video { height: 100%; max-height: 100%; min-height: 0; grid-area: 1 / 1 }
+.call-pictures figure:last-child video { transform: scaleX(-1); object-fit: cover }
+.call-pictures figcaption { grid-area: 1 / 1; place-self: end start; font-size: 12px; padding: 5px 8px; background: #100921ad; z-index: 1; overflow-wrap: anywhere }
+.call-pictures svg { grid-area: 1 / 1; color: var(--muted) }
+.call-controls button { flex: 1 }
+.den [role=timer] { font-variant-numeric: tabular-nums; font-size: 20px }
+.den .countdown, .den .modal-body code { color: var(--green) }
+.den .modal-body code { white-space: nowrap }
+.den-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(318px, 29%, 410px); gap: clamp(16px, 2vw, 30px) }
+.cabin { display: grid; gap: 15px; align-content: start }
+.vista, .den-deck, .den-chat, .stock-scene, .door {
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 10px 36px #100b131f;
+}
+.vista { position: relative; aspect-ratio: 5 / 3 }
+.vista img { width: 100%; image-rendering: pixelated }
+.badger { position: absolute; inset: 60% 47% 27% 39%; border-radius: 50% }
+.badger:hover, .badger:focus-visible { box-shadow: 0 0 12px 5px #ffdc9970 }
+.bubble { position: absolute; left: 43%; bottom: 41%; transform: translateX(-50%); border-radius: 16px 16px 2px; background: #ffefd5; color: #372131; padding: 12px 16px; font-size: 14px; width: min(280px, 78%); text-align: left; box-shadow: 0 8px 25px #1c132e55 }
+.den .expand { position: absolute; right: 12px; top: 12px; background: #10091ba8; color: white }
+.den .expand:hover:not(:disabled) { background: #1d1427 }
+.cabin.focus { position: fixed; inset: 0; z-index: 1; background: #100c17; place-content: center; grid-template-columns: min(100vw, calc((100dvh - 110px) * 5 / 3)) }
+.focus .vista { border: none; border-radius: 0 }
+.focus .den-deck { width: min(95%, 760px); margin: auto }
+.disc { border-radius: 50%; width: 40px; height: 40px; flex: none }
+.den .disc svg { width: 16px; height: 16px }
+.den-chat { display: flex; flex-direction: column; min-height: 370px }
+.chat-title { border-bottom: 1px solid var(--line); padding: 20px }
+.live-dot { width: 7px; height: 7px; background: #9ad9a9; border-radius: 50%; box-shadow: 0 0 9px #77e7b26b }
+.history { flex: 1 1 0; padding: 0 19px; overflow: auto; scrollbar-color: #64495d transparent; font-size: 14px }
+.history > * { margin-block: 20px; display: flex; gap: 10px; align-items: start }
+.history small { font-size: 11px }
+.history .copy { color: #ebdcdb; margin-top: 3px }
+.den .listen { font-size: 13px; font-weight: 600 }
+.den-chat .song { align-self: start; margin: 4px 19px 0; min-height: 40px }
+.history .listen { margin-top: 6px }
+.den form.chat-input { margin: 14px; gap: 1px; border-radius: 16px; border: 1px solid var(--line); background: #18131f; padding: 0 11px 8px }
+.den .chat-input input { border: 0; padding-inline: 4px; background: transparent }
+.chat-input .disc { width: 33px; height: 33px }
+.den-page .den-notes { max-width: 720px }
+.den .door { background: linear-gradient(90deg, #140e22f7, #180e2580 47%, transparent 75%), url('../den/dusk.webp') center / cover; padding: clamp(28px, 6vw, 90px); min-height: 65svh; display: grid; align-items: center; margin-top: 32px }
+.door .stack { max-width: 370px }
+.door h1 { font-size: clamp(38px, 4vw, 58px) }
+.door .stack > svg { color: var(--green) }
+.den dialog::backdrop { background: #0d0815ab; backdrop-filter: blur(6px) }
+.den .spotify { border: 0; border-radius: 14px }
+.den video { max-height: 36svh; width: 100%; object-fit: contain; border-radius: 14px; background: #181520 }
+.den [hidden] { display: none }
+.den meter { width: 100% }
+.den .modal-body > p:empty { display: none }
+.den label.row { flex-direction: row }
+.den label.row input { flex: none }
+.den .new-member { max-width: 490px; margin: auto; padding: clamp(32px, 9svh, 90px) 0 }
+.new-member h1 { font-size: clamp(35px, 7vw, 46px) }
+.new-member form { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px }
+.new-member label + small { margin-top: -10px }
+.new-member > a { font-size: 13px }
+.scan-duration { display: flex; gap: 5px; flex-wrap: wrap }
+.scan-duration button { flex: auto; font-size: 13px; border: 1px solid var(--line); border-radius: 24px; padding: 0 6px; min-height: 44px }
+.den :is(.scan-duration,.card-designs) [aria-pressed=true] { color: var(--green); border-color: currentColor; background: #ffbf8e15 }
+.den .contact-actions button { padding-inline: 0; min-height: 44px }
+@media (max-width: 1080px) {
+  .den { --edge: 24px }
+  .den-button { padding: 10px 12px; font-size: 13px }
+}
+@media (max-width: 860px) {
+  .den-grid { grid-template-columns: 1fr }
+  .den-chat { height: clamp(360px, 54svh, 500px) }
+  .den-bar nav button { padding-inline: 10px }
+  .den-title { gap: 14px; margin-block: 22px }
+}
+@media (max-width: 680px) {
+  .den { --edge: 14px }
+  .den-bar { padding-block: 13px 10px; flex-wrap: wrap }
+  .den-bar nav { width: 100%; order: 3; justify-content: space-between }
+  .den-bar nav button { font-size: 13px; justify-content: center; flex: 1; padding-inline: 0; gap: 6px }
+  .den-title h1 + .row { gap: 12px }
+  .den-title h1 + .row button { font-size: 12px }
+  .den-title .actions { gap: 6px; width: 100%; flex-wrap: wrap }
+  .den-title .den-button { flex: 1; padding-inline: 7px; gap: 5px; font-size: 12px }
+  .den-title .den-button svg { width: 16px }
+  .cabin, .den-grid { gap: 10px }
+  .vista, .den-deck, .den-chat, .stock-scene { border-radius: 16px }
+  .bubble { padding: 8px 12px; font-size: 12px }
+  .den .door { align-items: end; padding: 20px; margin-top: 18px; background-image: linear-gradient(transparent 16%, #160f26ed 58%, #160f26), url('../den/dusk.webp'); background-position: 80% center }
+}
+@media (max-width: 370px) {
+  .den .actions .den-button svg, .den-bar nav svg { display: none }
+}

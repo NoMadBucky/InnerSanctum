@@ -27,6 +27,14 @@ export const lounge = l.space('any', 'fyi.lounge.room', [note, reply, heart, pin
 const collections = lounge.collections.map(c => `collection=${c.$type}`).join('&')
 export const spaceScope = `atproto blob:image/jpeg space:${lounge.spaceType}?authority=*&manage=create&manage=update&${collections}`
 
+// Personal address book, never part of the lounge or a public repository.
+export const contact = l.record('any', 'party.subkey.contact', l.object({
+  subject: l.string({ format: 'uri' }), createdAt: date, // Approved DID or private per-contact UUID URN.
+  image: l.blob({ accept: ['image/jpeg'], maxSize: 1_000_000 }),
+}))
+export const addressBook = l.space('literal:self', 'party.subkey.contacts', [contact])
+export const photoScope = `atproto blob:image/jpeg space:${addressBook.spaceType}?authority=self&manage=create&collection=${contact.$type}`
+
 export function spaceOptions(skey) {
   if (!lounge.isKey(skey)) throw new Error('Invalid lounge key')
   return { skey, policy: memberspace.policy.$build({}) }

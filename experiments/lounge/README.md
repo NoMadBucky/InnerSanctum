@@ -6,6 +6,97 @@ plans with RSVPs, and **Marginalia**: handwritten notes on paper or photos
 with optional place hints. The web version shows the drawing to the whole
 lounge. It does not use GPS, AR anchors or a visit requirement.
 
+## Subkey
+
+[Subkey](https://subkey.party/) is an invite-only browser beta. The
+[Worker and release notes](party/README.md) cover the phone hub, personal
+lounges, membership ledger, contact form and hosting limits. On a desktop
+you can tune Radio, try the sample lounge under **Features**, sign in,
+visit authorized lounges and manage sharing. Use a phone for meetings,
+Sonic mail and Marco Polo. There is no app to install.
+
+### First meeting
+
+1. Sign in with Atmosphere or a passkey. New users can create an account
+   with their provider or choose **First time here? → Use only a passkey**.
+   An alias is enough. To add a passkey to an existing account, sign in
+   first and use **Account → Your profile → Sign-in methods**.
+2. **Signal & listen** is optional. Broadcast, listen or do both for
+   30 seconds or five minutes in the foreground. A temporary signal says
+   **Member** or **Seeking to join**. It grants no access.
+3. On the member's phone choose **Meet by sound → Start a knock**. The
+   other person chooses **Listen for a knock**. Play the knock, have them
+   accept, then listen for their reply. Compare usernames, phrase and key
+   check face to face.
+   The inviter shows a one-time QR, the recipient scans it, then the
+   inviter confirms. Use the same browsers throughout the five-minute flow.
+4. Newcomers join through their original inviter. Two existing members
+   only record a meeting. Both find each other in **Earshots** and can
+   exchange Sonic mail and individual cards. Profile card and feed
+   audiences start private and can be changed independently.
+5. To share a lounge, the host selects **Invite to my Lounge Crew**.
+   The other member accepts, then the host confirms within seven days.
+   This opens each hosted lounge, including previous posts. A passkey-only
+   member can visit; linking Atmosphere enables hosting and feed sharing.
+   Disconnecting ends access. Original invitation distance never changes.
+
+**Echo 1** is a friend of a Crew member; Echoes use the shortest current
+Crew path. The public **Party radar** counts original invitation steps
+instead. It publishes no names, paths or locations.
+
+### Sonic mail and storage
+
+Each meeting establishes independent browser keys for that pair. Text
+(2,000 characters), voice and video (15 seconds each) use the same
+encrypted mailbox. **Pick up message** decrypts and verifies the packet,
+commits the encrypted copy and receive key to IndexedDB, then confirms
+server deletion. A failed save leaves the packet waiting. Reopen Sonic
+mail to retry an interrupted confirmation. **On this device** works even
+after disconnection. A downloaded file is unencrypted.
+
+Keep using the same browser profile. Clearing its data can lose delivered
+mail and keys. Signing in elsewhere does not transfer them. Re-pair
+in person after losing a key. Removing a pair clears its waiting mail.
+**Exchange text by sound** is a separate five-minute, QR-paired exchange
+of short messages (64 bytes) with no server mailbox.
+
+**Your profile → Hosted space** shows the 10 MB limit shared by your
+lounge contributions, cards and outgoing waiting mail across all rooms.
+You can reclaim contributions in former lounges without reopening them.
+Local mail doesn't count. Up to eight messages of 1 MB each can wait for
+seven days. Pickup, withdrawal, discard or expiry releases the space.
+
+### Local preview
+
+From `experiments/lounge` with Node 24 or newer, run `npm ci`, `npm test`
+and `npm run preview:subkey`. Open <http://127.0.0.1:4761/party/> in two
+browser profiles with phone layouts. Choose **Preview → Host** and
+**Preview → New visitor**. The den is at <http://127.0.0.1:4761/>. The
+standalone artwork preview is at <http://127.0.0.1:4760/>. Stop with
+Ctrl+C. Fictional seats use memory only. The administrator form needs
+the Worker's email binding.
+
+For a separate persistent OAuth trial set `SUBKEY_OWNER_DID` and use
+`npm run start:den` at <http://localhost:4762/party/>. The first run
+binds `data/subkey.sqlite` to that DID. Use a disposable `LOUNGE_DATA`
+directory. This database is independent of the Cloudflare pilot.
+
+Test microphone, camera and media volume with **Device check**. Web Audio
+and `ggwave-js` process signals locally. Digital loopback tests don't
+measure physical range or rule out relays. Some phones filter the high
+band. Marco Polo uses relative melody strength, not measured distance.
+Try two physical phones before relying on a combination of browsers,
+especially for recording playback and storage after a restart.
+
+The preview can simulate photo consent before capture and approval of the
+exact photo before saving. Real saves need a separate OAuth grant and an
+owner-only `party.subkey.contacts` Space. Private PDS saves and relayed
+calls have separate release checks. Livestreaming is deferred.
+
+[Ambient discovery in noisy rooms](Design/AmbientDiscovery.md) is a future
+experiment: can shared background sounds help when the phones' own signals
+are inaudible? It is separate from confirming a meeting.
+
 ## Idea: who have we both met?
 
 [Bumps](Design/Bumps.md) starts with two people bringing their phones

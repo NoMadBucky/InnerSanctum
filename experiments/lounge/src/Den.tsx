@@ -1,0 +1,311 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ArrowUp, BookOpen, CalendarDays, ChevronDown, DoorOpen, Hand,
+  LockKeyhole, MapPin, Maximize2, MessageCircle, Minimize2, Music2, RadioTower, Radar,
+  Sofa, Users, X } from 'lucide-react'
+import { AppContext, Avatar, Modal, useApp, when } from './ui'
+import { request } from './api'
+import { Composer } from './Composer'
+import { Post, WriteBar } from './Feed'
+import { Plans, PlanDialog } from './Plans'
+import { Deck, StockLounge } from './StockLounge'
+import { Alias, Echoes, MyProfile, OnAir, SharePlace, Welcome } from './DenDialogs'
+import { chime } from './sound'
+import { phone } from './phone'
+import { Voice } from './Voice'
+import keyMark from '../party/key.svg'
+import './den.css'
+
+const SonicMail = lazy(() => import('./SonicMail').then(m => ({ default: m.SonicMail })))
+const Connections = lazy(() => import('./Nearby').then(m => ({ default: m.Connections })))
+const Nearby = lazy(() => import('./Nearby').then(m => ({ default: m.Nearby })))
+const DeviceCheck = lazy(() => import('./Nearby').then(m => ({ default: m.DeviceCheck })))
+type View = 'profile' | 'switch' | 'connections' | 'echoes' | 'nearby' | 'devices' | 'host' | 'here' | 'place' | 'song' | 'sound' | 'polo' | 'plan' | 'write' | 'photo' | 'draw' | ''
+type Open = (v: View) => void
+const tabs = [
+  { text: 'Lounge', icon: Sofa }, { text: 'Guestbook', icon: BookOpen }, { text: 'Plans', icon: CalendarDays },
+]
+
+function Switcher({ open }: { open: Open }) {
+  const { home, room, select, close } = useApp()
+  return <Modal title="Your lounges">
+    {home.rooms.map(r => <button className="secondary" key={r.id} onClick={() => { select(r.id); close() }}>
+      <Sofa />{r.owner === home.me.id ? 'My lounge' : r.name}{r.id === room?.id && ' · Here'}
+    </button>)}
+    {!home.rooms.some(r => r.id === 'badgernomad') &&
+      <button className="secondary" onClick={() => { select('badgernomad'); close() }}><LockKeyhole />Visit the den</button>}
+    {home.me.username && <>
+      <button className="secondary" onClick={() => open('profile')}>Your profile</button>
+      <button className="secondary" onClick={() => open('connections')}><Users />Lounge Crew & Earshots</button>
+      {home.personal?.contacts && <button className="secondary" onClick={() => open('echoes')}>Cards & feeds · Echoes</button>}
+    </>}
+    {phone.matches && <button className="secondary" onClick={() => open('devices')}>Device check</button>}
+    {home.personal?.contact && <a href="/party/contact.html" target="_blank" rel="noreferrer">Contact the lounge.fyi administrator</a>}
+    {home.personal?.seats && <>
+      <small>Local preview · Switch fictional seats</small>
+      <div className="row options">{home.personal.seats.map(seat =>
+        <button key={seat} className="secondary" onClick={async () => {
+          await request('seat', { seat })
+          sessionStorage.removeItem('den')
+          location.reload()
+        }}>{seat}</button>)}</div>
+    </>}
+  </Modal>
+}
+
+function Door({ open, mobile }: { open: Open; mobile: boolean }) {
+  const { home, setError } = useApp()
+  const [waiting, setWaiting] = useState(false)
+  return <section className="door">
+    <div className="stack">
+      <LockKeyhole />
+      <h1>{home.personal?.contacts ? 'Lounge Crew only.' : 'Meet in person.'}</h1>
+      <p>{home.personal?.contacts ? 'Meet the host, then join their Lounge Crew to come in.' : mobile ?
+        'Scan the room for someone nearby, or listen for a member’s knock to join Subkey.' :
+        'Open Subkey on your phone to exchange a knock with a member.'}</p>
+      {(mobile || home.personal?.contacts) && <button className="primary" onClick={() => open('connections')}>
+        {mobile ? 'Meet by sound' : 'Lounge Crew & Earshots'}</button>}
+      {!home.me.did && !home.me.username && (home.oauth ? <form onSubmit={async e => {
+          e.preventDefault()
+          const handle = String(new FormData(e.currentTarget).get('handle')).trim().replace(/^@/, '')
+          setWaiting(true)
+          try {
+            const { url } = await request('oauth', { handle, mode: 'signin' })
+            location.assign(url)
+          } catch (err) { setError((err as Error).message); setWaiting(false) }
+        }}>
+          <label>Atmosphere handle<input required name="handle" placeholder="you.bsky.social" autoCapitalize="none" /></label>
+          <button className="primary" disabled={waiting}>Sign in with Atmosphere</button>
+        </form> : home.personal?.seats ? <button className="primary" onClick={() => open('switch')}>Choose a preview seat</button> :
+          <p>Open this preview at 127.0.0.1 for Atmosphere sign-in.</p>)}
+    </div>
+  </section>
+}
+
+function Cabin({ open }: { open: Open }) {
+  const { room } = useApp()
+  const [focus, setFocus] = useState(false)
+  const [joke, setJoke] = useState(-1)
+  const jokes = ['What’s a badger’s favorite key? The burrow key.', 'I was going to tell a time travel joke. You didn’t like it.', 'My couch has a great backstory. Mostly loose change.']
+  useEffect(() => {
+    function exit(e: KeyboardEvent) { if (e.key === 'Escape') setFocus(false) }
+    window.addEventListener('keydown', exit)
+    return () => window.removeEventListener('keydown', exit)
+  }, [])
+  return <div className={'cabin' + (focus ? ' focus' : '')}>
+    <div className="vista">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
+        <img src="/api/den/fire.webp" alt="A sleeping badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
+      </picture>
+      <button className="badger" aria-label="Ask the badger for a dad joke" title="Wake the badger" onClick={() => setJoke((joke + 1) % jokes.length)} />
+      {joke >= 0 && <button className="bubble" onClick={() => setJoke(-1)}>{jokes[joke]}<X /></button>}
+      <button className="expand icon" aria-label={focus ? 'Exit full view' : 'Full view'} onClick={() => setFocus(!focus)}>
+        {focus ? <Minimize2 /> : <Maximize2 />}</button>
+    </div>
+    <Deck soundtrack={room!.profile?.music ? () => open('host') : undefined} />
+  </div>
+}
+
+function Song() {
+  const { room, run, busy, close } = useApp()
+  const [song, setSong] = useState('')
+  const text = `♫ ${song.trim()}`
+  return <Modal title="What’s playing?">
+    <p>Open Shazam in a new tab, tap its button and allow microphone access there. Subkey doesn’t receive the audio or the result.</p>
+    <a href="https://www.shazam.com/" target="_blank" rel="noreferrer">Identify a song on Shazam ↗</a>
+    <label>Title and artist or song link
+      <input value={song} onChange={e => setSong(e.target.value)} maxLength={500} placeholder="Paste a result here" />
+    </label>
+    {song.trim() && <><small>Preview for {room!.name} · Room chat</small><p className="copy">{text}</p></>}
+    <button className="primary" disabled={busy || !song.trim()} onClick={async () => {
+      if (await run('chat', { text })) close()
+    }}>Share in room chat</button>
+  </Modal>
+}
+
+function Chat({ open, mobile }: { open: Open; mobile: boolean }) {
+  const { room, home, run, busy } = useApp()
+  const [draft, setDraft] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const messages = room!.messages!
+  const last = messages.at(-1)
+  const mine = home.me.id
+  const answering = last?.knock && !last.answer && last.author.id !== mine
+  const call = [440, 554, 659]
+  const response = [740, 659, 554, 440]
+  function riff(answer: boolean) {
+    const audio = new AudioContext()
+    chime(audio, answer ? response : call, .19)
+    setTimeout(() => void audio.close(), 1400)
+  }
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [last?.id, room!.pins?.length])
+  return <section className="den-chat" aria-label="Chat">
+    <div className="row between chat-title">
+      <h2 className="row"><MessageCircle />Room chat</h2>
+      <button onClick={() => open('here')}><span className="live-dot" />{room!.members.length} visible</button>
+    </div>
+    {mobile && <button className="listen song" onClick={() => open('song')}><Music2 />What’s playing?</button>}
+    <div className="history" role="log" ref={scroller}>
+      {!messages.length && <p className="hint">Pull up a chair. Say hello or play a knock.</p>}
+      {messages.map(m => <article className="row" key={m.id}>
+        <Avatar person={m.author} />
+        <div><div className="row"><strong>{m.author.name}</strong><small>{when(m.createdAt)}</small></div>
+          {m.knock ? <button className="listen" onClick={() => riff(!!m.answer)}><Music2 />{m.answer ? 'Knocked back' : 'Knock, knock'} · Play</button> :
+            <p className="copy">{m.text}</p>}</div>
+      </article>)}
+      {room!.pins?.map(p => <a key={p.author.id} target="_blank" rel="noreferrer"
+        href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}`}>
+        <MapPin size={16} /> {p.author.name} shared a pin · {Math.ceil((p.until - Date.now()) / 60000)} min left</a>)}
+    </div>
+    <form className="chat-input" onSubmit={async e => {
+      e.preventDefault()
+      if (draft.trim() && await run('chat', { text: draft })) setDraft('')
+    }}>
+      <input value={draft} onChange={e => setDraft(e.target.value)} aria-label="Chat message" placeholder="Say something…" maxLength={1000} />
+      <div className="row">
+        <button type="button" className="listen" disabled={busy} onClick={() => {
+          riff(!!answering)
+          void run('knock')
+        }}><Hand />{answering ? 'Knock back' : 'Knock'}</button>
+        <button type="button" className="listen" onClick={() => open('place')}><MapPin />
+          {room!.pins?.some(pin => pin.author.id === mine) ? 'Manage pin' : 'Share location'}</button>
+        <button className="disc push" aria-label="Send message" disabled={!draft.trim() || busy}><ArrowUp /></button>
+      </div>
+    </form>
+  </section>
+}
+
+export default function Den({ offline }: { offline: boolean }) {
+  const app = useApp()
+  const { home, room, setError, error } = app
+  const [view, setView] = useState<View>(() => {
+    const requested = sessionStorage.getItem('open-den-view')
+    if (requested === 'profile' || requested === 'echoes' || requested === 'nearby') return requested
+    if (requested === 'meet' || requested === 'connections' ||
+        (home.me.username && (sessionStorage.getItem('heard-invite') || sessionStorage.getItem('photo-return')))) return 'connections'
+    return ''
+  })
+  const [tab, setTab] = useState(0)
+  const [plan, setPlan] = useState('')
+  const special = room?.id === 'badgernomad'
+  const [calling, setCalling] = useState(false)
+  const [mobile, setMobile] = useState(phone.matches)
+  const [recipient, setRecipient] = useState('')
+  const voice = calling || room?.voices?.includes(home.me.id)
+  const pairing = mobile && (view === 'sound' || view === 'polo')
+  function open(next: View) { setError(''); setView(next) }
+  function mail(peer = '') { setRecipient(peer); open('sound') }
+  useEffect(() => {
+    sessionStorage.removeItem('open-den-view')
+    sessionStorage.removeItem('photo-return')
+    const reload = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
+    const layout = () => {
+      setMobile(phone.matches)
+      if (!phone.matches) setView(v => v === 'sound' || v === 'nearby' || v === 'polo' ? '' : v)
+    }
+    layout()
+    phone.addEventListener('change', layout)
+    window.addEventListener('pageshow', reload)
+    return () => {
+      phone.removeEventListener('change', layout)
+      window.removeEventListener('pageshow', reload)
+    }
+  }, [])
+  if (home.me.did && !home.me.username) return <div className="den">
+    <div className="new-member stack">
+      <h1>What should we call you?</h1>
+      <Alias done={() => open('connections')} />
+      {error && <p role="alert">{error}</p>}
+    </div>
+  </div>
+  if (home.personal?.onboarding) return <div className="den">
+    <main className="new-member stack">
+      <h1>Welcome to Subkey.</h1>
+      <Welcome done={() => open('connections')} />
+    </main>
+  </div>
+  const pendingCrew = home.personal?.met?.some(p => p.sender && (p.sender === home.me.id) === !!p.accepted)
+  const invite = home.personal?.videoInvite
+  const inviteRoom = invite && home.rooms.find(r => r.id === invite.room)
+  return <AppContext.Provider value={{ ...app, close: () => open('') }}>
+    <div className="den">
+      <header className="den-bar row between">
+        <a className="den-logo row" href="/party/" aria-label="Subkey home"><img src={keyMark} alt="" />subkey</a>
+        {room && <nav className="row" aria-label="Lounge">
+          {tabs.map(({ text, icon: Icon }, i) => <button key={text} aria-pressed={tab === i}
+            onClick={() => setTab(i)}><Icon />{text}</button>)}
+        </nav>}
+        <div className="row">
+          {mobile && <button className="icon" aria-label="Scan the room" title="Scan the room"
+            disabled={voice} onClick={() => open('nearby')}><RadioTower /></button>}
+          <button className="row seat" onClick={() => open('switch')} aria-label="Your lounges and profile">
+            {home.personal?.seats && <small>Preview</small>}<Avatar person={home.me} /><ChevronDown />
+          </button>
+        </div>
+      </header>
+      <main className="den-page">
+        {error && !view && <p role="alert" className="error">{error}</p>}
+        {home.personal?.photos?.request && <button className="primary" onClick={() => open('connections')}>Review photo request</button>}
+        {pendingCrew && <button className="primary" onClick={() => open('connections')}>Review Crew invitation</button>}
+        {invite && inviteRoom && inviteRoom.id !== room?.id && !voice && <div className="row video-invite" role="status">
+          <p>@{invite.username} invited you to a private video call.</p>
+          <button className="primary" onClick={() => app.select(invite.room)}>Visit {inviteRoom.name}</button>
+          <button className="secondary" onClick={() => app.run('decline-video', { id: invite.id })}>Decline</button>
+        </div>}
+        {offline ? <p role="status">Reconnecting…</p> : !room ? <Door open={open} mobile={mobile} /> : <>
+          <section className="den-title row between">
+            <div>
+              <h1>{room.name}</h1>
+              <div className="row">
+                <button onClick={() => open('connections')}><LockKeyhole />Lounge Crew only</button>
+                <button onClick={() => open('host')}><DoorOpen />About the host</button>
+              </div>
+            </div>
+            <div className="row actions">
+              {mobile && <button disabled={voice} className="den-button" onClick={() => mail()}><RadioTower />Sonic mail</button>}
+              {mobile && <button disabled={voice} className="den-button" onClick={() => open('polo')}><Radar />Marco Polo</button>}
+              <Voice blocked={pairing || !!home.personal?.offer || !!home.personal?.waiting} onActive={setCalling} />
+            </div>
+          </section>
+          {tab === 0 && <div className="den-grid">
+            {special ? <Cabin open={open} /> : <StockLounge host={room.profile!} about={() => open('host')} />}
+            <Chat open={open} mobile={mobile} />
+          </div>}
+          {tab === 1 && <div className="stack den-notes">
+            <WriteBar drawing={false} open={open} />
+            {room.notes.map(n => <Post key={n.id} note={n} expanded={false} />)}
+          </div>}
+          {tab === 2 && <div className="den-notes"><Plans open={id => { setPlan(id); open('plan') }} /></div>}
+        </>}
+      </main>
+      {view === 'switch' && <Switcher open={open} />}
+      {view === 'profile' && <MyProfile />}
+      {view === 'echoes' && <Echoes />}
+      <Suspense fallback={null}>
+        {view === 'connections' && <Connections mobile={mobile} mail={mail} calling={!!voice} signIn={() => {
+          open(home.personal?.seats ? 'switch' : '')
+          setError('Invite heard. Sign in to check who invited you.')
+        }} />}
+        {view === 'nearby' && mobile && <Nearby meet={() => open('connections')} />}
+        {pairing && <SonicMail game={view === 'polo'} initialPeer={view === 'sound' ? recipient : ''} />}
+        {view === 'devices' && <DeviceCheck />}
+      </Suspense>
+      {room && <>
+        {view === 'song' && mobile && <Song key={room.id} />}
+        {view === 'plan' && <PlanDialog id={plan} />}
+        {['write','draw','photo'].includes(view) && <Composer mode={view as 'write' | 'draw' | 'photo'} />}
+        {view === 'here' && <Modal title="Here now">
+          <p>Only people who choose to appear are listed. Your name disappears within 15 seconds of leaving.</p>
+          <button className="secondary" disabled={app.busy} onClick={() => app.run('presence', { share: !room.announcing })}>
+            {room.announcing ? 'Hide my presence' : 'Show me in this lounge'}</button>
+          {room.members.map(p =>
+            <div key={p.id} className="row"><Avatar person={p} />{p.name}{p.id === room.owner && ' · Host'}{room.voices?.includes(p.id) && ' · Audio'}</div>)}
+        </Modal>}
+        {view === 'place' && <SharePlace />}
+        {view === 'host' && <OnAir key={room.profile?.social} />}
+      </>}
+    </div>
+  </AppContext.Provider>
+}

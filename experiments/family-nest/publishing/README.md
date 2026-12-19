@@ -3,8 +3,9 @@
 <https://familynest.lounge.fyi/> introduces the iPhone app. Scroll, use
 the arrow keys or choose **Autoplay**. Sound is opt-in. The
 [announcement](https://familynest.lounge.fyi/#family-nest) links directly
-to the reunion. Reduced motion shows still seasons, and the HTML story
-is readable without JavaScript.
+to the reunion. Refreshing, even there, returns to the first spring.
+Reduced motion shows still seasons, and the HTML story is readable
+without JavaScript.
 
 ## First publication
 
@@ -136,6 +137,69 @@ handling, storage across recreation and throttling were checked in a
 disposable Compose project. Unauthenticated calendar reads returned
 401, invalid proofs returned 403, and responses had `no-store`.
 
+## A quicker flight home
+
+On 2026-12-18 the `familynest-site` project replaced only the web container
+from the working tree based on `56534a5`. Autoplay now takes 40 seconds.
+The parents pick visible berries from the moving branches. The children
+bend down to lift the two flowering twigs, then tuck them into the nests
+across the valley. Green pairs with orange, and pink with purple. The
+camera leaves room for separate poem and invitation links below the birds.
+
+* Site: `sha256:ac893919b0d5bee6eb5a52fd180822ce3a6687693118cdd3638fe376901048a6`
+* Public file digest: `d4a9ba6ba20e6ffdf1b84e2a86f920c01afea72b44dbd0c0ef07116993a07d71`
+* Rollback at release: `familynest-site-site:previous` held the
+  [first QR release](#invitations-and-waitlist) (`6af8c1da`).
+
+Loopback and public HTTPS matched all 66 files plus `/` and `/join`.
+All four audio range requests returned the expected bytes with HTTP 206.
+All 25 excluded paths returned 404 and signed-out calendar reads returned
+401 with `{}` and `private, no-store`.
+
+Public Autoplay took 40.08 seconds in Chromium and 40.06 in mobile WebKit.
+Both passed all nine stops, handwriting, sound during playback, looping,
+pause and resume, replay, poem return, reload, reduced motion and no-script
+checks. The QR decoded to <https://familynest.lounge.fyi/join> from all
+14 public screenshots. WebKit taps on the image and Brave taps on the label opened
+the waitlist and returned to the reunion in both orientations. In local
+WebKit tests the parents' music continued when Web Audio was unavailable,
+suspended or missing a part. These checks used desktop browsers with
+simulated touch and phone viewports.
+
+## A page for each season
+
+On 2026-12-18 the web container was replaced from the working tree based
+on `56534a5`. The story and [full poem](../site/poem.html) now use
+regular-weight EB Garamond. A swipe turns to the next passage. **Read the
+poem** has one label and appears at the reunion in place of the down arrow.
+
+* Site: `sha256:9d32c3b8e65ddfe2980f10bb7bd57a1d9b4a37a148597ae81c94c4ddeea95874`
+* Public file digest: `06928f9e0e2dc5c4cb1a5192c77484c82cb7b7c2d9d80bd32da452428f8686cf`
+* Rollback: `familynest-site-site:previous` holds
+  [A quicker flight home](#a-quicker-flight-home) (`ac893919`).
+
+Loading the prior page with the cached `201ac05` stylesheet and scripts
+reproduced the doubled label and overlapping arrow. Revision `folio1`
+gives the story assets fresh URLs, including the audio player and tracks.
+In the isolated preview, WebKit showed all 94 poem lines without wrapping
+at 11 sizes. The native player worked after simulated blocked and stalled
+starts. Speaker output in Brave on a physical iPhone needs confirmation.
+
+Loopback and public HTTPS matched all 69 files plus `/` and `/join`,
+served all four audio ranges and returned 404 for 25 excluded paths.
+Signed-out calendar requests returned 401 with `{}` and `private, no-store`.
+All 53 versioned resources matched over HTTPS. Each MP3 returned the
+first two bytes with HTTP 206 for an iPhone-style range request.
+
+Public Autoplay took 40.13 seconds in desktop Brave and 40.04 in WebKit,
+both with simulated phone viewports. Both completed all eight passages
+and the closing inscription, played the four music parts, kept the reunion
+moving and passed rotation, replay, poem return, reload, reduced motion
+and no-script checks. Brave touch gestures and Chromium wheel bursts
+advanced one passage at a time. In ten WebKit layouts the QR decoded to
+<https://familynest.lounge.fyi/join>, and tapping it opened the waitlist
+with a working link back to the reunion.
+
 ## Preview and artwork
 
 Serve only `site/` for the local story preview. From this directory:
@@ -152,17 +216,26 @@ Leave the tunnel profile off. Use only fictional signups, with
 `Origin: https://familynest.lounge.fyi` and `X-Forwarded-Proto: https`
 in loopback POST tests. The proxy can still reach the Mac service.
 
-[Story controls](../site/story.js) drive the [canvas scene](../site/theatre.js)
-using one viewport of scroll per season and a separate clock for flights,
-feeding, songs and weather. Art, music and fonts are local. Fraunces and
-DM Sans ship with their [OFL licenses](../site/assets/fonts/).
+[Story controls](../site/story.js) drive the [canvas scene](../site/theatre.js).
+One vertical swipe or wheel gesture turns one page. Each of the eight
+seasons has a passage from Bradstreet; the reunion closes in handwriting.
+The eggs split along the drawn cracks. At breakfast the chicks call in
+turn, three seconds apart, so one parent always stays with them.
+
+Art, music and fonts are local. Fraunces, DM Sans and EB Garamond ship
+with their [OFL licenses](../site/assets/fonts/). The poem uses the Latin
+regular and italic faces from `@fontsource/eb-garamond` 5.3.1 at weight 400.
 
 The WebP layers and `stage.json` come from [the Blender model](../story-art/model.py).
-[Morning Song](../story-art/score.py) is an original 16-bar loop at 72 BPM.
-On sound opt-in, Web Audio starts the four parts in sync. Scrolling mixes
+[Morning Song](../story-art/score.py) is an original 16-bar loop at 96 BPM.
+Keep the score tempo and `seasonSeconds` in sync: two bars per season.
+The sound tap starts the parents' track through native browser playback.
+If playback is refused or stalls at startup, the browser's own player
+appears. **Sound on** requires the playback clock to advance.
+Web Audio adds the other three parts at the current beat. Scrolling mixes
 in the fledglings, partners and grandchildren without restarting the music.
 The blue parent's rising clarinet call and the coral parent's flute reply
-sit over soft upright piano, plucked bass and percussion. Mint and gold
+sit over soft upright piano, plucked bass and percussion. Mint and pink
 answer on pizzicato viola and marimba. Their partners add bowed cello
 and harp. The grandchildren play plucked violin, piccolo and glockenspiel.
 
@@ -195,6 +268,13 @@ has a different Compose project containing the private family lab.
 The web image copies a snapshot of public files. Checkout edits take
 effect only after rebuilding and recreating the site container.
 
+Before a new story release, change the `?v=` value to a fresh revision
+in `index.html`, `poem.html` and the imports in `story.js`. The modules
+forward their revision to the artwork and audio requests. The public edge
+has served scripts, styles and media with four hours of browser caching,
+even when the HTML revalidates. A new query on the page alone does not
+refresh its dependencies.
+
 ```sh
 docker compose --profile public ps
 cloudflared tunnel info familynest-lounge
@@ -213,9 +293,17 @@ To release an approved update, tag both running images for rollback first:
 ```sh
 docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q site)")" familynest-site-site:previous
 docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q waitlist)")" familynest-site-waitlist:previous
-docker compose --profile public build site waitlist
-docker compose --profile public up -d --no-build --wait site
 ```
+
+For a story-only release, build and recreate just the web service:
+
+```sh
+docker compose --profile public build site
+docker compose --profile public up -d --no-build --no-deps --wait site
+```
+
+If an approved release also updates signups, build `site waitlist` and
+omit `--no-deps` so Compose updates both services.
 
 ### Verify
 
@@ -234,27 +322,30 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/lab/rost
 curl -sS -o /dev/null -w '%{http_code}\n' https://familynest.lounge.fyi/FamilyNest/PhoneSecrets.swift
 ```
 
-On desktop and phone, check scrolling in both directions, story playback
+On desktop and phone, try short and long swipes, trackpad momentum and
+reverse direction. Check the eight excerpts against the complete poem,
+one line per verse line, including on narrow phones. Check playback
 through all nine stops, optional music layers, rotation and replay. Confirm
 motion continues at the announcement and stops with reduced motion enabled.
-Follow the link to the complete poem and return to the reunion. Scan and
-tap the QR. Expect 401 with `{}` and `private, no-store` from the calendar
+Tap sound during Autoplay. Verify audio range requests with the release
+query as well. Check that **Read the poem** replaces the arrow, then
+follow the link and return to the reunion. Scan and tap the QR in both
+orientations. Refresh from the reunion and check for the eggs at the beginning.
+Expect 401 with `{}` and `private, no-store` from the calendar
 probe. Check that neither `/waitlist` nor `/data/waitlist.sqlite` can
 be read with GET.
 
 ### Rollback
 
-For the first QR release, restore the saved Ink and Morning Song image
-and verify the old story. `/join` and the app API should then return
-404. Stop the new signup service without removing the volume:
+For a story-only update, confirm the previous tag matches the intended
+image, restore it and repeat verification against that release:
 
 ```sh
 docker image tag familynest-site-site:previous familynest-site-site:latest
 docker compose --profile public up -d --no-build --no-deps --wait site
-docker compose stop waitlist
 ```
 
-For later updates with a previous signup image, restore both saved tags
+For updates that also changed the signup service, restore both saved tags
 and recreate both services with `docker compose up -d --no-build --wait site`
 instead. Check the schema before any downgrade and repeat verification.
 

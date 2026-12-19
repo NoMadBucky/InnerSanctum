@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100920">
+    <title>Membership &amp; privacy · Subkey</title>
+    <link rel="stylesheet" href="./terms.css">
+  </head>
+  <body>
+    <main>
+      <a href="./">← Subkey</a>
+      <h1>Membership &amp; privacy</h1>
+      <p class="lead">We publish anonymous counts. Everything else stays private unless you explicitly choose to share it.</p>
+
+      <h2>What everyone can see</h2>
+      <p><strong>Party radar.</strong> Once a day we count all members and how many are one invitation away from the first member, two invitations away, and so on. Each member counts once, along their original invitation chain. Joining or leaving a crew doesn’t move you to another ring.</p>
+      <p>The radar receives only the date and the count for each ring. We don’t collect individual activity histories for these statistics. Blips are drawn from counts, with no names, account IDs, locations, join times or links between people. We don’t identify anyone, including the person at the center. Someone who already knows who joined may still recognize a change in a small group.</p>
+      <p><strong>Visitors.</strong> We also show the number of distinct browsers that visited in the past 24 hours.</p>
+      <p>To avoid counting the same browser twice, the visitor counter uses a random first-party cookie and stores its hash and expiry separately from accounts. It expires 24 hours after your last visit. We don’t use IP addresses or device fingerprints for these counts.</p>
+
+      <h2>How you join and what stays private</h2>
+      <p>Subkey is an invite-only beta. Signing in doesn’t make you a member. Meet a member face to face, exchange a sound and reply, compare usernames, phrase and key check, then scan the one-time QR on their phone. They make the final decision. Confirm only a meeting that actually happened.</p>
+      <p>To verify membership and restrict access, we privately keep your account and sign-in methods, original inviter and invitation distance, confirmed meetings and permissions. We also keep content you choose to save or share. These records are separate from the public counts. Signing in or linking an account doesn’t publish your profile or feed.</p>
+      <p>You can use a generated alias and a passkey. You don’t have to share a real name, phone number or email. Linking Atmosphere lets members host a lounge and share a feed. We use a first-party sign-in cookie that lasts up to 30 days. Your provider handles Atmosphere sign-in. We use Bluesky’s public directory to look up handles.</p>
+
+      <h2>What you choose to share</h2>
+      <ul>
+        <li><strong>Nearby signals.</strong> Broadcast, listen or do both for 30 seconds or five minutes. Before you broadcast, we show the label listeners will see. We verify membership when issuing a signal: “Member” for signed-in members and “Seeking to join” for everyone else, including signed-out visitors. We check temporary codes, not recordings. A separate cookie lasts for the chosen duration so your browser can ignore or stop its own signal. Stop anytime or leave the page. Detection shares no name, profile or location and creates no meeting or access.</li>
+        <li><strong>Knocks and Earshots.</strong> Unlike a signal, a knock lets anyone nearby who decodes it see your display name and username. Accepting a knock shares yours with the inviter. Once you both confirm, you appear in each other’s Earshots. Either of you can forget the meeting. Forgetting doesn’t erase how anyone joined.</li>
+        <li><strong>Cards and feeds.</strong> Each starts private. Choose separately: Lounge Crew only, everyone you’ve met (Earshots and Crew), or Public · all Subkey members. “Public” excludes visitors and people still waiting to join. The privacy radar illustrates these choices, not actual people. Change either audience or return it to Private in Your profile.</li>
+        <li><strong>Individual cards.</strong> You can also send a separate copy to someone you’ve met. Review the contact details and links before sending. Changing your general audience won’t withdraw individual copies. You can update or withdraw each copy. Forgetting or disconnecting removes those copies from Subkey. Broader member sharing still applies, and we can’t recall copies someone kept.</li>
+        <li><strong>Contact photos.</strong> The person in the picture decides twice: before capture and after reviewing the exact picture. Declining has no effect on membership or access. The temporary review expires after five minutes. An approved copy can go to the photographer’s private personal data server, never a public profile. Forgetting a meeting can’t recall a copy already saved.</li>
+        <li><strong>Lounge Crew.</strong> A separate invitation, acceptance and confirmation open your hosted lounges to each other. People you admit can see shared posts, including earlier ones. Either of you can disconnect. Only post or share other people’s information with their permission.</li>
+        <li><strong>Social profiles.</strong> For feeds you can also include Echoes, up to four current Crew connections away. A Bluesky link shares your Atmosphere ID with that audience to load posts. Turning off feed sharing doesn’t change public posts on another service or remove links from a card.</li>
+        <li><strong>Inside a lounge.</strong> Visiting doesn’t list you as present. Choose “Show me in this lounge” to appear, or “Hide my presence” to stop. Joining live audio, posting, sending a knock or sharing music or a place lets others in the lounge see or hear what you share. Location pins are rounded and expire after 15 minutes.</li>
+        <li><strong>Calls.</strong> Joining lounge audio makes you visible to participants. Private video is for two Crew members, by invitation, for up to five minutes after acceptance. Your camera and microphone start off. WebRTC encrypts media end to end. The signaling server handles call setup and the relay can see network addresses, timing and traffic volume. We check aggregate relay traffic to manage costs. We don’t record calls. Participants can still make their own copies.</li>
+        <li><strong>Sonic mail.</strong> Earshots and Crew can exchange encrypted text, voice and video. Compare usernames, phrase and key check when you meet. Each pair of browsers saves separate private keys. Pair again in person if you change devices. Becoming Crew keeps your pairing. In-person text by sound uses a separate five-minute pairing and never enters the mailbox.</li>
+        <li><strong>Waiting for pickup.</strong> We hold the encrypted message, participants, size and expiry for up to seven days. The paired recipient’s browser checks the message and saves an encrypted copy locally. Once that browser confirms pickup, we delete the server copy. If confirmation fails, the browser retries when you reopen Sonic mail. Either person can remove waiting mail. Forgetting, disconnecting or removing a pair also clears waiting mail.</li>
+        <li><strong>Delivered mail.</strong> A message you’ve picked up stays in that browser even after sign-out or disconnection. Neither the sender nor Subkey can recall it. You can reopen it, download an unencrypted file or delete it locally. Clearing or losing browser storage can erase your keys and messages. We can’t recover them.</li>
+        <li><strong>Hosted space.</strong> The beta includes 10 MB per member across your lounge contributions, cards and outgoing mail. Up to eight messages can wait for pickup, each up to 1 MB. Text is limited to 2,000 characters and recordings to 15 seconds. Pickup or expiry frees the sender’s space. Mail on your device doesn’t count. See Your profile for usage.</li>
+        <li><strong>Marco Polo.</strong> The two players choose which photos to send. We relay encrypted clues and replies between them without saving the photos.</li>
+        <li><strong>What’s playing?</strong> Shazam handles song recognition and microphone permission on its own website. We receive no audio or automatic result. Only text you choose to post goes to chat.</li>
+      </ul>
+      <p>When you look up a handle, sign in with a provider, load a feed, open a music player or follow a link, that service receives your request under its own privacy terms.</p>
+      <h2>Contact</h2>
+      <p>You can <a href="./contact.html">contact the lounge.fyi administrator</a> without signing in. We email the administrator the details you submit. Subkey keeps temporary counters to limit spam, including a short-lived hash of your network address. We don’t add messages to your account or lounge.</p>
+      <a href="./">Back to Subkey</a>
+    </main>
+  </body>
+</html>

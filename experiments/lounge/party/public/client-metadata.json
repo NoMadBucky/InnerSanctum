@@ -1,0 +1,14 @@
+{
+  "client_id": "https://subkey.party/client-metadata.json",
+  "client_name": "Subkey",
+  "client_uri": "https://subkey.party/",
+  "tos_uri": "https://subkey.party/terms",
+  "policy_uri": "https://subkey.party/terms",
+  "redirect_uris": ["https://subkey.party/"],
+  "scope": "atproto",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "web",
+  "dpop_bound_access_tokens": true
+}

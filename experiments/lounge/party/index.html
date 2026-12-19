@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-era="synth">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#100920">
+    <meta name="description" content="Subkey is an invite-only beta. Meet in person, exchange a musical knock and a reply, and hang out in a private lounge with your crew.">
+    <link rel="icon" href="./key.svg">
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./sleeves.css">
+    <link rel="stylesheet" href="./radar.css">
+    <title>Subkey · Invite-only beta · Same time, same place.</title>
+    <script type="module" src="./party.js"></script>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="sleeve">
+        <div class="print" aria-hidden="true"></div>
+        <div class="motion" aria-hidden="true"></div>
+        <button id="instrument" aria-label="Open Radio"></button>
+      </div>
+    </div>
+    <header>
+      <div class="logo"><img src="./key.svg" alt="">subkey</div>
+      <a id="features" href="./features.html">Features</a>
+      <button id="radio" aria-label="Radio" aria-expanded="false" aria-controls="deck">
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="station-name">Radio</span>
+        <span class="power"></span>
+      </button>
+      <button id="login" aria-haspopup="dialog" aria-controls="identity">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>
+        <span id="login-label">Log in</span>
+      </button>
+      <div id="deck" hidden>
+        <div id="player"></div>
+        <p><a id="station" target="_blank" rel="noreferrer"></a> on
+          <a href="https://www.streamworldradio.com/" target="_blank" rel="noreferrer">Stream World Radio</a></p>
+        <button data-song data-phone hidden aria-haspopup="dialog" aria-controls="song">What’s playing?</button>
+      </div>
+    </header>
+    <main>
+      <div class="intro" id="welcome">
+        <strong class="beta">Invite-only beta</strong>
+        <h1><span>It all starts with</span> Same time,<br><em>same place.</em></h1>
+        <p id="pitch">Acoustic introductions for in-person meetups. Leave a card, share your feed, and hang out in a private, secure lounge with your crew.</p>
+        <div class="actions" id="start">
+          <button id="join">How to join
+            <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+          </button>
+          <button id="discover" data-scan hidden aria-haspopup="dialog" aria-controls="scanner">
+            <svg viewBox="0 0 24 24"><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="12" r="1"/></svg>
+            Signal &amp; listen
+          </button>
+        </div>
+        <div class="attendance">
+          <div class="totals" aria-label="Subkey attendance" hidden>
+            <span><b id="members"></b> <span id="member-label">members</span></span>
+            <span><b id="visitors"></b> <span id="visitor-label">visitors</span> in 24h</span>
+          </div>
+          <button data-radar aria-haspopup="dialog" aria-controls="radar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5.5"/><path d="M12 12 19 5M8 16h.5"/></svg>
+            Party radar
+          </button>
+        </div>
+      </div>
+      <div class="intro" id="mix" hidden>
+        <h1><span id="greeting"></span>Lounge <em>Crew</em></h1>
+        <nav id="shortcuts" aria-label="Your lounges">
+          <div class="actions">
+            <a id="mine" href="/lounge">My lounge</a>
+            <a href="#meet" id="meet" data-phone hidden>Meet by sound</a>
+          </div>
+          <p class="label">Friends’ lounges</p>
+          <div id="friends"></div>
+          <div class="network">
+            <button data-scan hidden aria-haspopup="dialog" aria-controls="scanner">Signal &amp; listen</button>
+            <a href="#meet">Earshots</a>
+            <a href="#sound" id="sonic-mail" data-phone hidden>Sonic mail</a>
+            <a href="#polo" data-phone hidden>Marco Polo</a>
+            <button data-song data-phone hidden aria-haspopup="dialog" aria-controls="song">What’s playing?</button>
+            <a href="#echoes">Cards &amp; feeds · Echoes</a>
+            <button data-radar aria-haspopup="dialog" aria-controls="radar">Party radar</button>
+          </div>
+        </nav>
+      </div>
+    </main>
+    <footer>
+      <div class="tuner" role="group" aria-label="Dance party era">
+        <label for="dial">Pick your era</label>
+        <div class="scale">
+          <input id="dial" type="range" min="0" max="4" step="1" value="1" aria-valuetext="’80s Synthwave">
+          <button data-track="disco" aria-pressed="false"><span>’70s</span>Disco</button>
+          <button data-track="synth" aria-pressed="true"><span>’80s</span>Synthwave</button>
+          <button data-track="house" aria-pressed="false"><span>’90s</span>House</button>
+          <button data-track="y2k" aria-pressed="false"><span>’00s</span>Y2K</button>
+          <button data-track="today" aria-pressed="false"><span>Today</span>Pop</button>
+        </div>
+      </div>
+      <a class="contact" href="./contact.html">Contact the lounge.fyi administrator</a>
+    </footer>
+    <dialog id="song" aria-labelledby="song-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="song-title">What’s playing?</h2>
+      <p>Hear a song nearby? Open Shazam in a new tab, tap its button and allow microphone access there. Subkey doesn’t get your audio or the result.</p>
+      <p><a href="https://www.shazam.com/" rel="noreferrer" target="_blank">Identify a song on Shazam ↗</a></p>
+      <p class="small">To share it, copy the title and artist or the song link into your lounge chat.</p>
+    </dialog>
+    <dialog id="radar" aria-labelledby="radar-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="radar-title">Party <em>radar</em></h2>
+      <p>One person at the center. Each ring is one more invitation from where the party began.</p>
+      <div class="radar-layout">
+        <div class="scope" aria-hidden="true">
+          <canvas width="800" height="800"></canvas>
+        </div>
+        <div>
+          <div id="radar-total" role="status"></div>
+          <div id="rings" role="group" aria-label="Highlight a ring"></div>
+          <div id="pages" hidden>
+            <button id="inward" aria-label="Previous rings">←</button>
+            <span id="page-label"></span>
+            <button id="outward" aria-label="Next rings">→</button>
+          </div>
+          <p id="radar-date" class="small"></p>
+        </div>
+      </div>
+      <p class="small">Blips show counts, never names or locations. This measures original invitations, not current friendships or nearby signals. <a href="./terms.html" target="_blank" rel="noreferrer">Membership &amp; privacy</a></p>
+    </dialog>
+    <dialog id="identity" aria-labelledby="identity-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="identity-title">Log in to Subkey</h2>
+      <form id="auth">
+        <button type="button" class="primary" id="bluesky">Log in with Bluesky</button>
+        <label for="identifier">Or use any Atmosphere handle</label>
+        <div class="credentials">
+          <input id="identifier" required maxlength="253" inputmode="url" autocomplete="username" autocapitalize="none"
+            spellcheck="false" placeholder="you.example.com">
+          <button type="submit">Continue</button>
+        </div>
+        <button type="button" id="change-mode">Create an Atmosphere account</button>
+        <p class="small">Your provider checks your identity. Subkey never sees your password. We use Bluesky’s public directory to look up full handles.</p>
+      </form>
+      <div id="account" hidden>
+        <p id="account-name"></p>
+        <code id="account-did"></code>
+        <button class="primary" id="guide">How to join Subkey</button>
+        <button id="logout">Log out</button>
+      </div>
+      <p id="auth-status" role="status"></p>
+      <p class="small">Joining Subkey still takes an in-person invitation. <a href="./terms.html" target="_blank" rel="noreferrer">Membership &amp; privacy</a></p>
+    </dialog>
+    <dialog id="door" aria-labelledby="door-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="door-title">You had to be there.</h2>
+      <p>Subkey is an <b>invite-only beta</b>. Meet a member in person to join. Signing in by itself won’t get you in.</p>
+      <ol>
+        <li><b>Get in tune.</b> Listen for the invitation on your phone, then play your reply for theirs.</li>
+        <li><b>Make it mutual.</b> Compare usernames, phrase and key check face to face. Scan the one-time QR on your inviter’s phone. They confirm.</li>
+        <li><b>Join Subkey.</b> You’ll find each other in Earshots. An alias is enough. Choose separately who sees your card and your feed. A Lounge Crew invitation comes separately.</li>
+      </ol>
+      <p class="small" id="phone-note">Open subkey.party on your phone to signal or listen nearby.</p>
+      <button data-scan hidden aria-haspopup="dialog" aria-controls="scanner">Signal &amp; listen</button>
+      <a id="accept-knock" href="/enter/?meet" hidden>Sign in to meet by sound →</a>
+      <p class="small" id="preview-note">Early preview · Invitations are being tested privately.</p>
+      <p class="small">You count toward anonymous totals. You decide what else to share. <a href="./terms.html" target="_blank" rel="noreferrer">Membership &amp; privacy</a></p>
+    </dialog>
+    <dialog id="scanner" aria-labelledby="scan-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="scan-title">Scan the room</h2>
+      <div id="scan-controls"></div>
+      <p class="small"><a href="./terms.html" target="_blank" rel="noreferrer">Membership &amp; privacy</a></p>
+    </dialog>
+    <dialog id="member" aria-labelledby="member-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="member-title">Subkey</h2>
+      <div id="member-actions"></div>
+    </dialog>
+    <div id="tools"></div>
+    <div role="status" id="notice"></div>
+  </body>
+</html>

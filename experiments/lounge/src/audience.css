@@ -1,0 +1,31 @@
+@import './scope.css';
+
+.audience {
+  --glow: #ff79b2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  background: #1b1428;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 15px;
+}
+.audience figure { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 15px; align-items: center }
+.audience .scope { width: min(100%, 168px); justify-self: center }
+.audience figcaption { display: grid; gap: 4px; font-size: 13px }
+.audience figcaption strong { margin-bottom: 3px }
+.audience figcaption span { display: flex; align-items: center; gap: 8px; color: var(--muted) }
+.audience figcaption i { width: 8px; height: 8px; border-radius: 50%; opacity: .25 }
+.audience figcaption .diamond { background: #d69aff; border-radius: 0; transform: rotate(45deg) }
+.audience [data-on=true] i { opacity: 1 }
+.audience figcaption [data-on=true] { color: white; font-weight: 700 }
+.audience [data-on=true]::after { content: '✓'; font-size: 12px }
+.audience [data-on=false]::after { content: '✓'; visibility: hidden; font-size: 12px }
+.audience p { font-size: 14px; color: var(--green) }
+.audience select { width: 100%; padding-inline: 8px; font-size: 15px }
+@media (max-width: 410px) {
+  .audience { padding: 12px }
+  .audience figure { gap: 10px }
+  .audience figcaption { font-size: 12px }
+  .audience figcaption span { gap: 5px }
+}

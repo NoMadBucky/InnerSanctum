@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#100920">
+    <title>Contact the lounge.fyi administrator · Subkey</title>
+    <link rel="stylesheet" href="./terms.css">
+    <link rel="stylesheet" href="./contact.css">
+    <script type="module" src="./contact.js"></script>
+  </head>
+  <body>
+    <main>
+      <a href="./">← Subkey</a>
+      <h1>Contact the <span>lounge.fyi</span> administrator</h1>
+      <p>Ask a question, report a problem or share feedback. No sign-in needed.</p>
+      <form method="post" action="/api/contact">
+        <label>Name or alias <small>· optional</small>
+          <input name="name" maxlength="80" autocomplete="nickname">
+        </label>
+        <label>Email <small>· only if you’d like a reply</small>
+          <input name="email" type="email" maxlength="254" autocomplete="email">
+        </label>
+        <label hidden>Leave blank<input name="website" autocomplete="off" tabindex="-1"></label>
+        <label>Message
+          <textarea name="message" required maxlength="3000" rows="6" aria-describedby="note"></textarea>
+        </label>
+        <small id="note">Only the administrator receives this message. Please leave out passwords, invitation codes and private keys.</small>
+        <button disabled>Send message</button>
+        <noscript>Enable JavaScript to send a message.</noscript>
+      </form>
+      <p role="status" tabindex="-1"></p>
+      <a href="./terms.html">Membership &amp; privacy</a>
+    </main>
+  </body>
+</html>

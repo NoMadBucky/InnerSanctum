@@ -3,14 +3,13 @@ import { AudioLines, Pause, Play, SkipForward } from 'lucide-react'
 
 // A little private soundtrack: looping electric piano chords with a soft
 // syncopated bass line. No stream, tracking or shared listening activity.
-const tracks = [
+export const tracks = [
   { name: 'Slow Mornings', bpm: 72, chords: [[41, 60, 64, 67, 69], [40, 59, 62, 65, 67], [38, 57, 60, 64, 65], [43, 59, 62, 64, 69]] },
   { name: 'Half Past Blue', bpm: 62, chords: [[38, 57, 60, 65, 67], [43, 59, 62, 65, 69], [36, 55, 59, 62, 64], [45, 60, 64, 67, 71]] },
   { name: 'In the Sun', bpm: 84, chords: [[39, 58, 62, 65, 67], [44, 60, 63, 67, 70], [41, 60, 63, 67, 68], [46, 58, 62, 65, 68]] },
 ]
 
-function play(track: typeof tracks[number]) {
-  const audio = new AudioContext()
+export function play(track: typeof tracks[number], audio = new AudioContext()) {
   const beat = 60 / track.bpm
   let bar = 0
   let next = audio.currentTime + 0.05
@@ -39,7 +38,7 @@ function play(track: typeof tracks[number]) {
   }
   schedule()
   const timer = window.setInterval(schedule, 450)
-  return () => { clearInterval(timer); void audio.close() }
+  return () => { clearInterval(timer); if (audio.state !== 'closed') void audio.close() }
 }
 
 export function Radio() {

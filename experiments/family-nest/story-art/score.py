@@ -18,7 +18,7 @@ parser.add_argument("--fetch", action="store_true", help="Download missing CC0 r
 args = parser.parse_args()
 assets = Path(__file__).resolve().parents[1] / "site/assets"
 rate = 44100
-beat = 60 / 72
+beat = 60 / 96
 length = round(rate * beat * 64)
 rng = np.random.default_rng(26)
 
@@ -168,7 +168,7 @@ for bar, (root, chord) in enumerate(changes):
     for i in range(8 if not last else 5):
         place(parents, "shaker", at+i*.5+.079*(i%2), 1+i%4, .17, .012 if i%2 else .007, .34)
 
-    # Mint hops on pizzicato viola. Gold answers on wooden bars, turning
+    # Mint hops on pizzicato viola. Pink answers on wooden bars, turning
     # the same rising intervals upside down and stretching the last one.
     if bar % 2 == 0:
         for when, note in zip((.57, 1.12, 1.61), (chord[1], chord[2], chord[3])):

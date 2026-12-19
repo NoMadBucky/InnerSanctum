@@ -1,0 +1,11 @@
+:root { color-scheme: dark; background: #100920; color: #e9e2f3; font: 17px/1.6 system-ui, sans-serif }
+body { margin: 0; background: radial-gradient(ellipse at top left, #462043, transparent 650px) }
+main { max-width: 42rem; margin: auto; padding: clamp(24px,6vw,80px) 6vw }
+a { color: #ff9aca; text-underline-offset: 4px }
+h1, h2, strong { color: #fff7f4; line-height: 1.14 }
+h1 { font-size: clamp(2rem,6vw,3.6rem); letter-spacing: -.055em; margin-bottom: 18px }
+h2 { margin-top: 1.7em; letter-spacing: -.035em }
+.lead { font-size: 1.2rem; color: #ffcee2 }
+ul { padding-left: 1.2em }
+li { margin-bottom: 1em }
+li::marker { color: #ff9aca }

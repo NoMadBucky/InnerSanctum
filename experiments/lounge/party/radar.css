@@ -1,0 +1,52 @@
+@import '../src/scope.css';
+
+.attendance { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: clamp(6px,1.7vh,24px) }
+.attendance .totals:not([hidden]) { margin: 0 }
+[data-radar] { font-size: 14px; color: var(--accent); gap: 7px }
+[data-radar] svg { width: 18px; stroke-width: 1.7 }
+[data-radar]:hover { text-decoration: underline; text-underline-offset: 4px }
+#radar {
+  width: min(700px,94vw);
+  background: radial-gradient(ellipse 90% 85% at 0% 30%, color-mix(in srgb, var(--glow) 13%, transparent), transparent), #100b22;
+}
+#radar h2 { font-size: 42px; line-height: 1 }
+#radar p { text-wrap: pretty }
+#radar a { white-space: nowrap }
+.radar-layout { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 22px; margin-block: 20px }
+@media (prefers-reduced-motion: no-preference) {
+  #radar[open] .scope::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(transparent 70%, color-mix(in srgb,var(--accent) 18%,transparent) 99.8%, var(--accent));
+    animation: sweep 7s linear infinite;
+  }
+  @keyframes sweep { to { transform: rotate(1turn) } }
+}
+#radar-total { font-weight: 650; font-size: 17px; margin-bottom: 10px }
+#rings button { width: 100%; border-radius: 10px; font-weight: 500; padding: 0 10px; font-size: 15px }
+#rings button::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--ring); box-shadow: 0 0 9px var(--ring) }
+#rings button strong { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ring) }
+#rings button:hover, #rings button[aria-pressed=true] { background: #ffffff0f; color: var(--ring) }
+#pages { display: flex; align-items: center; justify-content: space-between; font-size: 14px }
+#pages button { width: 44px; font-size: 21px }
+#pages button:disabled { opacity: .4 }
+@media (max-width: 730px), (max-aspect-ratio: 1/1) {
+  .attendance { justify-content: center; gap: 0 14px; margin-top: 5px }
+  .attendance [data-radar] { font-size: 12px; gap: 4px }
+  .attendance .totals:not([hidden]) { gap: 10px }
+  .attendance .totals > span + span { padding-left: 10px }
+}
+@media (max-width: 600px) {
+  #radar { padding: 22px; font-size: 15px }
+  #radar h2 { font-size: 34px }
+  .radar-layout { grid-template-columns: auto; gap: 16px; margin: 15px auto }
+  .scope { width: min(100%, 32svh); justify-self: center }
+  #radar-total, #radar-date { text-align: center }
+}
+@media (min-width: 601px) and (max-height: 660px) {
+  #radar { padding: 20px 26px }
+  #radar h2 { font-size: 34px }
+  #radar p { margin-top: 8px }
+  .radar-layout { grid-template-columns: min(49%, 50svh) 1fr; margin-block: 10px }
+}

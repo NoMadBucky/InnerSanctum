@@ -1,0 +1,27 @@
+.subkey-card {
+  --art: url('../party/art/synth.webp');
+  display: grid; gap: 6px; padding: 20px; min-height: 140px; align-content: center;
+  background: linear-gradient(110deg,#130d21 10%,#130d2199 75%),var(--art) 72% 44% / cover;
+  border-radius: 16px; border: 1px solid var(--line); overflow-wrap: anywhere; text-shadow: 0 1px 4px #100820;
+}
+.subkey-card[data-design=disco] { --art: url('../party/art/disco.webp') }
+.subkey-card[data-design=house] { --art: url('../party/art/house.webp') }
+.subkey-card[data-design=y2k] { --art: url('../party/art/y2k.webp') }
+.subkey-card[data-design=today] { --art: url('../party/art/today.webp') }
+.modal-body audio { width: 100% }
+.modal-body video[hidden] { display: none }
+.subkey-card small { text-transform: uppercase; letter-spacing: .14em; font-size: 11px; color: #ffdfc0 }
+.subkey-card strong { font: 600 24px var(--display) }
+.subkey-card p { white-space: pre-line }
+.subkey-card a { color: #ffe7c9 }
+.card-designs { display: flex; gap: 5px; flex-wrap: wrap }
+.card-designs button { flex: auto; font-size: 13px; border: 1px solid var(--line); border-radius: 24px; padding: 0 6px; min-height: 44px }
+.encounter { border-top: 1px solid var(--line); padding-top: 15px; gap: 10px }
+.encounter .row { flex-wrap: wrap; gap: 8px }
+.encounter .row button { padding: 8px 12px; min-height: 44px }
+.contact-actions { display: flex; flex-wrap: wrap; gap: 0 16px }
+.treasure { width: 100%; max-height: 25dvh; object-fit: contain; border-radius: 12px }
+.evidence figure { margin: 0; text-align: center; flex: 1 }
+.evidence figcaption { color: var(--muted); margin-top: 5px; font-size: 13px }
+.reading { background: #211928; padding: 15px; border-radius: 14px; text-align: center }
+.reading strong { display: block; font: 600 24px var(--display); color: var(--green) }

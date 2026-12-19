@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { loopbackClient } from './oauth.mjs'
-import { spaceScope } from './spaces.mjs'
+import { photoScope, spaceScope } from './spaces.mjs'
 
 const did = 'did:plc:abcdefghijklmnopqrstuvwx'
 const handle = 'friend.example.test'
@@ -53,7 +53,7 @@ test('real OAuth client isolates identity-only and Spaces authorizations', async
       }
     },
   })
-  for (const scope of ['atproto', spaceScope]) {
+  for (const scope of ['atproto', spaceScope, photoScope]) {
     const url = await client.authorize(scope === 'atproto' ? handle : did, { scope, state: 'browser-binding' })
     assert.equal(url.origin, issuer)
     assert.equal(par.get('scope'), scope)
@@ -66,7 +66,7 @@ test('real OAuth client isolates identity-only and Spaces authorizations', async
     if (scope === 'atproto') {
       await assert.rejects(session.getTokenInfo(false))
     } else {
-      assert.equal((await session.getTokenInfo(false)).scope, spaceScope)
+      assert.equal((await session.getTokenInfo(false)).scope, scope)
       assert.equal((await session.fetchHandler('/xrpc/com.atproto.space.listSpaces')).status, 200)
     }
   }

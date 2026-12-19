@@ -1,0 +1,119 @@
+/* Same registration point on all five sleeves: center (1140,440), radius
+   256 in a 1600×1000 print. Size the hit area with the print, not the page. */
+.sleeve {
+  position: absolute;
+  top: 50%;
+  left: var(--anchor);
+  translate: calc(-1 * var(--anchor)) -50%;
+  width: max(100cqw, 160cqh);
+  aspect-ratio: 1.6;
+}
+.print, .motion { position: absolute; inset: 0 }
+.print { background: var(--scene) center / 100% 100% }
+#instrument, [data-era=y2k] .motion::before, [data-era=today] .motion::before, [data-era=today] .motion::after {
+  position: absolute;
+  width: 32%;
+  aspect-ratio: 1;
+  top: 18.4%;
+  left: 55.25%;
+  border-radius: 50%;
+}
+#instrument { cursor: inherit }
+#instrument:is(:hover,:focus-visible) { box-shadow: 0 0 42px #fff3, 0 0 1px 1px #fff5 }
+@media (prefers-reduced-motion: no-preference) {
+  .motion { pointer-events: none; mix-blend-mode: screen }
+  .motion::before, .motion::after { content: ''; position: absolute; opacity: 0 }
+  [data-era=disco] .playing .motion::before, [data-era=disco] .playing .motion::after {
+    width: 13%; aspect-ratio: 1; left: 56%; top: 18%;
+    background: radial-gradient(ellipse 57% 2%, white, transparent),
+      radial-gradient(ellipse 2% 57%, white, transparent), radial-gradient(closest-side,#ffd489,transparent);
+    animation: glint .75s ease-out 2;
+  }
+  [data-era=disco] .playing .motion::after { left: 76%; top: 51%; animation-delay: .21s }
+  @keyframes glint {
+    0% { transform: scale(.08) rotate(3deg) }
+    36% { opacity: 1 }
+    100% { transform: scale(1.36) rotate(25deg) }
+  }
+  [data-era=synth] .playing .motion::before, [data-era=synth] .playing .motion::after {
+    width: 8%; aspect-ratio: 2;
+    background: radial-gradient(ellipse closest-side,#fff,#ff9c41a6 24%,transparent);
+    animation: arrive 1.3s linear forwards;
+  }
+  [data-era=synth] .playing .motion::after { animation-delay: .19s; background: radial-gradient(ellipse closest-side,#fff,#fe0098bb 32%,transparent) }
+  @keyframes arrive {
+    0% { left: 41%; top: 88%; opacity: 0 }
+    15% { left: 63%; top: 78%; opacity: 1 }
+    30% { left: 84%; top: 71% }
+    46% { left: 62%; top: 66% }
+    61% { left: 67.4%; top: 61.5%; transform: scale(1); opacity: 1 }
+    100% { left: 67.4%; top: 61.5%; transform: scale(4,1); opacity: 0 }
+  }
+  [data-era=house] .playing .motion {
+    background: var(--scene) center / 100% 100%;
+    mix-blend-mode: normal;
+    clip-path: circle(19.13% at 71.25% 44%);
+    transform-origin: 71.25% 44%;
+    animation: cue 1.5s cubic-bezier(.26,-.08,.49,1);
+  }
+  @keyframes cue { to { transform: rotate(1turn) } }
+  [data-era=y2k] .playing .motion::before {
+    background: conic-gradient(transparent, #f99bf2 11%, #fff 14%, #64ffff 16%, transparent 28% 56%, #aafcff 66%, transparent 78%);
+    mask: radial-gradient(closest-side,transparent 32%,black 35% 98%,transparent);
+    animation: refract 1.42s ease-in-out;
+  }
+  @keyframes refract {
+    0% { transform: rotate(-90deg) }
+    35%,60% { opacity: .86 }
+    100% { transform: rotate(165deg) }
+  }
+  [data-era=today] .playing .motion::before, [data-era=today] .playing .motion::after {
+    border: 2px solid #9dffeb; box-shadow: 0 0 22px #1cffd6, inset 0 0 35px #42ffc6;
+    animation: pulse 1.22s ease-out;
+  }
+  [data-era=today] .playing .motion::after { animation-delay: .36s }
+  @keyframes pulse {
+    from { transform: scale(.65) }
+    24% { opacity: .88 }
+    to { opacity: 0; transform: scale(1.55) }
+  }
+}
+@media (max-width: 365px) {
+  #start { gap: 14px }
+  #start svg { display: none }
+}
+#mix { width: min(43vw, 620px) }
+#mix h1 { font-size: clamp(40px,5.8vw,94px); white-space: nowrap }
+#mix a { display: inline-flex; align-items: center; text-decoration: none; min-height: 44px; font-weight: 650; gap: 10px }
+#mix a:hover { text-decoration: underline; text-underline-offset: 4px }
+#greeting { overflow: hidden; text-overflow: ellipsis }
+#shortcuts { max-width: 460px }
+#mix .actions { margin-top: 1.5em }
+#mine { border-radius: 40px; background: var(--accent); color: #140924; padding: 7px 23px; min-height: 52px }
+#mine::after { content: '↗'; font-size: 1.2em }
+#meet { color: #ffeff7 }
+#mix .label { display: block; font-size: 12px; margin: 2.2em 0 .75em }
+#friends { max-height: 28svh; overflow: auto; scrollbar-color: var(--accent) transparent }
+#friends a { display: flex; padding: 9px 0; border-top: 1px solid #fff3; color: inherit; text-align: left; overflow-wrap: anywhere }
+#friends small { margin-left: auto; font-weight: 400; color: #d4cae8 }
+#friends a::before { content: ''; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%;
+  background: radial-gradient(circle, #130818 6%,var(--accent) 7% 28%, transparent 30%),
+    repeating-conic-gradient(#150d24, #60526c 48deg, #150d24 92deg, #150d24 180deg);
+  border: 1px solid #ffffff45 }
+#friends a:nth-child(3n+2)::before { filter: hue-rotate(180deg) }
+#friends a:nth-child(3n)::before { filter: hue-rotate(70deg) }
+#friends a.audio::before { box-shadow: 0 0 15px var(--accent) }
+#friends a::after { content: '→'; color: var(--accent); padding: 0 6px }
+#mix .network { display: flex; gap: 6px 20px; flex-wrap: wrap; font-size: 14px; margin-top: 8px }
+#member-actions { display: grid; gap: 6px; margin-top: 20px }
+#member-actions > * { padding: 10px 13px; border-radius: 16px; background: #ffffff0a; text-align: center }
+@media (max-width: 730px), (max-aspect-ratio: 1/1) {
+  .sleeve { left: 50%; top: 56%; width: max(175cqw, 160cqh) }
+  #mix { width: min(100%,460px) }
+  #mix h1 { font-size: clamp(32px,10.3vw,55px) }
+  #mix .actions { margin-top: 14px; gap: 16px }
+  #mix .label { text-align: left; margin-top: 22px }
+  #mine { padding-inline: 16px }
+  #friends { max-height: none; font-size: 15px }
+  #mix .network { justify-content: center }
+}

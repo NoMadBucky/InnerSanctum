@@ -1,5 +1,4 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
 import { isValidDid } from '@atproto/syntax'
 import { heart, note, pin, plan, reply, rsvp } from './spaces.mjs'
 import { seed } from './starter.mjs'
@@ -30,7 +29,7 @@ export function roomFields({ name, icon }) {
   return [field(name, 36), icon]
 }
 
-function jpeg(input) {
+export function jpeg(input) {
   if (!input) return
   if (typeof input !== 'string' || !input.startsWith('data:image/jpeg;base64,/9j/')) {
     throw new Problem('Choose a photo or draw a note.')
@@ -103,9 +102,12 @@ export function project(entries, owner) {
 
 export class Store {
   constructor(file) {
-    this.db = new DatabaseSync(file)
+    // A Durable Object supplies its own synchronous SQLite connection. Only
+    // the Node process opens a file or uses SQLite's TEMP schema.
+    this.db = typeof file === 'string' ? new (process.getBuiltinModule('node:sqlite').DatabaseSync)(file) : file
+    this.temp = this.db.transactionSync ? '' : 'TEMP'
+    if (this.temp) this.db.exec('PRAGMA foreign_keys = ON')
     this.db.exec(`
-      PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS people (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT
       );
@@ -148,6 +150,7 @@ export class Store {
   }
 
   transaction(fn) {
+    if (this.db.transactionSync) return this.db.transactionSync(fn)
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const result = fn()
@@ -214,8 +217,10 @@ export class Store {
     const value = schema.parse(schema.$build({
       createdAt: now(), ...fields, ...(target && { subject: `urn:uuid:${target}` }),
     }))
+    const encoded = JSON.stringify(value)
+    this.checkWrite?.(room, author, Buffer.byteLength(encoded), bytes?.length ?? 0)
     this.db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?)')
-      .run(id, room, author, JSON.stringify(value), target, sampleImage)
+      .run(id, room, author, encoded, target, sampleImage)
     if (bytes) this.db.prepare('INSERT INTO images VALUES (?,?)').run(id, bytes)
     return id
   }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ImagePlus, MapPin, PenLine, Undo2, X } from 'lucide-react'
 import { Avatar, Modal, useApp } from './ui'
+import { HostedSpace } from './HostedSpace'
 
 type Stroke = { ink: string; points: [number, number][] }
 const colors = ['#244437', '#d3542f', '#356baa', '#a13866', '#fffcf3']
@@ -76,6 +77,7 @@ export function Composer({ mode }: { mode: 'write' | 'photo' | 'draw' }) {
   const ready = drawing ? strokes.length > 0 : !!(photo || text.trim())
   return <Modal title={drawing ? 'Leave Marginalia' : 'New post'} wide>
     <div className="row"><Avatar person={home.me} /><strong>{home.me.name}</strong><small>in {room!.name}</small></div>
+    <HostedSpace />
     <form onSubmit={async e => {
       e.preventDefault()
       if (!ready) return

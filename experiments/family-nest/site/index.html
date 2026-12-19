@@ -18,11 +18,12 @@
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="theatre.js">
-  <link rel="modulepreload" href="ink.js">
-  <link rel="preload" href="assets/stage.json" as="fetch" crossorigin>
-  <link rel="stylesheet" href="story.css">
-  <script type="module" src="story.js"></script>
+  <link rel="preload" href="assets/fonts/eb-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="theatre.js?v=folio1">
+  <link rel="modulepreload" href="ink.js?v=folio1">
+  <link rel="preload" href="assets/stage.json?v=folio1" as="fetch" crossorigin>
+  <link rel="stylesheet" href="story.css?v=folio1">
+  <script type="module" src="story.js?v=folio1"></script>
 </head>
 <body>
   <header>
@@ -31,6 +32,7 @@
       <span>Family Nest</span>
     </a>
     <div class="tools" hidden>
+      <audio loop playsinline preload="none" src="assets/morning-song.mp3?v=folio1" aria-label="Morning Song"></audio>
       <button class="sound" type="button" aria-pressed="false" aria-label="Play music" title="Morning Song · A family of voices">
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span>Sound off</span>
@@ -51,35 +53,39 @@
     <article aria-label="The story of Family Nest">
       <section id="beginning">
         <h1>Spring · Two eggs</h1>
-        <p>Two lovebirds take turns watching over a green egg and a golden one. Two flowering twigs are tucked into the weave.</p>
-        <blockquote><span>Long did I keep you soft and warm,<br>And with my wings kept off all harm,</span><cite>Anne Bradstreet, 1659</cite></blockquote>
+        <p>Two lovebirds nestle around a green egg and a golden one. Two flowering twigs are tucked into the weave.</p>
+        <blockquote><span>Long did I keep you soft and warm,</span> <span>And with my wings kept off all harm,</span><cite>Anne Bradstreet, 1659</cite></blockquote>
         <img class="still" alt="The pair in their nest" src="assets/icon.png" width="256" height="256">
       </section>
       <section>
         <h2>Summer · Hatching</h2>
-        <p>The shells crack. A mint-green chick and a golden chick sing back to their parents.</p>
+        <p>The eggs rock and crack in turn. A mint-green chick and a pink chick push the shell tops aside.</p>
+        <blockquote><span>I nurst them up with pain and care,</span> <span>Nor cost, nor labour did I spare,</span></blockquote>
       </section>
       <section>
         <h2>Autumn · Breakfast</h2>
-        <p>The leaves turn gold. The parents fly out for berries and bring them to two hungry beaks.</p>
+        <p>At each hungry chirp, one parent flies out for a berry while the other stays with the chicks.</p>
+        <blockquote><span>Great was my care, when I you fed,</span></blockquote>
       </section>
       <section>
         <h2>Winter · First flights</h2>
         <p>Snow drifts past as the youngsters try their wings, one bolder than the other.</p>
-        <blockquote><span>Till at the last they felt their wing<br>Mounted the Trees, and learn’d to sing;</span></blockquote>
+        <blockquote><span>Till at the last they felt their wing</span> <span>Mounted the Trees, and learn’d to sing;</span></blockquote>
       </section>
       <section>
         <h2>Spring · A piece of home</h2>
         <p>Each grown bird lifts a flowering twig from the nest and sets off for a tree across the valley.</p>
+        <blockquote><span>Or here or there, they’l take their flight,</span> <span>As is ordain’d, so shall they light.</span></blockquote>
       </section>
       <section>
         <h2>Summer · Two new nests</h2>
-        <p>With their new partners, the children weave those same twigs into nests of their own. Their parents sing to them across the trees.</p>
+        <p>Green and orange settle in one tree, pink and purple in the other. Each pair tucks a flowering twig into their nest. Their parents sing to them across the trees.</p>
+        <blockquote><span>Coupled with mate loving and true,</span></blockquote>
       </section>
       <section>
         <h2>Autumn · Grandchildren</h2>
         <p>Three small voices answer the silver-crested lovebirds from the two new nests.</p>
-        <blockquote><span>When each of you shall in your nest<br>Among your young ones take your rest,</span></blockquote>
+        <blockquote><span>When each of you shall in your nest</span> <span>Among your young ones take your rest,</span></blockquote>
       </section>
       <section>
         <h2>Winter · Homecoming</h2>
@@ -91,18 +97,20 @@
         <p><i><span>A nest never empties. It grows.</span></i> A private, secure iPhone app to keep your family close.</p>
         <strong>Coming soon</strong>
         <span class="description">Spring again. All three generations sing together on the original branch, with both new nests still in view.</span>
-        <a class="poem" href="poem.html" aria-label="Read the full poem: In reference to her Children by Anne Bradstreet, 1659">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/>
-          </svg>
-          <span>Read <span class="poet">Anne Bradstreet’s </span><span class="short">the </span>poem</span>
-        </a>
-        <a class="join" href="/join" aria-label="Get Family Nest: TestFlight invitations and waitlist">
-          <img src="assets/join.png" width="123" height="123" alt="Scan to open the Family Nest invitation and waitlist page on your iPhone">
-          <span>Get Family Nest <b aria-hidden="true">→</b></span>
-        </a>
       </section>
     </article>
+    <div class="end-links">
+      <a class="poem" href="poem.html" aria-label="Read the poem: In reference to her Children by Anne Bradstreet, 1659">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/>
+        </svg>
+        <span>Read the poem</span>
+      </a>
+      <a class="join" href="/join" aria-label="Get Family Nest: TestFlight invitations and waitlist">
+        <img src="assets/join.png" width="123" height="123" alt="Scan to open the Family Nest invitation and waitlist page on your iPhone">
+        <span>Get Family Nest <b aria-hidden="true">→</b></span>
+      </a>
+    </div>
     <nav aria-label="Seasons" hidden></nav>
     <button class="advance" type="button" hidden>
       <span>Scroll to begin</span>

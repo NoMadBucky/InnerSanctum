@@ -1,4 +1,4 @@
-// The pen paths for these lines, in writing order. Each M lifts the pen,
+// The pen paths for the closing inscription. Each M lifts the pen,
 // so a crossbar, a dot or a loop can come after the main downstroke.
 // The first number advances the pen along the baseline.
 const hand = {
@@ -45,7 +45,7 @@ const lengths = new Map()
 export function letter(text) {
   const lines = [...text.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
     .map(node => [...node.textContent])
-  // Keep the typeset text if the poem changes to use another character.
+  // Keep the typeset text if the inscription uses another character.
   if (!lines.length || lines.some(line => line.some(c => !hand[c]))) return
   const widths = lines.map(line => line.reduce((x,c) => x+hand[c][0], 0))
   const width = Math.max(...widths)+19
@@ -81,8 +81,7 @@ export function letter(text) {
     }
     distance += 185
   })
-  // A quicker opening leaves reading time even on immediate autoplay.
-  const seconds = text.closest('#beginning') ? 2.44 : lines.length*1.75
+  const seconds = lines.length*1.5
   for (const {pen,at,time} of strokes) {
     pen.style.setProperty('--start', `${.16+seconds*at/distance}s`)
     pen.style.setProperty('--time', `${seconds*time/distance}s`)

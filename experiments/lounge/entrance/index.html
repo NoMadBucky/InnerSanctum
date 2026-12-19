@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#100920">
+    <title>Subkey Lounge</title>
+    <link rel="icon" href="../party/key.svg">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./enter.js"></script>
+  </head>
+  <body>
+    <a href="/party/" class="brand"><img src="../party/key.svg" alt="">subkey</a>
+    <main>
+      <div class="sun" aria-hidden="true"></div>
+      <strong>Invite-only beta</strong>
+      <h1>Subkey Lounge</h1>
+      <section id="choices" aria-label="Sign in">
+        <p>Meet a member in person to join. Already a member? Sign in to visit lounges shared with you by your Crew.</p>
+        <button id="atmosphere" class="primary">Sign in with Atmosphere</button>
+        <button id="passkey">Sign in with a passkey</button>
+        <button id="new" class="link">First time here?</button>
+        <a class="link" id="discover" href="/party/#scan" hidden>Scan the room</a>
+      </section>
+      <section id="first" hidden>
+        <p>No real name needed. Choose how you’ll sign in, then meet a member to join.</p>
+        <button id="skip" class="primary">Use only a passkey</button>
+        <button id="existing">Link an Atmosphere account</button>
+        <button id="create">Create an Atmosphere account</button>
+      </section>
+      <form id="auth" hidden>
+        <label for="handle">Atmosphere handle</label>
+        <input id="handle" required placeholder="you.bsky.social" autocapitalize="none" autocomplete="username" spellcheck="false">
+        <button class="primary" id="continue">Continue</button>
+        <button type="button" id="bluesky">Continue with Bluesky</button>
+      </form>
+      <form id="enroll" hidden>
+        <p>Choose an alias or leave it blank for a random one. You can change it later. No name, email or phone number needed.</p>
+        <label for="username">Subkey username · optional</label>
+        <input id="username" minlength="3" maxlength="24" autocomplete="off" placeholder="Generate an alias for me" autocapitalize="none" spellcheck="false">
+        <button class="primary">Create a passkey</button>
+      </form>
+      <button id="back" hidden class="link">Back</button>
+      <p id="status" role="status"></p>
+      <a class="link" href="/party/terms.html" target="_blank" rel="noreferrer">Membership &amp; privacy</a>
+      <a class="link" href="/party/contact.html">Contact the lounge.fyi administrator</a>
+    </main>
+  </body>
+</html>

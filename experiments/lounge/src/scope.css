@@ -1,0 +1,11 @@
+.scope {
+  position: relative;
+  background: linear-gradient(90deg, transparent 49.85%, #ffffff1f 50%, transparent 50.15%),
+    linear-gradient(transparent 49.85%, #ffffff1f 50%, transparent 50.15%),
+    radial-gradient(#302144, #130e29 72%);
+  border: 1px solid #ffffff33;
+  border-radius: 50%;
+  box-shadow: 0 0 38px color-mix(in srgb, var(--glow) 12%, transparent);
+  overflow: hidden;
+}
+.scope canvas { width: 100%; max-height: none; display: block; position: relative }

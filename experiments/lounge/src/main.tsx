@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AtSign, Bell, Bookmark, ChevronRight, Ellipsis, KeyRound, LockKeyhole, Menu, MessagesSquare,
   PenLine, Pin, Plus, RefreshCw, Search, Settings2, UserPlus, Users, X } from 'lucide-react'
@@ -12,6 +12,8 @@ import { Composer } from './Composer'
 import { Post, WriteBar } from './Feed'
 import { Plans, PlanDialog } from './Plans'
 import { Radio } from './Radio'
+
+const Den = lazy(() => import('./Den'))
 
 type View = 'create' | 'edit' | 'members' | 'invite' | 'join' | 'profile' | 'write' |
   'photo' | 'draw' | 'plan' | 'activity' | 'saved' | 'sidebar' | 'options' | ''
@@ -112,6 +114,9 @@ function App() {
 
   useEffect(() => {
     function hashChanged() {
+      if (location.pathname === '/lounge' && /^#(meet|profile|connections|echoes|nearby)$/.test(location.hash)) {
+        sessionStorage.setItem('open-den-view', location.hash.slice(1))
+      }
       const code = invitation()
       sessionStorage.removeItem('pending-invite')
       if (code) {
@@ -126,7 +131,7 @@ function App() {
         setError('Spaces couldn’t connect. Use your linked account and approve the requested Space permissions.')
         setView('profile')
       }
-      if (location.hash) history.replaceState(null, '', '/')
+      if (location.hash) history.replaceState(null, '', location.pathname)
     }
     hashChanged()
     window.addEventListener('hashchange', hashChanged)
@@ -134,8 +139,9 @@ function App() {
   }, [setError])
 
   useEffect(() => {
-    document.title = room ? `${room.name} · lounge.fyi` : 'lounge.fyi'
-  }, [room?.name])
+    document.title = home?.personal ? `${room?.name ?? 'Private lounge'} · Subkey` :
+      room ? `${room.name} · lounge.fyi` : 'lounge.fyi'
+  }, [room?.name, !!home?.personal])
   function open(next: View) {
     setError('')
     setView(next)
@@ -171,6 +177,9 @@ function App() {
   if (!home) return <div className="welcome stack"><Wordmark />
     {error && <><p role="alert">{error}</p><button className="primary" onClick={() => location.reload()}>Retry</button></>}
   </div>
+  if (home.personal) return <AppContext.Provider value={{ ...api, home, close }}>
+    <Suspense fallback={null}><Den key={`${home.me.id}:${current}`} offline={offline} /></Suspense>
+  </AppContext.Provider>
 
   const match = query.toLocaleLowerCase().trim()
   const posts = room?.notes.filter(note =>

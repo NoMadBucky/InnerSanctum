@@ -1,0 +1,121 @@
+@font-face {
+  font-family: Space;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Neon;
+  src: url('@fontsource/yellowtail/files/yellowtail-latin-400-normal.woff2');
+  font-display: swap;
+}
+:root {
+  --accent: #ffb679;
+  --edge: #ffddbe35;
+  --muted: #d3c1d2;
+  color-scheme: dark;
+  color: #fff3e6;
+  background: #100b20;
+  font: 16px/1.5 Space, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body, h1, h2, p { margin: 0 }
+body { background: radial-gradient(ellipse at 20% 28%, #4a213f 0, transparent 60%); min-height: 100svh }
+body > * { width: min(90%, 1160px); margin: auto }
+header, footer, .row, button, summary { display: flex; align-items: center; gap: 12px }
+header { height: 86px; border-bottom: 1px solid var(--edge) }
+header span { font-size: 14px; color: var(--muted); padding-left: 14px; border-left: 1px solid var(--edge) }
+header > a:last-child { margin-left: auto }
+.brand { display: flex; gap: 8px; font-size: 31px; letter-spacing: -.08em; color: inherit; transform: skew(-7deg) }
+.brand img { width: 42px }
+a { color: var(--accent); text-decoration: none; font-weight: 650; font-size: 15px }
+a:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px }
+.intro { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin: clamp(32px,5vw,70px) 0 40px }
+h1 { font-size: clamp(48px,6vw,86px); line-height: 1; letter-spacing: -.075em }
+em { font: 1.2em/1 Neon, cursive; letter-spacing: -.03em; color: var(--accent); display: inline-block;
+  transform: rotate(-4deg); text-shadow: 0 0 26px #ff702970 }
+.intro p { max-width: 380px; color: #f0deeb; font-size: 17px; text-wrap: pretty }
+#tour { display: grid; grid-template-columns: 1.68fr minmax(350px,1fr); gap: 24px }
+button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0 }
+button, summary { cursor: pointer; font-weight: 650 }
+button { justify-content: center; border-radius: 30px; gap: 7px; font-size: 14px }
+button:disabled { cursor: default; opacity: .5 }
+button:hover:not(:disabled) { background: #ffffff12; color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+svg { width: 18px; height: 18px; flex-shrink: 0 }
+.grow { flex: 1 }
+.stock-scene, .den-deck, .board, dialog { border: 1px solid var(--edge); border-radius: 22px; box-shadow: 0 12px 32px #0c001f30 }
+.den-deck, .board, dialog { background: #271c31; color: inherit }
+.initials, .icon, .disc { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none }
+.initials { background: #683651; color: #ffceab; font-size: 15px; font-weight: 700 }
+.disc { background: var(--accent); color: #2d1425 }
+.disc:hover:not(:disabled) { background: #ffe6c5; color: #2d1425 }
+.den-button { padding: 10px 16px; border: 1px solid var(--edge) }
+.den-button svg, .like[aria-pressed=true] { color: var(--accent) }
+.waves { flex: 1; align-items: center; justify-content: space-between }
+.waves i { width: 2px; border-radius: 4px }
+@media (min-width: 1081px) { .waves { display: flex } }
+@media (prefers-reduced-motion: no-preference) {
+  .playing i { animation: dance .75s ease-in-out infinite alternate }
+  @keyframes dance { from { transform: scaleY(.4) } to { transform: scaleY(1.4) } }
+}
+small { color: var(--muted); font-size: 13px }
+.board, .board section { display: flex; flex-direction: column }
+.board { min-height: 370px }
+.tabs { padding: 12px; border-bottom: 1px solid var(--edge); gap: 0; justify-content: space-between }
+.tabs button { flex: auto; min-height: 44px }
+.tabs [aria-pressed=true] { background: #faad7620; color: var(--accent) }
+.board section { flex: 1; padding: 18px 20px; gap: 15px; font-size: 15px }
+.entries { overflow-y: auto; flex: 1 1 0; scrollbar-color: #885871 transparent }
+.entry { align-items: start; margin-bottom: 16px; overflow-wrap: anywhere }
+.entry p { color: #f4e6ed; margin-top: 2px }
+.entry:nth-child(2) .initials { color: #a4eedf; background: #2b524e }
+.like { margin-top: 6px; min-height: 32px; padding: 0 8px }
+form { border-radius: 25px; border: 1px solid var(--edge); padding: 5px 5px 5px 15px; background: #160f24 }
+input { font-size: 16px }
+.plans button { margin-top: auto; color: var(--accent) }
+.options { margin-block: 54px 28px }
+h2 { font-size: 26px; line-height: 1.2; letter-spacing: -.045em }
+.options > div { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px }
+details { border-top: 1px solid var(--edge) }
+summary { list-style: none; padding-block: 17px; justify-content: space-between }
+summary::-webkit-details-marker { display: none }
+summary::after { content: '+'; font-size: 22px; line-height: 1; color: var(--accent) }
+details[open] summary::after { content: '−' }
+details p, .hosting { color: var(--muted); font-size: 15px; margin-bottom: 20px }
+#about { border-top: 1px solid var(--edge); margin-top: 32px; padding: 30px 0 36px }
+#about p { max-width: 68ch; margin-top: 12px; color: #f0deeb; text-wrap: pretty }
+#about a { font-size: inherit }
+dialog { width: min(420px,94vw); padding: 26px }
+dialog .icon { float: right }
+dialog::backdrop { backdrop-filter: blur(6px); background: #0b051ace }
+blockquote { margin: 22px 0; border-left: 2px solid var(--accent); padding-left: 16px; color: #ffe4c1 }
+footer { border-top: 1px solid var(--edge); padding-block: 25px 42px; justify-content: space-between; flex-wrap: wrap }
+@media (max-width: 870px) {
+  body > * { width: min(92%,660px) }
+  .intro { display: block; margin: 30px 0 24px }
+  .intro p { margin-top: 17px; max-width: 33em; font-size: 15px }
+  #tour, .options > div { grid-template-columns: 1fr }
+  .board { height: 370px }
+  .options { margin-top: 34px }
+}
+@media (max-width: 520px) {
+  header { height: 68px; gap: 9px }
+  .brand { font-size: 24px; gap: 5px }
+  .brand img { width: 30px }
+  header span { padding-left: 9px; font-size: 12px }
+  a { font-size: 13px }
+  h1 { font-size: 11.5vw }
+  #tour { gap: 16px }
+  .stock-scene, .den-deck, .board { border-radius: 16px }
+  .board section { padding: 14px }
+  .tabs { padding: 8px }
+  .tabs button { font-size: 13px; gap: 5px }
+  .icon { width: 32px }
+  .den-button { padding-inline: 11px }
+}
+@media (max-width: 380px) {
+  .tabs svg { display: none }
+  header span { width: 80px; line-height: 1.2 }
+}

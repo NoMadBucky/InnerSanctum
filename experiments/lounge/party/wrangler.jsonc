@@ -1,0 +1,23 @@
+{
+  "name": "subkey-party",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "minify": true,
+  "rules": [
+    { "type": "Data", "globs": ["**/*.webp"], "fallthrough": true },
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true }
+  ],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["contact@subkey.party"] }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "subkey.party", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "COUNTS", "class_name": "DoorCounts" }] },
+  "exports": { "DoorCounts": { "type": "durable-object", "storage": "sqlite" } },
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/counts", "/radar", "/api/*", "/updates/*", "/polo/*", "/voice/*", "/video/*", "/lounge", "/oauth/*", "/client-metadata.json", "/party/*"],
+    "directory": "../dist/pilot",
+    "not_found_handling": "404-page"
+  }
+}

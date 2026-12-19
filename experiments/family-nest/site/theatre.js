@@ -95,11 +95,12 @@ function landscape(w, h, index) {
 
 export async function theatre(canvas) {
   const ctx = canvas.getContext('2d', {alpha: false})
-  const stage = await (await fetch('assets/stage.json')).json()
+  const revision = new URL(import.meta.url).search
+  const stage = await (await fetch(`assets/stage.json${revision}`)).json()
   const images = {}
   async function load(name) {
     const image = new Image()
-    image.src = `assets/${name}.webp`
+    image.src = `assets/${name}.webp${revision}`
     await image.decode()
     images[name] = image
   }
@@ -111,11 +112,22 @@ export async function theatre(canvas) {
     images[name + '-fall'] = autumn(images[name])
     stage[name + '-fall'] = stage[name]
   }
-  let w, h, ratio, vertical, views
-  function resize() {
+  let w, h, ratio, vertical, views, reunion, openingUnit, valleyFloor
+  function resize({openingBottom, verseBottom, titleBottom, linksTop}) {
     w = max(1, canvas.clientWidth)
     h = max(1, canvas.clientHeight)
     vertical = w/h <= .9
+    // Allow for both the byline over the eggs and the tallest crests in
+    // the valley when the browser's toolbars leave a short reading area.
+    openingUnit = max(h*.063, (h*(vertical ? .579 : .662) - openingBottom - 10)/3.16)
+    valleyFloor = vertical ? verseBottom + 10 + 3.46*min(w*.052,h*.031) : 0
+    // Frame the heart, birds and supporting branch in the actual space
+    // between the announcement and links, including phone safe areas.
+    const room = max(1, linksTop - titleBottom - 8)
+    const above = vertical ? 4.28 : 3.46, below = vertical ? 3.55 : 2.36
+    const unit = min(room/(above+below), vertical ? w*.115 : w*.069, h*(vertical ? .068 : .092))
+    const origin = titleBottom + (room + (above-below)*unit)/2
+    reunion = {unit, origin}
     ratio = min(devicePixelRatio || 1, 2.5, Math.sqrt(3600000/(w*h)))
     canvas.width = Math.round(w*ratio)
     canvas.height = Math.round(h*ratio)
@@ -191,7 +203,7 @@ export async function theatre(canvas) {
     glow(x-.34*size, y-.31*size, .52*size, .46*size, '#fff7d7ed')
   }
 
-  function flowers(x, y, scale, r, flip, {summer, amber, frost}, t, lush=false) {
+  function flowers(x, y, scale, r, flip, {summer, amber, frost}, t, lush=false, harvest=false) {
     if (scale <= 0) return
     const a = r + .032*sin(t*1.2 + x*5)
     const name = lush ? 'leaves' : 'sprig'
@@ -207,9 +219,14 @@ export async function theatre(canvas) {
     sprite(lush ? 'daisy' : 'bloom', 1.27, -.69, .315*bloom, a)
     const fruit = summer + .7*amber
     berry(.73, -.54, .125*fruit)
-    berry(.9, -.41, .152*fruit)
+    if (!harvest) berry(.9, -.41, .152*fruit)
     berry(.66, -.31, .106*fruit)
     ctx.restore()
+    if (harvest) {
+      // The outer berry hangs from this moving spray until a bill reaches it.
+      const dx = (flip ? -1 : 1)*.99*scale, dy = -.39*scale
+      return {x:x+dx*cos(a)-dy*sin(a), y:y+dx*sin(a)+dy*cos(a), radius:.224*fruit}
+    }
   }
 
   function foliage(p, t, season, foreground) {
@@ -231,110 +248,199 @@ export async function theatre(canvas) {
   }
 
   // All carried objects follow the rotated beak rather than the bird's feet.
-  function beak({x, y, size, tilt, mirror}) {
-    const reach = mirror ? -1.08 : 1.08
-    return [x + size*(reach*cos(tilt) + 1.6*sin(tilt)),
-      y + size*(reach*sin(tilt) - 1.6*cos(tilt))]
+  function beak({x, y, size, tilt, mirror, stretch=1}) {
+    const reach = mirror ? -1.1 : 1.1
+    return [x + size*(reach*cos(tilt) + 1.6*stretch*sin(tilt)),
+      y + size*(reach*sin(tilt) - 1.6*stretch*cos(tilt))]
   }
 
-  function parent({side, x:treeX, y:treeY}, p, t, extent) {
+  function reachFor(bird, x, y, bend) {
+    const [bx, by] = beak(bird)
+    bird.x += (x-bx)*bend
+    bird.y += (y-by)*bend
+  }
+
+  const carrying = new Set()
+  const feeding = p => during(p, 1.12, 1.36, 2.52, 2.83)
+  let breakfast
+
+  function parent({side, young, beat, beg}, p, t, extent, fruit) {
     const right = side > 0
     const color = right ? 'rose' : 'blue'
-    // Alternating trips: launch, land on the branch, pick a berry, return,
-    // lean down to share it. Later, follow the children's flight paths.
-    const beat = cycle(t/13 + (right ? .48 : -.02))
-    const feed = during(p, 1.06, 1.78, 2.18, 2.65)
-    const visit = during(p, 4.78, 5.1, 6, 6.34)
+    // Stay over the eggs, lean in to listen, then make room for the caps.
+    // Only a hungry chick sets a parent off on a trip to the berry spray.
+    const feed = feeding(p)
+    const open = during(p, .025, .42, 2.36, 2.88)
+    const listen = during(young.hatch, .02, .17, .36, .55)
     const family = ease(6.32, 6.92, p)
-    const room = 1-during(p, 2.4, 2.94, 4.45, 4.93)-ease(6.05, 6.42, p)
-    const trip = during(beat, .12, .226, .284, .394)
-    const arc = sin(PI*trip)
-    const lean = during(beat, .369, .426, .461, .506)
+    const travel = feed*during(beat, .125, .246, .315, .432)
+    const arc = feed*sin(PI*travel)
+    const peck = feed*during(beat, .233, .265, .295, .33)
+    const lean = feed*during(beat, .409, .46, .49, .545)
+    // Pick up only on contact, even when the reader turns back mid-flight.
+    if (peck === 1) carrying.add(side)
+    if (beat < .23 || beat > .86 || !feed) carrying.delete(side)
+    const picked = carrying.has(side)
     const old = ease(3.81, 5.34, p)
     const shift = right ? 2.56 : 0
-    const kiss = during(cycle(t/13), .51, .546, .585, .61) * (1-feed)
-    const base = 1.192 + .038*sin(t*1.22 + shift) + .14*family + 1.275*feed
-    const perch = min(extent-1.25, mix(4.18, Math.abs(treeX)*.82, visit))
-    const travel = trip * room
-    const hop = (1-room) * trip
-    const x = side*(mix(base, perch, travel) + .45*hop - .065*kiss)
-    const landing = mix(vertical ? -.45 : .28, treeY*.53+.093*cos(t*6), visit)
-    const y = -.035 + .026*cos(t*2.2+shift) + travel*landing
-      - arc*room*(.54+.39*ease(.56,1,p)+.6*feed-.33*visit) - hop*(.52-.29*family) + lean*(.12+.18*feed)
-    const size = 1 - travel*(.21+.15*visit)
-    const outward = travel > .26 && beat < .22
+    const kiss = during(cycle(t/8), .51, .546, .585, .61) * (1-open)
+    const flinch = during(young.hatch, .34, .58, .84, 1)
+    const base = 1.2 + .035*sin(t*1.22+shift) + .14*family + .46*open + .82*feed + .32*flinch
+    const x = side*(mix(base, min(extent-1.18, 4.36), travel) - .065*kiss)
+    const crouch = feed*during(beat, .067, .111, .125, .155)
+    const y = -.035 + .026*cos(t*2.2+shift) + .14*listen + .18*crouch
+      - .21*travel - 1.35*arc + .24*lean
+    const size = 1 - travel*.21
+    const outward = travel > .13 && beat < .235
     const mirror = outward ? !right : right
-    const tilt = side*(.032*cos(t*1.36+shift) - lean*(.068+.173*feed) - .02*kiss
-      + (outward ? -.24 : .13)*arc*room)
+    const tilt = side*(.032*cos(t*1.36+shift) - .14*listen - .105*open + .08*(feed+flinch) - .06*beg
+      - .21*lean - .02*kiss - .13*peck + (outward ? -.19 : .18)*arc)
     const blink = cycle(t/(right ? 5.23 : 4.61) + (right ? .22 : .65))
     const eyes = blink < .041 || kiss > .8
-    const wing = (arc*room > .2 || hop > .36 || travel*visit > .65) && sin(t*17+shift) > -.18
-    const breath = 1 + .012*sin(t*2.1 + shift)
-    sprite(`${color}-${wing?'fly':eyes?'asleep':'awake'}`, x, y, size, tilt, mirror, old === 1 ? 0 : 1, breath)
-    sprite(`${color}-${wing?'soar':eyes?'rest':'elder'}`, x, y, size, tilt, mirror, old, breath)
-    const fruit = feed * during(beat, .251, .282, .427, .457)
-    if (fruit) {
-      const [bx, by] = beak({x,y,size,tilt,mirror})
-      sprite('sprig', bx, by, .14*fruit, side*.72, right)
-      berry(bx, by+.08, .143*fruit)
+    const teach = during(p, 2.78, 2.99, 3.19, 3.43)*during(cycle(t/4+side*.25), .1,.18,.35,.43)
+    const wing = (arc > .14 || teach > .5) && sin(t*17+shift) > -.18
+    const bird = {x,y,size,tilt,mirror,stretch:1 + .012*sin(t*2.1 + shift)}
+    if (peck) reachFor(bird, fruit.x, fruit.y, peck)
+    const [cx,cy] = beak(young)
+    if (picked && lean) reachFor(bird, cx+side*.14, cy-.05, lean)
+    const refill = picked ? ease(.56, .86, beat) : 1
+    berry(fruit.x, fruit.y, fruit.radius*refill)
+    sprite(`${color}-${wing?'fly':eyes?'asleep':'awake'}`, bird.x, bird.y, size, tilt, mirror, old === 1 ? 0 : 1, bird.stretch)
+    sprite(`${color}-${wing?'soar':eyes?'rest':'elder'}`, bird.x, bird.y, size, tilt, mirror, old, bird.stretch)
+    if (picked && beat < .49) {
+      const [bx,by] = beak(bird)
+      const bite = ease(.46, .49, beat)
+      berry(mix(bx,cx-side*.13,bite), mix(by,cy,bite), fruit.radius*(1-bite))
     }
     return travel
   }
 
-  function hatchling(sign, p, t) {
+  const families = [
+    {side:-1, child:'mint', partner:'peach'},
+    {side:1, child:'pink', partner:'lilac'}
+  ]
+  const lift = 3.69, tuck = 4.91
+
+  function youngster({side:sign, child}, grip, p, t, beg) {
     const right = sign > 0
-    const color = right ? 'honey' : 'mint'
     const shell = right ? 'gold' : 'green'
-    const hatch = ease(.364, .954, p - sign*.072)
+    const hatch = clamp((p-.17-sign*.102)/.716)
+    const emerge = ease(.435, .74, hatch)
     const hungry = ease(1.12, 2, p)
-    const scramble = ease(2.21, 2.96, p - sign*.04)
+    const scramble = ease(2.4, 2.96, p - sign*.04)
     const phase = t*3.34+sign*2.62
     const practice = during(cycle(t/(right ? 4.1 : 5.75)+sign*.24), .2,.44,.49,.74)
       * scramble * (1-ease(3.14, 3.6, p))
-    const pick = ease(3.32, 3.89, p-sign*.044)
+    const q = p-sign*.042
+    const pick = ease(3.32, 3.94, q)
     const x = sign * (.56 + scramble*1.71 + practice*(vertical ? .47 : 1.45) - .45*pick)
     const y = .015 - scramble*.72 - sin(PI*scramble)*.79 - practice*(right ? .59 : 1.03) + .38*pick
     const wiggle = during(cycle(t/6.14 + sign*.25), .25,.38,.46,.59)
-    const shake = .022*sin(phase*.57) + sin(14*t)*(.105*wiggle + hatch*(1-hatch)*.45)
-    if (hatch < 1) {
-      sprite(`${shell}-egg`, x, y, 1, shake + .09*sign, false, 1-ease(.19,.74,hatch))
-      if (hatch > .02 && hatch < .55) {
-        ctx.strokeStyle = `rgba(102,66,26,${.82*(1-ease(.27,.55,hatch))})`
-        ctx.lineWidth = .029
-        ctx.beginPath()
-        ctx.moveTo(x, y-1.414)
-        for (let i = 0; i < hatch*20 && i < 7; i++)
-          ctx.lineTo(x + (i%2 - .5)*.18, y-1.33+.10*i)
-        ctx.stroke()
-      }
-    }
+    const knock = during(hatch, 0, .11, .4, .49)
+    const shake = (.022*sin(phase*.57) + .069*wiggle*sin(14*t))*(1-emerge)
+      + .122*knock*sin(hatch*tau*6)
     const size = .45 + .09*hungry + .14*scramble + .052*pick
     const bob = .047*sin(phase) - .093*hungry*Math.abs(sin(phase)) - .17*wiggle
     const tilt = sign*(-.025 + .046*sin(phase*.57) - .12*hungry + .39*pick - .12*practice)
     const pose = scramble < .48 ? 'chick' : (practice > .06 && sin(t*16)>0 ? 'fly' : 'awake')
-    const bird = {x, y:y+bob+(1-hatch)*.93-(1-hungry)*.34, size, tilt, mirror:!right}
-    if (p > 4) return bird
-    sprite(`${color}-${pose}`, x, bird.y, size, tilt, bird.mirror, ease(.18,.6,hatch), 1 + .029*cos(phase))
-    if (hungry < 1) {
-      sprite(`${shell}-shell`, x, y + .219 + .4*hungry, 1, shake*.53, false, ease(.16,.43,hatch)*(1-hungry))
-    }
+    const bend = during(q, 3.32, lift-.025, lift+.025, 3.98)
+    const rise = .68*(1-emerge) - .055*sin(PI*emerge) - .19*beg
+    const bird = {x, y:y+bob*emerge+rise-(1-hungry)*.34, size, mirror:!right,
+      tilt:mix(tilt-sign*.25*beg,sign*.87,bend), stretch:1+.029*cos(phase), pose:`${child}-${pose}`,
+      hatch, shell, hungry, shake, shellY:y, sign, beg}
+    if (bend) reachFor(bird, ...grip, bend)
     return bird
   }
 
-  // The same two distinctive sprigs travel all the way from rim to beak to
-  // new rim. Their positions are functions of the season, even in reverse.
-  function keepsake(home, bird, p) {
-    const {side, x, y, scale} = home
-    const pick = ease(3.45, 3.92, p-side*.044)
-    const weave = ease(4.65, 4.95, p-side*.04)
-    const [bx, by] = pick && weave < 1 ? beak(bird) : [0,0]
-    const tx = mix(mix(side*1.31, bx, pick), x+side*.24*scale, weave)
-    const ty = mix(mix(.33, by, pick), y+.28*scale, weave)
-    const size = mix(mix(.91, pick ? bird.size*1.16 : 0, pick), scale*1.48, weave)
+  // Cut the painted egg on the very line the chick cracks. Both halves
+  // retain their texture, including when the reader reverses the action.
+  const fault = 'M-.449 -.955 L-.335 -.846 -.216 -1.042 -.057 -.88 .065 -1.06 .193 -.873 .322 -1.008 .455 -.935'
+  const crack = new Path2D(fault)
+  const cap = new Path2D(fault + ' H.6 V-1.5 H-.6 V-.955 Z')
+  const cup = new Path2D(fault + ' H.6 V.1 H-.6 V-.955 Z')
+
+  function piece(egg, mask) {
+    ctx.save()
+    ctx.clip(mask)
+    sprite(egg, 0, 0)
+    ctx.strokeStyle = '#fff5d4'
+    ctx.lineWidth = .048
+    ctx.stroke(crack)
+    ctx.restore()
+  }
+
+  function hatchling(bird) {
+    const {x, shellY:y, hatch, shell, shake, hungry, sign, beg} = bird
+    const egg = `${shell}-egg`
+    const lift = ease(.435, .74, hatch)
+    const fall = ease(.68, 1, hatch)
+    if (hungry < 1) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(shake + .065*sign*(1-lift))
+      if (!lift) {
+        sprite(egg, 0, 0)
+        const split = ease(.09, .425, hatch)
+        if (split) {
+          ctx.lineJoin = 'round'
+          ctx.setLineDash([1.45*split, 2])
+          ctx.strokeStyle = '#68432b'
+          ctx.lineWidth = .016 + .032*split
+          ctx.stroke(crack)
+        }
+        ctx.restore()
+        return
+      }
+      sprite(`${shell}-shell`, 0, .16*lift + .88*hungry)
+      glow(0, -.83 + .88*hungry, .47, .18, '#623c23ba')
+      ctx.restore()
+    }
+    show(bird)
+    if (hungry < 1) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(shake + .065*sign*(1-lift))
+      ctx.save()
+      ctx.translate(0, .18*lift + .88*hungry)
+      piece(egg, cup)
+      ctx.restore()
+      if (fall < 1) {
+        // A cap rides up on the crest, tips, and rolls down behind the rim.
+        ctx.translate(sign*(.055*lift + .98*fall), -.96 - .64*lift - .34*sin(PI*fall) + 2.12*fall)
+        ctx.rotate(sign*(.17*lift + 2.43*fall))
+        ctx.translate(0, .96)
+        piece(egg, cap)
+      }
+      ctx.restore()
+    }
+    if (beg) {
+      const [bx, by] = beak(bird)
+      ctx.strokeStyle = '#a54b24'
+      ctx.lineWidth = .043
+      ctx.lineCap = 'round'
+      for (const angle of [.35, .87, 1.39]) {
+        const dx = sign*cos(angle), dy = -sin(angle)
+        ctx.beginPath()
+        ctx.moveTo(bx+dx*.12, by+dy*.12)
+        ctx.lineTo(bx+dx*(.12+.18*beg), by+dy*(.12+.18*beg))
+        ctx.stroke()
+      }
+    }
+  }
+
+  // While the beak bends to the grip point the twig stays in the weave.
+  // Change its anchor only at contact, in either direction of scroll.
+  function keepsake(home, p) {
+    const {side, scale, young, adults, oldGrip, newGrip} = home
+    const q = p-side*.042
+    const bird = adults[0] || young
+    const [tx,ty] = q < lift ? oldGrip : q >= tuck ? newGrip : beak(bird)
+    const size = q < lift ? .85 : q >= tuck ? scale*1.2 : bird.size*1.2
     ctx.save()
     ctx.translate(tx, ty)
-    ctx.rotate(side*(.025 - .25*pick + .28*weave))
+    ctx.rotate(side*(.36 - .61*ease(lift,3.97,q) + .46*ease(4.65,tuck,q)))
     ctx.scale(side*size, size)
+    glow(.44, -.05, .94, .27, '#4a210d77')
     sprite('keepsake', 0, 0)
     sprite(side < 0 ? 'bloom' : 'daisy', .69, -.36, .486)
     sprite('heart', .69, -.36, .14)
@@ -346,11 +452,11 @@ export async function theatre(canvas) {
   function grown(home, partner, p, t) {
     const {side, x, y, scale} = home
     const right = side > 0
-    const color = partner ? (right ? 'peach' : 'lilac') : (right ? 'honey' : 'mint')
+    const color = partner ? home.partner : home.child
     const q = p-side*.042
     const out = partner ? ease(4.34, 4.94, q) : ease(4.065, 4.78, q)
     const back = partner ? ease(6.29, 6.95, q) : ease(6.12, 6.8, q)
-    const start = partner ? {x:x+side*4, y:y-.71, size:.16, tilt:side*.24} : hatchling(side, p, t)
+    const start = partner ? {x:side*(home.extent+1), y:y-.71, size:.16, tilt:side*.24} : home.young
     const phase = t*2.38 + (partner ? 2.81 : 0) + side*.76
     const endX = side*(vertical ? (partner ? 2.55 : 1.27) : (partner ? 5.14 : 3.61))
     const endY = vertical ? (right ? 2.875 : 2.79) - (partner ? .155 : 0)
@@ -364,11 +470,15 @@ export async function theatre(canvas) {
     const tilt = mix(start.tilt, .047*sin(phase) - side*.18*arc, out)
     const mirror = partner || (back > .05 && back < .95) ? right : !right
     const wing = (arc > .05 || hop > .4) && sin(t*16+side+phase) > -.22
-    return {
-      x:travelX, y:travelY + size*out*(.038*sin(phase) - .32*hop), size, tilt, mirror,
-      pose:`${color}-${wing?'fly':'awake'}`, alpha:partner ? ease(0,.62,out) : 1,
+    const bend = partner ? 0 : during(q,4.67,tuck-.02,tuck+.02,5.12)
+    const bird = {
+      x:travelX, y:travelY + size*out*(.038*sin(phase) - .32*hop), size,
+      tilt:mix(tilt,side*.9,bend), mirror, stretch:mix(start.stretch || 1,1,out),
+      pose:`${color}-${wing?'fly':'awake'}`, alpha:1,
       inside: out > .85 && back < .16, landed:back > .96
     }
+    if (bend) reachFor(bird, ...home.newGrip, bend)
+    return bird
   }
 
   function grandchild(home, place, p, t) {
@@ -378,7 +488,7 @@ export async function theatre(canvas) {
     const phase = t*3.5 + place*4.5
     const arc = sin(PI*back)
     const size = mix(scale*.55, place === 0 ? .425 : .5, back)
-    const color = place === 0 ? 'honey' : place > 0 ? 'peach' : 'lilac'
+    const color = place === 0 ? 'honey' : place > 0 ? 'lilac' : 'peach'
     const flying = arc > .23
     const jump = during(cycle(t/4.83+place*.28), .48,.57,.59,.67)
     return {
@@ -394,17 +504,15 @@ export async function theatre(canvas) {
   function show(bird) {
     const {pose, x, y, size, tilt, mirror, alpha, landed} = bird
     if (landed) glow(x, y, size*1.36, .146, '#371c0c7a')
-    sprite(pose, x, y, size, tilt, mirror, alpha)
+    sprite(pose, x, y, size, tilt, mirror, alpha, bird.stretch)
   }
 
   function tree(home, p, t, season, ground) {
     const {side,x,y,scale} = home
-    const appear = ease(3.26, 4.28, p)
-    if (!appear) return
+    if (p <= 3.26) return
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)
-    ctx.globalAlpha = appear
     ctx.save()
     if (side < 0) ctx.scale(-1,1)
     const [left,top,width,height] = stage.sapling
@@ -423,14 +531,13 @@ export async function theatre(canvas) {
       flowers(direction*(branch?3.75:2.22), branch?4.86:3.79, 1.42, direction*.13, direction<0, season, t-1, true)
       flowers(direction*(branch?4.04:3.34), .47, .96, direction*.44, direction<0, season, t+.71)
     }
-    const build = ease(4.42, 4.93, p-side*.04)
-    sprite('nest-back', 0, 1-build, build)
+    sprite('nest-back', 0, 0)
     ctx.restore()
     for (const bird of [...home.adults, ...home.chicks]) if (bird.inside) show(bird)
-    sprite('nest-rim', x, y+scale*(1-build), scale*build)
+    sprite('nest-rim', x, y, scale)
     const love = during(p, 4.75, 5, 5.8, 6.29)
     sprite('heart', x, y-scale*(2.88+.12*sin(t*2+side)), scale*.29*love, side*.18)
-    if (p >= 4.99) keepsake(home, home.adults[0], p)
+    if (p-side*.042 >= tuck) keepsake(home, p)
   }
 
   function butterfly(p, t, extent, season) {
@@ -472,7 +579,7 @@ export async function theatre(canvas) {
       ctx.rotate(.14*sin(t*4+i))
       const size = a*mix(vertical ? .202 : .17, .125, chorus)
       ctx.scale(size,size)
-      ctx.fillStyle = u < .5 ? (side>0?'#c84835':'#316998') : (side>0?'#d88019':'#32876a')
+      ctx.fillStyle = u < .5 ? (side>0?'#c84835':'#316998') : (side>0?'#cf4784':'#32876a')
       ctx.beginPath()
       ctx.ellipse(0,0,.57,.39,-.45,0,tau)
       ctx.fill()
@@ -492,12 +599,14 @@ export async function theatre(canvas) {
     const wide = ease(1.23, 2.94, p)
     const valley = during(p, 3.3, 4.85, 6, 6.96)
     const family = ease(6.06, 6.98, p)
-    const finale = ease(7.07, 8, p)
-    const unit = vertical
+    const finale = ease(7, 7.5, p)
+    const normal = vertical
       ? min(h*(.094-.01*wide-.016*family), w*(.139-.033*wide+.009*family))
       : min(h*(.116-.013*wide-.012*valley-.011*family), w*(.113-.024*wide-.004*valley-.019*family))
-    const origin = h * (vertical ? .579+.082*valley-.057*family+.041*finale
-      : .662+.049*valley-.008*family+.057*finale)
+    const close = mix(min(normal, openingUnit), normal, ease(.52, 1, p))
+    const unit = mix(mix(close, min(close,w/11.1), feeding(p)), reunion.unit, finale)
+    const origin = mix(h*(vertical ? .579+.082*valley-.057*family : .662+.049*valley-.008*family),
+      reunion.origin, finale)
     const extent = w/(2*unit)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     skies(p, t, season)
@@ -505,12 +614,28 @@ export async function theatre(canvas) {
     ctx.save()
     ctx.translate(w/2, origin)
     ctx.scale(unit, unit)
-    const homes = sides.map(side => {
+    // Begin with a call, never partway through a flight. The two chicks
+    // ask three seconds apart, leaving one parent at home at all times.
+    if (!feeding(p)) {
+      breakfast = undefined
+      carrying.clear()
+    } else breakfast ??= t
+    const homes = families.map(pair => {
+      const {side} = pair
+      const beat = cycle((t-(breakfast ?? t))/6 + (side > 0 ? .5 : 0))
+      const beg = feeding(p)*during(beat, 0, .052, .095, .14)
       const width = vertical ? w*(.269+.028*family) : min(w*.328,h*.71)
-      const height = vertical ? .352+.014*side+.05*finale : .408+.022*side+.032*family
+      const height = vertical ? max(.352*h, valleyFloor + .014*h) + .014*side*h : (.408+.022*side+.032*family)*h
       const size = vertical ? min(w*.052,h*.031) : min(w*.036,h*.044)
-      const home = {side, x:side*width/unit, y:(height*h-origin)/unit,
-        scale:size*(.67+.33*valley)/unit, adults:[], chicks:[]}
+      // Reveal the existing valley and its empty nests from the edges of
+      // the frame rather than growing twigs and straw in midair.
+      const scale = mix(size*(.67+.33*valley)/unit, min(.36, size*.67/unit), finale)
+      const x = side*mix(extent+7*scale, width/unit, ease(3.26,4.18,p))
+      const y = mix((height-origin)/unit, -2.96+side*.2, finale)
+      const oldGrip = [side*2.04,.06]
+      const newGrip = [x+side*.58*scale, y-.1*scale]
+      const home = {...pair,x,y,scale,extent,oldGrip,newGrip,beat,beg,
+        young:youngster(pair,oldGrip,p,t,beg), adults:[], chicks:[]}
       if (p > 4) home.adults = [grown(home,false,p,t), grown(home,true,p,t)]
       if (p > 5) home.chicks = (side < 0 ? [-1] : [0,1]).map(place => grandchild(home,place,p,t))
       tree(home,p,t,season,(h-origin)/unit)
@@ -523,20 +648,22 @@ export async function theatre(canvas) {
     }
     const length = max(1, w/(23*unit))
     sprite('bough', 0, 0, length, 0, false, 1, 1/length)
-    if (vertical && family > 0) sprite('bough', 0, 2.33, .73, 0, false, family, .77)
+    const lower = mix((h-origin)/unit+1.35, 2.33, ease(5.94,6.62,p))
+    if (vertical && p > 5.94) sprite('bough', 0, lower, .73, 0, false, 1, .77)
     glow(0, 1.17, 2.9, .67, '#39190eff')
     sprite('nest-back', 0, 0)
     glow(0, -.32, 2.94, .68, '#431c0abd')
-    for (const side of sides) {
-      flowers(side*2.56, -.62, .79, -side*.47, side<0, season, t+.96)
-    }
     let away = 0
-    for (const home of homes) away += parent(home, p, t, extent)
+    for (const home of homes) {
+      const side = home.side
+      const fruit = flowers(side*2.56, -.62, .79, -side*.47, side<0, season, t+.96, false, true)
+      away += parent(home, p, t, extent, fruit)
+    }
     const tilt = .10*sin(t*1.52)
     sprite('heart', 0, -2.81 - .071*cos(t*2), (.213+.012*sin(t*2.2))*(1-away), tilt)
     if (p < 2.7) {
       glow(0, -.36, 1.55, .94, '#5a280d70')
-      for (const side of sides) hatchling(side, p, t)
+      for (const home of homes) hatchling(home.young)
     }
     for (const home of homes) {
       for (const bird of home.chicks) if (!bird.inside) show(bird)
@@ -545,12 +672,11 @@ export async function theatre(canvas) {
     sprite('nest-rim', 0, 0)
     for (const home of homes) {
       const {side,adults} = home
-      flowers(side*2.76, -.14, .494, side*.12, side<0, season, t)
-      flowers(side*2.37, .37, .434, side*.13, side<0, season, t+.7)
-      const young = p >= 2.7 && p <= 4 ? hatchling(side, p, t) : adults[0]
+      flowers(side*2.79, .38, .49, side*.24, side<0, season, t+.7)
+      if (p >= 2.7 && p <= 4) hatchling(home.young)
       for (const bird of adults) if (!bird.inside) show(bird)
-      if (p < 4.99) keepsake(home, young, p)
-      if (vertical && family) flowers(side*3, 2.83, .73*family, side*.41, side<0, season, t)
+      if (p-side*.042 < tuck) keepsake(home, p)
+      if (vertical && p > 5.94) flowers(side*3, lower+.5, .73, side*.41, side<0, season, t)
       calls(home,p,t)
     }
     butterfly(p, t, extent, season)
@@ -561,7 +687,7 @@ export async function theatre(canvas) {
       const a = cycle(i*.627 + t*.009 + p*.021)
       const y = h*cycle(i*.367 + t*(.014 + i*.00031) + p*.054)
       const x = w*a + sin(i*7 + t*.85)*w*.028
-      if (x > w*.28 && x < w*.72 && (y < h*.3 || i%5)) continue
+      if (x > w*.06 && x < w*.94 && y < h*.3 || x > w*.28 && x < w*.72 && i%5) continue
       const r = (i % 7 === 0 ? 8-4*season.frost : 1.3 + i%4*.59) * min(1.4, w/850+.42)
       if (season.summer && i%3 === 0) glow(x,y,r*4,r*4,`#fffba3${Math.round(162*season.summer).toString(16).padStart(2,'0')}`)
       ctx.beginPath()
