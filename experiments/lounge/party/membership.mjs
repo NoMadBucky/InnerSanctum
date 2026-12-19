@@ -13,7 +13,13 @@ import { Contact } from './contact.mjs'
 import shell from '../dist/index.html'
 import cabin from '../den/cabin.webp'
 import fire from '../den/fire.webp'
+import loon from '../den/loon.webp'
+import spinner from '../den/spinner.webp'
 
+const cabinArt = new Map([
+  ['/api/den/cabin.webp', cabin], ['/api/den/fire.webp', fire],
+  ['/api/den/loon.webp', loon], ['/api/den/spinner.webp', spinner],
+])
 export const origin = 'https://subkey.party'
 const cookie = '__Host-subkey'
 const headers = {
@@ -194,10 +200,12 @@ export class Membership {
     if (!post) {
       if (path === '/api/home') return json(home())
       if (path === '/api/hosting') return json(store.hosting(person))
+      if (path === '/api/cards/badgernomad') return json(store.cards(person, 'badgernomad'))
       if (path === '/api/passkeys') return json(passkeys.list(req))
-      if (path === '/api/den/fire.webp' || path === '/api/den/cabin.webp') {
+      const art = cabinArt.get(path)
+      if (art) {
         if (!store.access(person, 'badgernomad')) throw missing()
-        return binary(path.endsWith('fire.webp') ? fire : cabin, 'image/webp')
+        return binary(art, 'image/webp')
       }
       const [, kind, key] = path.match(/^\/api\/(cards|images|contact-photo|photo-review|sonic-mail)\/([\w-]{36})$/) ?? []
       if (kind === 'cards') return json(store.cards(person, key))

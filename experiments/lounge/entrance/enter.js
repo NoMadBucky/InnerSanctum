@@ -5,9 +5,12 @@ const el = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
 const party = !params.has('den')
 const meet = params.has('meet')
-const destination = meet ? '/party/#meet' : party ? '/party/' : '/'
+const card = party && !meet && params.has('card')
+const destination = card ? '/party/#barry-card' : meet ? '/party/#meet' : party ? '/party/' : '/'
 if (params.has('den')) document.title = document.querySelector('h1').textContent = 'Barry’s Lounge'
 else {
+  if (card) el('choices').querySelector('p').textContent =
+    'Sign in to see a member’s Subkey card. You’ll need a confirmed invitation to view it.'
   el('discover').hidden = !phone.matches
   phone.addEventListener('change', () => { el('discover').hidden = !phone.matches })
 }
@@ -54,7 +57,7 @@ async function signIn(action) {
 }
 function oauth(handle, provider = false) {
   void signIn(async () => {
-    const { url } = await post('oauth', { mode: 'signin', handle, provider, create, party, meet })
+    const { url } = await post('oauth', { mode: 'signin', handle, provider, create, party, meet, card })
     location.assign(url)
   })
 }

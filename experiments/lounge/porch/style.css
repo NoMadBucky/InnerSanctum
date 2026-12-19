@@ -1,0 +1,93 @@
+@font-face {
+  font-family: Space;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Fraunces;
+  src: url('@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+* { box-sizing: border-box }
+body {
+  --night: #100d21;
+  --peach: #ffbd87;
+  --muted: #c4b9d4;
+  --line: #ffead72b;
+  margin: 0;
+  color-scheme: dark;
+  color: #fff0df;
+  background: var(--night);
+  font: 16px/1.5 Space, sans-serif;
+}
+a { color: inherit; text-decoration: none }
+a:focus-visible { outline: 3px solid var(--peach); outline-offset: 5px }
+h1, h2, p { margin: 0 }
+header { position: relative; isolation: isolate }
+.sky {
+  position: absolute; inset: 0; z-index: -1;
+  background: url('../den/dusk.webp') right center / cover no-repeat;
+  max-width: 1100px; margin: auto;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(90deg, transparent, #0009 32%, black 56% 90%, transparent),
+    linear-gradient(black 80%, transparent);
+  mask-composite: intersect;
+}
+.porch {
+  max-width: 1120px; margin: auto;
+  padding: 28px min(5%, 64px) 46px;
+  display: flex; flex-direction: column; align-items: flex-start;
+}
+.brand { display: inline-flex; align-items: center; gap: 6px; font-size: 26px; font-weight: 700; letter-spacing: -.07em }
+.brand img { width: 37px }
+.brand span {
+  margin-left: 10px; padding-left: 14px; border-left: 1px solid #ffffff4a;
+  color: #ffceb3; font-size: 13px; font-weight: 600; letter-spacing: .04em;
+}
+h1 {
+  margin: clamp(50px, 5vw, 76px) 0 34px;
+  font: 520 clamp(80px, 8.5vw, 112px)/.98 Fraunces, Georgia, serif;
+  letter-spacing: -.035em; text-shadow: 0 4px 24px #100d21ad;
+}
+em { display: block; color: var(--peach); font-weight: 420 }
+.card {
+  display: inline-flex; align-items: center; gap: 9px;
+  color: #301229; background: var(--peach);
+  font-weight: 700; padding: 13px 20px; border-radius: 32px;
+}
+.card svg { width: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2 }
+.card:hover { background: #ffdaac }
+#membership { color: var(--muted); margin-top: 10px; font-size: 14px }
+main, footer { width: min(100% - 40px, 740px); margin: auto }
+main { padding: 32px 0 56px }
+.byline, .author, footer { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between }
+.byline { padding-bottom: 20px }
+h2 { font: 530 clamp(32px, 4vw, 42px)/1.1 Fraunces, Georgia, serif; letter-spacing: -.035em }
+#profile, .more { color: #9edbff; font-weight: 600 }
+#profile:hover, .more:hover, footer a:hover { text-decoration: underline; text-underline-offset: 4px }
+#status { color: var(--muted); padding: 28px 0; border-top: 1px solid var(--line) }
+article { border-block-start: 1px solid var(--line); overflow-wrap: anywhere }
+article a { display: block; padding: 24px 0 28px }
+article a:focus-visible { outline-offset: 2px }
+.author, footer { font-size: 14px; color: var(--muted) }
+.author strong { font-weight: 600; color: var(--peach) }
+article a:hover .author strong { text-decoration: underline; text-underline-offset: 4px }
+article p { white-space: pre-wrap; margin-top: 10px; font-size: 17px; line-height: 1.55 }
+article img { margin-top: 16px; display: block; border-radius: 14px; max-width: 100%; max-height: 440px }
+article b { display: block; margin-top: 10px; font-weight: 600 }
+.more { display: block; border-top: 1px solid var(--line); padding: 26px 0 0 }
+footer { justify-content: center; padding-bottom: 32px }
+@media (max-width: 720px) {
+  .sky {
+    background-position: 74% top; background-size: auto 100%;
+    mask-image: linear-gradient(black 67%, transparent);
+  }
+  .porch { padding: 18px 20px 0; background: linear-gradient(90deg, #100d21aa, #100d2155 37%, transparent 70%) }
+  h1 { font-size: clamp(48px, 14vw, 82px); margin: 112px 0 80px }
+  main { padding-top: 52px }
+  .byline { align-items: flex-start; flex-direction: column }
+  article p { font-size: 16px }
+  #membership { text-shadow: 0 1px 6px var(--night) }
+}

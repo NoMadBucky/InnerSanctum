@@ -60,6 +60,9 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const second = await seat('Second degree')
   const room = 'badgernomad'
   const cabin = '/api/den/cabin.webp'
+  const { prints } = (await host.home()).rooms.find(r => r.id === room)
+  assert.equal(prints.length, 2)
+  const artwork = [cabin, ...prints.map(p => p.image)]
   await second.send(cabin, undefined, 404)
   await second.act('chat', { room, text: 'Hello?' }, 404)
   assert.ok(!(await second.home()).rooms.some(r => r.id === room))
@@ -116,17 +119,23 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   await host.act('confirm-crew', { peer: guest.me.id }, 404)
   await host.act('accept-crew', { peer: guest.me.id }, 404)
   await guest.act('accept-crew', { peer: host.me.id })
-  await guest.send(cabin, undefined, 404)
+  for (const path of artwork) await guest.send(path, undefined, 404)
   await host.act('confirm-crew', { peer: guest.me.id })
   await host.act('photo-ask', { peer: guest.me.id }, 404)
-  const peerRoom = (await guest.home()).rooms.find(r => r.owner === guest.me.id)
+  const { rooms } = await guest.home()
+  const peerRoom = rooms.find(r => r.owner === guest.me.id)
+  assert.equal(peerRoom.prints, undefined)
+  assert.deepEqual(rooms.find(r => r.id === room).prints, prints)
   assert.ok((await host.home()).rooms.some(r => r.id === peerRoom.id))
-  const media = await guest.send(cabin)
-  assert.match(media.headers.get('cache-control'), /no-store/)
-  assert.equal(media.headers.get('content-type'), 'image/webp')
-  assert.ok((await media.arrayBuffer()).byteLength > 0)
+  for (const path of artwork) {
+    const media = await guest.send(path)
+    assert.match(media.headers.get('cache-control'), /no-store/)
+    assert.equal(media.headers.get('content-type'), 'image/webp')
+    assert.ok((await media.arrayBuffer()).byteLength > 0)
+  }
   await guest.act('disconnect-peer', { peer: host.me.id })
-  await guest.send(cabin, undefined, 404)
+  for (const path of artwork) await guest.send(path, undefined, 404)
+  assert.ok(!(await guest.home()).rooms.some(r => r.prints))
   assert.ok((await guest.home()).personal.contacts)
   await host.act('invite-crew', { peer: guest.me.id }, 404)
   await host.act('chat', { room: peerRoom.id, text: 'Hello?' }, 404)
@@ -401,6 +410,59 @@ test('card and feed audiences follow confirmed meetings and Crew, never signals 
   await publish('private')
   assert.equal(await canSeeFeed(crew), false)
   assert.equal((await crew.send(path)).received, null)
+})
+
+test('the porch links to the cabin owner’s audience card, never a namesake, direct copy or lounge grant', async t => {
+  const seat = await preview(t)
+  const host = await seat('Host')
+  const friend = await seat('Passkey only')
+  const pending = await seat('New visitor')
+  const path = '/api/cards/badgernomad'
+  const card = { design: 'house', intro: 'Come for the records' }
+  const direct = { design: 'disco', phone: '+1 555 0100' }
+  await host.act('profile', { username: 'new-alias' })
+  await friend.act('profile', { username: 'badgernomad' })
+  await friend.act('save-card', { card: direct, cardAudience: 'members' })
+  await host.act('share-card', { peer: friend.me.id, card: direct })
+  await host.act('save-card', { card, cardAudience: 'members' })
+  await pending.send(path, undefined, 401, { cookie: '' })
+  await pending.send(path, undefined, 404)
+  assert.equal((await pending.send('/api/home?party=1')).personal.cabin, undefined)
+  assert.deepEqual(await friend.send(path), { username: 'new-alias', received: card })
+  assert.equal((await friend.send('/api/home?party=1')).personal.cabin.visit, true)
+  await host.act('disconnect-peer', { peer: friend.me.id })
+  assert.deepEqual(await friend.send(path), { username: 'new-alias', received: card })
+  const party = await friend.send('/api/home?party=1')
+  assert.ok(party.personal.cabin.card && !party.personal.cabin.visit)
+  assert.ok(!JSON.stringify(party).includes(card.intro))
+  await friend.send('/api/den/loon.webp', undefined, 404)
+  await host.act('save-card', { card, cardAudience: 'crew' })
+  await friend.send(path, undefined, 404)
+  assert.equal((await friend.send('/api/home?party=1')).personal.cabin, undefined)
+})
+
+test('Spotify embed code becomes a Crew-only soundtrack path, without markup or tracking', async t => {
+  const seat = await preview(t)
+  const host = await seat('Host')
+  const friend = await seat('Friend')
+  const path = '/playlist/1234567890123456789012'
+  const source = `https://open.spotify.com/embed${path}?utm_source=generator&si=private`
+  const code = `<iframe data-testid="embed-iframe" src="${source}" width="100%" height="352" loading="lazy"></iframe>`
+  const soundtrack = async () => (await friend.home()).rooms.find(r => r.id === 'badgernomad').profile.music
+  await host.act('profile', { music: code })
+  assert.equal(await soundtrack(), path)
+  assert.ok(!JSON.stringify(await friend.send('/api/home?party=1')).includes(path))
+  for (const music of [code.replace('open.spotify.com', 'open.spotify.com.example.org'), `${code}<script></script>`,
+    'https://open.spotify.com/embed/user/1234567890123456789012']) {
+    await host.act('profile', { music }, 400)
+  }
+  assert.equal(await soundtrack(), path)
+  await host.act('profile', { music: '' })
+  assert.equal(await soundtrack(), '')
+  await host.act('profile', { music: source })
+  assert.equal(await soundtrack(), path)
+  await host.act('disconnect-peer', { peer: friend.me.id })
+  assert.ok(!JSON.stringify(await friend.home()).includes(path))
 })
 
 test('hosts and guests can share a single rounded, revocable pin only inside the chosen lounge', async t => {

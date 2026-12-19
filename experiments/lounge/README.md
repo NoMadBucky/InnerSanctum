@@ -44,6 +44,22 @@ Sonic mail and Marco Polo. There is no app to install.
 Crew path. The public **Party radar** counts original invitation steps
 instead. It publishes no names, paths or locations.
 
+### Barry’s Lounge
+
+The [public entrance](https://badgernomad.lounge.fyi/)
+shows recent public Bluesky posts and reposts from that handle. No sign-in
+is required. **Barry’s Subkey card** takes visitors to Subkey, where
+confirmed members see the card if Barry’s chosen audience includes them.
+The host can use **Your profile → Edit your Subkey card → Public · all
+Subkey members** to include every member. Individual copies stay separate.
+Only Barry and his Lounge Crew can go inside and follow the two wall links.
+
+In a hosted lounge, paste a Spotify share link or embed code into
+**Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
+Each listener chooses **Load Spotify player**. A change stops the previous
+player; clearing the soundtrack restores local piano. Subkey’s five-era
+Radio is separate.
+
 ### Sonic mail and storage
 
 Each meeting establishes independent browser keys for that pair. Text

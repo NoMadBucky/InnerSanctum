@@ -10,7 +10,7 @@ const list = el('friends')
 login.setAttribute('aria-controls', dialog.id)
 el('preview-note').hidden = true
 const originalJoin = [...el('join').childNodes]
-const views = ['meet', 'profile', 'echoes', 'sound', 'polo', 'devices']
+const views = ['meet', 'profile', 'echoes', 'sound', 'polo', 'devices', 'barry-card']
 let signedIn = false
 let active = '', dispose
 
@@ -33,6 +33,7 @@ async function openTool() {
   el('door').close()
   if (!signedIn) {
     if (el('login-label').textContent === 'Preview') return dialog.showModal()
+    if (view === 'barry-card') return location.replace('/enter/?card')
     return location.assign(view === 'meet' ? '/enter/?meet' : '/enter/')
   }
   if (!el('deck').hidden) el('radio').click()

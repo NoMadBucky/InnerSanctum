@@ -9,6 +9,13 @@ import { checkStorage, checkUpload, hostedTotals, pilotLimits, storageUsage } fr
 
 const unavailable = () => new Problem('This lounge is unavailable.', 404)
 const features = ['post', 'reply', 'delete', 'heart', 'pin', 'plan', 'cancel', 'rsvp', 'seen', 'save']
+// Send the destinations only with the authorized cabin, never in the public bundle.
+const cabinPrints = [
+  { spot: 'lamp', image: '/api/den/spinner.webp', alt: 'A brass fishing spinner on deep teal',
+    title: 'Musky Theory', href: 'https://muskytheory.com/' },
+  { spot: 'mantel', image: '/api/den/loon.webp', alt: 'A common loon gliding across green water',
+    title: 'Barry’s photography portfolio', href: 'https://adobe.ly/3VVBUwg' },
+]
 
 function phrase() {
   const colors = ['Amber', 'Blue', 'Coral', 'Golden', 'Green', 'Indigo', 'Pink', 'Violet']
@@ -19,14 +26,18 @@ function phrase() {
 function link(input, kind) {
   if (!input) return ''
   const value = field(input, 512)
-  const url = URL.parse(value)
+  // Spotify's "Copy embed code" supplies an iframe. Take only the URL;
+  // never store or render the pasted HTML, tracking parameters or permissions.
+  const embed = kind === 'music' && value.match(/^<iframe\b[^<>]*?\ssrc=["'](https:\/\/open\.spotify\.com\/embed\/[^"'<>\s]+)["'][^<>]*>\s*<\/iframe>$/i)
+  const url = URL.parse(embed ? embed[1] : value)
   if (!url || url.protocol !== 'https:' || url.username || url.password) throw new Problem('Use an HTTPS link.')
   if (kind === 'social') return url.href
   const pattern = kind === 'music' ? /^\/(album|playlist|track|artist)\/[a-zA-Z0-9]{22}$/ : /^\/user\/[\w.-]+$/
-  if (url.host !== 'open.spotify.com' || !pattern.test(url.pathname)) {
+  const path = kind === 'music' ? url.pathname.replace(/^\/embed\//, '/') : url.pathname
+  if (url.host !== 'open.spotify.com' || !pattern.test(path)) {
     throw new Problem(kind === 'music' ? 'Use a Spotify playlist, track, album or artist link.' : 'Use a Spotify profile link.')
   }
-  return url.pathname
+  return path
 }
 
 export function username(input) {
@@ -137,6 +148,7 @@ export class PersonalStore extends Store {
     if (existing && existing.did !== ownerDid) throw new Error('This den belongs to another DID.')
     this.transaction(() => {
       const id = existing?.owner ?? this.person('badgernomad')
+      this.cabinOwner = id
       if (!existing) {
         super.identify(id, ownerDid, 'link')
         this.room(id, { name: 'Barry’s Lounge', icon: 'music' }, false, 'badgernomad')
@@ -271,6 +283,13 @@ export class PersonalStore extends Store {
     if (!this.joined(person)) throw unavailable()
     const read = this.db.prepare('SELECT content FROM subkey_cards WHERE sender=? AND recipient=?')
     const get = (from, to) => JSON.parse(read.get(from, to)?.content ?? 'null')
+    // The porch link identifies a room, never a mutable username. Only
+    // return its host's audience card, not a copy sent to one contact.
+    if (peer === 'badgernomad') {
+      const [host] = this.shared(person, this.cabinOwner)
+      if (!host?.card) throw unavailable()
+      return { username: host.username, received: get(host.id, host.id) }
+    }
     if (peer === person) return { mine: get(person, person) }
     const published = this.shared(person, peer)[0]?.card ? get(peer, peer) : null
     if (!this.known(person, peer)) {
@@ -573,6 +592,11 @@ export class PersonalStore extends Store {
       personal.social = this.db.prepare('SELECT social FROM shared_profiles WHERE person=?').get(person)?.social ?? ''
       personal.feedAudience = personal.social ? settings?.feed ?? 'echoes' : 'private'
       personal.shared = this.shared(person)
+      if (outside) {
+        const card = personal.shared.find(p => p.id === this.cabinOwner)?.card
+        const visit = this.access(person, 'badgernomad')
+        if (card || visit) personal.cabin = { mine: person === this.cabinOwner, visit, card }
+      }
       personal.onboarding = !!this.db.prepare('SELECT 1 FROM onboarding WHERE person=?').get(person)
       // Contact details are fetched only when opening a card. The revision
       // lets an open view notice a withdrawal without polling for its contents.
@@ -623,6 +647,7 @@ export class PersonalStore extends Store {
         spotify: links?.spotify, music: links?.music,
       }
       room.name = this.roomName(room.id, owner.name)
+      if (room.id === 'badgernomad') room.prints = cabinPrints
       room.members = room.members.filter(p => this.access(p.id, room.id))
       // Only people present are visible to guests, never the host's address book.
       room.members = room.members.filter(p => this.present.has(`${room.id}:${p.id}`))

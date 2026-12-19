@@ -73,15 +73,43 @@
   box-shadow: 0 10px 36px #100b131f;
 }
 .vista { position: relative; aspect-ratio: 5 / 3 }
-.vista img { width: 100%; image-rendering: pixelated }
+.vista picture img { width: 100%; image-rendering: pixelated }
+/* Match the two frames in both 480 × 288 cabin scenes. */
+.wall-print { position: absolute }
+.wall-print.lamp {
+  left: calc(100% * 13 / 480); top: calc(100% * 61 / 288);
+  width: calc(100% * 49 / 480); transform-origin: left center;
+}
+.wall-print.mantel {
+  left: calc(100% * 374 / 480); top: calc(100% * 54 / 288);
+  width: calc(100% * 68 / 480); transform-origin: right center;
+}
+.wall-print img { width: 100%; box-shadow: 1px 2px 4px #10091b66 }
+.wall-print::before {
+  content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max(44px, 100%); height: max(44px, 100%);
+}
+.wall-print:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; scale: 2 }
+@media (hover: hover) {
+  .wall-print:hover { scale: 2; box-shadow: 0 4px 18px #10091b99 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall-print { transition: scale .16s ease-out }
+}
 .badger { position: absolute; inset: 60% 47% 27% 39%; border-radius: 50% }
 .badger:hover, .badger:focus-visible { box-shadow: 0 0 12px 5px #ffdc9970 }
 .bubble { position: absolute; left: 43%; bottom: 41%; transform: translateX(-50%); border-radius: 16px 16px 2px; background: #ffefd5; color: #372131; padding: 12px 16px; font-size: 14px; width: min(280px, 78%); text-align: left; box-shadow: 0 8px 25px #1c132e55 }
-.den .expand { position: absolute; right: 12px; top: 12px; background: #10091ba8; color: white }
+.den .expand { position: absolute; right: 12px; bottom: 12px; background: #10091ba8; color: white }
 .den .expand:hover:not(:disabled) { background: #1d1427 }
-.cabin.focus { position: fixed; inset: 0; z-index: 1; background: #100c17; place-content: center; grid-template-columns: min(100vw, calc((100dvh - 110px) * 5 / 3)) }
-.focus .vista { border: none; border-radius: 0 }
-.focus .den-deck { width: min(95%, 760px); margin: auto }
+.cabin.focus {
+  position: fixed; inset: 0; z-index: 1; background: #100c17;
+  align-content: safe center; justify-items: center; overflow: auto;
+  grid-template-columns: 100%;
+  grid-template-rows: minmax(80px, 60vw) max-content;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.focus .vista { height: 100%; border: none; border-radius: 0 }
+.focus .den-deck { width: min(95%, 760px) }
 .disc { border-radius: 50%; width: 40px; height: 40px; flex: none }
 .den .disc svg { width: 16px; height: 16px }
 .den-chat { display: flex; flex-direction: column; min-height: 370px }
@@ -103,7 +131,24 @@
 .door h1 { font-size: clamp(38px, 4vw, 58px) }
 .door .stack > svg { color: var(--green) }
 .den dialog::backdrop { background: #0d0815ab; backdrop-filter: blur(6px) }
-.den .spotify { border: 0; border-radius: 14px }
+.den .soundtrack { display: grid; gap: 10px }
+.soundtrack .row { flex-wrap: wrap }
+.soundtrack button { padding-inline: 14px }
+.den .spotify { border: 0; border-radius: 12px }
+@media (max-height: 640px) {
+  .focus .spotify { height: 152px }
+}
+/* Let the cabin keep its width on a landscape phone with the player open. */
+@media (min-width: 560px) and (min-aspect-ratio: 3/2) {
+  .cabin.focus:has(.spotify) {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 40vw, 440px);
+    grid-template-rows: auto;
+    align-items: center;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .focus:has(.spotify) .vista { width: min(100%, (100dvh - 24px) * 5 / 3); height: auto }
+  .focus .soundtrack:has(.spotify) { width: 100% }
+}
 .den video { max-height: 36svh; width: 100%; object-fit: contain; border-radius: 14px; background: #181520 }
 .den [hidden] { display: none }
 .den meter { width: 100% }

@@ -1,13 +1,38 @@
 import { useEffect, useState } from 'react'
-import { Headphones, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { Headphones, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Avatar } from './ui'
 import { play, tracks } from './Radio'
 import type { Room } from './api'
 import './stock.css'
 
-// The public tour supplies its own fictional host. Neither component needs
-// an account, room directory, or network request to play music.
-export function Deck({ soundtrack }: { soundtrack?: () => void }) {
+// Only one source can play. A new selection unmounts the previous player
+// and requires a fresh opt-in before contacting Spotify.
+export function Deck({ soundtrack }: { soundtrack?: string }) {
+  return soundtrack ? <SpotifyDeck key={soundtrack} path={soundtrack} /> : <PianoDeck />
+}
+
+function SpotifyDeck({ path }: { path: string }) {
+  const [loaded, setLoaded] = useState(false)
+  const kind = path.split('/')[1]
+  return <section className="den-deck soundtrack" aria-label="Lounge radio">
+    <div className="row between">
+      <div>
+        <strong>Lounge soundtrack</strong>
+        <small><a href={`https://open.spotify.com${path}`} target="_blank" rel="noreferrer">Spotify {kind} ↗</a></small>
+      </div>
+      <button className={loaded ? 'secondary' : 'primary'} aria-expanded={loaded} onClick={() => setLoaded(!loaded)}>
+        {loaded ? 'Close player' : 'Load Spotify player'}
+      </button>
+    </div>
+    {loaded && <iframe className="spotify" src={`https://open.spotify.com/embed${path}`}
+      title={`Spotify ${kind} player`} width="100%" height={kind === 'track' ? 152 : 352}
+      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+      loading="lazy" referrerPolicy="no-referrer" />}
+  </section>
+}
+
+// The public tour and lounges without a soundtrack play entirely locally.
+function PianoDeck() {
   const [track, setTrack] = useState(1)
   const [on, setOn] = useState(false)
   useEffect(() => {
@@ -26,7 +51,6 @@ export function Deck({ soundtrack }: { soundtrack?: () => void }) {
     <button className="icon" aria-label="Next track" onClick={() => setTrack((track + 1) % tracks.length)}><SkipForward fill="currentColor" /></button>
     <div className="waves" aria-hidden="true">{Array.from({ length: 39 }, (_, i) =>
       <i key={i} style={{ height: Math.round(4 + 23 * Math.abs(Math.sin(i * .29) * Math.cos(i * .92))), animationDelay: `-${i * .12}s` }} />)}</div>
-    {soundtrack && <button className="icon" aria-label="Spotify player" onClick={() => { setOn(false); soundtrack() }}><Music2 /></button>}
   </div>
 }
 
@@ -39,6 +63,6 @@ export function StockLounge({ host, about }: { host: NonNullable<Room['profile']
         {host.social && <small><a href={host.social} target="_blank" rel="noreferrer">Social profile ↗</a></small>}</div>
       <button className="den-button" onClick={about}><Headphones />Posts & music</button>
     </div>
-    <Deck soundtrack={host.music ? about : undefined} />
+    <Deck soundtrack={host.music} />
   </div>
 }

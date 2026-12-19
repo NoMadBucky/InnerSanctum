@@ -6,9 +6,10 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "build": "tsc --noEmit && vite build && npm run build:party && npm run build:entrance && node party/stage.mjs",
+    "build": "tsc --noEmit && vite build && npm run build:party && npm run build:entrance && node party/stage.mjs && npm run build:porch",
     "build:entrance": "vite build entrance --base=/enter/ --outDir ../dist/entrance --emptyOutDir",
     "build:party": "vite build party --base=./ --outDir ../dist/party --emptyOutDir && cp public/mic.js public/room.svg public/dusk-album.webp dist/party/",
+    "build:porch": "vite build porch --outDir ../dist/porch --emptyOutDir",
     "preview:subkey": "npm run build && node subkey.mjs --preview",
     "start:den": "npm run build && node subkey.mjs",
     "start": "npm run build && node server.mjs",

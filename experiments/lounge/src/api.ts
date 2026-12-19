@@ -18,6 +18,7 @@ export type Room = {
   id: string; name: string; icon: string; owner: string; members: Person[]; starter: boolean
   notes: Note[]; plans: Plan[]; seen: string; pending?: boolean; spaceUri: string | null
   profile?: Person & { social: string; music?: string; spotify?: string }
+  prints?: { spot: 'lamp' | 'mantel'; image: string; alt: string; title: string; href: string }[]
   messages?: (Entry & { text: string; knock: boolean; answer?: boolean })[]
   voices?: string[]; announcing?: boolean
   pins?: { author: Person; lat: number; lon: number; until: number }[]
@@ -35,6 +36,7 @@ export type Personal = {
   met?: (Contact & { username: string; sender: string | null; accepted: number })[]
   cardAudience?: CardAudience; feedAudience?: FeedAudience; feedDepth?: number; social?: string
   shared?: (Contact & { social?: string })[]
+  cabin?: { mine: boolean; visit: boolean; card?: string }
   echoes?: (Person & { social: string; echo: number })[]
   photos?: {
     authorized: boolean; invitees: string[]; saved: string[]

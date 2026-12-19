@@ -39,6 +39,37 @@ or camera access for meetings. One-time location pins are lounge-only.
   doesn't renew the window. The member total and `/radar` come from the
   same anonymous invitation histogram frozen on first use each UTC day.
 
+## Public lounge domains
+
+These are separate Cloudflare targets. Each custom domain is an exact
+hostname. The [apex redirect](../apex/wrangler.jsonc) serves only
+`lounge.fyi/` with a temporary, non-cacheable 302 to `https://subkey.party/`.
+The [public entrance](../porch/wrangler.jsonc) for `badgernomad.lounge.fyi`
+serves only `dist/porch`. Neither target needs secrets, a database or the
+development Mac. Keep the Atmosphere verification TXT record at
+`_atproto.badgernomad.lounge.fyi`. Do not point the old Node OAuth trial
+at this public entrance.
+
+The entrance requests the handle’s recent public posts and reposts from
+Bluesky, independently of Subkey's member feed directory. Its card link
+opens `/#barry-card` on `subkey.party`. Only that origin handles passkeys,
+OAuth and private reads. `/api/cards/badgernomad` checks current membership
+and the actual cabin owner’s card audience on every read. The card link
+does not grant entry. The separate Crew check governs the cabin, both
+prints, their destinations and the host’s music.
+
+After `npm run build`, dry-run the two additional targets with
+`npx wrangler@4 deploy --dry-run --config porch/wrangler.jsonc` and
+`npx wrangler@4 deploy --dry-run --config apex/wrangler.jsonc`.
+Confirm domain and Worker availability before a first release. With
+approval, publish the hub first, then each approved domain using its own
+config without `--dry-run`. Verify HTTPS, the exact redirect destination,
+public posts and post links, the handle lookup, and the signed-out card
+handoff. Verify card and cabin denials on the public host and for signed-out
+hub requests. On a failed first release remove only the newly created
+custom domains and their new Workers. Check that the handle still resolves
+and the affected web routes are gone. Roll back the hub separately.
+
 ## Administrator mail
 
 The public [contact form](public/contact.html) posts to `/api/contact`
@@ -93,12 +124,15 @@ From `experiments/lounge`:
 1. Run `npm test`, `npm run build` and
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
-   [Staging](stage.mjs) excludes the authenticated shell, private cabin
-   and fire art, source maps, secrets and database. Inspect the bundle.
+   [Staging](stage.mjs) excludes the authenticated shell, cabin scenes,
+   wall prints, source maps, secrets and database. Inspect the bundle.
 2. In a disposable Worker with fictional identities, verify cold restarts
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
+   In the cabin, check both framed links and the couch tab icon. Verify
+   that changing the host's soundtrack replaces the player for visitors
+   and that Spotify loads only on request.
 3. Confirm the custom domain, Worker, bindings and rollback version with
    `npx wrangler@4 deployments status --config party/wrangler.jsonc`.
    If approved, deploy the tested configuration. Supply new secrets
@@ -118,6 +152,36 @@ From `experiments/lounge`:
    membership API requests.
 
 ## Release record
+
+### Lounge update and public entrance
+
+On 2026-12-18 at 21:56 CST, Cloudflare reported 100% traffic on each
+of these versions:
+
+* [Subkey](https://subkey.party/) · `subkey-party` ·
+  `37241bcb-2fc2-4694-81d1-77dd30bf3e1b`. The previous connected beta
+  `e76c69e1-7a89-4628-acd2-da9742f2c70f` was the agreed rollback target.
+  The existing SQLite binding and both Worker secrets were retained.
+* [Barry’s Lounge](https://badgernomad.lounge.fyi/) · `badgernomad-lounge` ·
+  `66c474cd-9a70-4d43-8306-4b87faca024c`.
+* [Bare domain](https://lounge.fyi/) · `lounge-fyi-redirect` ·
+  `d035ce34-fa5c-4bdb-99cc-fee3e2efc276`.
+
+HTTPS checks matched 59 hub assets and seven entrance assets, including
+the expected page policies. The hub passed the sign-in handoffs, passkey
+challenge, counts, radar, temporary signal cancellation, session sign-out
+and private-access checks. The entrance displayed eight public posts and
+reposts. A post opened on Bluesky and the card link led to Subkey sign-in.
+The handle and its TXT record still matched. The bare root returned a
+non-cacheable 302 over HTTP and HTTPS. Both names resolved through Google
+and Cloudflare; the initial browser checks used the published addresses
+while the Mac cached the earlier negative DNS responses.
+
+In disposable lounges, Chromium and WebKit rendered the Spotify playlist
+and controls after opt-in. Signed-out Spotify showed a preview. The live
+owner’s soundtrack and card audience require a signed-in check.
+
+### Connected beta
 
 On 2026-12-18 at 21:11 CST, Cloudflare reported connected beta version
 `e76c69e1-7a89-4628-acd2-da9742f2c70f` at 100% on `subkey.party`.

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100d21">
+    <title>Barry’s Lounge · @badgernomad.lounge.fyi</title>
+    <meta name="description" content="Read Barry’s public Bluesky feed. Subkey members can sign in to see his card.">
+    <link rel="canonical" href="https://badgernomad.lounge.fyi/">
+    <link rel="icon" href="../den/couch.svg?no-inline">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./feed.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="sky" aria-hidden="true"></div>
+      <div class="porch">
+        <a class="brand" href="https://subkey.party/"><img src="../party/key.svg" alt="">subkey <span>Invite-only beta</span></a>
+        <h1>Barry’s <em>Lounge</em></h1>
+        <a class="card" href="https://subkey.party/#barry-card" aria-describedby="membership">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+          Barry’s Subkey card
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+        </a>
+        <p id="membership">Sign in as a Subkey member to view.</p>
+      </div>
+    </header>
+    <main>
+      <div class="byline">
+        <h2>Bluesky feed</h2>
+        <a id="profile" href="https://bsky.app/profile/badgernomad.lounge.fyi" target="_blank" rel="noreferrer">@badgernomad.lounge.fyi ↗</a>
+      </div>
+      <p id="status" role="status">Read the latest posts on Bluesky using the profile link above.</p>
+      <div id="feed"></div>
+      <a class="more" href="https://bsky.app/profile/badgernomad.lounge.fyi" target="_blank" rel="noreferrer">See more on Bluesky ↗</a>
+    </main>
+    <footer>
+      <a href="https://subkey.party/features.html">About Subkey</a>
+      <a href="https://subkey.party/terms.html">Membership &amp; privacy</a>
+    </footer>
+  </body>
+</html>

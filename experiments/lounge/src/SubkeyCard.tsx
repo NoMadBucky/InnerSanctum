@@ -109,3 +109,35 @@ export function CardDialog({ peer, back, readOnly }: CardProps) {
   const { home } = useApp()
   return <CardView key={`${home.personal?.card}:${peer?.id}:${peer?.card}:${peer?.sentCard}`} peer={peer} back={back} readOnly={readOnly} />
 }
+
+function CabinPrint({ owner }: { owner?: Contact }) {
+  const [result, setResult] = useState<{ username: string; received: Card } | null>()
+  useEffect(() => {
+    let current = true
+    request(`cards/${owner?.id ?? 'badgernomad'}`).then(data => {
+      if (current) setResult(owner ? { username: owner.username!, received: data.mine } : data)
+    }, () => { if (current) setResult(null) })
+    return () => { current = false }
+  }, [owner?.id, owner?.username])
+  return result?.received ? <Print card={result.received} username={result.username} /> :
+    <p role="status">{result === undefined ? 'Opening card…' : 'Card unavailable. Try again later.'}</p>
+}
+
+export function CabinCard({ meet }: { meet: () => void }) {
+  const { home: { me, personal } } = useApp()
+  const [edit, setEdit] = useState(false)
+  const cabin = personal?.cabin
+  if (edit && cabin?.mine) return <CardDialog back={() => setEdit(false)} />
+  return <Modal title="Barry’s Subkey card">
+    {!personal?.contacts ? <>
+      <p>Cards are for confirmed members. Meet a member in person to finish joining Subkey.</p>
+      <button className="primary" onClick={meet}>Your invitation</button>
+    </> : cabin?.mine ? <>
+      {personal.card && <CabinPrint key={personal.card} owner={me} />}
+      <p>{personal.cardAudience === 'members' ? 'All Subkey members can see your card here.' :
+        'To share your card here with every Subkey member, review the details and choose “Public · all Subkey members”.'}</p>
+      <button className="primary" onClick={() => setEdit(true)}>{personal.card ? 'Edit' : 'Create'} your Subkey card</button>
+    </> : cabin?.card ? <CabinPrint key={cabin.card} /> : <p>Barry hasn’t shared a card with you here.</p>}
+    {cabin?.visit && <a className="secondary" href="/lounge#room=badgernomad">Enter Barry’s Lounge →</a>}
+  </Modal>
+}

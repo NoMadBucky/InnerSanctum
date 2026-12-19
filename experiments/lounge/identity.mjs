@@ -29,7 +29,10 @@ export function identity(store, oauth, passkeys, { spaces = false, photos = fals
     if (!connect && !verify && (typeof handle !== 'string' || !isValidHandle(handle) ||
         (!attach && !modes.includes(mode)))) throw new Problem('Enter an Atmosphere handle.')
     try {
-      const destination = passkeys && req.body.party === true ? (req.body.meet === true ? ':meet' : ':party') : ''
+      let destination = ''
+      if (passkeys && req.body.party === true) {
+        destination = req.body.meet === true ? ':meet' : mode === 'signin' && req.body.card === true ? ':card' : ':party'
+      }
       const url = await oauth.authorize(connect || verify ? linked.did : create || provider ? `https://${handle}` : handle, {
         state: `${mode}:${digest(req.token)}${destination}`, create,
         scope: mode === 'photos' ? photoScope : connect ? spaceScope : 'atproto',
@@ -66,10 +69,12 @@ export function identity(store, oauth, passkeys, { spaces = false, photos = fals
       return id
     })
     const profile = verify || mode === 'attach'
-    const party = destination === 'party' || destination === 'meet'
-    const path = party ? profile ? '/party/#profile' :
-      destination === 'meet' || mode === 'photos' || !store.joined(person) ? '/party/#meet' : '/party/' :
-      profile ? '/lounge#profile' : '/#signed-in'
+    let path = profile ? '/lounge#profile' : '/#signed-in'
+    if (destination === 'card') path = '/party/#barry-card'
+    else if (destination === 'party' || destination === 'meet') {
+      path = profile ? '/party/#profile' :
+        destination === 'meet' || mode === 'photos' || !store.joined(person) ? '/party/#meet' : '/party/'
+    }
     return { person, grant: connect ? session : null, path }
   }
   return { begin, complete, forget }

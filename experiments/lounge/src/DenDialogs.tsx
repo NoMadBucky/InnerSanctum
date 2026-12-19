@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, Music2 } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { Modal, useApp } from './ui'
 import { request, type CardAudience, type FeedAudience, type Room } from './api'
 import { CardDialog, CardEditor, type Card } from './SubkeyCard'
@@ -159,8 +159,9 @@ export function MyProfile() {
       {home.personal?.contacts && <FeedChoice />}
       {mine && <>
       <label>Share a Spotify profile with my Crew<input type="url" name="spotify" defaultValue={mine?.spotify && `https://open.spotify.com${mine.spotify}`} placeholder="https://open.spotify.com/user/…" /></label>
-      <label>Lounge soundtrack<input type="url" name="music" defaultValue={mine?.music && `https://open.spotify.com${mine.music}`} placeholder="Paste a Spotify playlist or album URL" /></label>
-      <small>Only your crew sees the Spotify links. Use a public playlist your friends can play.</small>
+      <label>Lounge soundtrack<input name="music" maxLength={512} autoCapitalize="none" spellCheck={false}
+        defaultValue={mine?.music && `https://open.spotify.com${mine.music}`} placeholder="Spotify link or embed code" /></label>
+      <small>Paste a public playlist, album, artist or track. Only your Crew sees the player, and each listener chooses when to load it. Leave blank for lo-fi piano.</small>
       </>}
       <button className="primary" disabled={busy}>Save changes</button>
     </form>
@@ -203,7 +204,7 @@ export function Echoes() {
 export function OnAir({ profile, back }: { profile?: Room['profile']; back?: () => void }) {
   const { room, home } = useApp()
   const p = profile ?? room!.profile!
-  const [music, setMusic] = useState(false)
+  const prints = !profile && room?.prints
   const [posts, setPosts] = useState<PublicPost[]>()
   const [message, setMessage] = useState('')
   async function latest() {
@@ -227,11 +228,10 @@ export function OnAir({ profile, back }: { profile?: Room['profile']; back?: () 
   return <Modal title={p.name} onClose={back}>
     {p.social && <a className="secondary" target="_blank" rel="noreferrer" href={p.social}>Social profile · {new URL(p.social).hostname} <ExternalLink size={15} /></a>}
     {p.spotify && <a target="_blank" rel="noreferrer" href={`https://open.spotify.com${p.spotify}`}>Spotify profile ↗</a>}
-    {p.music && (music ? <iframe className="spotify" src={`https://open.spotify.com/embed${p.music}`}
-      title="Lounge soundtrack" width="100%" height="352" allow="encrypted-media" referrerPolicy="no-referrer" /> :
-      <button className="primary" onClick={() => setMusic(true)}><Music2 />Load Spotify player</button>)}
+    {p.music && <a target="_blank" rel="noreferrer" href={`https://open.spotify.com${p.music}`}>Lounge soundtrack on Spotify ↗</a>}
+    {prints && prints.map(({ href, title }) => <a key={href} target="_blank" rel="noreferrer" href={href}>{title} ↗</a>)}
     {!p.music && p.id === home.me.id && <p>Choose a Spotify soundtrack in your profile.</p>}
-    {!p.social && !p.music && !p.spotify && p.id !== home.me.id && <p>No links shared here yet.</p>}
+    {!p.social && !p.music && !p.spotify && !prints && p.id !== home.me.id && <p>No links shared here yet.</p>}
     {p.social && p.did && new URL(p.social).hostname === 'bsky.app' && (home.personal?.seats ?
       <small>Preview identities are fictional. Public posts are available for linked Bluesky accounts.</small> :
       <button className="secondary" disabled={message === 'Loading…'} onClick={latest}>Load last 10 posts from Bluesky</button>)}

@@ -11,6 +11,7 @@ experiments/milestones/*.xcodeproj/**/xcuserdata/
 experiments/milestones/.build/
 experiments/milestones/.swiftpm/
 experiments/lounge/node_modules/
+experiments/lounge/**/.wrangler/
 experiments/lounge/dist/
 experiments/lounge/data/
 experiments/family-nest/identity/node_modules/

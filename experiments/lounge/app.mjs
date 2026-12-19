@@ -143,7 +143,7 @@ export function appFor(store, oauth = null, spaces = null, site = null) {
       next()
     })
     app.get('/api/den/:art', (req, res) => {
-      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp'].includes(req.params.art)) {
+      if (!store.access(req.person, 'badgernomad') || !['fire.webp', 'cabin.webp', 'loon.webp', 'spinner.webp'].includes(req.params.art)) {
         throw new Problem('Unavailable.', 404)
       }
       res.sendFile(`${import.meta.dirname}/den/${req.params.art}`)

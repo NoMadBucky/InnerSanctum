@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Cabin couch</title>
+  <defs>
+    <linearGradient id="velvet" x2="0" y2="1">
+      <stop stop-color="#ffb766"/>
+      <stop offset=".55" stop-color="#fa7843"/>
+      <stop offset="1" stop-color="#bd3e32"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#411e30" stroke-width="2" stroke-linejoin="round">
+    <path fill="#784030" d="M5 26h5l-2 4H5zm22 0h-5l2 4h3z"/>
+    <rect x="5" y="7" width="22" height="16" rx="5" fill="url(#velvet)"/>
+    <path stroke="#a53e35" d="M16 8v12"/>
+    <rect x="8" y="13" width="7" height="7" rx="1.5" fill="#258584" stroke-width="1.5" transform="rotate(-13 11.5 16.5)"/>
+    <path fill="url(#velvet)" d="M1 19a4 4 0 0 1 8 0v1h14v-1a4 4 0 0 1 8 0v5a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z"/>
+  </g>
+  <path fill="#ffd693" d="M9 21h14v2H9z"/>
+  <path fill="#ffdb82" stroke="#713136" stroke-linejoin="round" d="M23 1q1 4 5 5-4 1-5 5-1-4-5-5 4-1 5-5Z"/>
+</svg>

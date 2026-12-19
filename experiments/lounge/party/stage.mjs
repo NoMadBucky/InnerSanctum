@@ -1,7 +1,7 @@
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 // Only generated browser assets go to Workers Static Assets. The authenticated
-// shell and the two private illustrations are Worker modules, never files
+// shell, cabin scenes and wall prints are Worker modules, never files
 // addressable via the public assets binding.
 const dist = `${import.meta.dirname}/../dist`
 const root = `${dist}/pilot`

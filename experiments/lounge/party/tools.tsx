@@ -3,12 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { useHome } from '../src/api'
 import { AppContext, Modal } from '../src/ui'
 import { Alias, Echoes, MyProfile, Welcome } from '../src/DenDialogs'
+import { CabinCard } from '../src/SubkeyCard'
 import { Connections, DeviceCheck } from '../src/Nearby'
 import { SonicMail } from '../src/SonicMail'
 import { phone } from '../src/phone'
 import './tools.css'
 
-type View = 'meet' | 'sound' | 'polo' | 'profile' | 'echoes' | 'devices'
+type View = 'meet' | 'sound' | 'polo' | 'profile' | 'echoes' | 'devices' | 'barry-card'
 
 // In-person actions run over the party page. Neither the initial response
 // nor updates include a lounge, its messages, locations, media or calls.
@@ -28,6 +29,7 @@ function Tools({ initial, close }: { initial: View; close: () => void }) {
   const meet = () => setView('meet')
   const nearby = mobile && !!home.personal?.contacts
   function content() {
+    if (view === 'barry-card') return <CabinCard meet={meet} />
     if (!home!.me.username) return <Modal title="What should we call you?"><Alias done={meet} /></Modal>
     if (home!.personal?.onboarding) return <Modal title="Welcome to Subkey."><Welcome done={meet} /></Modal>
     if (view === 'profile') return <MyProfile />

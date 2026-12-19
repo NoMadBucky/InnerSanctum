@@ -13,6 +13,7 @@ import { chime } from './sound'
 import { phone } from './phone'
 import { Voice } from './Voice'
 import keyMark from '../party/key.svg'
+import couch from '../den/couch.svg?no-inline'
 import './den.css'
 
 const SonicMail = lazy(() => import('./SonicMail').then(m => ({ default: m.SonicMail })))
@@ -81,7 +82,7 @@ function Door({ open, mobile }: { open: Open; mobile: boolean }) {
   </section>
 }
 
-function Cabin({ open }: { open: Open }) {
+function Cabin() {
   const { room } = useApp()
   const [focus, setFocus] = useState(false)
   const [joke, setJoke] = useState(-1)
@@ -97,12 +98,17 @@ function Cabin({ open }: { open: Open }) {
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
         <img src="/api/den/fire.webp" alt="A sleeping badger on a patched sofa, old vinyl, a laptop and a guitar by the fire, overlooking a mountain lake at sunset." />
       </picture>
+      {room!.prints?.map(print => <a key={print.spot} className={`wall-print ${print.spot}`}
+        href={print.href} target="_blank" rel="noreferrer" title={`${print.title} ↗`}
+        aria-label={`${print.title} (opens in a new tab)`}>
+        <img src={print.image} alt={print.alt} />
+      </a>)}
       <button className="badger" aria-label="Ask the badger for a dad joke" title="Wake the badger" onClick={() => setJoke((joke + 1) % jokes.length)} />
       {joke >= 0 && <button className="bubble" onClick={() => setJoke(-1)}>{jokes[joke]}<X /></button>}
       <button className="expand icon" aria-label={focus ? 'Exit full view' : 'Full view'} onClick={() => setFocus(!focus)}>
         {focus ? <Minimize2 /> : <Maximize2 />}</button>
     </div>
-    <Deck soundtrack={room!.profile?.music ? () => open('host') : undefined} />
+    <Deck soundtrack={room!.profile?.music} />
   </div>
 }
 
@@ -198,6 +204,13 @@ export default function Den({ offline }: { offline: boolean }) {
   function open(next: View) { setError(''); setView(next) }
   function mail(peer = '') { setRecipient(peer); open('sound') }
   useEffect(() => {
+    if (!special) return
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!
+    const previous = icon.href
+    icon.href = couch
+    return () => { icon.href = previous }
+  }, [special])
+  useEffect(() => {
     sessionStorage.removeItem('open-den-view')
     sessionStorage.removeItem('photo-return')
     const reload = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
@@ -270,7 +283,7 @@ export default function Den({ offline }: { offline: boolean }) {
             </div>
           </section>
           {tab === 0 && <div className="den-grid">
-            {special ? <Cabin open={open} /> : <StockLounge host={room.profile!} about={() => open('host')} />}
+            {special ? <Cabin /> : <StockLounge host={room.profile!} about={() => open('host')} />}
             <Chat open={open} mobile={mobile} />
           </div>}
           {tab === 1 && <div className="stack den-notes">
