@@ -1,28 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-// Paw positions in the 480 × 288 cabin. The two jumps meet on the armrest.
-const hops = [
+// The first hop drops onto the armrest. After a crouch, spring up to
+// the blanket and take three short strides along the mantel.
+const drop = [
   [280,154], [284,151], [288,152], [293,156], [298,164], [302,171], [306,182],
-  [309,194], [309,194], [309,194], [309,194], [309,194],
-  [313,190], [317,187], [322,188], [327,192], [331,200], [336,208], [340,221], [344,234],
 ]
 function paws(step: number) {
   if (step <= 57) return [156 + 3 * Math.max(0, Math.min(40, step - 14)), 158]
-  if (step < 78) return hops[step - 58]
-  const floor = Math.max(0, Math.min(8, step - 80))
-  return [347 + 3 * floor, 249 + Math.round(floor / 4)]
+  if (step < 65) return drop[step - 58]
+  if (step <= 83) {
+    const t = Math.max(0, step - 69) / 14
+    return [Math.round(309 + 51 * t), Math.round(194 - 73 * t - 162 * t * (1 - t))]
+  }
+  return [360 + 3 * Math.max(0, Math.min(3, step - 85)), 121]
 }
 
-export function Flex({ byFire, onMove }: { byFire: boolean; onMove: (byFire: boolean) => void }) {
+export function Flex({ onMantel, onMove }: { onMantel: boolean; onMove: (onMantel: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [sheet, setSheet] = useState<HTMLImageElement>()
   // The visit remembers the destination. On remount, settle there immediately.
   const [step, setStep] = useState(100)
   const walking = step < 100
-  const [x, y] = paws(byFire ? step : 100 - step)
-  // Frames 0–99 head to the fire; 100–199 face the other way and climb back up.
-  const frame = byFire ? step : (100 + step) % 200
-  const destination = frame < 100 ? 'the fireplace' : 'the sofa'
+  const [x, y] = paws(onMantel ? step : 100 - step)
+  // The second hundred frames face the other way and leap back down.
+  const frame = onMantel ? step : (100 + step) % 200
+  const destination = frame < 100 ? 'the mantel' : 'the sofa'
   const label = walking ? `Flex is heading to ${destination}` : `Send Flex the fox to ${destination}`
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function Flex({ byFire, onMove }: { byFire: boolean; onMove: (byFire: boo
     style={{ left: `${(x - 28) / 480 * 100}%`, top: `${(y - 34) / 288 * 100}%` }}
     onClick={() => {
       if (walking) return
-      onMove(!byFire)
+      onMove(!onMantel)
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setStep(1)
     }}>
     <img hidden src="/api/den/flex.webp" alt="" onLoad={e => setSheet(e.currentTarget)} />

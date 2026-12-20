@@ -1,7 +1,7 @@
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, CalendarDays, ChevronDown, DoorOpen, Hand,
-  LockKeyhole, MapPin, Maximize2, MessageCircle, Music2, RadioTower, Radar,
-  Sofa, Users, X } from 'lucide-react'
+  LockKeyhole, MapPin, Maximize2, MessageCircle, MoonStar, Music2, RadioTower, Radar,
+  Sofa, Sun, Sunrise, Sunset, Users, X } from 'lucide-react'
 import { AppContext, Avatar, Modal, useApp, when } from './ui'
 import { request } from './api'
 import { Composer } from './Composer'
@@ -116,10 +116,82 @@ function Garland() {
   </button>
 }
 
-function LoungeView({ open, auto, fox }: { open: Open; auto: boolean; fox: ReactNode }) {
+const skies = [
+  { name: 'Sunset', icon: Sunset, view: 'Sunset glints on the ink-blue mountain lake.' },
+  { name: 'Moonlight', icon: MoonStar, view: 'A crescent moon and northern lights reflect in the lake.' },
+  { name: 'Sunrise', icon: Sunrise, view: 'The sun peeks over misty pink mountains beyond the lake.' },
+  { name: 'Daylight', icon: Sun, view: 'Bright clouds hang above a turquoise lake and pine trees.' },
+]
+type CabinVisit = { fox: ReactNode; time: number; nextTime: () => void }
+
+function LakeScreen({ time, lit }: { time: number; lit: boolean }) {
+  // The four views share one animated strip. Move the live image behind
+  // the mullions and change panels only when the whole screen is stowed.
+  const [panel, setPanel] = useState(time)
+  const [motion, setMotion] = useState<'' | 'retract' | 'lower'>('')
+  useEffect(() => {
+    if (!motion && panel === time) return
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    function settle() { setPanel(time); setMotion('') }
+    if (reduced.matches) return settle()
+    if (!motion) setMotion('retract')
+    reduced.addEventListener('change', settle)
+    return () => reduced.removeEventListener('change', settle)
+  }, [time, panel, motion])
+
+  return <div className={'lake-recess' + (lit ? ' lit' : '')} aria-hidden="true">
+    <div className={'lake-screen' + (motion ? ` ${motion}` : '')} onAnimationEnd={() => {
+      if (motion === 'retract') {
+        setPanel(time)
+        setMotion('lower')
+      } else setMotion('')
+    }}>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/windows-still.webp" />
+        <img src="/api/den/windows.webp" style={{ left: `${-panel * 100}%` }} alt="" />
+      </picture>
+      <svg viewBox="0 0 241 22" preserveAspectRatio="none">
+        <path fill="#180f22" d="M0 0h241v6H0z" />
+        <path fill="#985537" d="M0 1h241v3H0z" />
+        <path fill="#ffd58b" d="M0 1h241v1H0z" />
+        <path fill="#422339" d="M115 0h11v6h-11zM119 6h3v9h-3z" />
+        <path fill="#ffcd78" d="M116 1h9v3h-9zM120 5h1v10h-1z" />
+        <circle cx="120.5" cy="17" r="3.5" fill="none" stroke="#241125" strokeWidth="3" />
+        <circle cx="120.5" cy="17" r="3.5" fill="none" stroke="#ffd391" strokeWidth="1.5" />
+      </svg>
+    </div>
+  </div>
+}
+
+function Musky({ lines }: { lines: string[] }) {
+  const [line, setLine] = useState(-1)
+  const talking = line >= 0
+  const label = talking ? 'Dismiss the musky’s story' : 'Ask the musky replica about fishing'
+  // Switch captions at the pauses in the eight-second routine. The same
+  // beats work with a still fish, and a second tap dismisses the bubble.
+  useEffect(() => {
+    if (!talking) return
+    const timers = [
+      setTimeout(() => setLine(1), 3300),
+      setTimeout(() => setLine(2), 5500),
+      setTimeout(() => setLine(-1), 8000),
+    ]
+    return () => timers.forEach(clearTimeout)
+  }, [talking])
+  return <>
+    <button className="musky" aria-label={label} aria-expanded={talking} title={label}
+      onClick={() => setLine(talking ? -1 : 0)}>
+      <span className="art-strip"><img src="/api/den/musky.webp" alt="" /></span>
+    </button>
+    <div className="musky-line" role="status">{lines[line]}</div>
+  </>
+}
+
+function LoungeView({ open, auto, visit }: { open: Open; auto: boolean; visit: CabinVisit }) {
   const { room } = useApp()
   const stage = useRef<HTMLDivElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
+  const musicButton = useRef<HTMLButtonElement>(null)
   const [mode, setMode] = useState<'room' | 'scene' | 'music'>(auto && landscapePhone.matches ? 'scene' : 'room')
   const [canFullscreen, setCanFullscreen] = useState(document.fullscreenEnabled)
   const full = mode !== 'room'
@@ -130,7 +202,9 @@ function LoungeView({ open, auto, fox }: { open: Open; auto: boolean; fox: React
   useEffect(() => {
     function rotate() {
       if (!landscapePhone.matches) setMode('room')
-      else if (auto && !document.querySelector('dialog[open], input:focus, textarea:focus, [contenteditable]:focus')) setMode('scene')
+      else if (auto && !document.querySelector('dialog[open], input:focus, textarea:focus, [contenteditable]:focus')) {
+        setMode(current => current === 'room' ? 'scene' : current)
+      }
     }
     landscapePhone.addEventListener('change', rotate)
     return () => landscapePhone.removeEventListener('change', rotate)
@@ -159,68 +233,85 @@ function LoungeView({ open, auto, fox }: { open: Open; auto: boolean; fox: React
 
   // Only a user gesture can hide browser chrome. The viewport layout works
   // on rotation and in browsers without element fullscreen, including iPhone.
-  function expand() {
-    if (!full) setMode('scene')
+  function expand(withMusic = false) {
+    if (!full) setMode(withMusic ? 'music' : 'scene')
     if (canFullscreen && matchMedia('(orientation: landscape)').matches) {
       void stage.current?.requestFullscreen({ navigationUI: 'hide' }).catch(() => setCanFullscreen(false))
     }
   }
+  function hideMusic() {
+    setMode('scene')
+    musicButton.current?.focus({ preventScroll: true })
+  }
+  const cabin = room!.id === 'badgernomad'
+  const Sky = skies[visit.time].icon
+  const change = `Time of day: ${skies[visit.time].name}. Switch to ${skies[(visit.time + 1) % skies.length].name}`
   const label = full ? 'Exit full view' : 'Full view'
   const controls = <div className="scene-actions">
+    {cabin && <button className="icon" title={change} aria-label={change} onClick={visit.nextTime}><Sky /></button>}
     {full && canFullscreen && <button className="icon browser-full" aria-label="Enter browser fullscreen"
-      title="Enter browser fullscreen" onClick={expand}><Maximize2 /></button>}
-    {full && <button className="icon music-toggle" aria-label="Music controls" title="Music controls"
+      title="Enter browser fullscreen" onClick={() => expand()}><Maximize2 /></button>}
+    {full && <button ref={musicButton} className="icon music-toggle" aria-label="Music controls" title="Music controls"
       aria-expanded={music} onClick={() => setMode(music ? 'scene' : 'music')}><Music2 /></button>}
     <button ref={expandButton} className="icon expand" aria-label={label} title={label}
-      onClick={full ? () => setMode('room') : expand}>
+      onClick={full ? () => setMode('room') : () => expand()}>
       {full ? <X /> : <Maximize2 />}
     </button>
   </div>
   return <div ref={stage} className={'lounge-stage' + (full ? ' focus' : '') + (music ? ' show-music' : '')}
     role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? room!.name : undefined}>
-    {room!.id === 'badgernomad'
-      ? <Cabin fox={fox} revealMusic={() => { if (full) setMode('music') }}>{controls}</Cabin>
+    {cabin
+      ? <Cabin visit={visit} revealMusic={() => full ? setMode('music') : expand(true)}
+          hideMusic={full ? hideMusic : undefined}>{controls}</Cabin>
       : <StockLounge host={room!.profile!} about={() => open('host')}>{controls}</StockLounge>}
   </div>
 }
 
-function Cabin({ children, fox, revealMusic }: { children: ReactNode; fox: ReactNode; revealMusic: () => void }) {
+function Cabin({ children, visit, revealMusic, hideMusic }: {
+  children: ReactNode; visit: CabinVisit; revealMusic: () => void; hideMusic?: () => void
+}) {
   const { room } = useApp()
   const [dancing, setDancing] = useState(false)
   const [lit, setLit] = useState(true)
-  const hiFi = useRef<() => void>(null)
-  const musicAction = room!.profile?.music ? 'Open Spotify on the hi-fi' : 'Play or pause lounge radio on the hi-fi'
+  const [choosing, setChoosing] = useState(false)
+  const sky = skies[visit.time]
+  const musicAction = 'Choose music on the hi-fi'
   const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
   return <div className="cabin">
     <div className="vista">
-      <picture>
+      <LakeScreen time={visit.time} lit={lit} />
+      <picture className="interior">
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
-        <img src="/api/den/fire.webp" alt="A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire. Sunset glints on the ink-blue mountain lake outside." />
+        <img src="/api/den/fire.webp" alt={`A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire. ${sky.view}`} />
       </picture>
       <img className="lamp-off" hidden={lit} src="/api/den/lamp-off.webp" alt="" />
+      <button className="lake-window" title="Change the time of day" aria-label={`Change the lake view: ${sky.name}`}
+        onClick={visit.nextTime} />
       <button className="floor-lamp" aria-label="Standing lamp" aria-pressed={lit}
         title={lit ? 'Turn off the standing lamp' : 'Turn on the standing lamp'} onClick={() => setLit(!lit)} />
       {room!.prints?.map(print => <a key={print.spot} className={`wall-print ${print.spot}`}
         href={print.href} target="_blank" rel="noreferrer" title={`${print.title} ↗`}
         aria-label={`${print.title} (opens in a new tab)`}>
-        <img src={print.image} alt={print.alt} />
+        <span className="art-strip"><img src={print.image} alt={print.alt} /></span>
       </a>)}
       <Garland />
-      <button className="hi-fi" aria-label={musicAction} title={musicAction} onClick={() => {
-        if (room!.profile?.music) revealMusic()
-        hiFi.current?.()
-      }} />
+      {room!.musky && <Musky lines={room!.musky} />}
+      <button className="hi-fi" aria-label={musicAction} title={musicAction} aria-haspopup="dialog"
+        onClick={() => setChoosing(true)} />
       {room!.magazine && <a className="magazine" href={room!.magazine} target="_blank" rel="noreferrer"
         title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab" />}
       {room!.television && <Television href={room!.television} movies={room!.movies} />}
-      {fox}
+      {visit.fox}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
         onClick={() => setDancing(!dancing)}>
         <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
       </button>
       {children}
     </div>
-    <Deck soundtrack={room!.profile?.music} hiFi={hiFi} />
+    <Deck soundtrack={room!.profile?.music} hiFi={{ choosing, hideMusic, onPick: selected => {
+      setChoosing(false)
+      if (selected) revealMusic()
+    } }} />
   </div>
 }
 
@@ -306,7 +397,8 @@ export default function Den({ offline }: { offline: boolean }) {
     return ''
   })
   const [tab, setTab] = useState(0)
-  const [foxByFire, setFoxByFire] = useState(false)
+  const [foxOnMantel, setFoxOnMantel] = useState(false)
+  const [time, setTime] = useState(0)
   const [plan, setPlan] = useState('')
   const special = room?.id === 'badgernomad'
   const [calling, setCalling] = useState(false)
@@ -397,8 +489,10 @@ export default function Den({ offline }: { offline: boolean }) {
             </div>
           </section>
           {tab === 0 && <div className="den-grid">
-            <LoungeView open={open} auto={!view && !voice && !invite}
-              fox={<Flex byFire={foxByFire} onMove={setFoxByFire} />} />
+            <LoungeView open={open} auto={!view && !voice && !invite} visit={{
+              fox: <Flex onMantel={foxOnMantel} onMove={setFoxOnMantel} />,
+              time, nextTime: () => setTime(t => (t + 1) % skies.length),
+            }} />
             <Chat open={open} mobile={mobile} />
           </div>}
           {tab === 1 && <div className="stack den-notes">

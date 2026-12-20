@@ -59,8 +59,9 @@ Bluesky, independently of Subkey's member feed directory. Its card link
 opens `/#barry-card` on `subkey.party`. Only that origin handles passkeys,
 OAuth and private reads. `/api/cards/badgernomad` checks current membership
 and the actual cabin owner’s card audience on every read. The card link
-does not grant entry. The separate Crew check governs the cabin, both
-prints, their destinations, the badger, Flex, the TV and the host’s music.
+does not grant entry. The separate Crew check governs the cabin, its lake
+views, prints and destinations, the musky and its captions, the badger,
+Flex, the TV and the host’s music.
 
 After `npm run build`, dry-run the two additional targets with
 `npx wrangler@4 deploy --dry-run --config porch/wrangler.jsonc` and
@@ -164,22 +165,27 @@ From `experiments/lounge`:
 1. Run `npm test`, `npm run build` and
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
-   [Staging](stage.mjs) excludes the authenticated shell, cabin scenes,
-   wall prints, lamp overlay, TV, badger and fox frames, source maps, secrets and
-   database. The Movies application is separate from `dist/pilot`.
-   Inspect the bundle.
+   [Staging](stage.mjs) excludes the authenticated shell, source maps,
+   secrets and database. Inspect all eleven private WebP modules: two
+   cabin interiors, two lake strips, both prints, lamp overlay, TV, badger,
+   fox and musky. Keep those files, print destinations and musky dialogue
+   out of public assets. The Movies application is separate from `dist/pilot`.
 2. In a disposable Worker with fictional identities, verify cold restarts
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
-   In the cabin, check both framed links, the blue magazine, hummingbird
-   icon, dance, lamp toggle and lights in full view and reduced motion.
-   Tap Flex at both ends of his walk. Check that rotation keeps him in
-   place and reduced motion skips the walk.
+   In the cabin, check hover, keyboard focus and navigation on both prints,
+   the blue magazine, hummingbird icon, dance, lamp toggle and lights.
+   Cycle all four views from the window and the icon. The moving lake
+   should retract completely before changing, with the room fixed in place.
+   Tap Flex on the sofa and mantel. Check his spot and the lake view across
+   rotation and Guestbook. Test the replica’s silent captions, dismissal
+   and replay. With reduced motion check still art and instant changes.
    Test direct TV, `/api/den/marquee` and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify and Lofi Cafe
-   load only on request. Switch stations, use the hi-fi and change the
-   host’s soundtrack. Confirm the previous player stops. On iPhone, test
+   load only on request. Try the hi-fi chooser in both layouts. Hide and
+   restore the mini player without reloading it. Switch stations and change
+   the host’s soundtrack. Confirm the previous player stops. On iPhone, test
    mute and unmute before and after rotation. Also start a station muted:
    if iOS suspends it, **Unmute** should rejoin the stream in one tap.
    After an explicit **Pause**, unmuting should stay silent. Touch players
@@ -206,6 +212,26 @@ From `experiments/lounge`:
    membership API requests.
 
 ## Release record
+
+### Lake views and the mantel
+
+On 2026-12-19 at 19:39 CST, `subkey-party` switched 100% of traffic to
+`75df38d6-ebda-4331-b7cf-6fc7fa653af7` (`cabin-lake-2026-12-19`).
+Rollback: `53174eb4-fd66-4cfb-8c7c-e68082fb1c89`, retaining the database
+and five secrets. All eight bindings matched the preceding release.
+
+The deployed Worker, private shell, eleven cabin images and 58 public
+HTTPS files matched the tested build. Page policies, sign-in handoffs,
+passkey challenge, counts, radar, signal cancellation and WebSocket
+sign-out passed. Signed-out visitors, guests and revoked sessions were
+denied the images, TV and daily preview. A disposable Worker verified
+host and direct Crew access and revocation across restarts.
+
+Chromium and WebKit verified that only the view through the glass changes
+between skies. Both tested Flex’s trip to the mantel and back, animated
+prints, silent musky captions, the hi-fi chooser, rotation and reduced
+motion. A live Lofi Cafe stream kept playing through the window change,
+the musky routine and hiding and restoring the controls in Chromium.
 
 ### Cabin and daily movie
 

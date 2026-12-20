@@ -14,18 +14,23 @@ import { Contact } from './contact.mjs'
 import shell from '../dist/index.html'
 import cabin from '../den/cabin.webp'
 import fire from '../den/fire.webp'
+import windows from '../den/windows.webp'
+import windowsStill from '../den/windows-still.webp'
 import loon from '../den/loon.webp'
 import spinner from '../den/spinner.webp'
 import tv from '../den/tv.webp'
 import badger from '../den/badger.webp'
 import flex from '../den/flex.webp'
+import musky from '../den/musky.webp'
 import lampOff from '../den/lamp-off.webp'
 
 const cabinArt = new Map([
   ['/api/den/cabin.webp', cabin], ['/api/den/fire.webp', fire],
+  ['/api/den/windows.webp', windows], ['/api/den/windows-still.webp', windowsStill],
   ['/api/den/loon.webp', loon], ['/api/den/spinner.webp', spinner],
   ['/api/den/tv.webp', tv], ['/api/den/badger.webp', badger],
   ['/api/den/lamp-off.webp', lampOff], ['/api/den/flex.webp', flex],
+  ['/api/den/musky.webp', musky],
 ])
 export const origin = 'https://subkey.party'
 const cookie = '__Host-subkey'

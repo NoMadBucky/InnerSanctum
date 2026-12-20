@@ -71,18 +71,27 @@ confirmed members see the card if Barry’s chosen audience includes them.
 The host can use **Your profile → Edit your Subkey card → Public · all
 Subkey members** to include every member. Individual copies stay separate.
 
-Only Barry and his direct Lounge Crew can go inside. Tap a Christmas light
-to send a sparkle along the strand. Tap the standing lamp to turn it off
-or on. Those changes are just for your visit. The Hine’s Emerald and loon
-prints open their links. Tap the sleeping badger to wake him for a dance,
-or tap again to let him sleep. With reduced motion the nearest lights glow
-briefly and the badger holds a pose. The blue magazine beside the laptop
-opens Barry’s public Bluesky posts in a new tab.
+Only Barry and his direct Lounge Crew can go inside. Tap the window or
+the time-of-day icon to cycle through **Sunset**, **Moonlight**, **Sunrise**
+and **Daylight**. The lake keeps moving as the old screen rolls up. A new
+view pulls down behind the glass. The room keeps its own lighting. Tap the
+standing lamp to switch it off or on, or a Christmas light to send a sparkle
+along the strand.
 
-Tap Flex, the fox curled up on the sofa back, to send him to the fireplace.
-He pads along the cushions, hops down via the armrest and settles by the
-fire. Tap him there to bring him back to the window. With reduced motion
-he switches spots instantly.
+Tap Flex on the sofa back. He pads along the cushions, drops onto the
+armrest and springs up to a plaid blanket on the mantel. Tap him there to
+bring him back. His spot and the lake view stay with you across Guestbook
+and Plans for this visit. Tap the sleeping badger for a dance or the musky
+replica above the loon for a silent fishing story. Tap again to stop.
+
+Hover over either print or focus it with the keyboard to see the lure spin
+or the loon move in its frame. Select a print to visit Musky Theory or
+Barry’s photography portfolio. The blue magazine beside the laptop opens
+Barry’s public Bluesky posts. All three links open in a new tab.
+
+With reduced motion, the window and Flex switch instantly, the prints
+and musky stay still, the nearest lights glow and the badger holds a pose.
+The musky’s speech bubbles still appear.
 
 The [private TV](party/README.md#private-tv) shows a pixel-art **Movie of
 the day**. Tap the TV to open **Movies**, then choose the featured title
@@ -103,6 +112,11 @@ just that session. Signing out of Subkey ends both.
 
 ### Lounge music
 
+Tap the cabin’s vintage hi-fi, choose **Spotify** or **Lofi Cafe**, then
+press **Play** in the small player at the top left of full view. **Hide
+player** tucks the controls away. Tap the music note to bring them back,
+or the hi-fi to change sources. **Close player** stops playback.
+
 In the cabin or a standard lounge, choose **Load Lofi Cafe**, pick a
 station and press **Play**. [Lofi Cafe](https://loficafe.net/embed)
 offers Chilling, Studying, Working, Gaming, Sleeping and Japanese Lofi.
@@ -114,12 +128,12 @@ soundtrack or anyone else’s music.
 
 To set your lounge’s soundtrack, paste a Spotify share link or embed code into
 **Your profile → Lounge soundtrack**. Subkey keeps just the Spotify path.
-Choose **Load Spotify player** or tap the cabin’s vintage hi-fi to reveal
-the controls. Tap the hi-fi again to find the open player without
-restarting it. If Spotify only offers a preview, use the direct Spotify
-link or sign in to Spotify in the same browser and reload the player.
-Playback depends on the listener's account and browser. Clearing the
-soundtrack restores local piano, which the hi-fi starts and pauses.
+Choose **Load Spotify player** in the regular deck to reveal the controls.
+Without a host soundtrack, the regular deck offers local piano and the
+cabin hi-fi’s Spotify choice opens **Peaceful Piano**. If Spotify only
+offers a preview, use the direct Spotify link or sign in to Spotify in the
+same browser and reload the player. Playback depends on the listener’s
+account and browser.
 
 Only one source plays in the deck at a time. Switching sources, changing
 the host’s soundtrack or leaving the lounge closes the previous player.

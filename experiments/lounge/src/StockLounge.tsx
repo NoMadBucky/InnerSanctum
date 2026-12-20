@@ -1,6 +1,6 @@
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { Coffee, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { Avatar } from './ui'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUpRight, AudioLines, Coffee, Headphones, Minus, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react'
+import { Avatar, Modal } from './ui'
 import { play, tracks } from './Radio'
 import type { Room } from './api'
 import { phone } from './phone'
@@ -72,7 +72,7 @@ function CafeStream({ slug, muted, setMuted }: { slug: string; muted: boolean; s
   </>
 }
 
-function LofiCafe() {
+function LofiCafe({ tools }: { tools?: ReactNode }) {
   const [station, setStation] = useState(0)
   // Keep the player mounted through rotation, including full view.
   const [native] = useState(() => phone.matches || navigator.maxTouchPoints > 0)
@@ -80,13 +80,14 @@ function LofiCafe() {
   const [slug, name] = stations[station]
   return <>
     <div className="row between cafe-station">
-      <label className="row">Station
+      <label className="row">{tools ? <Coffee aria-hidden="true" /> : 'Station'}
         <select aria-label="Lofi Cafe station" value={slug} onChange={e => setStation(e.currentTarget.selectedIndex)}>
           {stations.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
         </select>
       </label>
       <a href={`https://loficafe.net/${slug}`} target="_blank" rel="noreferrer"
-        aria-label={`Open ${name} on Lofi Cafe in a new tab`}>Open station ↗</a>
+        aria-label={`Open ${name} on Lofi Cafe in a new tab`}>{tools ? <ArrowUpRight /> : 'Open station ↗'}</a>
+      {tools}
     </div>
     {native ? <CafeStream key={slug} slug={slug} muted={muted} setMuted={setMuted} /> :
       <iframe key={slug} src={`https://loficafe.net/embed/${slug}`} title={`Lofi Cafe · ${name}`}
@@ -95,7 +96,15 @@ function LofiCafe() {
   </>
 }
 
-type DeckProps = { soundtrack?: string; hiFi?: Ref<() => void>; localOnly?: boolean }
+type DeckProps = {
+  soundtrack?: string
+  localOnly?: boolean
+  hiFi?: { choosing: boolean; onPick: (selected: boolean) => void; hideMusic?: () => void }
+}
+
+// The cabin can always tune in to Spotify, even before the host sets a
+// soundtrack. Keep the local piano in the regular deck in that case.
+const peacefulPiano = '/playlist/37i9dQZF1DX4sWSpwq3LiO'
 
 // Changing the host's soundtrack closes the old player. Every external
 // player needs a fresh opt-in, and station choices are local to this visit.
@@ -106,47 +115,71 @@ export function Deck(props: DeckProps) {
 function Player({ soundtrack, hiFi, localOnly }: DeckProps) {
   const deck = useRef<HTMLElement>(null)
   const [source, setSource] = useState<'spotify' | 'piano' | 'cafe' | null>(null)
-  const kind = soundtrack?.split('/')[1]
   const spotify = source === 'spotify'
   const cafe = source === 'cafe'
+  const mini = hiFi?.hideMusic && (spotify || cafe)
+  const path = soundtrack || (hiFi && (spotify || (hiFi.hideMusic && !source)) ? peacefulPiano : '')
+  const kind = path.split('/')[1]
   useEffect(() => {
     const leave = () => setSource(null)
     window.addEventListener('pagehide', leave)
     return () => window.removeEventListener('pagehide', leave)
   }, [])
   function togglePiano() { setSource(current => current === 'piano' ? null : 'piano') }
-  useImperativeHandle(hiFi, () => () => {
-    if (!soundtrack) togglePiano()
-    else if (spotify) deck.current?.scrollIntoView({ block: 'nearest' })
-    else setSource('spotify')
-  }, [soundtrack, spotify])
+  function choose(next: 'spotify' | 'cafe') {
+    setSource(next)
+    hiFi?.onPick(true)
+  }
   // The button can be the last visible thing below the cabin. Reveal the
   // expanded deck once, without moving the page on chat or presence updates.
   useLayoutEffect(() => {
-    if (spotify || cafe) deck.current?.scrollIntoView({ block: 'nearest' })
-  }, [spotify, cafe])
-  return <section ref={deck} className="den-deck soundtrack" aria-label="Lounge radio">
-    <div className="row deck-controls">
-      {soundtrack ? <>
-        <div className="deck-title">
-          <strong>Lounge soundtrack</strong>
-          <small><a href={`https://open.spotify.com${soundtrack}`} target="_blank" rel="noreferrer">Open {kind} on Spotify ↗</a></small>
-        </div>
-        <button className={spotify ? 'secondary' : 'primary'} aria-expanded={spotify}
-          onClick={() => setSource(spotify ? null : 'spotify')}>
-          {spotify ? 'Close player' : 'Load Spotify player'}
+    if (!mini && (spotify || cafe)) deck.current?.scrollIntoView({ block: 'nearest' })
+  }, [spotify, cafe, mini])
+  const tools = mini && <>
+    <button className="icon" title="Hide player" aria-label="Hide player" onClick={hiFi.hideMusic}><Minus /></button>
+    <button className="icon" title="Close player" aria-label="Close player"
+      onClick={() => { setSource(null); hiFi.hideMusic?.() }}><X /></button>
+  </>
+  return <>
+    {hiFi?.choosing && <Modal title="Cabin hi-fi" onClose={() => hiFi.onPick(false)}>
+      <div className="hi-fi-sources">
+        <button aria-label="Spotify" aria-pressed={spotify} onClick={() => choose('spotify')}>
+          <AudioLines />Spotify<small>{soundtrack ? 'Lounge soundtrack' : 'Peaceful Piano'}</small>
         </button>
-      </> : <Piano on={source === 'piano'} toggle={togglePiano} />}
-      {!localOnly && <button className="secondary" aria-expanded={cafe} onClick={() => setSource(cafe ? null : 'cafe')}>
-        <Coffee />{cafe ? 'Close Lofi Cafe' : 'Load Lofi Cafe'}
-      </button>}
-    </div>
-    {spotify && <iframe className="spotify" src={`https://open.spotify.com/embed${soundtrack}`}
-      title={`Spotify ${kind} player`} width="100%" height={kind === 'track' ? 152 : 352}
-      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-      referrerPolicy="no-referrer" />}
-    {cafe && <LofiCafe />}
-  </section>
+        <button aria-label="Lofi Cafe" aria-pressed={cafe} onClick={() => choose('cafe')}>
+          <Coffee />Lofi Cafe<small>Live radio</small>
+        </button>
+      </div>
+    </Modal>}
+    <section ref={deck} className={'den-deck soundtrack' + (mini ? ' mini' : '')} aria-label="Lounge radio">
+      {!mini && <div className="row deck-controls">
+        {path ? <>
+          <div className="deck-title">
+            <strong>{soundtrack ? 'Lounge soundtrack' : 'Peaceful Piano'}</strong>
+            <small><a href={`https://open.spotify.com${path}`} target="_blank" rel="noreferrer">Open {kind} on Spotify ↗</a></small>
+          </div>
+          <button className={spotify ? 'secondary' : 'primary'} aria-expanded={spotify}
+            onClick={() => setSource(spotify ? null : 'spotify')}>
+            {spotify ? 'Close player' : 'Load Spotify player'}
+          </button>
+        </> : <Piano on={source === 'piano'} toggle={togglePiano} />}
+        {!localOnly && <button className="secondary" aria-expanded={cafe} onClick={() => setSource(cafe ? null : 'cafe')}>
+          <Coffee />{cafe ? 'Close Lofi Cafe' : 'Load Lofi Cafe'}
+        </button>}
+      </div>}
+      {mini && spotify && <div className="row mini-spotify">
+        <a className="row" href={`https://open.spotify.com${path}`} target="_blank" rel="noreferrer">
+          <AudioLines />Spotify<ArrowUpRight />
+        </a>
+        {tools}
+      </div>}
+      {spotify && <iframe className="spotify" src={`https://open.spotify.com/embed${path}`}
+        title={`Spotify ${kind} player`} width="100%" height={kind === 'track' ? 152 : 352}
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        referrerPolicy="no-referrer" />}
+      {cafe && <LofiCafe tools={tools} />}
+    </section>
+  </>
 }
 
 function Piano({ on, toggle }: { on: boolean; toggle: () => void }) {

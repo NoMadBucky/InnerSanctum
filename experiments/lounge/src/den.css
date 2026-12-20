@@ -74,15 +74,74 @@
   box-shadow: 0 10px 36px #100b131f;
 }
 .vista, .stock-scene { position: relative }
-.vista { aspect-ratio: 5 / 3 }
+.vista { aspect-ratio: 5 / 3; container-type: inline-size }
 .vista img { width: 100%; image-rendering: pixelated }
-/* Native pixel coordinates in both 480 × 288 cabin scenes. */
-.wall-print, .television, .badger, .lamp-off, .floor-lamp, .hi-fi, .magazine, .garland { position: absolute }
-.lamp-off { inset: 0; pointer-events: none }
+/* Native coordinates in the 480 × 288 cabin. Only the glass is transparent;
+   the sash, garland and lamp stay in front of the rolling projection screen. */
+.interior img, .lamp-off { position: absolute; inset: 0; height: 100%; pointer-events: none }
+.wall-print, .television, .badger, .floor-lamp, .hi-fi, .magazine, .garland { position: absolute }
+.lake-recess {
+  position: absolute; overflow: hidden; pointer-events: none;
+  left: calc(100% * 106 / 480); top: calc(100% * 17 / 288);
+  width: calc(100% * 241 / 480); height: calc(100% * 131 / 288);
+  background: radial-gradient(ellipse, transparent, #0e091ebf),
+    repeating-linear-gradient(#392337 0 1px, #281b32 1px 6%, #1e152a 6% 6.5%);
+}
+.lake-recess.lit::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 32% 60% at -8% 86%, #ffab41, #ff811761 48%, transparent);
+}
+.lake-screen { position: absolute; inset: 0 }
+.lake-screen img { position: absolute; top: 0; width: 400%; max-width: none; height: 100% }
+.lake-screen svg {
+  position: absolute; top: 100%; left: 0; width: 100%; height: calc(100% * 22 / 131);
+  shape-rendering: crispEdges; filter: drop-shadow(0 2px 1px #10091b99);
+}
+.lake-screen.retract { animation: roll-up .82s forwards }
+.lake-screen.lower { animation: pull-down 1s forwards }
+@keyframes roll-up {
+  0% { transform: translateY(0) }
+  12% { transform: translateY(-4%) }
+  20% { transform: translateY(-2%); animation-timing-function: cubic-bezier(.52, 0, .61, 1) }
+  100% { transform: translateY(-117%) }
+}
+@keyframes pull-down {
+  0%, 12% { transform: translateY(-117%); animation-timing-function: cubic-bezier(.35, 0, .3, 1) }
+  83% { transform: translateY(0) }
+  91% { transform: translateY(-2%) }
+  100% { transform: translateY(0) }
+}
+.lake-window {
+  position: absolute; left: calc(100% * 117 / 480); top: calc(100% * 43 / 288);
+  width: calc(100% * 222 / 480); height: calc(100% * 105 / 288);
+}
 .garland { top: 0; left: 0; width: 100%; height: calc(100% * 53 / 288) }
 .den .garland svg { width: 100%; height: 100%; overflow: visible; pointer-events: none }
 .garland path { fill: #fff8ca; opacity: 0; transform-box: fill-box; transform-origin: center; shape-rendering: crispEdges }
 .garland:focus-visible { outline-offset: -4px }
+.musky {
+  --steps: 80;
+  position: absolute; top: 0; left: calc(100% * 361 / 480);
+  width: 20%; aspect-ratio: 96 / 36; border-radius: 50%;
+}
+.musky::before { content: ''; position: absolute; top: 0; width: 100%; height: max(24px, 100%) }
+.musky:focus-visible { outline-offset: -1px }
+.musky-line:not(:empty) {
+  position: absolute; right: 26%; top: 2%; max-width: min(64%, 14em); pointer-events: none;
+  padding: .45em .8em; border-radius: .7em; background: #fff2cc; color: #2c1929;
+  font: 700 clamp(13px, 2cqw, 22px)/1.25 'Space Grotesk Variable', sans-serif;
+  text-align: center; text-wrap: balance; filter: drop-shadow(0 3px 0 #1d1026) drop-shadow(0 0 2px #1d1026);
+}
+.musky-line:not(:empty)::after {
+  content: ''; position: absolute; left: 99%; top: 25%;
+  border: .45em solid transparent; border-left: .85em solid #fff2cc;
+}
+@media (orientation: landscape) and (max-width: 815px) {
+  .show-music .musky-line:not(:empty) { top: 17%; right: 2%; max-width: min(36%, 14em) }
+  .show-music .musky-line:not(:empty)::after {
+    left: 60%; top: auto; bottom: 99%; border: .45em solid transparent; border-bottom: .85em solid #fff2cc;
+  }
+}
 .floor-lamp {
   left: calc(100% * 54 / 480); top: calc(100% * 91 / 288);
   width: calc(100% * 66 / 480); height: calc(100% * 51 / 288);
@@ -97,13 +156,21 @@
 }
 .wall-print.lamp {
   left: calc(100% * 13 / 480); top: calc(100% * 61 / 288);
-  width: calc(100% * 49 / 480); transform-origin: left center;
+  width: calc(100% * 49 / 480); aspect-ratio: 49 / 61;
 }
 .wall-print.mantel {
-  left: calc(100% * 374 / 480); top: calc(100% * 54 / 288);
-  width: calc(100% * 68 / 480); transform-origin: right center;
+  left: calc(100% * 404 / 480); top: calc(100% * 54 / 288);
+  width: calc(100% * 68 / 480); aspect-ratio: 68 / 54;
 }
-.wall-print img { width: 100%; box-shadow: 1px 2px 4px #10091b66 }
+.wall-print { --steps: 24 }
+.wall-print .art-strip { box-shadow: 1px 2px 4px #10091b66 }
+/* Clip one whole-pixel cell so scaling the room doesn't make the frames
+   wobble. Each strip ends with a copy of its resting pose. */
+.art-strip { position: absolute; inset: 0; width: round(100%, 1px); overflow: hidden }
+.art-strip img {
+  position: absolute; top: 0; left: 0; height: 100%; max-width: none;
+  width: calc(100% * (var(--steps) + 1));
+}
 .television {
   left: calc(100% * 32 / 480); top: calc(100% * 181 / 288);
   width: calc(100% * 45 / 480); aspect-ratio: 45 / 51;
@@ -124,17 +191,25 @@
 .wall-print:focus-visible, .television:focus-visible, .magazine:focus-visible, .hi-fi:focus-visible {
   outline: 2px solid var(--green); outline-offset: 2px;
 }
-.wall-print:focus-visible { scale: 2 }
 .television:focus-visible span { scale: 2 }
 @media (hover: hover) {
-  .wall-print:hover { scale: 2; box-shadow: 0 4px 18px #10091b99 }
   .television:hover span { scale: 2; filter: brightness(1.1) }
-  .hi-fi:hover, .magazine:hover, .floor-lamp:hover { border-radius: 4px; box-shadow: 0 0 14px #ffdc9999 }
+  .hi-fi:hover, .magazine:hover, .floor-lamp:hover, .wall-print:hover { border-radius: 4px; box-shadow: 0 0 14px #ffdc9999 }
+  .lake-window:hover { box-shadow: inset 0 0 14px #ffdc9980 }
+  .musky:hover .art-strip { filter: drop-shadow(0 0 4px #ffdc99) }
   .badger:hover { box-shadow: 0 0 12px 5px #ffdc9970 }
   .cabin-fox[aria-disabled=false]:hover canvas { filter: drop-shadow(0 0 4px #ffdc99) }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .wall-print, .television span { transition: scale .16s ease-out }
+  .television span { transition: scale .16s ease-out }
+  .wall-print:focus-visible img { animation: play-strip 2s steps(var(--steps)) infinite }
+  @media (hover: hover) {
+    .wall-print:hover img { animation: play-strip 2s steps(var(--steps)) infinite }
+  }
+  .musky[aria-expanded=true] img { animation: play-strip 8s steps(var(--steps)) forwards }
+}
+@keyframes play-strip {
+  to { left: calc(-100% * var(--steps)) }
 }
 .cabin-fox {
   position: absolute; border-radius: 50%;
@@ -191,7 +266,7 @@ body:has(.lounge-stage.focus) { overflow: hidden }
 .focus .stock-host { display: none }
 .focus .den-deck { width: min(95%, 760px) }
 @media (orientation: portrait) {
-  .scene-actions :is(.music-toggle, .browser-full) { display: none }
+  .stock .music-toggle, .scene-actions .browser-full { display: none }
 }
 @media (orientation: landscape) {
   /* Fit the whole scene at its native ratio so every hotspot stays aligned.
@@ -206,28 +281,29 @@ body:has(.lounge-stage.focus) { overflow: hidden }
   .focus .stock-scene { width: min(100%, 100dvh * 760 / 260) }
   .focus .scene-actions { position: fixed; bottom: var(--bottom); right: var(--right); z-index: 1 }
   @media (max-height: 600px) {
-    /* Keep the hearth clear on short landscape screens. */
-    .focus:not(.show-music) .vista .scene-actions { flex-direction: column }
+    /* Leave the mantel and the framed print clear on short screens. */
+    .focus .vista .scene-actions { display: grid; grid-template-columns: repeat(2, 44px) }
+    .focus .vista .expand { grid-column: 2 }
   }
   .focus:not(.show-music) .den-deck { display: none }
-  .focus.show-music .den-deck {
+  .focus.show-music .stock .den-deck {
     --controls: calc(54px + var(--bottom));
     max-height: calc(100dvh - var(--controls) - 8px);
     margin-bottom: var(--controls); overflow: auto; overscroll-behavior: contain;
   }
   @media (min-width: 560px) {
-    .focus.show-music > :is(.cabin, .stock) {
+    .focus.show-music > .stock {
       grid-template-columns: minmax(0, 1fr) clamp(300px, 40vw, 440px);
       padding-inline: max(10px, env(safe-area-inset-left)) var(--right);
     }
-    .focus.show-music .den-deck { width: 100% }
+    .focus.show-music .stock .den-deck { width: 100% }
   }
   @media (max-width: 559px) {
-    .focus.show-music .den-deck { grid-area: 1 / 1; z-index: 1 }
-    .focus.show-music :is(.vista, .stock-scene) { grid-area: 1 / 1 }
+    .focus.show-music .stock .den-deck { grid-area: 1 / 1; z-index: 1 }
+    .focus.show-music .stock-scene { grid-area: 1 / 1 }
   }
   @media (max-height: 360px) {
-    .den .focus .soundtrack { gap: 5px; padding-block: 5px }
+    .den .focus .stock .soundtrack { gap: 5px; padding-block: 5px }
     .focus .deck-controls { row-gap: 3px }
     .focus .deck-title strong { display: none }
     .focus .deck-title small { margin: 0; font-size: 11px }
@@ -256,6 +332,15 @@ body:has(.lounge-stage.focus) { overflow: hidden }
 .door .stack > svg { color: var(--green) }
 .den dialog::backdrop { background: #0d0815ab; backdrop-filter: blur(6px) }
 .den .soundtrack { container-type: inline-size; display: grid; gap: 10px; scroll-margin-block: 12px }
+.hi-fi-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.hi-fi-sources button {
+  flex-direction: column; gap: 4px; padding: 18px 4px; border-radius: 16px;
+  font-weight: 650; border: 1px solid var(--line); background: var(--paper);
+}
+.den .hi-fi-sources svg { width: 26px; height: 26px; margin-bottom: 6px; color: var(--green) }
+.den .hi-fi-sources button:first-child svg { color: #86dfab }
+.hi-fi-sources button:is(:hover, :focus-visible, [aria-pressed=true]) { background: #ffbf8e15; border-color: var(--green) }
+.hi-fi-sources small { font-weight: 400; font-size: 12px }
 .deck-controls, .cafe-station { flex-wrap: wrap; gap: 8px }
 .deck-title { margin-right: auto }
 .deck-controls > button { padding-inline: 14px; min-height: 44px }
@@ -288,6 +373,25 @@ body:has(.lounge-stage.focus) { overflow: hidden }
 @media (max-height: 640px) {
   .focus .spotify { height: 152px }
 }
+/* Float the existing player over the upper left. The cabin never resizes
+   and hiding the controls doesn't replace the stream or reload an iframe. */
+.focus:not(.show-music) .cabin .den-deck { display: none }
+.focus.show-music .cabin .den-deck {
+  --inset: max(8px, env(safe-area-inset-left));
+  position: fixed; top: max(8px, env(safe-area-inset-top)); left: var(--inset);
+  width: min(336px, 100% - 2 * var(--inset)); padding: 8px; gap: 6px;
+  max-height: calc(100dvh - 80px); overflow: auto; overscroll-behavior: contain;
+  border-radius: 16px; background: #201928f5; box-shadow: 0 6px 26px #10091b66;
+}
+.focus .cabin .deck-title { display: none }
+.focus.show-music .cabin .mini { padding: 0 6px 6px; gap: 0 }
+.mini :is(.cafe-station, .mini-spotify) { padding: 0; gap: 0; flex-wrap: nowrap; border: 0 }
+.mini .cafe-station label { flex: 1; padding-left: 7px; gap: 6px; color: var(--green) }
+.mini .cafe-station select { padding: 0 4px; color: var(--ink); border: none; background: transparent }
+.mini .mini-spotify a { margin-right: auto; padding-left: 7px; gap: 7px; font-size: 14px; text-decoration: none }
+.den .mini :is(.icon, a) { min-width: 44px; height: 44px; justify-content: center }
+.mini a svg, .mini label svg { width: 17px; height: 17px }
+.den .mini .spotify { height: 80px }
 .den video { max-height: 36svh; width: 100%; object-fit: contain; border-radius: 14px; background: #181520 }
 .den [hidden] { display: none }
 .den meter { width: 100% }
