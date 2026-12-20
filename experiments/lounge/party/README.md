@@ -60,8 +60,8 @@ opens `/#barry-card` on `subkey.party`. Only that origin handles passkeys,
 OAuth and private reads. `/api/cards/badgernomad` checks current membership
 and the actual cabin owner’s card audience on every read. The card link
 does not grant entry. The separate Crew check governs the cabin, its lake
-views, prints and destinations, the musky and its captions, the badger,
-Flex, the TV and the host’s music.
+views, boat, lighting, prints and destinations, the musky and its caption,
+the badger, the fox, the TV and the host’s music.
 
 After `npm run build`, dry-run the two additional targets with
 `npx wrangler@4 deploy --dry-run --config porch/wrangler.jsonc` and
@@ -166,21 +166,23 @@ From `experiments/lounge`:
    `npx wrangler@4 deploy --config party/wrangler.jsonc --dry-run`.
    Only `dist/pilot` belongs in [the asset binding](wrangler.jsonc).
    [Staging](stage.mjs) excludes the authenticated shell, source maps,
-   secrets and database. Inspect all eleven private WebP modules: two
-   cabin interiors, two lake strips, both prints, lamp overlay, TV, badger,
-   fox and musky. Keep those files, print destinations and musky dialogue
+   secrets and database. Inspect all twelve private WebP modules: two
+   cabin interiors, two lake strips, both prints, lighting overlay, boat,
+   TV, badger, fox and musky. Keep those files, print destinations and musky dialogue
    out of public assets. The Movies application is separate from `dist/pilot`.
 2. In a disposable Worker with fictional identities, verify cold restarts
    across OAuth, invitation, Crew confirmation, mail pickup and removal.
    Check passkeys, all five eras, touch landscape, the sample lounge,
    contact handling, quotas and authorization of direct media requests.
    In the cabin, check hover, keyboard focus and navigation on both prints,
-   the blue magazine, hummingbird icon, dance, lamp toggle and lights.
-   Cycle all four views from the window and the icon. The moving lake
-   should retract completely before changing, with the room fixed in place.
+   the blue magazine, hummingbird icon, dance and all 16 lighting combinations.
+   Check the fixed-size TV, contour highlights, seasonal startup, rolling
+   screen and five choices on the window, icon and selector. On open water
+   test the boat’s departure and return. Check the birds, snow and winter
+   equipment storage. The room should stay fixed while the view changes.
    Tap Mojo on his angled loveseat for the dedication. Check
-   that he stays still. Tap Flex on the sofa and shelf. Check his spot and
-   the lake view across rotation and Guestbook. Test the replica’s silent captions, dismissal
+   that he stays still. Tap the fox on the sofa and shelf. Check his spot,
+   lights and lake view across rotation and Guestbook. Test the replica’s caption, dismissal
    and replay. With reduced motion check still art and instant changes.
    Test direct TV, `/api/den/marquee` and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify and Lofi Cafe
@@ -213,6 +215,23 @@ From `experiments/lounge`:
    membership API requests.
 
 ## Release record
+
+### Winter, cabin lights and musky playback
+
+On 2026-12-20 at 14:05 CST, `subkey-party` served the winter cabin on
+`cf9e68aa-fcb9-4745-b450-c84ba443b1d5`. At 14:12 CST, Cloudflare
+reported 100% of traffic on `5bed6e73-b8db-4d64-a83e-61a10ec8bcd7`
+(`cabin-winter-musky-2026-12-20`). The fix advances the musky one
+whole frame at a time over three seconds. The agreed pre-winter rollback
+is `43f681cd-3125-401d-a764-f263deaf673c`, retaining the database.
+
+Both releases matched the tested Worker, private shell, twelve private
+images, 58 public HTTPS assets, eight bindings and runtime settings.
+Sign-in handoffs, passkey challenge, private-path denials, radar, signal
+cancellation and WebSocket sign-out passed. Disposable tests covered
+Crew access and revocation, all 16 lighting combinations, winter startup,
+boat trips, focus outlines, phone rotation and reduced motion. The fix
+passed all 81 musky poses at four viewport sizes, dismissal and replay.
 
 ### Blonien Cove windows and Mojo’s loveseat
 

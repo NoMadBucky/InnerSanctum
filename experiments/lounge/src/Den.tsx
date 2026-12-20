@@ -1,7 +1,7 @@
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, CalendarDays, ChevronDown, DoorOpen, Hand,
   LockKeyhole, MapPin, Maximize2, MessageCircle, MoonStar, Music2, RadioTower, Radar,
-  Sofa, Sun, Sunrise, Sunset, Users, X } from 'lucide-react'
+  Snowflake, Sofa, Sun, Sunrise, Sunset, Users, X } from 'lucide-react'
 import { AppContext, Avatar, Modal, useApp, when } from './ui'
 import { request } from './api'
 import { Composer } from './Composer'
@@ -10,6 +10,7 @@ import { Plans, PlanDialog } from './Plans'
 import { Deck, StockLounge } from './StockLounge'
 import { Television } from './Television'
 import { Flex } from './Flex'
+import { lakeTime, views, type LakeView } from './lakeTime'
 import { Alias, Echoes, MyProfile, OnAir, SharePlace, SignOut, Welcome } from './DenDialogs'
 import { chime } from './sound'
 import { landscapePhone, phone } from './phone'
@@ -84,23 +85,42 @@ function Door({ open, mobile }: { open: Open; mobile: boolean }) {
   </section>
 }
 
-// Bulb centers in both native 480 × 288 scenes. Keep the strand one large
-// touch / keyboard target and start the sparkle at the point of contact.
+// Objects painted directly on the background need their own silhouette.
+// The sprite-based controls use their actual alpha channel instead.
+function Trace({ box, path }: { box: string; path: string }) {
+  return <svg className="trace" viewBox={box} preserveAspectRatio="none" aria-hidden="true">
+    <path d={path} />
+  </svg>
+}
+
+const allLights = { strand: true, floor: true, left: true, right: true }
+type Light = keyof typeof allLights
+const lamps = { floor: 'Standing lamp', left: 'Left table lamp', right: 'Right table lamp' }
+const shades = {
+  floor: <Trace box="54 91 66 51" path="M84 95V92H90V95H102L120 134V138H90V181H84V138H53V134L69 95Z" />,
+  table: <Trace box="-18 144 36 44" path="M-2 149V146H2V149H8L16 167L12 169H2V181L10 183V186H-10V183L-2 181V169H-12L-16 167L-8 149Z" />,
+}
+
+// Bulb centers in both native 480 × 288 scenes. Start the sparkle at the
+// point of contact when the strand is switched back on.
 const bulbs = [
   [0,24], [16,32], [31,44], [46,47], [61,49], [76,46], [91,41], [107,37], [123,41], [139,38],
   [155,35], [171,29], [188,22], [204,16], [222,22], [239,30], [256,36], [274,37], [291,35], [308,35],
   [326,30], [343,26], [360,28], [376,40], [392,47], [409,47], [425,48], [441,40], [457,31], [474,17],
 ]
 
-function Garland() {
-  return <button className="garland" title="Twinkle the Christmas lights" aria-label="Twinkle the Christmas lights"
+function Garland({ lit, toggle }: { lit: boolean; toggle: () => void }) {
+  return <button className="garland" title={`Turn ${lit ? 'off' : 'on'} the Christmas lights`}
+    aria-label="Christmas lights" aria-pressed={lit}
     onClick={event => {
+      toggle()
       const bar = event.currentTarget
       const { left, width } = bar.getBoundingClientRect()
       const tap = event.detail ? (event.clientX - left) * 480 / width : 240
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches
       bar.querySelectorAll('path').forEach((star, i) => {
         star.getAnimations().forEach(animation => animation.cancel())
+        if (lit) return
         const distance = Math.abs(bulbs[i][0] - tap)
         if (still && distance > 24) return
         star.animate(still ? { opacity: [.85, .85] } : {
@@ -109,6 +129,10 @@ function Garland() {
       })
     }}>
     <svg viewBox="0 0 480 53" preserveAspectRatio="none" aria-hidden="true">
+      <g className="trace">
+        <polyline points={bulbs.map(([x, y]) => `${x},${y - 5}`).join(' ')} />
+        {bulbs.map(([x, y]) => <ellipse key={x} cx={x} cy={y} rx="3" ry="4.5" />)}
+      </g>
       {bulbs.map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`}>
         <path d="M-1-10h2v7h2v2h5v2H3v2H1v7h-2V3h-2V1h-5v-2h5v-2h2zM5-6h2v2H5zm-12 10h2v2h-2z" />
       </g>)}
@@ -116,74 +140,87 @@ function Garland() {
   </button>
 }
 
-const skies = [
-  { name: 'Sunset', icon: Sunset, view: 'Rose-colored evening light on the wooded point across Blonien Cove.' },
-  { name: 'Moonlight', icon: MoonStar, view: 'The crescent moon and northern lights reflect in Lake Laura.' },
-  { name: 'Sunrise', icon: Sunrise, view: 'The sun rises over the far shore of Lake Laura.' },
-  { name: 'Daylight', icon: Sun, view: 'A leaning tree frames the view past the red boathouse, green boat lift and pier to the wooded point.' },
-]
-type CabinVisit = { fox: ReactNode; time: number; nextTime: () => void }
+const skies = {
+  Sunset: { icon: Sunset, view: 'Birds cross the rose-colored sky over the wooded point.' },
+  Moonlight: { icon: MoonStar, view: 'The crescent moon and northern lights reflect in Lake Laura.' },
+  Sunrise: { icon: Sunrise, view: 'The sun rises over the far shore of Lake Laura.' },
+  Daylight: { icon: Sun, view: 'Birds fly past a leaning oak. A handrail leads down to the pier and green boat lift.' },
+  Winter: { icon: Snowflake, view: 'Snow falls on the frozen cove. The raft, lift and stacked pier sections rest on shore.' },
+}
+type CabinVisit = {
+  fox: ReactNode; time: LakeView; winterPanel: number; choose: (time: LakeView) => void
+  nextTime: () => void; lights: typeof allLights; toggle: (light: Light) => void
+}
 
-function LakeScreen({ time, lit }: { time: number; lit: boolean }) {
-  // The four views share one animated strip. Move the live image behind
-  // the mullions and change panels only when the whole screen is stowed.
+function LakeScreen({ visit }: { visit: CabinVisit }) {
+  // Roll the lake, boat and birds together behind the mullions. Only
+  // change panels once the screen is out of sight.
+  const time = visit.time === 'Winter' ? visit.winterPanel : views.indexOf(visit.time)
   const [panel, setPanel] = useState(time)
   const [motion, setMotion] = useState<'' | 'retract' | 'lower'>('')
+  const [away, setAway] = useState(false)
+  const trip = away ? 'Boat out on Lake Laura' : 'Send the boat on a lake adventure'
   useEffect(() => {
     if (!motion && panel === time) return
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-    function settle() { setPanel(time); setMotion('') }
+    function settle() { setPanel(time); setMotion(''); setAway(false) }
     if (reduced.matches) return settle()
     if (!motion) setMotion('retract')
     reduced.addEventListener('change', settle)
     return () => reduced.removeEventListener('change', settle)
   }, [time, panel, motion])
 
-  return <div className={'lake-recess' + (lit ? ' lit' : '')} aria-hidden="true">
-    <div className={'lake-screen' + (motion ? ` ${motion}` : '')} onAnimationEnd={() => {
-      if (motion === 'retract') {
-        setPanel(time)
-        setMotion('lower')
-      } else setMotion('')
-    }}>
-      <picture>
-        <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/windows-still.webp" />
-        <img src="/api/den/windows.webp" style={{ left: `${-panel * 100}%` }} alt="" />
-      </picture>
-      <svg viewBox="0 0 324 22" preserveAspectRatio="none">
-        <path fill="#180f22" d="M0 0h324v6H0z" />
-        <path fill="#985537" d="M0 1h324v3H0z" />
-        <path fill="#ffd58b" d="M0 1h324v1H0z" />
-        <path fill="#422339" d="M156 0h11v6h-11zM160 6h3v9h-3z" />
-        <path fill="#ffcd78" d="M157 1h9v3h-9zM161 5h1v10h-1z" />
-        <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#241125" strokeWidth="3" />
-        <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#ffd391" strokeWidth="1.5" />
-      </svg>
+  return <>
+    <div className={'lake-recess' + (visit.lights.floor ? ' lit' : '')} aria-hidden="true">
+      <div className={'lake-screen' + (motion ? ` ${motion}` : '')} onAnimationEnd={event => {
+        if (event.currentTarget !== event.target) return
+        if (motion === 'retract') {
+          setAway(false)
+          setPanel(time)
+          setMotion('lower')
+        } else setMotion('')
+      }}>
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/windows-still.webp" />
+          <img src="/api/den/windows.webp" style={{ left: `${-panel * 100}%` }} alt="" />
+        </picture>
+        {panel < 4 && <span className={'runabout' + (away ? ' away' : '')} data-light={views[panel]}>
+          <img src="/api/den/boat.webp" alt="" onAnimationEnd={() => setAway(false)} />
+        </span>}
+        <svg viewBox="0 0 324 22" preserveAspectRatio="none">
+          <path fill="#180f22" d="M0 0h324v6H0z" />
+          <path fill="#985537" d="M0 1h324v3H0z" />
+          <path fill="#ffd58b" d="M0 1h324v1H0z" />
+          <path fill="#422339" d="M156 0h11v6h-11zM160 6h3v9h-3z" />
+          <path fill="#ffcd78" d="M157 1h9v3h-9zM161 5h1v10h-1z" />
+          <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#241125" strokeWidth="3" />
+          <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#ffd391" strokeWidth="1.5" />
+        </svg>
+      </div>
     </div>
-  </div>
+    <button className="lake-window" title={`Lake view: ${visit.time}. Tap to change`}
+      aria-label={`Change the lake view: ${visit.time}`} onClick={visit.nextTime}>
+      <Trace box="71 20 322 133" path="M72 94V21L106 36H351L391 21V117H340V147H106L91 150V139H120L102 94Z" />
+    </button>
+    {panel < 4 && <button className="boat-trip" title={trip} aria-label={trip} aria-disabled={away || !!motion}
+      onClick={() => { if (!motion && !away) setAway(true) }} />}
+  </>
 }
 
-function Musky({ lines }: { lines: string[] }) {
-  const [line, setLine] = useState(-1)
-  const talking = line >= 0
-  const label = talking ? 'Dismiss the musky’s story' : 'Ask the musky replica about fishing'
-  // Switch captions at the pauses in the eight-second routine. The same
-  // beats work with a still fish, and a second tap dismisses the bubble.
+function Musky({ line }: { line: string }) {
+  const [talking, setTalking] = useState(false)
+  const label = talking ? 'Dismiss the musky’s remark' : 'Ask the musky replica about fishing'
   useEffect(() => {
     if (!talking) return
-    const timers = [
-      setTimeout(() => setLine(1), 3300),
-      setTimeout(() => setLine(2), 5500),
-      setTimeout(() => setLine(-1), 8000),
-    ]
-    return () => timers.forEach(clearTimeout)
+    const timer = setTimeout(() => setTalking(false), 3000)
+    return () => clearTimeout(timer)
   }, [talking])
   return <>
     <button className="musky" aria-label={label} aria-expanded={talking} title={label}
-      onClick={() => setLine(talking ? -1 : 0)}>
+      onClick={() => setTalking(!talking)}>
       <span className="art-strip"><img src="/api/den/musky.webp" alt="" /></span>
     </button>
-    <div className="musky-line" role="status">{lines[line]}</div>
+    <div className="musky-line" role="status">{talking && line}</div>
   </>
 }
 
@@ -245,10 +282,19 @@ function LoungeView({ open, auto, visit }: { open: Open; auto: boolean; visit: C
   }
   const cabin = room!.id === 'badgernomad'
   const Sky = skies[visit.time].icon
-  const change = `Time of day: ${skies[visit.time].name}. Switch to ${skies[(visit.time + 1) % skies.length].name}`
+  const change = `Lake view: ${visit.time}. Switch to ${views[(views.indexOf(visit.time) + 1) % views.length]}`
   const label = full ? 'Exit full view' : 'Full view'
   const controls = <div className="scene-actions">
-    {cabin && <button className="icon" title={change} aria-label={change} onClick={visit.nextTime}><Sky /></button>}
+    {cabin && <div className="lake-picker">
+      <button className="icon" title={change} aria-label={change} onClick={visit.nextTime}><Sky /></button>
+      <label title="Choose a lake view">
+        <ChevronDown aria-hidden="true" />
+        <select aria-label="Choose a lake view" value={visit.time}
+          onChange={event => visit.choose(views[event.target.selectedIndex])}>
+          {views.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>}
     {full && canFullscreen && <button className="icon browser-full" aria-label="Enter browser fullscreen"
       title="Enter browser fullscreen" onClick={() => expand()}><Maximize2 /></button>}
     {full && <button ref={musicButton} className="icon music-toggle" aria-label="Music controls" title="Music controls"
@@ -277,7 +323,9 @@ function Mojo() {
   return <>
     <button className="mojo" aria-label="Mojo, the Portuguese Water Dog plush. Remember Mojo"
       title="Remember Mojo" aria-expanded={remembering} aria-controls="mojo-dedication"
-      onClick={() => remember(!remembering)} />
+      onClick={() => remember(!remembering)}>
+      <Trace box="353 208 108 72" path="M382 225L389 216L403 211L409 211L417 205L430 205L439 209L445 218L447 233L450 246L448 248L443 241L442 235L435 237L426 236L428 243L425 251L419 251L414 246L413 239L409 242L399 244L390 241L388 236L381 236L379 231Z" />
+    </button>
     <div id="mojo-dedication" role="status">{remembering && <>
       <svg viewBox="0 0 11 10" aria-hidden="true">
         <path d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1Z" />
@@ -295,39 +343,46 @@ function Cabin({ children, visit, revealMusic, hideMusic }: {
 }) {
   const { room } = useApp()
   const [dancing, setDancing] = useState(false)
-  const [lit, setLit] = useState(true)
+  const { lights, toggle } = visit
   const [choosing, setChoosing] = useState(false)
   const sky = skies[visit.time]
   const musicAction = 'Choose music on the hi-fi'
   const badgerAction = dancing ? 'Let the badger sleep' : 'Wake the badger for a dance'
   return <div className="cabin">
     <div className="vista">
-      <LakeScreen time={visit.time} lit={lit} />
+      <LakeScreen visit={visit} />
       <picture className="interior">
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
         <img src="/api/den/cabin-motion.webp" alt={`A pine-paneled cabin with a wide bay of windows overlooking Blonien Cove. A badger sleeps on the sofa. Mojo, a black-and-white plush, rests his chin on the back of his little green loveseat, one white paw hanging down. ${sky.view}`} />
       </picture>
-      <img className="lamp-off" hidden={lit} src="/api/den/lamp-off.webp" alt="" />
-      <button className="lake-window" title="Change the time of day" aria-label={`Change the lake view: ${sky.name}`}
-        onClick={visit.nextTime} />
-      <button className="floor-lamp" aria-label="Standing lamp" aria-pressed={lit}
-        title={lit ? 'Turn off the standing lamp' : 'Turn on the standing lamp'} onClick={() => setLit(!lit)} />
+      {(Object.keys(lights) as Light[]).map(key => <img key={key} className={`light-patch ${key}`}
+        hidden={!lights[key]} src="/api/den/lights.webp" alt="" />)}
+      {(Object.keys(lamps) as (keyof typeof lamps)[]).map(key =>
+        <button key={key} className={`${key}-lamp`} aria-label={lamps[key]} aria-pressed={lights[key]}
+          title={`Turn ${lights[key] ? 'off' : 'on'} the ${lamps[key].toLowerCase()}`} onClick={() => toggle(key)}>
+          {key === 'floor' ? shades.floor : shades.table}
+        </button>)}
       {room!.prints?.map(print => <a key={print.spot} className={`wall-print ${print.spot}`}
         href={print.href} target="_blank" rel="noreferrer" title={`${print.title} ↗`}
         aria-label={`${print.title} (opens in a new tab)`}>
         <span className="art-strip"><img src={print.image} alt={print.alt} /></span>
       </a>)}
-      <Garland />
-      {room!.musky && <Musky lines={room!.musky} />}
+      <Garland lit={lights.strand} toggle={() => toggle('strand')} />
+      {room!.musky && <Musky line={room!.musky} />}
       <button className="hi-fi" aria-label={musicAction} title={musicAction} aria-haspopup="dialog"
-        onClick={() => setChoosing(true)} />
+        onClick={() => setChoosing(true)}>
+        <Trace box="17 144 58 27" path="M17 170V144H31V151H60V144H75V170Z" />
+      </button>
       {room!.magazine && <a className="magazine" href={room!.magazine} target="_blank" rel="noreferrer"
-        title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab" />}
+        title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab">
+        <Trace box="166 234 30 16" path="M169 234L197 236L194 247L166 246Z" />
+      </a>}
       {room!.television && <Television href={room!.television} movies={room!.movies} />}
       <Mojo />
       {visit.fox}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
         onClick={() => setDancing(!dancing)}>
+        {!dancing && <Trace box="180 165 80 40" path="M188 198L192 191L202 183L210 180H220L225 177H230L233 179H242L247 182L246 186L251 192L249 196L252 200L246 204H202L193 202Z" />}
         <img hidden={!dancing} src="/api/den/badger.webp" alt="" onAnimationEnd={() => setDancing(false)} />
       </button>
       {children}
@@ -422,7 +477,9 @@ export default function Den({ offline }: { offline: boolean }) {
   })
   const [tab, setTab] = useState(0)
   const [foxOnShelf, setFoxOnShelf] = useState(false)
-  const [time, setTime] = useState(0)
+  const [arrival] = useState(() => lakeTime(new Date()))
+  const [time, setTime] = useState<LakeView>(arrival.view)
+  const [lights, setLights] = useState(allLights)
   const [plan, setPlan] = useState('')
   const special = room?.id === 'badgernomad'
   const [calling, setCalling] = useState(false)
@@ -519,7 +576,9 @@ export default function Den({ offline }: { offline: boolean }) {
           {tab === 0 && <div className="den-grid">
             <LoungeView open={open} auto={!view && !voice && !invite} visit={{
               fox: <Flex onShelf={foxOnShelf} onMove={setFoxOnShelf} />,
-              time, nextTime: () => setTime(t => (t + 1) % skies.length),
+              time, winterPanel: arrival.winterPanel, choose: setTime,
+              nextTime: () => setTime(t => views[(views.indexOf(t) + 1) % views.length]),
+              lights, toggle: key => setLights(on => ({ ...on, [key]: !on[key] })),
             }} />
             <Chat open={open} mobile={mobile} />
           </div>}

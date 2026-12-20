@@ -76,14 +76,20 @@
   box-shadow: 0 10px 36px #100b131f;
 }
 .vista, .stock-scene { position: relative }
-.vista { aspect-ratio: 5 / 3; container-type: inline-size }
+.vista { aspect-ratio: 5 / 3; container-type: inline-size; isolation: isolate }
 .vista img { width: 100%; image-rendering: pixelated }
 /* Native coordinates in the 480 × 288 cabin. Only the glass is transparent;
    the sash, garland and lamp stay in front of the rolling projection screen. */
-.interior img, .lamp-off { position: absolute; inset: 0; height: 100%; pointer-events: none }
-.wall-print, .television, .badger, .floor-lamp, .hi-fi, .magazine, .garland { position: absolute }
+.interior img, .light-patch { position: absolute; inset: 0; z-index: -1; height: 100%; pointer-events: none }
+/* Disjoint regions on a single transparent sheet. The candle flames and
+   the steam above the coffee belong to the underlying room. */
+.light-patch.strand { clip-path: inset(0 0 calc(100% * 224 / 288)) }
+.light-patch.floor { clip-path: inset(calc(100% * 64 / 288) 50% 0 0) }
+.light-patch.left { clip-path: inset(calc(100% * 64 / 288) calc(100% * 62 / 480) 0 50%) }
+.light-patch.right { clip-path: inset(calc(100% * 64 / 288) 0 0 calc(100% * 418 / 480)) }
+.vista > :is(button, a) { position: absolute }
 .lake-recess {
-  position: absolute; overflow: hidden; pointer-events: none;
+  position: absolute; z-index: -2; overflow: hidden; pointer-events: none;
   left: calc(100% * 70 / 480); top: calc(100% * 18 / 288);
   width: calc(100% * 324 / 480); height: calc(100% * 138 / 288);
   background: radial-gradient(ellipse, transparent, #0e091ebf),
@@ -94,7 +100,27 @@
   background: radial-gradient(ellipse 22% 52% at 5% 76%, #ffab41e0, #ff811760 48%, transparent);
 }
 .lake-screen { position: absolute; inset: 0 }
-.lake-screen img { position: absolute; top: 0; width: 400%; max-width: none; height: 100% }
+.lake-screen picture img { position: absolute; top: 0; width: 800%; max-width: none; height: 100% }
+.runabout {
+  position: absolute; left: calc(100% * 80 / 324); top: calc(100% * 60 / 138);
+  width: calc(100% * 112 / 324); height: calc(100% * 48 / 138);
+}
+.runabout img { height: 100%; object-fit: cover; object-position: left }
+.runabout[data-light=Moonlight] img { filter: brightness(.66) hue-rotate(-16deg) }
+.runabout[data-light=Sunset] img { filter: sepia(.25) brightness(.94) }
+.runabout.away img { animation: boat-trip 8.4s steps(120) forwards }
+@keyframes boat-trip { to { object-position: right } }
+@media (prefers-reduced-motion: reduce) {
+  .runabout.away img { animation: boat-out 3s forwards }
+  @keyframes boat-out {
+    from, to { object-position: calc(100% * 38 / 120) center }
+  }
+}
+.boat-trip {
+  left: calc(100% * 188 / 480); top: calc(100% * 107 / 288); transform: translate(-50%, -50%);
+  width: max(28px, 6.5%); height: max(24px, 6.5%);
+}
+.boat-trip[aria-disabled=true] { cursor: default }
 .lake-screen svg {
   position: absolute; top: 100%; left: 0; width: 100%; height: calc(100% * 22 / 138);
   shape-rendering: crispEdges; filter: drop-shadow(0 2px 1px #10091b99);
@@ -114,21 +140,19 @@
   100% { transform: translateY(0) }
 }
 .lake-window {
-  position: absolute; left: calc(100% * 73 / 480); top: calc(100% * 39 / 288);
-  width: calc(100% * 317 / 480); height: calc(100% * 107 / 288);
-  clip-path: polygon(0 0, 100% 0, 100% 73%, 84% 73%, 84% 100%, 0 100%);
+  left: calc(100% * 71 / 480); top: calc(100% * 20 / 288);
+  width: calc(100% * 322 / 480); height: calc(100% * 133 / 288);
+  clip-path: polygon(0 0, 100% 0, 100% 74%, 84% 74%, 84% 100%, 0 100%);
 }
 .garland { top: 0; left: 0; width: 100%; height: calc(100% * 53 / 288) }
 .den .garland svg { width: 100%; height: 100%; overflow: visible; pointer-events: none }
 .garland path { fill: #fff8ca; opacity: 0; transform-box: fill-box; transform-origin: center; shape-rendering: crispEdges }
-.garland:focus-visible { outline-offset: -4px }
 .musky {
   --steps: 80;
   position: absolute; top: 0; left: calc(100% * 361 / 480);
   width: 20%; aspect-ratio: 96 / 36; border-radius: 50%;
 }
 .musky::before { content: ''; position: absolute; top: 0; width: 100%; height: max(24px, 100%) }
-.musky:focus-visible { outline-offset: -1px }
 .musky-line:not(:empty) {
   position: absolute; right: 26%; top: 2%; max-width: min(64%, 14em); pointer-events: none;
   padding: .45em .8em; border-radius: .7em; background: #fff2cc; color: #2c1929;
@@ -149,6 +173,14 @@
   left: calc(100% * 54 / 480); top: calc(100% * 91 / 288);
   width: calc(100% * 66 / 480); height: calc(100% * 51 / 288);
 }
+.floor-lamp::before {
+  content: ''; position: absolute; left: 40%; top: 100%; width: 20%; height: 75%;
+}
+.left-lamp, .right-lamp {
+  top: 50%; width: calc(100% * 36 / 480); height: calc(100% * 44 / 288);
+}
+.left-lamp { left: calc(100% * 362 / 480) }
+.right-lamp { left: calc(100% * 437 / 480) }
 .hi-fi {
   left: calc(100% * 17 / 480); top: calc(100% * 144 / 288);
   width: calc(100% * 58 / 480); height: calc(100% * 27 / 288);
@@ -178,7 +210,7 @@
   left: calc(100% * 32 / 480); top: calc(100% * 181 / 288);
   width: calc(100% * 45 / 480); aspect-ratio: 45 / 51;
 }
-.television span { position: absolute; inset: 0; pointer-events: none; transform-origin: 35% 60% }
+.television span { position: absolute; inset: 0; pointer-events: none }
 .television canvas {
   position: absolute; image-rendering: pixelated; background: #25214c;
   left: calc(100% * 6 / 45); top: calc(100% * 6 / 51);
@@ -191,25 +223,38 @@
 }
 .hi-fi::before { height: max(24px, 100%) }
 .television::before { top: 0; transform: translateX(-50%) }
-.wall-print:focus-visible, .television:focus-visible, .magazine:focus-visible, .hi-fi:focus-visible {
-  outline: 2px solid var(--green); outline-offset: 2px;
+/* Match the contour of each object, including the transparent pixels
+   around a moving sprite. Keep the larger touch targets invisible. */
+.vista {
+  --rim: drop-shadow(1px 0 #ffe2a1) drop-shadow(-1px 0 #ffe2a1)
+    drop-shadow(0 1px #ffe2a1) drop-shadow(0 -1px #ffe2a1) drop-shadow(0 0 4px #ffb356);
 }
-.television:focus-visible span { scale: 2 }
+.den .vista button svg.trace, .den .vista a svg.trace {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+}
+.vista .trace {
+  fill: none; stroke: #ffeac0; stroke-width: 1.15; stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px #552511) drop-shadow(0 0 3px #ffb356);
+  opacity: var(--tracing, 0);
+}
+.vista :is(.art-strip, .television span, .cabin-fox canvas, .badger img) { filter: var(--halo, none) }
+.vista > :is(button, a):focus-visible {
+  outline: none; --halo: var(--rim); --tracing: 1;
+}
+.vista:has(.boat-trip:focus-visible) .runabout { filter: var(--rim) }
 @media (hover: hover) {
-  .television:hover span { scale: 2; filter: brightness(1.1) }
-  .hi-fi:hover, .magazine:hover, .floor-lamp:hover, .wall-print:hover { border-radius: 4px; box-shadow: 0 0 14px #ffdc9999 }
-  .lake-window:hover { box-shadow: inset 0 0 14px #ffdc9980 }
-  .musky:hover .art-strip { filter: drop-shadow(0 0 4px #ffdc99) }
-  .badger:hover { box-shadow: 0 0 12px 5px #ffdc9970 }
-  .cabin-fox[aria-disabled=false]:hover canvas { filter: drop-shadow(0 0 4px #ffdc99) }
+  .vista > :is(button, a):not([aria-disabled=true]):hover { --halo: var(--rim); --tracing: 1 }
+  .vista:has(.boat-trip[aria-disabled=false]:hover) .runabout { filter: var(--rim) }
+}
+@media (forced-colors: active) {
+  .vista > :is(button, a):focus-visible { outline: 2px solid Highlight }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .television span { transition: scale .16s ease-out }
   .wall-print:focus-visible img { animation: play-strip 2s steps(var(--steps)) infinite }
   @media (hover: hover) {
     .wall-print:hover img { animation: play-strip 2s steps(var(--steps)) infinite }
   }
-  .musky[aria-expanded=true] img { animation: play-strip 8s steps(var(--steps)) forwards }
+  .musky[aria-expanded=true] img { animation: play-strip 3s steps(var(--steps)) forwards }
 }
 @keyframes play-strip {
   to { left: calc(-100% * var(--steps)) }
@@ -223,7 +268,6 @@
   position: absolute; left: calc(100% * 353 / 480); top: calc(100% * 208 / 288);
   width: calc(100% * 108 / 480); height: calc(100% * 72 / 288); border-radius: 32%;
 }
-.mojo:focus-visible { outline: 2px solid var(--green) }
 #mojo-dedication:not(:empty) {
   position: absolute; z-index: 1; bottom: 29%; right: max(3%, 16% - 5.6em);
   padding: .52em 1.05em; pointer-events: none; color: #ffedcb; background: #211427f5;
@@ -266,6 +310,16 @@
   }
 }
 .scene-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px }
+.lake-picker { display: flex; border-radius: 30px; color: white; background: #10091bbf }
+.den .scene-actions .lake-picker .icon { background: transparent }
+.lake-picker label {
+  position: relative; width: 32px; padding-right: 8px; align-items: center; justify-content: center;
+  border-radius: 0 24px 24px 0;
+}
+.lake-picker label:hover { background: #fff2 }
+.lake-picker label:focus-within { outline: 2px solid var(--green) }
+.lake-picker label svg { width: 16px; height: 16px }
+.lake-picker select { position: absolute; inset: 0; padding: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
 /* Keep the controls on the floor below the record shelf, clear of Mojo. */
 .vista .scene-actions { left: 10px; right: auto; bottom: clamp(2px, 11.5cqw - 44px, 10px) }
 @container (max-width: 410px) {
@@ -292,6 +346,12 @@ body:has(.lounge-stage.focus) { overflow: hidden }
 .focus .den-deck { width: min(95%, 760px) }
 @media (orientation: portrait) {
   .stock .music-toggle, .scene-actions .browser-full { display: none }
+  /* In full view there is room below the artwork. Keep all three controls
+     off the little blue magazine, even on the narrowest phones. */
+  .focus .vista .scene-actions {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
 }
 @media (orientation: landscape) {
   /* Fit the whole scene at its native ratio so every hotspot stays aligned.

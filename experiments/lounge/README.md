@@ -73,30 +73,41 @@ Subkey members** to include every member. Individual copies stay separate.
 
 Only Barry and his direct Lounge Crew can go inside. The **Blonien Cove**
 link beside **About the host** opens the family site in a new tab. That
-site has its own invitations and sign-in. Look past the leaning tree and
-green boat lift to the wooded point. Tap the bay windows or
-the time-of-day icon to cycle through **Sunset**, **Moonlight**, **Sunrise**
-and **Daylight**. The lake keeps moving as the old screen rolls up. A new
-view pulls down behind the glass. The room keeps its own lighting. Tap the
-standing lamp to switch it off or on, or a Christmas light to send a sparkle
-along the strand.
+site has its own invitations and sign-in.
+
+Tap the bay windows or the weather icon to cycle through **Sunset**,
+**Moonlight**, **Sunrise**, **Daylight** and **Winter**, or choose directly
+with the arrow. The lake keeps moving as the old screen rolls up. Tap the
+boat by the green lift to send it past the raft and back. Watch for birds
+over the point at sunset and in daylight. In Winter the raft, lift and
+pier sections are stored on shore.
+
+The opening view follows the [lake clock](src/lakeTime.ts) and approximate
+solar elevation. Winter uses four different skies. The seasonal estimate
+uses December 5 through April 20, with the reported December 16 freeze in
+2026. The artwork is not a live weather or ice report.
+
+Each lamp and the string of Christmas lights has its own switch. Tap a
+bulb to turn the strand off or back on with a sparkle. Candles stay lit.
+Hover or use the Tab key to trace the edges of interactive objects.
 
 Mojo, the black-and-white Portuguese Water Dog plush, rests on the back of
 his own little green loveseat, angled toward the sofa. Tap him to see a heart and dedication.
-He stays still. Tap Flex on the sofa back. He pads along the cushions,
+He stays still. Tap the fox on the sofa back. He pads along the cushions,
 drops onto the armrest and springs up to a plaid blanket on the pine shelf.
-Tap him there to bring him back. His spot and the lake view stay with you across Guestbook
-and Plans for this visit. Tap the sleeping badger for a dance or the musky
-replica above the loon for a silent fishing story. Tap again to stop.
+Tap him there to bring him back. His spot, the lights and the lake view
+stay with you across Guestbook and Plans for this visit. Tap the sleeping
+badger for a dance or the musky replica above the loon for a three-second
+quip. Tap again to stop.
 
 Hover over either print or focus it with the keyboard to see the lure spin
 or the loon move in its frame. Select a print to visit Musky Theory or
 Barry’s photography portfolio. The blue magazine beside the laptop opens
 Barry’s public Bluesky posts. All three links open in a new tab.
 
-With reduced motion, the window and Flex switch instantly, the prints
-and musky stay still, the nearest lights glow and the badger holds a pose.
-The musky’s speech bubbles still appear.
+With reduced motion, the window and fox switch instantly. The prints,
+birds and musky stay still, the nearest lights glow and the badger holds
+a pose. The boat appears out on the lake for a moment before returning.
 
 The [private TV](party/README.md#private-tv) shows a pixel-art **Movie of
 the day**. Tap the TV to open **Movies**, then choose the featured title
