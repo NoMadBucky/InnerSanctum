@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // The first hop drops onto the armrest. After a crouch, spring up to
-// the blanket and take three short strides along the mantel.
+// the blanket and take three short strides along the shelf.
 const drop = [
   [280,154], [284,151], [288,152], [293,156], [298,164], [302,171], [306,182],
 ]
@@ -15,17 +15,17 @@ function paws(step: number) {
   return [360 + 3 * Math.max(0, Math.min(3, step - 85)), 121]
 }
 
-export function Flex({ onMantel, onMove }: { onMantel: boolean; onMove: (onMantel: boolean) => void }) {
+export function Flex({ onShelf, onMove }: { onShelf: boolean; onMove: (onShelf: boolean) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [sheet, setSheet] = useState<HTMLImageElement>()
   // The visit remembers the destination. On remount, settle there immediately.
   const [step, setStep] = useState(100)
   const walking = step < 100
-  const [x, y] = paws(onMantel ? step : 100 - step)
+  const [x, y] = paws(onShelf ? step : 100 - step)
   // The second hundred frames face the other way and leap back down.
-  const frame = onMantel ? step : (100 + step) % 200
-  const destination = frame < 100 ? 'the mantel' : 'the sofa'
-  const label = walking ? `Flex is heading to ${destination}` : `Send Flex the fox to ${destination}`
+  const frame = onShelf ? step : (100 + step) % 200
+  const destination = frame < 100 ? 'the shelf' : 'the sofa'
+  const label = walking ? `The fox is heading to ${destination}` : `Send the fox to ${destination}`
 
   useEffect(() => {
     if (!walking) return
@@ -53,7 +53,7 @@ export function Flex({ onMantel, onMove }: { onMantel: boolean; onMove: (onMante
     style={{ left: `${(x - 28) / 480 * 100}%`, top: `${(y - 34) / 288 * 100}%` }}
     onClick={() => {
       if (walking) return
-      onMove(!onMantel)
+      onMove(!onShelf)
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setStep(1)
     }}>
     <img hidden src="/api/den/flex.webp" alt="" onLoad={e => setSheet(e.currentTarget)} />

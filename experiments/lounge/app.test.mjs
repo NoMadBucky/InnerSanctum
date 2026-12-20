@@ -66,7 +66,7 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const { prints, television } = (await host.home()).rooms.find(r => r.id === room)
   assert.equal(prints.length, 2)
   assert.equal(television, '/api/den/tv')
-  const artwork = [cabin, '/api/den/fire.webp', '/api/den/lamp-off.webp', '/api/den/badger.webp',
+  const artwork = [cabin, '/api/den/cabin-motion.webp', '/api/den/lights.webp', '/api/den/boat.webp', '/api/den/badger.webp',
     '/api/den/windows.webp', '/api/den/windows-still.webp', '/api/den/flex.webp', '/api/den/musky.webp',
     '/api/den/tv.webp', ...prints.map(p => p.image)]
   async function locked(visitor) {
@@ -136,6 +136,7 @@ test('the recipient scans the inviter’s QR; joining Subkey and joining a crew 
   const peerRoom = rooms.find(r => r.owner === guest.me.id)
   assert.equal(peerRoom.prints, undefined)
   assert.deepEqual(rooms.filter(r => r.musky).map(r => r.id), [room])
+  assert.equal(rooms.find(r => r.id === room).musky, 'Damn you, Musky Theory')
   assert.deepEqual(rooms.filter(r => r.magazine).map(r => [r.id, r.magazine]),
     [[room, 'https://badgernomad.lounge.fyi/#feed']])
   assert.deepEqual(rooms.filter(r => r.television === television).map(r => r.id), [room])

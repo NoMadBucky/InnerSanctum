@@ -117,10 +117,10 @@ function Garland() {
 }
 
 const skies = [
-  { name: 'Sunset', icon: Sunset, view: 'Sunset glints on the ink-blue mountain lake.' },
-  { name: 'Moonlight', icon: MoonStar, view: 'A crescent moon and northern lights reflect in the lake.' },
-  { name: 'Sunrise', icon: Sunrise, view: 'The sun peeks over misty pink mountains beyond the lake.' },
-  { name: 'Daylight', icon: Sun, view: 'Bright clouds hang above a turquoise lake and pine trees.' },
+  { name: 'Sunset', icon: Sunset, view: 'Rose-colored evening light on the wooded point across Blonien Cove.' },
+  { name: 'Moonlight', icon: MoonStar, view: 'The crescent moon and northern lights reflect in Lake Laura.' },
+  { name: 'Sunrise', icon: Sunrise, view: 'The sun rises over the far shore of Lake Laura.' },
+  { name: 'Daylight', icon: Sun, view: 'A leaning tree frames the view past the red boathouse, green boat lift and pier to the wooded point.' },
 ]
 type CabinVisit = { fox: ReactNode; time: number; nextTime: () => void }
 
@@ -150,14 +150,14 @@ function LakeScreen({ time, lit }: { time: number; lit: boolean }) {
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/windows-still.webp" />
         <img src="/api/den/windows.webp" style={{ left: `${-panel * 100}%` }} alt="" />
       </picture>
-      <svg viewBox="0 0 241 22" preserveAspectRatio="none">
-        <path fill="#180f22" d="M0 0h241v6H0z" />
-        <path fill="#985537" d="M0 1h241v3H0z" />
-        <path fill="#ffd58b" d="M0 1h241v1H0z" />
-        <path fill="#422339" d="M115 0h11v6h-11zM119 6h3v9h-3z" />
-        <path fill="#ffcd78" d="M116 1h9v3h-9zM120 5h1v10h-1z" />
-        <circle cx="120.5" cy="17" r="3.5" fill="none" stroke="#241125" strokeWidth="3" />
-        <circle cx="120.5" cy="17" r="3.5" fill="none" stroke="#ffd391" strokeWidth="1.5" />
+      <svg viewBox="0 0 324 22" preserveAspectRatio="none">
+        <path fill="#180f22" d="M0 0h324v6H0z" />
+        <path fill="#985537" d="M0 1h324v3H0z" />
+        <path fill="#ffd58b" d="M0 1h324v1H0z" />
+        <path fill="#422339" d="M156 0h11v6h-11zM160 6h3v9h-3z" />
+        <path fill="#ffcd78" d="M157 1h9v3h-9zM161 5h1v10h-1z" />
+        <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#241125" strokeWidth="3" />
+        <circle cx="161.5" cy="17" r="3.5" fill="none" stroke="#ffd391" strokeWidth="1.5" />
       </svg>
     </div>
   </div>
@@ -267,6 +267,29 @@ function LoungeView({ open, auto, visit }: { open: Open; auto: boolean; visit: C
   </div>
 }
 
+function Mojo() {
+  const [remembering, remember] = useState(false)
+  useEffect(() => {
+    if (!remembering) return
+    const timer = setTimeout(() => remember(false), 6000)
+    return () => clearTimeout(timer)
+  }, [remembering])
+  return <>
+    <button className="mojo" aria-label="Mojo, the Portuguese Water Dog plush. Remember Mojo"
+      title="Remember Mojo" aria-expanded={remembering} aria-controls="mojo-dedication"
+      onClick={() => remember(!remembering)} />
+    <div id="mojo-dedication" role="status">{remembering && <>
+      <svg viewBox="0 0 11 10" aria-hidden="true">
+        <path d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1Z" />
+        <path fill="#ffebcb" d="M2 1h2v1H2v2H1V2h1Z" />
+      </svg>
+      <strong>In memory of Mojo</strong>
+      <time dateTime="2026-07-20">July 20, 2026</time>
+      <span>Always your spot.</span>
+    </>}</div>
+  </>
+}
+
 function Cabin({ children, visit, revealMusic, hideMusic }: {
   children: ReactNode; visit: CabinVisit; revealMusic: () => void; hideMusic?: () => void
 }) {
@@ -282,7 +305,7 @@ function Cabin({ children, visit, revealMusic, hideMusic }: {
       <LakeScreen time={visit.time} lit={lit} />
       <picture className="interior">
         <source media="(prefers-reduced-motion: reduce)" srcSet="/api/den/cabin.webp" />
-        <img src="/api/den/fire.webp" alt={`A badger on a patched sofa, old vinyl, a laptop and a guitar by the fire. ${sky.view}`} />
+        <img src="/api/den/cabin-motion.webp" alt={`A pine-paneled cabin with a wide bay of windows overlooking Blonien Cove. A badger sleeps on the sofa. Mojo, a black-and-white plush, rests his chin on the back of his little green loveseat, one white paw hanging down. ${sky.view}`} />
       </picture>
       <img className="lamp-off" hidden={lit} src="/api/den/lamp-off.webp" alt="" />
       <button className="lake-window" title="Change the time of day" aria-label={`Change the lake view: ${sky.name}`}
@@ -301,6 +324,7 @@ function Cabin({ children, visit, revealMusic, hideMusic }: {
       {room!.magazine && <a className="magazine" href={room!.magazine} target="_blank" rel="noreferrer"
         title="Read Barry’s Bluesky posts ↗" aria-label="Blue magazine: read Barry’s public Bluesky posts in a new tab" />}
       {room!.television && <Television href={room!.television} movies={room!.movies} />}
+      <Mojo />
       {visit.fox}
       <button className="badger" aria-label={badgerAction} title={badgerAction}
         onClick={() => setDancing(!dancing)}>
@@ -397,7 +421,7 @@ export default function Den({ offline }: { offline: boolean }) {
     return ''
   })
   const [tab, setTab] = useState(0)
-  const [foxOnMantel, setFoxOnMantel] = useState(false)
+  const [foxOnShelf, setFoxOnShelf] = useState(false)
   const [time, setTime] = useState(0)
   const [plan, setPlan] = useState('')
   const special = room?.id === 'badgernomad'
@@ -480,6 +504,10 @@ export default function Den({ offline }: { offline: boolean }) {
               <div className="row">
                 <button onClick={() => open('connections')}><LockKeyhole />Lounge Crew only</button>
                 <button onClick={() => open('host')}><DoorOpen />About the host</button>
+                {special && <a className="cove-link row" href="https://bloniencove.com/" target="_blank"
+                  rel="noreferrer" title="Blonien Cove · separate family sign-in (opens in a new tab)">
+                  <MapPin />Blonien Cove ↗
+                </a>}
               </div>
             </div>
             <div className="row actions">
@@ -490,7 +518,7 @@ export default function Den({ offline }: { offline: boolean }) {
           </section>
           {tab === 0 && <div className="den-grid">
             <LoungeView open={open} auto={!view && !voice && !invite} visit={{
-              fox: <Flex onMantel={foxOnMantel} onMove={setFoxOnMantel} />,
+              fox: <Flex onShelf={foxOnShelf} onMove={setFoxOnShelf} />,
               time, nextTime: () => setTime(t => (t + 1) % skies.length),
             }} />
             <Chat open={open} mobile={mobile} />

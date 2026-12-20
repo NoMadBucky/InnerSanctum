@@ -178,8 +178,9 @@ From `experiments/lounge`:
    the blue magazine, hummingbird icon, dance, lamp toggle and lights.
    Cycle all four views from the window and the icon. The moving lake
    should retract completely before changing, with the room fixed in place.
-   Tap Flex on the sofa and mantel. Check his spot and the lake view across
-   rotation and Guestbook. Test the replica’s silent captions, dismissal
+   Tap Mojo on his angled loveseat for the dedication. Check
+   that he stays still. Tap Flex on the sofa and shelf. Check his spot and
+   the lake view across rotation and Guestbook. Test the replica’s silent captions, dismissal
    and replay. With reduced motion check still art and instant changes.
    Test direct TV, `/api/den/marquee` and art denials before confirmation,
    after disconnection and after sign-out. Verify Spotify and Lofi Cafe
@@ -212,6 +213,21 @@ From `experiments/lounge`:
    membership API requests.
 
 ## Release record
+
+### Blonien Cove windows and Mojo’s loveseat
+
+On 2026-12-20 at 13:21 CST, `subkey-party` switched 100% of traffic to
+`43f681cd-3125-401d-a764-f263deaf673c` (`cabin-cove-2026-12-20`).
+Rollback: `75df38d6-ebda-4331-b7cf-6fc7fa653af7`, retaining the database
+and five secrets. All eight bindings and runtime settings matched.
+
+The deployed Worker, private shell, eleven private images and 58 public
+HTTPS assets matched the tested files. Access denials, OAuth handoffs,
+passkey challenge, radar, signal cancellation and WebSocket sign-out passed.
+A disposable Worker verified host and direct Crew access, cold restarts and
+revocation. Browser checks covered the four views, Flex’s shelf, Mojo’s
+dedication, reduced motion and touch rotation. The Cove link opens a
+separate site with its own authentication.
 
 ### Lake views and the mantel
 

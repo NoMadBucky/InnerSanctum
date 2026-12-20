@@ -71,16 +71,21 @@ confirmed members see the card if Barry’s chosen audience includes them.
 The host can use **Your profile → Edit your Subkey card → Public · all
 Subkey members** to include every member. Individual copies stay separate.
 
-Only Barry and his direct Lounge Crew can go inside. Tap the window or
+Only Barry and his direct Lounge Crew can go inside. The **Blonien Cove**
+link beside **About the host** opens the family site in a new tab. That
+site has its own invitations and sign-in. Look past the leaning tree and
+green boat lift to the wooded point. Tap the bay windows or
 the time-of-day icon to cycle through **Sunset**, **Moonlight**, **Sunrise**
 and **Daylight**. The lake keeps moving as the old screen rolls up. A new
 view pulls down behind the glass. The room keeps its own lighting. Tap the
 standing lamp to switch it off or on, or a Christmas light to send a sparkle
 along the strand.
 
-Tap Flex on the sofa back. He pads along the cushions, drops onto the
-armrest and springs up to a plaid blanket on the mantel. Tap him there to
-bring him back. His spot and the lake view stay with you across Guestbook
+Mojo, the black-and-white Portuguese Water Dog plush, rests on the back of
+his own little green loveseat, angled toward the sofa. Tap him to see a heart and dedication.
+He stays still. Tap Flex on the sofa back. He pads along the cushions,
+drops onto the armrest and springs up to a plaid blanket on the pine shelf.
+Tap him there to bring him back. His spot and the lake view stay with you across Guestbook
 and Plans for this visit. Tap the sleeping badger for a dance or the musky
 replica above the loon for a silent fishing story. Tap again to stop.
 
