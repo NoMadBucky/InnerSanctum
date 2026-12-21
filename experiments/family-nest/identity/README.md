@@ -211,7 +211,10 @@ Keep these files private:
   Stop on a mismatch and resolve it with the owner. Preserve existing pins.
   The itinerary uses ISO local dates, IANA time zones per airport and an
   explicit offset on each flight timestamp. It can include a private guide
-  with embedded coast outline, area and beach data and source links.
+  with an embedded coast outline, area and beach data and source links.
+  Keep the optional `terrain` object alongside `trip` at the top level.
+  Only the authenticated `terrain` POST returns it, so refreshing the
+  session does not download the elevation grid or local streets again.
 * `plans.sqlite`: created on first start, seeded once from `initialPlans`.
   Subsequent edits and deletions persist here. Preserve it across upgrades.
   The service hides expired check-ins and removes them on the next trip read
@@ -231,10 +234,56 @@ plus the northern forecast and alerts for the four coastal zones. It also
 requests NOAA high/low predictions at five fixed tide stations. Readings
 are timestamped in Hawaiʻi time. Forecasts expire after 18 hours, beach
 observations after 24 and wind after two. Refreshes normally share a
-ten-minute cache. No location, account, booking or selected beach goes to
-these services. The map uses an approximate outline derived from the
+ten-minute cache. No device location, account, booking or selected beach
+goes to these services.
+
+### Island guide
+
+The [map](../site/atlas.js) uses an approximate outline derived from the
 [2024 Census county boundaries](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip)
 (GEOID `15007`, main island). Positions are for orientation only.
+`trip.guide.map` holds the beach pins, reporting stations, simplified roads
+and routes. The driving view traces selected road segments. The radar
+preserves the bearing to the pin and uses road miles to the listed stop
+as the radius. Stops may precede a walk or shuttle. Confirm access and
+directions separately. Road geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+via [Geofabrik](https://download.geofabrik.de/north-america/us/hawaii.html).
+
+Where the guide assigns water cells, the reader requests one island-wide
+grid for the current UTC hour from [PacIOOS SWAN](https://www.pacioos.hawaii.edu/waves/model-kauai/).
+It checks the hour, coordinates, units and ranges and returns only the
+configured cells. The model time is the forecast's valid hour. The model
+runs daily and resolves roughly 500 m. Pins may share a cell. Keep the
+cell offset visible when zooming. The [wave display](../site/waves.js)
+converts significant height to feet, uses peak period for the optional
+illustration and reverses the source bearing for travel arrows. These
+estimates cannot establish exact breaking surf, currents or safe entry.
+The separate NWS layers show observed beach faces and shore forecasts.
+
+The [relief renderer](../site/terrain.js) uses [USGS 3DEP](https://www.usgs.gov/3d-elevation-program)
+elevation and hillshade. Its deflate payload has two row-delta byte
+planes, with elevation stored in 6.4 m steps and zero reserved for water.
+The client falls back to JavaScript if WebAssembly is unavailable and to a
+flat map without a usable grid. Rebuild the small, import-free renderer
+from `experiments/family-nest/` after editing [relief.c](../terrain/relief.c):
+
+```sh
+uv run --no-project --with ziglang==0.17.1 python -m ziglang cc \
+  -target wasm32-freestanding -Oz -nostdlib -Wl,--no-entry \
+  -Wl,--export=__heap_base -Wl,--export-memory -Wl,--strip-all \
+  -o site/relief.wasm terrain/relief.c
+chmod 644 site/relief.wasm
+```
+
+Optional `trip.guide.nearby` supplies `home`, `island`, `areas` keyed by
+map area name, `places` keyed by listing ID, print `pages`, a dated `note`,
+water precautions and reference links. The home and area lists contain an
+outing idea and ordered `ids`. The island view uses the same regional
+groupings as the print pages. Recheck hours, holiday exceptions, reservations
+and closures with each linked operator before updating the guide. The
+conditions refresh does not update listings or access restrictions.
+Only user-initiated links open maps and venue sites. Keep all guide data,
+standalone exports and printouts out of Git and the public image.
 
 Run `npm test` for the offline authentication, authorization, persistence,
 revocation and condition tests. Use fictional data in a disposable directory

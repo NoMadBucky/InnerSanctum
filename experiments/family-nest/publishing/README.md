@@ -266,8 +266,11 @@ scripts, styles and artwork. Its [identity service](../identity/README.md#option
 requires the exact registered family and a separate Google web client.
 The page has no public trip data, calendar token or location tracking.
 The proxy permits one GET callback and exact same-origin JSON POST routes
-for `login`, `session`, `conditions`, `save`, `delete`, `check-in` and
-`logout`. Keep the browser cookies out of the native routes. Disable edge
+for `login`, `session`, `conditions`, `terrain`, `save`, `delete`, `check-in`
+and `logout`. Only the trip shell allows WebAssembly compilation for the
+[island guide](../identity/README.md#island-guide). Its browser requests
+stay on the same origin until someone follows a link. Keep the browser
+cookies out of the native routes. Disable edge
 caching and request/response logging for these paths, including callback
 queries, cookies and authorization headers.
 
@@ -282,11 +285,13 @@ Before activating the route, obtain approval for the following scope:
    `FAMILY_TRIP_DIR` and restart the job. Build and replace only `site`
    using the approved procedure below. Preserve the tunnel and waitlist.
 2. **Verify:** require `private, no-store` on the shell, callback and
-   API. Signed-out session and conditions reads must return 401 with `{}`.
+   API. Signed-out session, terrain and conditions reads must return 401
+   with `{}`. Confirm the public image excludes private files and exports.
    Check the existing story, invitation, native sign-in and calendar.
    With authorized members verify Google sign-in, the administrator's
-   editing controls, read-only member view, forecast timestamps, map,
-   sign-out and print preview. Never log the itinerary. No production
+   editing controls, read-only member view, forecast timestamps, map zoom,
+   driving and nearby views, sign-out and print preview. Never log the
+   itinerary. No production
    mutations or invitations are part of these checks.
 3. **Rollback:** restore the saved web image and recreate only `site`.
    Restore the saved service and LaunchAgent settings together and

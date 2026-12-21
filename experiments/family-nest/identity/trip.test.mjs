@@ -6,11 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { conditionsReader } from './conditions.mjs'
+import { conditionsReader, waveCells } from './conditions.mjs'
 import { initialize, openDirectory } from './directory.mjs'
 import { identityService } from './service.mjs'
 import { lastTravelDay, openTrip } from './trip.mjs'
 import { shoreForecast } from '../site/guide.js'
+import { radarPoint } from '../site/atlas.js'
+import { beachWave, modelWave } from '../site/waves.js'
 
 const origin = 'https://familynest.lounge.fyi'
 const web = { client_id: 'web-test.apps.googleusercontent.com', client_secret: 'offline',
@@ -199,6 +201,102 @@ test('check-ins belong to the signed-in member; expiry, clearing and revocation 
   await s.post('conditions', a, {}, 401)
   await s.post('session', a, {}, 401)
   await s.finish(await s.begin('alex'), false)
+})
+
+test('relief is a separate member-only read, including after revocation', async t => {
+  const s = await setup(t)
+  const terrain = { w: 1, h: 2, data: 'test-grid', streets: 'M1,1 2,2' }
+  const guide = { map: { relief: true, areas: [] } }
+  s.write('trip.json', { trip: { ...trip, guide }, rosterDigest, terrain })
+  await s.restart()
+  await s.post('terrain', '', {}, 401)
+  const cookie = await s.login('evan')
+  const { value } = await s.post('session', cookie)
+  assert.deepEqual(value.trip.guide, guide)
+  assert.ok(!JSON.stringify(value).includes('test-grid'))
+  await s.post('terrain', cookie, { path: 'extra' }, 400)
+  assert.deepEqual((await s.post('terrain', cookie)).value, terrain)
+  s.db.disable('evan')
+  await s.post('terrain', cookie, {}, 401)
+})
+
+test('SWAN serves only requested water cells from the requested hour, sharing one island query', async () => {
+  let time = Date.parse('2031-01-01T08:40:00Z')
+  const keys = waveCells({ map: { areas: [{ spots: [{ cell: '4400:-31800' }, {}, { cell: '4400:-31800' }] }] } })
+  assert.equal(keys.size, 1)
+  assert.equal(waveCells({}).size, 0)
+  const queries = []
+  const columnNames = ['time', 'depth', 'latitude', 'longitude', 'shgt', 'pper', 'pdir']
+  const columnUnits = ['UTC', 'm', 'degrees_north', 'degrees_east', 'meters', 'second', 'degrees']
+  let fail = false
+  const read = conditionsReader(async path => {
+    if (!path.startsWith('swan?')) throw Error('offline')
+    queries.push(decodeURIComponent(path))
+    if (fail) throw Error('model offline')
+    const at = new Date(Math.floor(time / 3600_000) * 3600_000).toISOString().replace('.000Z', 'Z')
+    return { table: { columnNames, columnUnits, rows: [
+      [at, 0, 22.000001, -159.00001, 1.1, 13.2, 330],
+      [at, 0, 22, -159.005, 2, 14, 45],
+      [at, 0, 22.001, -159, 2, 14, 45],
+      ['2030-12-31T23:00:00Z', 0, 22, -159, 9, 10, 270],
+      [at, 1, 22, -159, 2, 11, 90],
+      [at, 0, 22, -159, null, 11, 90],
+      [at, 0, 22, -159, 3, 0, 90],
+      [at, 0, 22, -159, 3, 12, 361],
+    ] } }
+  }, () => time, keys)
+  const [first, concurrent] = await Promise.all([read(), read()])
+  assert.equal(first, concurrent)
+  assert.deepEqual(first.swell, { at: '2031-01-01T08:00:00Z',
+    cells: { '4400:-31800': { metres: 1.1, seconds: 13.2, fromDegrees: 330 } } })
+  assert.ok(queries[0].startsWith('swan?shgt[(2031-01-01T08:00:00Z)]'))
+  assert.ok(!queries[0].includes('4400:-31800'))
+  time = Date.parse('2031-01-01T08:59:58Z')
+  assert.deepEqual((await read()).swell, first.swell)
+  assert.equal(queries.length, 1)
+  time += 2000
+  fail = true
+  assert.equal((await read()).swell, null)
+  assert.equal(queries.length, 2)
+  fail = false
+  time += 60_000
+  columnUnits[4] = 'feet'
+  assert.equal((await read()).swell, null)
+  columnUnits[4] = 'meters'
+  time += 60_000
+  assert.equal((await read()).swell.at, '2031-01-01T09:00:00Z')
+  assert.equal(queries.length, 4)
+})
+
+test('surf symbols keep the model estimate and beach report separate; missing is distinct from zero', () => {
+  const sample = { cells: { one: { metres: 1.01, seconds: 11.5, fromDegrees: 337 } } }
+  const pin = { cell: 'one' }
+  const wave = modelWave(sample, pin)
+  assert.equal(wave.value, '3.5 ft')
+  assert.equal(wave.direction, 'NNW')
+  assert.equal(wave.seconds, 11.5)
+  assert.equal(modelWave(sample, { cell: 'absent' }), undefined)
+  sample.cells.one.metres = .08
+  assert.equal(modelWave(sample, pin).value, '<½ ft')
+  sample.cells.one.metres = 0
+  assert.equal(modelWave(sample, pin).value, '0 ft')
+  const at = '2030-12-31T12:00:00-10:00'
+  const report = { observations: { tower: { feet: '15-25+', at, direction: 'NW', seconds: 14 } } }
+  const now = Date.parse(at) + 86400_000
+  const face = beachWave(report, 'tower', now - 1)
+  assert.ok(face.when.startsWith('Yesterday'))
+  assert.equal(face.value, '15–25+ ft')
+  assert.equal(face.height, 25)
+  assert.equal(face.fromDegrees, 315)
+  assert.equal(beachWave(report, 'tower', now), undefined)
+  assert.equal(beachWave(report, 'elsewhere', now - 1), undefined)
+  assert.equal(beachWave(report, 'tower', Date.parse(at) - 1), undefined)
+})
+
+test('radar uses road mileage for the radius and pin direction for the angle', () => {
+  assert.deepEqual(radarPoint([5, 5], [6, 5], 5, 10), [376, 233])
+  assert.deepEqual(radarPoint([5, 5], [5, 1], 10, 10), [280, 41])
+  assert.deepEqual(radarPoint([5, 5], [5, 7], 32.5, 65), [280, 329])
 })
 
 test('NWS products preserve the night forecast headings, cache reads and fail closed on stale data', async () => {

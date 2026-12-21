@@ -1,4 +1,4 @@
-import { el, guideView, paperGuide, reservation } from './guide.js?v=coast2'
+import { el, guideView, paperGuide, reservation } from './guide.js?v=coast3'
 
 const $ = id => document.getElementById(id)
 const gate = $('gate'), page = $('trip'), editor = $('editor'), status = $('status')
@@ -223,7 +223,11 @@ function render(next) {
   $('add').hidden = $('add-booking').hidden = !admin()
   $('guide').hidden = $('guide-link').hidden = !trip.guide
   if (tripChanged) {
-    guide = trip.guide && guideView(trip.guide)
+    guide = trip.guide && guideView(trip.guide, async () => {
+      const response = await post('terrain', {})
+      if (!response.ok) throw new Error('Terrain unavailable')
+      return response.json()
+    })
     $('guide-title').textContent = trip.guide?.title || ''
     $('resources').replaceChildren(...(guide ? [guide.body] : []))
     $('conditions-refresh').disabled = false
@@ -368,7 +372,8 @@ function refresh() {
     for (const m of data.members) if (m.checkIn?.expires <= now) delete m.checkIn
     renderMembers()
   }
-  if (!document.hidden && Date.now() - forecastAt >= 600_000) getConditions()
+  const checked = Math.floor(forecastAt / 3600_000)
+  if (!document.hidden && (Date.now() - forecastAt >= 600_000 || Math.floor(Date.now() / 3600_000) !== checked)) getConditions()
   if (!document.hidden && !editor.open && !status.open) request('session')
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })

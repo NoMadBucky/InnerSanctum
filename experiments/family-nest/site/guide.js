@@ -1,11 +1,6 @@
-// The map, places and advice come from the private guide. No map SDK,
-// third-party tiles, GPS permission or client-side storage are needed.
-export function el(tag, cls, ...children) {
-  const item = document.createElement(tag)
-  if (cls) item.className = cls
-  item.append(...children)
-  return item
-}
+import { el, island, options } from './atlas.js?v=1'
+import { beachWave, dateAt, feet, modelWave, recent, stamp, waveMotion, zone } from './waves.js?v=1'
+export { el }
 
 export function reservation(title, label, ...info) {
   return el('details', 'booking', el('summary', '', el('strong', '', title), el('span', '', label)), ...info)
@@ -33,21 +28,6 @@ function notes(sections, printing = false) {
   })
 }
 
-function svg(tag, attrs, ...children) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value)
-  node.append(...children)
-  return node
-}
-
-const zone = 'Pacific/Honolulu'
-const stamp = at => new Date(at).toLocaleString('en-US',
-  { month: 'short', day: 'numeric', timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
-const dateAt = at => new Date(at).toLocaleDateString('sv-SE', { timeZone: zone })
-const feet = range => `${range.replace('-', '–')} ft`
-const recent = (reading, now, hours) => reading && now >= Date.parse(reading.at) &&
-  now - Date.parse(reading.at) < hours * 3600_000
-
 // Use the appropriate half of the bulletin's first period. After midnight
 // in Hawaiʻi, the AM column under "Tonight" still belongs to that night.
 export function shoreForecast(surf, shore, now) {
@@ -63,78 +43,15 @@ export function shoreForecast(surf, shore, now) {
   return { value: feet(row[index + 1]), period: `${day} · ${surf.times[index]}` }
 }
 
-function island(map, choose) {
-  const chart = svg('svg', { viewBox: '0 0 560 465', class: 'island', role: choose ? 'group' : 'img',
-    'aria-label': `${map.name} · coastal areas` })
-  chart.append(svg('path', { class: 'shallows', d: map.outline }),
-    svg('path', { class: 'land', d: map.outline }),
-    svg('path', { class: 'compass', d: 'M43 41L54 76 43 69 32 76Z' }),
-    svg('text', { x: 43, y: 34, class: 'north' }, 'N'))
-  for (const [x, y] of [[51, 217], [382, 49], [445, 390], [444, 402], [92, 96]]) {
-    chart.append(svg('path', { class: 'ripple', d: `M${x} ${y}q7 7 14 0q7 7 14 0q7 7 14 0` }))
-  }
-  const heading = svg('text', { x: 264, y: 214, class: 'coast-title' })
-  const value = svg('text', { x: 264, y: 264, class: 'coast-value' }, map.name)
-  const period = svg('text', { x: 264, y: 294, class: 'coast-period' })
-  chart.append(svg('path', { class: 'ridge', d: 'M211 186l30-23 12 8 20-21 12 13 9-4 23 27M239 186l20-21m15-14 2 16 11 10' }),
-    heading, value, period)
-  const labels = map.areas.map(area => {
-    const [x, y] = area.label
-    const [px, py] = area.spots[0].xy
-    const leader = svg('g', { class: 'leader' },
-      svg('line', { x1: px, y1: py, x2: x, y2: y }),
-      svg('circle', { cx: px, cy: py, r: 5 }))
-    const label = svg('g', { class: 'map-label' },
-      svg('rect', { x: x - 52, y: y - 34, width: 104, height: 68, fill: 'transparent' }),
-      svg('rect', { x: x - 52, y: y - 21, width: 104, height: 42, rx: 21, class: 'label-bg' }),
-      svg('text', { x, y: y + 7 }, area.name))
-    if (choose) {
-      label.setAttribute('role', 'button')
-      label.setAttribute('tabindex', 0)
-      label.setAttribute('aria-label', area.name)
-      leader.onclick = label.onclick = () => choose(area.spots[0])
-      label.onkeydown = event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          choose(area.spots[0])
-        }
-      }
-    }
-    chart.append(leader, label)
-    return { label, leader }
-  })
-  const pin = svg('circle', { class: 'pin', r: 9 })
-  if (choose) chart.append(pin)
-  function select(area, spot, outlook) {
-    const [x, y] = spot.xy
-    labels.forEach(({ label, leader }, i) => {
-      const active = map.areas[i] === area
-      label.setAttribute('aria-pressed', active)
-      leader.classList.toggle('active', active)
-      const line = leader.firstChild
-      const [px, py] = active ? spot.xy : map.areas[i].spots[0].xy
-      line.setAttribute('x1', px)
-      line.setAttribute('y1', py)
-    })
-    pin.setAttribute('cx', x)
-    pin.setAttribute('cy', y)
-    heading.textContent = outlook ? `${area.shore} forecast` : `${area.shore} shore`
-    value.textContent = outlook?.value || map.name
-    period.textContent = outlook?.period || ''
-  }
-  return { chart, select }
-}
-
 function readings(area, spot, report, now) {
-  const observation = report.observations?.[spot.observer]
+  const observation = beachWave(report, spot.observer, now)
   const wind = area.wind.map(id => report.wind?.[id]).find(item => recent(item, now, 2))
   const rows = []
-  if (recent(observation, now, 24)) {
-    const { at, direction, seconds } = observation
-    const when = dateAt(now) !== dateAt(at) ? 'Yesterday · ' : ''
-    rows.push(el('div', '', el('strong', '', `${spot.reportAt} surf · ${feet(observation.feet)} ${direction} at ${seconds} s`),
-      el('small', '', `${when}Observed ${stamp(at)}`)))
-  } else rows.push(el('div', '', 'No recent beach observation here.'))
+  if (observation) {
+    const { value, direction, seconds, when } = observation
+    rows.push(el('div', '', el('strong', '', `${spot.reportAt} report · ${value} from ${direction} at ${seconds} s`),
+      el('small', '', `Observed · ${when}`)))
+  } else rows.push(el('div', '', 'No recent local surf report available.'))
   if (wind) {
     const direction = wind.degrees === null || wind.speed === 0 ? '' :
       ` from ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(wind.degrees / 45) % 8]}`
@@ -215,11 +132,175 @@ function forecasts(guide, { weather, surf, checked }) {
   return content
 }
 
-export function guideView(guide) {
+function shoreStrip(report, active) {
+  const row = el('div', 'shore-strip')
+  let period
+  for (const shore of ['North', 'East', 'South', 'West']) {
+    const forecast = shoreForecast(report?.surf, shore, report?.checked)
+    period ||= forecast?.period
+    row.append(el('div', shore === active ? 'active' : '', shore, el('strong', '', forecast?.value || '—')))
+  }
+  return period ? [el('small', '', `NWS surf forecast · ${period} HST`), row] : []
+}
+
+function modelCard(model, spot, saved, shared) {
+  const wave = modelWave(model, spot)
+  if (!wave) return el('p', 'caption', 'No hourly wave estimate for this spot.')
+  const offset = spot.offset ? `about ${spot.offset} m from the pin` : 'within 50 m of the pin'
+  return el('div', 'wave-card',
+    el('small', '', `${saved ? 'Saved example · ' : ''}PacIOOS forecast for ${stamp(model.at)}`),
+    el('strong', '', `${wave.value} significant height · from ${wave.direction} · ${Math.round(wave.seconds)} s peak`),
+    el('small', '', `Daily model · Approx. 500 m grid · Point ${offset}.${shared ? ' Shared by multiple spots.' : ''} ` +
+      'This estimates the average of the highest third of waves, not the height of breaking surf.'),
+    waveMotion(wave, el))
+}
+
+const travelTime = r => `${r.minutes.join('–')} min`
+
+function driveCard(driving, spot) {
+  const route = driving.routes[spot.drive]
+  const text = el('div', 'drive-card',
+    el('small', '', `One way from ${driving.start} · estimated`),
+    el('strong', '', `${route.miles} mi · ${travelTime(route)} to ${route.stop}`),
+    el('div', 'via', route.via))
+  if (spot.approach) text.append(el('div', '', spot.approach))
+  const urls = []
+  if (route.destination) {
+    const params = new URLSearchParams({ api: 1, origin: driving.origin.join(','),
+      destination: route.destination.join(','), travelmode: 'driving' })
+    urls.push(['Directions in Google Maps', `https://www.google.com/maps/dir/?${params}`])
+  }
+  if (!route.limit && route.more) urls.push(route.more)
+  text.append(links(urls), el('small', '', 'No live traffic. Allow extra time for delays, parking, walks and shuttles.'))
+  return text
+}
+
+function attribution() {
+  return links([['Roads © OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
+    ['USGS 3DEP', 'https://www.usgs.gov/3d-elevation-program'], ['PacIOOS SWAN', 'https://www.pacioos.hawaii.edu/waves/model-kauai/']])
+}
+
+function comparison(choices, driving, pick) {
+  const source = el('small', '')
+  const rows = el('div', 'compare-rows')
+  const list = el('details', 'compare', el('summary', '', `Compare ${choices.length} spots`), source,
+    el('div', 'compare-row', el('span', '', 'Beach'), el('span', '', 'Model'), el('span', '', 'From · peak'), el('span', '', 'Drive')), rows)
+  const buttons = choices.map(({ spot }) => {
+    const route = driving.routes[spot.drive]
+    const row = el('button', 'compare-row', el('span', '', spot.pinName + (route.limit ? ' *' : '')), el('span', ''), el('span', ''),
+      el('span', '', `${route.minutes.join('–')} min`))
+    row.type = 'button'
+    row.onclick = () => {
+      list.open = false
+      pick(spot)
+    }
+    rows.append(row)
+    return row
+  })
+  function update(spot, model, saved) {
+    source.textContent = (model ? `${saved ? 'Saved example · ' : ''}PacIOOS ${stamp(model.at)} · Significant wave height. `
+      : 'Wave model unavailable. ') + `Drive minutes from ${driving.start} to listed stops. * Check access or closure.`
+    choices.forEach(({ spot: target }, i) => {
+      const wave = modelWave(model, target)
+      const row = buttons[i]
+      row.setAttribute('aria-pressed', target === spot)
+      row.children[1].textContent = wave?.value || '—'
+      row.children[2].textContent = wave ? `${wave.direction} · ${Math.round(wave.seconds)}s` : '—'
+    })
+  }
+  return { list, update }
+}
+
+// Public listings are bundled with the guide. A Maps link shares only the
+// chosen destination when opened; no GPS, venue lookup or third-party tiles.
+function placeCard(place) {
+  const { kind, name, where, hours, special, note, url, phone, more } = place
+  const params = new URLSearchParams({ api: 1, query: `${place.query || `${name}, ${where}`}, Kauai, HI` })
+  const urls = [['Website', url], ['Map', `https://www.google.com/maps/search/?${params}`]]
+  if (phone) urls.push([phone, `tel:+1${phone.replaceAll('-', '')}`])
+  if (more) urls.push(more)
+  const card = el('article', 'place-card', el('div', 'eyebrow', [kind, place.also].filter(Boolean).join(' · ')),
+    el('h4', '', name), el('small', '', where), el('strong', '', hours))
+  if (special) card.append(el('div', 'restriction', special))
+  card.append(el('p', '', note), links(urls))
+  return card
+}
+
+function nearbyView(data, beachSelector) {
+  const kinds = ['All', 'Coffee', 'Food', 'On land', 'Water']
+  const regions = data.pages.flatMap(page => page.sections)
+  const regionFor = new Map(regions.flatMap(([name, ids]) => ids.map(id => [id, name])))
+  const island = { ...data.island, ids: [...regionFor.keys()] }
+  let location = 1, filter = 0, current
+  const places = el('div', 'place-list')
+  const title = el('h3', '')
+  title.setAttribute('aria-live', 'polite')
+  const idea = el('p', '')
+  const tip = el('div', 'outing', title, idea)
+  const water = el('p', 'safety', data.water)
+  const scope = options([data.home.name, 'By beach', island.name], 'Where to look', n => { location = n; render() })
+  const filters = options(kinds, 'Types of stops', n => { filter = n; render() })
+  const back = el('button', 'back-to-filters', '↑ Back to area & filters')
+  back.type = 'button'
+  back.onclick = () => {
+    scope.scrollIntoView({ block: 'start' })
+    scope.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+  }
+  const panel = el('section', 'nearby', tip, filters, el('small', '', data.note), places, back, links(data.links))
+  scope.hidden = panel.hidden = true
+  function render() {
+    const group = [data.home, data.areas[current.name], island][location]
+    scope.select(location)
+    beachSelector.hidden = location !== 1
+    filters.select(filter)
+    title.textContent = group.name
+    idea.textContent = group.tips?.[kinds[filter]] || group.tip
+    const matches = id => !filter || [data.places[id].kind, data.places[id].also].includes(kinds[filter])
+    let visible = group.ids.filter(matches)
+    places.replaceChildren()
+    let byRegion = location !== 1
+    if (!visible.length) {
+      places.append(el('p', '', `No ${kinds[filter].toLowerCase()} options listed here. These are in other towns.`))
+      visible = island.ids.filter(matches)
+      byRegion = true
+    }
+    let previous = group.name
+    for (const id of visible) {
+      const item = data.places[id]
+      if (item.kind === 'Water' && !water.parentNode) places.append(water)
+      const region = regionFor.get(id)
+      if (byRegion && region !== previous) places.append(el('h3', '', region))
+      previous = region
+      places.append(placeCard(item))
+    }
+    back.hidden = visible.length < 3
+  }
+  function select(area, follow = false) {
+    if (area === current && !follow) return
+    if (follow) location = 1
+    current = area
+    if (!panel.hidden) render()
+  }
+  function show(open) {
+    scope.hidden = panel.hidden = !open
+    if (open) render()
+    else beachSelector.hidden = false
+  }
+  function base() {
+    location = 0
+    filter = 0
+  }
+  return { panel, scope, select, show, base }
+}
+
+export function guideView(guide, loadTerrain, savedModel) {
   const { map } = guide
   const warnings = el('div', 'warnings')
   warnings.setAttribute('role', 'status')
   const conditions = el('div', 'forecasts')
+  const shores = el('div', 'shore-forecast')
+  const sample = el('button', 'example')
+  sample.hidden = true
   const spotInfo = el('div', 'spot-info')
   spotInfo.setAttribute('aria-live', 'polite')
   const picker = el('select', 'spot-picker')
@@ -235,50 +316,99 @@ export function guideView(guide) {
     }
     picker.append(group)
   }
-  let report
-  const { chart, select } = island(map, spot => {
-    picker.value = String(choices.findIndex(c => c.spot === spot))
-    showSpot()
+  let report, example = false
+  const access = el('div', 'access-note')
+  const beachSelector = el('div', 'beach-selector', picker, access)
+  const nearby = guide.nearby && nearbyView(guide.nearby, beachSelector)
+  const beachInfo = el('div', 'beach-info')
+  const outlook = el('div', 'outlook', shores, sample)
+  const setNearby = nearby && (open => {
+    beachInfo.hidden = outlook.hidden = open
+    nearby.show(open)
   })
-  function showSpot() {
+  const { chart, select, pick, showNearby } = island(map, spot => {
+    picker.value = String(choices.findIndex(c => c.spot === spot))
+    showSpot(true)
+  }, loadTerrain, setNearby)
+  const compare = map.driving && comparison(choices, map.driving, spot => {
+    pick(spot, true)
+    chart.scrollIntoView({ block: 'start' })
+    chart.querySelector('.map-label[aria-pressed=true]')?.focus({ preventScroll: true })
+  })
+  function showSpot(follow = false) {
     const { area, spot } = choices[picker.value]
-    const outlook = shoreForecast(report?.surf, area.shore, report?.checked)
-    select(area, spot, outlook)
+    const model = example ? savedModel : report?.swell
+    select(area, spot, report, model, example)
+    nearby?.select(area, follow)
+    const route = map.driving?.routes[spot.drive]
+    access.replaceChildren()
+    if (route?.limit) {
+      access.append(el('p', 'warning', `${spot.pinName} · ${route.limit}`))
+      if (route.more) access.append(links([route.more]))
+    }
+    compare?.update(spot, model, example)
     calendar?.select(area.tide)
-    const details = [el('p', '', spot.note)]
+    shores.replaceChildren(...shoreStrip(report, area.shore))
+    const details = []
     if (report) {
       details.push(readings(area, spot, report, report.checked))
-      const region = outlook ? `${area.shore}-facing shores: ${outlook.value} · ${outlook.period} HST. ` : ''
-      details.push(el('small', '', `${region}Beach reports are snapshots. Conditions vary within each bay.`))
     }
+    if (model) details.push(modelCard(model, spot, example, choices.some(c => c.spot !== spot && c.spot.cell === spot.cell)))
+    details.push(el('p', '', spot.note))
     const urls = [[spot.url.startsWith('https://safebeachday.com/') ? 'Beach hazards' : 'Spot guide', spot.url]]
     if (spot.hazard && spot.hazard !== spot.url) urls.push(['Beach hazards', spot.hazard])
     urls.push(['Tide chart', `https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${area.tide}`],
       ['Water quality', guide.waterQuality])
-    spotInfo.replaceChildren(...details, links(urls))
+    details.push(links(urls))
+    if (map.driving) details.push(driveCard(map.driving, spot))
+    spotInfo.replaceChildren(...details)
     for (const tr of conditions.querySelectorAll('tbody tr')) tr.classList.toggle('selected', tr.firstChild.textContent === area.shore)
   }
   function update(next, message) {
     report = next
+    if (report?.swell) example = false
+    sample.hidden = !savedModel || Boolean(report?.swell)
+    if (!sample.hidden) sample.textContent = example ? 'Hide saved example' : `See saved example · ${stamp(savedModel.at)}`
     const notices = report ? [...(report.alerts || []), ...(report.surf?.notices || [])] : []
     if (report && !report.alerts) notices.unshift('Alerts unavailable. Check NWS warnings before heading out.')
     warnings.replaceChildren(...notices.map(text => el('p', 'warning', text)),
-      report ? el('small', '', `NWS & NOAA · Checked ${stamp(report.checked)}`) : el('small', '', message))
+      report ? el('small', '', `Conditions checked ${stamp(report.checked)}`) : el('small', '', message))
     if (notices.length) warnings.append(links([['Check NWS warnings', 'https://www.weather.gov/hfo/watchwarn']]))
     conditions.replaceChildren(...(report ? forecasts(guide, report) : []))
     showSpot()
   }
-  picker.onchange = showSpot
-  const body = el('div', 'panel guide-body', warnings, chart,
-    el('p', 'caption', 'Tap an area or choose a spot. Forecasts cover a whole shore. Dots show approximate locations.'),
-    picker, spotInfo, calendar?.card || '', el('p', 'safety', guide.safety), ...notes(guide.surfGuides), conditions, links(guide.links))
-  if (guide.sections.length) {
-    const rides = el('h3', '', 'Getting around')
-    rides.id = 'getting-around'
-    const jump = el('a', '', 'Rides & hiking ↓')
-    jump.href = '#getting-around'
-    warnings.before(el('div', 'guide-heading', el('h3', '', 'Surf map'), jump))
-    body.append(rides, ...notes(guide.sections))
+  sample.onclick = () => {
+    example = !example
+    sample.textContent = example ? 'Hide saved example' : `See saved example · ${stamp(savedModel.at)}`
+    showSpot()
+  }
+  picker.onchange = () => pick(choices[picker.value].spot)
+  beachInfo.append(compare?.list || '', spotInfo, calendar?.card || '', el('p', 'safety', guide.safety),
+    ...notes(guide.surfGuides), conditions, links(guide.links))
+  if (map.driving) beachInfo.append(attribution())
+  const body = el('div', 'panel guide-body', warnings, outlook, chart, nearby?.scope || '', beachSelector, nearby?.panel || '', beachInfo)
+  if (guide.sections.length || nearby) {
+    const heading = el('div', 'guide-heading')
+    if (nearby) {
+      const shortcut = el('button', '', `${guide.nearby.home.name} coffee, food & outings`)
+      shortcut.type = 'button'
+      shortcut.onclick = () => {
+        nearby.base()
+        showNearby()
+        chart.scrollIntoView({ block: 'start' })
+        chart.querySelector('button[aria-pressed=true]').focus({ preventScroll: true })
+      }
+      heading.append(shortcut)
+    } else heading.append(el('h3', '', 'Surf map'))
+    body.prepend(heading)
+    if (guide.sections.length) {
+      const rides = el('h3', '', 'Getting around')
+      rides.id = 'getting-around'
+      const jump = el('a', '', 'Rides & hiking ↓')
+      jump.href = '#getting-around'
+      heading.append(jump)
+      body.append(rides, ...notes(guide.sections))
+    }
   }
   update(null, 'Checking the National Weather Service…')
   return { body, update }
@@ -290,8 +420,12 @@ export function paperGuide(guide) {
   const map = guide.map
   const first = el('section', 'paper-guide', el('h2', '', `${map.name} surf map`),
     island(map).chart, el('p', 'safety', guide.safety), links(guide.links), ...notes(guide.surfGuides, true))
+  if (map.driving) first.append(attribution())
   const index = el('section', 'paper-guide', el('h2', '', 'Beaches & breaks'),
     el('p', '', 'Approximate locations for orientation. Check access, lifeguard coverage and current conditions before leaving.'))
+  const pages = [first, index]
+  if (map.driving) pages.push(paperDrives(map))
+  if (guide.nearby) pages.push(...paperPlaces(guide.nearby))
   if (!guide.sections.length) {
     for (const area of map.areas) {
       const { name, shore, spots } = area
@@ -300,12 +434,48 @@ export function paperGuide(guide) {
       group.open = true
       index.append(group)
     }
-    return [first, index]
+    return pages
   }
   for (const shore of ['North', 'East', 'South', 'West']) {
     const places = map.areas.filter(a => a.shore === shore).flatMap(a => a.spots.map(s => [s.name, s.url]))
     index.append(el('h3', '', `${shore} shore`), links(places))
   }
   index.append(el('h2', '', 'Getting around'), ...notes(guide.sections, true))
-  return [first, index]
+  return pages
+}
+
+function paperPlaces(data) {
+  return data.pages.map(({ name, sections }) => {
+    const page = el('section', 'paper-guide paper-places', el('h2', '', name),
+      el('p', '', data.note))
+    for (const [heading, ids] of sections) {
+      page.append(el('h3', '', heading))
+      for (const id of ids) {
+        const { name, url, phone, where, hours, note, special } = data.places[id]
+        page.append(el('div', 'paper-stop',
+          el('div', '', links([[name, url]]), el('span', '', where), phone ? el('span', '', phone) : ''),
+          el('div', '', el('strong', '', `${hours}. `), special ? el('span', 'restriction', `${special} `) : '', note)))
+      }
+    }
+    page.append(el('p', 'safety', data.water), links(data.links))
+    return page
+  })
+}
+
+function paperDrives({ areas, driving }) {
+  const table = el('table', 'drive-table', el('thead', '', el('tr', '',
+    ...['Beach or break', 'Miles', 'Minutes', 'Drive ends at / main roads'].map(v => el('th', '', v)))))
+  const rows = el('tbody', '')
+  const spots = areas.flatMap(a => a.spots)
+  for (const [key, route] of Object.entries(driving.routes)) {
+    const names = spots.filter(s => s.drive === key).map(s => s.pinName).join(' · ')
+    rows.append(el('tr', '', el('td', '', names), el('td', '', route.miles),
+      el('td', '', route.minutes.join('–')), el('td', '', el('strong', '', route.stop + (route.limit ? ' *' : '')),
+        el('br', ''), route.via)))
+  }
+  table.append(rows)
+  return el('section', 'paper-guide', el('h2', '', `Drives from ${driving.start}`),
+    el('p', '', 'Approximate one-way trips by road. Allow extra time for traffic, parking and walks. * Check access before leaving.'),
+    table, el('p', 'safety', driving.note),
+    attribution())
 }

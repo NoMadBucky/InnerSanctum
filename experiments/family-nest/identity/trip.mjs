@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { conditionsReader } from './conditions.mjs'
+import { conditionsReader, waveCells } from './conditions.mjs'
 import { checkPrivate, people } from './directory.mjs'
 import { body, googleProof } from './service.mjs'
 
@@ -123,7 +123,7 @@ function savePlan(db, input, first, last) {
 
 export function openTrip(folder, directory, iosClient, options = {}) {
   checkPrivate(folder, true)
-  const { rosterDigest, trip, initialPlans = [] } = privateJSON(join(folder, 'trip.json'))
+  const { rosterDigest, trip, terrain, initialPlans = [] } = privateJSON(join(folder, 'trip.json'))
   if (!directory.matchesRoster(rosterDigest)) throw new Error('Trip reservations do not match this directory')
   const through = lastTravelDay(trip)
   const { web } = privateJSON(join(folder, 'web-client.json'))
@@ -136,7 +136,7 @@ export function openTrip(folder, directory, iosClient, options = {}) {
   const now = () => Math.floor(clock() / 1000)
   const attempts = new Map()
   const sessions = new Map()
-  const conditions = conditionsReader(options.weather, clock)
+  const conditions = conditionsReader(options.weather, clock, waveCells(trip.guide))
 
   function login(res, reply) {
     for (const [id, item] of attempts) if (item.expires <= now()) attempts.delete(id)
@@ -200,6 +200,10 @@ export function openTrip(folder, directory, iosClient, options = {}) {
       directory.matchesRoster(rosterDigest) && directory.webMember(session.account)
     const me = current()
     if (!me) return reply(401)
+    // Send the elevation grid once, separate from the minute-by-minute check-ins.
+    if (route === '/blonien/terrain' && exact(input, []) && trip.guide?.map?.relief && terrain) {
+      return reply(200, terrain)
+    }
     if (route === '/blonien/conditions' && exact(input, []) && trip.guide) {
       const report = await conditions()
       return current() ? reply(200, report) : reply(401)
