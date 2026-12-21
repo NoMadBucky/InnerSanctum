@@ -5,7 +5,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test identity.test.mjs"
+    "test": "node --test identity.test.mjs trip.test.mjs"
   },
   "dependencies": {
     "jose": "6.3.1"

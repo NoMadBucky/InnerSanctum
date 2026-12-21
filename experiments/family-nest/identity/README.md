@@ -184,3 +184,58 @@ On 2026-12-18 the offline tests covered first use, restart, replacement,
 revocation, reassignment attempts, replay and forged claims.
 The [Google mark](https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg)
 on the sign-in button comes from Google.
+
+## Optional private web trip
+
+This is a source configuration. Activation requires separate approval for the
+Mac service and the [public proxy](../publishing/README.md#private-trip-route).
+With `FAMILY_TRIP_DIR` unset the browser routes are disabled. Invalid files
+disable the trip and leave native sign-in and calendar requests available.
+
+The [trip service](trip.mjs) uses one process and the existing four directory
+reservations. Browser sign-in requires a **Web application** OAuth client
+distinct from the iOS client, with the exact Google redirect URI
+`https://familynest.lounge.fyi/blonien/callback`. Register it in the same
+project. Keep `FAMILY_GOOGLE_CLIENT_ID` pointed at the iOS client.
+
+Prepare a dedicated absolute directory outside the checkout, the web root
+and the public Docker build contexts, owned by the LaunchAgent user (`0700`,
+files `0600`). Set `FAMILY_TRIP_DIR` to that directory only at activation.
+Keep these files private:
+
+* `web-client.json`: Google's downloaded `web` credentials, including the
+  redirect URI and client secret. Never pass a secret via a command argument.
+* `trip.json`: `rosterDigest`, `trip` and `initialPlans`. The digest covers
+  JSON-encoded `[person, lowercaseEmail]` pairs sorted by person, using
+  SHA-256 in lowercase hex. Compare locally without printing addresses.
+  Stop on a mismatch and resolve it with the owner. Preserve existing pins.
+  The itinerary uses ISO local dates, IANA time zones per airport and an
+  explicit offset on each flight timestamp. It can include a private guide
+  with embedded coast outline, area and beach data and source links.
+* `plans.sqlite`: created on first start, seeded once from `initialPlans`.
+  Subsequent edits and deletions persist here. Preserve it across upgrades.
+  The service hides expired check-ins and removes them on the next trip read
+  or edit. Protect backups as carefully as the original.
+
+The login uses a five-minute state, nonce and PKCE challenge. A successful
+verified sign-in can pin the account subject. Each person has one 12-hour
+browser session in memory, independent of their iPhone session. Sign-out,
+replacement and service restarts invalidate browser sessions. Only the
+administrator can save or delete plans. Each member controls their own
+one- or four-hour check-in. A printed copy includes names and booking codes;
+it omits check-ins and transient conditions.
+
+The [conditions reader](conditions.mjs) fetches fixed public NWS Honolulu
+products: SRF shore forecasts, OMR beach observations and OSO wind stations,
+plus the northern forecast and alerts for the four coastal zones. It also
+requests NOAA high/low predictions at five fixed tide stations. Readings
+are timestamped in Hawaiʻi time. Forecasts expire after 18 hours, beach
+observations after 24 and wind after two. Refreshes normally share a
+ten-minute cache. No location, account, booking or selected beach goes to
+these services. The map uses an approximate outline derived from the
+[2024 Census county boundaries](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip)
+(GEOID `15007`, main island). Positions are for orientation only.
+
+Run `npm test` for the offline authentication, authorization, persistence,
+revocation and condition tests. Use fictional data in a disposable directory
+for integration testing. Keep production data out of the test harness.

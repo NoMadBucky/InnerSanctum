@@ -259,6 +259,41 @@ Use `model.py --draft --out PATH` for disposable low-resolution proofs.
 The favicon comes from the Parent Birds app icon. The social image
 `cover.jpg` uses the opening scene and the announcement title.
 
+## Private trip route
+
+The optional `/blonien` page serves a generic sign-in screen and local
+scripts, styles and artwork. Its [identity service](../identity/README.md#optional-private-web-trip)
+requires the exact registered family and a separate Google web client.
+The page has no public trip data, calendar token or location tracking.
+The proxy permits one GET callback and exact same-origin JSON POST routes
+for `login`, `session`, `conditions`, `save`, `delete`, `check-in` and
+`logout`. Keep the browser cookies out of the native routes. Disable edge
+caching and request/response logging for these paths, including callback
+queries, cookies and authorization headers.
+
+Before activating the route, obtain approval for the following scope:
+
+1. **Target and change:** the `fyi.lounge.familynest.identity` LaunchAgent
+   on the Mac and only the `familynest-site` web container serving
+   `https://familynest.lounge.fyi/blonien`. Preserve the prior service,
+   job settings and running web image. Back up private databases while
+   quiescent. Verify the roster digest and OAuth callback locally. Install
+   the tested service modules together, preserve `calendar-reader`, set
+   `FAMILY_TRIP_DIR` and restart the job. Build and replace only `site`
+   using the approved procedure below. Preserve the tunnel and waitlist.
+2. **Verify:** require `private, no-store` on the shell, callback and
+   API. Signed-out session and conditions reads must return 401 with `{}`.
+   Check the existing story, invitation, native sign-in and calendar.
+   With authorized members verify Google sign-in, the administrator's
+   editing controls, read-only member view, forecast timestamps, map,
+   sign-out and print preview. Never log the itinerary. No production
+   mutations or invitations are part of these checks.
+3. **Rollback:** restore the saved web image and recreate only `site`.
+   Restore the saved service and LaunchAgent settings together and
+   restart. Verify the trip routes are unavailable and the original
+   site and native endpoints work. Preserve account pins, plans, the
+   Keychain and signup volume.
+
 ## Approved operations
 
 Agree on target, action, checks and rollback before each live operation.

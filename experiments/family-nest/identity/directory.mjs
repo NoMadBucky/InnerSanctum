@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 // This directory is private to the identity service. It is neither a group
 // roster nor a source of PDS credentials. Never import the lab's family.json.
 export const file = join(homedir(), 'Library/Application Support/InnerSanctum/Family Nest/accounts.sqlite')
-const people = ['barry', 'natalie', 'evan', 'alex']
+export const people = Object.freeze(['barry', 'natalie', 'evan', 'alex'])
 const lifetime = 12 * 60 * 60
 const digest = token => createHash('sha256').update(token).digest('hex')
 const profile = 'account, person, did, expires'
@@ -18,15 +18,25 @@ function emailAddress(value) {
   return value.toLowerCase()
 }
 
+function googleEmail(claims) {
+  const email = emailAddress(claims.email)
+  if (!email || claims.email_verified !== true || typeof claims.sub !== 'string' ||
+      !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) return null
+  // A non-Gmail address verified long ago on a consumer Google account
+  // isn't proof of current ownership. Require a hosted Google account.
+  if (!email.endsWith('@gmail.com') && !(typeof claims.hd === 'string' && claims.hd.length)) return null
+  return email
+}
+
 function checkDid(value) {
   if (typeof value !== 'string' || !/^did:plc:[a-z2-7]{24}$/.test(value)) throw new Error('Expected a PLC DID')
   return value
 }
 
-function checkPrivate(path, directory) {
+export function checkPrivate(path, directory) {
   const stat = lstatSync(path)
   if (!(directory ? stat.isDirectory() : stat.isFile()) || stat.uid !== process.getuid() || (stat.mode & 0o077)) {
-    throw new Error('The account directory and database must be owner-only')
+    throw new Error('Expected an owner-only directory or file')
   }
 }
 
@@ -78,14 +88,24 @@ export function openDirectory(path) {
   const find = db.prepare(`SELECT ${profile} FROM member
     WHERE session_hash = ? AND enabled = 1 AND expires > ?`)
   const forget = db.prepare('UPDATE member SET session_hash = NULL, expires = NULL WHERE session_hash = ?')
+  // A trip sign-in can pin a subject, but cannot issue or replace an iPhone session.
+  const pin = db.prepare(`UPDATE OR IGNORE member SET google_sub = ?
+    WHERE email = ? AND enabled = 1 AND (google_sub IS NULL OR google_sub = ?)
+    RETURNING account`)
+  const webMember = db.prepare('SELECT person FROM member WHERE account = ? AND enabled = 1 AND google_sub IS NOT NULL')
+  const roster = db.prepare('SELECT person, email FROM member ORDER BY person')
   return {
+    matchesRoster(expected) {
+      return digest(JSON.stringify(roster.all().map(({ person, email }) => [person, email]))) === expected
+    },
+    webSignIn(claims) {
+      const email = googleEmail(claims)
+      return email && pin.get(claims.sub, email, claims.sub)?.account
+    },
+    webMember: account => webMember.get(account)?.person,
     signIn(claims, now) {
-      const email = emailAddress(claims.email)
-      if (!email || claims.email_verified !== true || typeof claims.sub !== 'string' ||
-          !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) return null
-      // A non-Gmail address verified long ago on a consumer Google account
-      // isn't proof of current ownership. Require a hosted Google account.
-      if (!email.endsWith('@gmail.com') && !(typeof claims.hd === 'string' && claims.hd.length)) return null
+      const email = googleEmail(claims)
+      if (!email) return null
       const token = randomBytes(32).toString('base64url')
       const account = claim.get(claims.sub, digest(token), now + lifetime, email, claims.sub)
       return account ? { ...account, token } : null

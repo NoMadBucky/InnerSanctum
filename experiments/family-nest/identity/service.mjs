@@ -6,7 +6,7 @@ const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2
 const issuers = ['https://accounts.google.com', 'accounts.google.com']
 const random = () => randomBytes(32).toString('base64url')
 
-async function body(req) {
+export async function body(req) {
   if (req.headers['content-type'] !== 'application/json') return null
   let size = 0
   const bytes = []
@@ -22,9 +22,20 @@ async function body(req) {
   return null
 }
 
+export async function googleProof(idToken, clientID, nonce, clock, keys = googleKeys) {
+  const { payload } = await jwtVerify(idToken, keys, {
+    algorithms: ['RS256'], issuer: issuers, audience: clientID, currentDate: new Date(clock()),
+    requiredClaims: ['iat', 'exp', 'sub', 'nonce', 'email', 'email_verified'],
+    maxTokenAge: 300, clockTolerance: 5,
+  })
+  if (payload.aud !== clientID || (payload.azp !== undefined && payload.azp !== clientID) ||
+      payload.nonce !== nonce) return null
+  return payload
+}
+
 // One process for this small, private directory. Restarting discards in-flight
 // sign-ins, not the subject pins. No lab credentials or proxy to the lab.
-export function identityService(directory, clientID, keys = googleKeys, clock = Date.now, calendar) {
+export function identityService(directory, clientID, keys = googleKeys, clock = Date.now, calendar, trip) {
   if (!/^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$/.test(clientID)) {
     throw new Error('Set FAMILY_GOOGLE_CLIENT_ID to the Google iOS OAuth client ID')
   }
@@ -35,13 +46,8 @@ export function identityService(directory, clientID, keys = googleKeys, clock = 
     const expected = attempts.get(attempt)
     attempts.delete(attempt)
     if (!expected || expected.expires <= now() || typeof idToken !== 'string') return null
-    const { payload } = await jwtVerify(idToken, keys, {
-      algorithms: ['RS256'], issuer: issuers, audience: clientID, currentDate: new Date(clock()),
-      requiredClaims: ['iat', 'exp', 'sub', 'nonce', 'email', 'email_verified'],
-      maxTokenAge: 300, clockTolerance: 5,
-    })
-    if (payload.aud !== clientID || (payload.azp !== undefined && payload.azp !== clientID) ||
-        payload.nonce !== expected.nonce || expected.expires <= now()) return null
+    const payload = await googleProof(idToken, clientID, expected.nonce, clock, keys)
+    if (!payload || expected.expires <= now()) return null
     return directory.signIn(payload, now())
   }
 
@@ -51,6 +57,7 @@ export function identityService(directory, clientID, keys = googleKeys, clock = 
       res.end(JSON.stringify(data))
     }
     try {
+      if (trip && req.url.startsWith('/blonien/')) return await trip.handle(req, res, reply)
       if (req.method !== 'POST' || req.headers.origin) return reply(403)
       const input = await body(req)
       if (!input) return reply(400)

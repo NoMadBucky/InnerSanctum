@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#91d9d5"/><stop offset=".65" stop-color="#fff0b9"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".2" y2="1">
+      <stop stop-color="#238e9b"/><stop offset="1" stop-color="#78d7bb"/>
+    </linearGradient>
+    <linearGradient id="mist">
+      <stop stop-color="#d7eee2"/><stop offset=".28" stop-color="#d7eee2" stop-opacity="0"/>
+    </linearGradient>
+    <path id="frond" d="M0 0Q23-44 59-37Q95-30 112-2Q89-15 72-14L66-23L68-14L59-15L54-25L55-15L35-13L31-18L32-12Q14-9 0 0"/>
+    <g id="palm" fill="#134f48">
+      <path d="M-68 210Q-10 119 1-6Q2 106-49 210Z"/>
+      <use href="#frond" transform="rotate(63) scale(.86)"/>
+      <use href="#frond" transform="rotate(-42) scale(.8)"/>
+      <use href="#frond" transform="rotate(16) scale(.98)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(-29) scale(.93)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(12)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(46) scale(.94)"/>
+      <path d="M0 0Q-48 22-37 89L-16 40L-14 28L-11 30Z"/>
+    </g>
+    <path id="gull" d="M0 0Q8-1 14 6Q18-3 30-4Q21-5 14 2Q6-3 0 0" fill="#185454"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H900V300H0z"/>
+  <circle cx="395" cy="120" r="73" fill="#ffe3a5"/>
+  <circle cx="395" cy="120" r="60" fill="#ffae64"/>
+  <path fill="#fff5d5" d="M204 104q18-10 51-9q24-34 61-6q44-1 53 13Zm181-66q35-8 46-7q23-24 55-6q32-5 44 6l52 6ZM98 139q46-9 106-5l161 5Z"/>
+  <use href="#gull" x="275" y="55"/>
+  <use href="#gull" transform="translate(311 36) scale(.79)"/>
+  <use href="#gull" transform="translate(338 54) scale(.58)"/>
+  <path fill="#77b7a2" d="M323 190L453 135L477 140L527 98L561 112L656 55L819 162L900 191Z"/>
+  <path fill="#3a9380" d="M415 189L480 148L500 151L550 79L572 94L591 93L615 67L651 55L684 84L717 82L764 117L838 184Z"/>
+  <path fill="#97c26c" d="M484 175L550 79L535 123ZM539 166L572 94L564 126ZM559 173L615 67L607 108ZM589 176L651 55L609 164Z"/>
+  <path fill="#257265" d="M524 186L566 151L607 143L629 106L660 123L698 82L725 42L748 59L763 56L800 98L829 93L900 153V211Z"/>
+  <path fill="#51975a" d="M559 181L629 106L604 157L621 154L598 184ZM613 182L698 82L661 149ZM654 184L725 42L705 128ZM694 192L747 60L724 160ZM734 191L763 56L772 134L790 142Z"/>
+  <path fill="#105955" d="M572 197Q632 162 697 165L716 152L743 158L779 130L808 110L853 108L900 74V211Z"/>
+  <path fill="url(#sea)" d="M0 186H900V300H0z"/>
+  <path fill="#ffdf92" d="M336 189H457L366 194L437 197L321 202L387 204L404 206L363 209L420 212L340 214L403 217L371 222L400 224L372 229L347 230L364 225L341 223L356 219L309 215L351 211L338 209L360 206L304 202L339 199L384 197L317 195Z"/>
+  <path fill="#fff6db" d="M544 189L706 187Q625 203 749 213L801 225L767 268L577 262Q719 230 607 224L492 215L665 218Q707 218 639 209L566 204L640 201Z"/>
+  <path fill="#f5c375" d="M900 175Q851 178 639 189Q586 192 733 200Q842 210 711 240Q635 263 312 300H900Z"/>
+  <path fill="#ffe19c" d="M627 193Q815 201 780 216Q782 206 675 199ZM302 300Q671 257 732 235L752 234Q667 266 439 300Z"/>
+  <path fill="#fff8de" d="M202 254L401 244L328 251L540 244L355 257ZM177 211L321 209L231 214ZM382 282Q678 253 729 232Q662 256 519 276L360 296L286 298ZM433 228L566 224L521 230ZM238 231L333 224L319 229Z"/>
+  <g transform="translate(486 205)">
+    <path fill="#fff9dc" d="M0-45V0H-25Q-7-19 0-45M3-35L19-2H3Z"/>
+    <path fill="#ac4c2b" d="M-27 2H23L15 8H-20Z"/>
+  </g>
+  <use href="#palm" transform="translate(801 104) scale(-.7 .7)"/>
+  <use href="#palm" transform="translate(850 61) rotate(3) scale(1.09)"/>
+  <path fill="#134f48" d="M613 300Q659 274 700 276L674 257Q712 255 737 279Q722 247 721 224Q746 237 757 263L764 230L796 265L802 235L819 240Q813 214 823 189L846 222L873 180L900 170V300Z"/>
+  <path fill="#358261" d="M683 300Q735 274 775 291L743 270Q772 267 797 278L780 252Q828 269 837 287L841 245L859 280Q870 241 900 227V300Z"/>
+  <path fill="url(#mist)" d="M0 0H900V300H0z"/>
+</svg>
