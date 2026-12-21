@@ -175,7 +175,7 @@ poem** has one label and appears at the reunion in place of the down arrow.
 
 * Site: `sha256:9d32c3b8e65ddfe2980f10bb7bd57a1d9b4a37a148597ae81c94c4ddeea95874`
 * Public file digest: `06928f9e0e2dc5c4cb1a5192c77484c82cb7b7c2d9d80bd32da452428f8686cf`
-* Rollback: `familynest-site-site:previous` holds
+* Rollback at release: `familynest-site-site:previous` held
   [A quicker flight home](#a-quicker-flight-home) (`ac893919`).
 
 Loading the prior page with the cached `201ac05` stylesheet and scripts
@@ -199,6 +199,39 @@ and no-script checks. Brave touch gestures and Chromium wheel bursts
 advanced one passage at a time. In ten WebKit layouts the QR decoded to
 <https://familynest.lounge.fyi/join>, and tapping it opened the waitlist
 with a working link back to the reunion.
+
+## Private trip release
+
+On 2026-12-21 revision `83c39c7` added the [private trip](https://familynest.lounge.fyi/blonien).
+The Mac [identity service](../identity/README.md#optional-private-web-trip)
+and the `site` container changed. The tunnel and waitlist kept their
+original container IDs. All 69 existing public files matched the prior
+image. The nine additions contain the sign-in page, code and artwork.
+
+* Site: `sha256:8bcd15cb1a36bb6addac8b252e3f36c0b9568b5929f02589a7b5182985627046`
+* Public file digest (78 files, [including `./` in each path](#first-publication)):
+  `7450c43f654eec27fabd73eb09f1c2914d9b6201a0d356e65947cb299873b9a3`
+* Rollback at release: `familynest-site-site:previous` and
+  `familynest-site-site:before-trip-83c39c7` held
+  [A page for each season](#a-page-for-each-season) (`9d32c3b8`).
+  Follow the [trip rollback steps](#private-trip-route) for both services.
+
+Loopback and public HTTPS passed checks for the story, `/join`, audio
+ranges, excluded files, the native sign-in challenge and signed-out
+calendar. Desktop Chromium played all nine stops in 40.12 seconds with
+music. The invitation link opened `/join` at desktop and phone widths.
+
+The trip page, callback and API returned `private, no-store`.
+Signed-out requests for the session, conditions and terrain returned
+401 with `{}`. On browser navigation Cloudflare inserted a Web Analytics
+script into the HTML. Chromium enforced the script policy and blocked it.
+No analytics beacon was observed. Keep the same-origin script restriction.
+
+The invited administrator signed in through Google. Checks covered the
+editing dialogs, forecast timestamps, WebAssembly relief, zoom, roads,
+distance radar, nearby listings and print layout. Sign-out cleared the
+page and the next session read returned 401. Member permissions and
+editing were tested with fictional accounts. No invitations were sent.
 
 ## Preview and artwork
 

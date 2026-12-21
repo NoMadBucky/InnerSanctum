@@ -22,7 +22,7 @@ Nest on the iPhone 16e. Google Auth Platform lists **Nest Preview for
 iPhone** in the **Family Nest** project (External / Testing). The iOS
 client, Apple team and bundle ID matched the signed build. Google's
 callback scheme matched the one the app derives from the client ID.
-The Mac service accepts this client only.
+The Mac service accepts only this client for native sign-in.
 
 Barry signed in with the invited account and reached Calendar. The
 service confirmed an active session and a pinned Google subject on
@@ -187,16 +187,27 @@ on the sign-in button comes from Google.
 
 ## Optional private web trip
 
-This is a source configuration. Activation requires separate approval for the
-Mac service and the [public proxy](../publishing/README.md#private-trip-route).
-With `FAMILY_TRIP_DIR` unset the browser routes are disabled. Invalid files
-disable the trip and leave native sign-in and calendar requests available.
+On 2026-12-21 the Mac LaunchAgent enabled the [private trip release](../publishing/README.md#private-trip-release)
+from `83c39c7`. `FAMILY_TRIP_DIR` points to the owner-only `Family Nest Trip/`
+directory beside `Family Nest/`. The four active reservations matched the
+trip digest. After browser sign-in and sign-out, the account bindings and
+native sessions matched the backup. The signed calendar reader was unchanged.
+
+The owner-only `rollback-20261221-83c39c7/` directory under `Family Nest/`
+holds the prior service, LaunchAgent plist, a database backup taken with
+the service stopped, and the image IDs in `release.json`. Preserve the
+current account and plan databases during service rollback. Further live
+changes require [approval for both services](../publishing/README.md#private-trip-route).
+With `FAMILY_TRIP_DIR` unset the browser routes are disabled. Invalid trip
+files disable the trip and leave native sign-in and calendar requests available.
 
 The [trip service](trip.mjs) uses one process and the existing four directory
 reservations. Browser sign-in requires a **Web application** OAuth client
 distinct from the iOS client, with the exact Google redirect URI
-`https://familynest.lounge.fyi/blonien/callback`. Register it in the same
-project. Keep `FAMILY_GOOGLE_CLIENT_ID` pointed at the iOS client.
+`https://familynest.lounge.fyi/blonien/callback`. The existing web client in
+the same project has only this redirect and requests `openid email` for
+[basic sign-in](https://support.google.com/cloud/answer/15549945).
+Keep `FAMILY_GOOGLE_CLIENT_ID` pointed at the iOS client.
 
 Prepare a dedicated absolute directory outside the checkout, the web root
 and the public Docker build contexts, owned by the LaunchAgent user (`0700`,
