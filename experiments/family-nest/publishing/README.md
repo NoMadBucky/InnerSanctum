@@ -233,6 +233,46 @@ distance radar, nearby listings and print layout. Sign-out cleared the
 page and the next session read returned 401. Member permissions and
 editing were tested with fictional accounts. No invitations were sent.
 
+## Island map update
+
+On 2026-12-21 the `coast4` working tree based on `5c638e1` updated the
+[private planner](https://familynest.lounge.fyi/blonien). Tapping the
+island zooms to a region. The compass restores north-up, and the home
+switch controls the approximate driving origin on the surf map. Roads
+retains mileage and travel times. The distance radar was removed. The
+wave display distinguishes initial loading from missing data.
+
+* Site: `sha256:3998229eeaba661ef17031f2b08a587022dc14c460c5fd645f0ea8d2ea10804f`
+* Public file digest (78 files, including `./` in each path):
+  `e908d613c6e3b9eaf4ef7ca6e3c9aaf93e14fe443222b1021275eb9c638b144f`
+* Rollback image: `familynest-site-site:before-coast4` holds the
+  [private trip release](#private-trip-release) (`8bcd15cb`).
+
+Seven files changed in the web image. The tunnel and waitlist kept their
+container IDs. The private terrain grid doubled in each dimension, from
+1,128 × 918 to 2,256 × 1,836. Restarting the identity LaunchAgent cleared
+web sessions. Its code and settings were unchanged. Account bindings,
+native sessions, plans, itinerary and road geometry matched the backup.
+
+Loopback and public HTTPS checks covered the deployed files, versioned
+assets, story, invitation page, four audio ranges, 19 excluded paths,
+native sign-in challenge and signed-out calendar. Chromium Autoplay visited
+all nine stops. Checks with an invited administrator session covered
+WebAssembly relief, map taps, rotation, north-up, home visibility, forecasts,
+roads, nearby listings and print sections. Session, terrain and
+conditions returned 200 with `private, no-store` while signed in and
+401 with `{}` while signed out. Sign-out cleared the planner.
+
+For an approved rollback, restore the private grid before switching web
+images: the prior renderer has a lower cell limit. The owner-only
+`Family Nest/rollback-20261221-coast4/` directory contains the previous
+`trip.json`, job settings, stopped database backups and `release.json`.
+Preserve later edits and copy only the previous `terrain` into the private
+trip file with its original permissions. Restart the identity LaunchAgent.
+Leave the account and plan databases in place. Restore the saved image
+using the [site rollback procedure](#rollback) with `before-coast4` in
+place of `previous`, then repeat the trip and site checks.
+
 ## Preview and artwork
 
 Serve only `site/` for the local story preview. From this directory:

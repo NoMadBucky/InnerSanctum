@@ -1,4 +1,4 @@
-import { el, guideView, paperGuide, reservation } from './guide.js?v=coast3'
+import { el, guideView, paperGuide, reservation } from './guide.js?v=coast4'
 
 const $ = id => document.getElementById(id)
 const gate = $('gate'), page = $('trip'), editor = $('editor'), status = $('status')
@@ -186,7 +186,10 @@ async function getConditions() {
     if (result.status === 401) return forget('Please sign in again.')
     if (!result.ok) throw new Error()
     const report = await result.json()
-    if (view === guide) view.update(report)
+    if (view !== guide) return
+    // A partial response can be retried after the reader's one-minute cache.
+    if (!report.swell && data.trip.guide.map.areas.some(a => a.spots.some(s => s.cell))) forecastAt = started - 9 * 60_000
+    view.update(report)
   } catch {
     if (view === guide) {
       forecastAt = started - 9 * 60_000

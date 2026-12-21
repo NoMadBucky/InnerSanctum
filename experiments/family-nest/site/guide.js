@@ -1,4 +1,4 @@
-import { el, island, options } from './atlas.js?v=1'
+import { el, island, options } from './atlas.js?v=2'
 import { beachWave, dateAt, feet, modelWave, recent, stamp, waveMotion, zone } from './waves.js?v=1'
 export { el }
 
@@ -197,9 +197,10 @@ function comparison(choices, driving, pick) {
     rows.append(row)
     return row
   })
-  function update(spot, model, saved) {
+  function update(spot, model, saved, loading) {
     source.textContent = (model ? `${saved ? 'Saved example · ' : ''}PacIOOS ${stamp(model.at)} · Significant wave height. `
-      : 'Wave model unavailable. ') + `Drive minutes from ${driving.start} to listed stops. * Check access or closure.`
+      : loading ? 'Loading wave model… ' : 'Wave model unavailable. ') +
+      `Drive minutes from ${driving.start} to listed stops. * Check access or closure.`
     choices.forEach(({ spot: target }, i) => {
       const wave = modelWave(model, target)
       const row = buttons[i]
@@ -329,7 +330,7 @@ export function guideView(guide, loadTerrain, savedModel) {
   const { chart, select, pick, showNearby } = island(map, spot => {
     picker.value = String(choices.findIndex(c => c.spot === spot))
     showSpot(true)
-  }, loadTerrain, setNearby)
+  }, loadTerrain, setNearby, guide.nearby?.home.name)
   const compare = map.driving && comparison(choices, map.driving, spot => {
     pick(spot, true)
     chart.scrollIntoView({ block: 'start' })
@@ -346,7 +347,7 @@ export function guideView(guide, loadTerrain, savedModel) {
       access.append(el('p', 'warning', `${spot.pinName} · ${route.limit}`))
       if (route.more) access.append(links([route.more]))
     }
-    compare?.update(spot, model, example)
+    compare?.update(spot, model, example, report === undefined)
     calendar?.select(area.tide)
     shores.replaceChildren(...shoreStrip(report, area.shore))
     const details = []
@@ -367,7 +368,7 @@ export function guideView(guide, loadTerrain, savedModel) {
   function update(next, message) {
     report = next
     if (report?.swell) example = false
-    sample.hidden = !savedModel || Boolean(report?.swell)
+    sample.hidden = next === undefined || !savedModel || Boolean(report?.swell)
     if (!sample.hidden) sample.textContent = example ? 'Hide saved example' : `See saved example · ${stamp(savedModel.at)}`
     const notices = report ? [...(report.alerts || []), ...(report.surf?.notices || [])] : []
     if (report && !report.alerts) notices.unshift('Alerts unavailable. Check NWS warnings before heading out.')
@@ -410,7 +411,7 @@ export function guideView(guide, loadTerrain, savedModel) {
       body.append(rides, ...notes(guide.sections))
     }
   }
-  update(null, 'Checking the National Weather Service…')
+  update(undefined, 'Checking weather and wave conditions…')
   return { body, update }
 }
 

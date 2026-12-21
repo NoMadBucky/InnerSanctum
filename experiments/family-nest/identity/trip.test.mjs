@@ -11,7 +11,7 @@ import { initialize, openDirectory } from './directory.mjs'
 import { identityService } from './service.mjs'
 import { lastTravelDay, openTrip } from './trip.mjs'
 import { shoreForecast } from '../site/guide.js'
-import { radarPoint } from '../site/atlas.js'
+import { between, camera, homePlacement, nearestSpot } from '../site/atlas.js'
 import { beachWave, modelWave } from '../site/waves.js'
 
 const origin = 'https://familynest.lounge.fyi'
@@ -293,10 +293,57 @@ test('surf symbols keep the model estimate and beach report separate; missing is
   assert.equal(beachWave(report, 'tower', Date.parse(at) - 1), undefined)
 })
 
-test('radar uses road mileage for the radius and pin direction for the angle', () => {
-  assert.deepEqual(radarPoint([5, 5], [6, 5], 5, 10), [376, 233])
-  assert.deepEqual(radarPoint([5, 5], [5, 1], 10, 10), [280, 41])
-  assert.deepEqual(radarPoint([5, 5], [5, 7], 32.5, 65), [280, 329])
+test('map taps follow the displayed rotation, tilt and available beach layer', () => {
+  const east = { xy: [390, 244] }, south = { xy: [248, 380] }, west = { xy: [100, 244] }
+  const spots = [east, south, west]
+  const view = camera(90, 46, .96, 248, 244)
+  assert.equal(nearestSpot(view, spots, 280, 326), east)
+  assert.equal(nearestSpot(view, spots, 155, 234), south)
+  assert.equal(nearestSpot(view, spots, 280, 145), west)
+  assert.equal(nearestSpot(view, [west, south], 280, 326), south)
+  const local = camera(-125, 28, 7, 240, 366, 2)
+  assert.equal(nearestSpot(local, spots, ...local.project(south.xy)), south)
+})
+
+test('a tap on a raised ridge finds the visible ground at the current tilt', () => {
+  const view = camera(-50, 57, .96, 248, 244)
+  const peak = [213, 215]
+  const pixel = view.project(peak, 220)
+  const [x, y] = view.ground(...pixel, { elevation: () => 220 })
+  assert.ok(Math.hypot(x - peak[0], y - peak[1]) < 2)
+  const flat = view.ground(...pixel)
+  assert.ok(Math.hypot(flat[0] - peak[0], flat[1] - peak[1]) > 60)
+  assert.deepEqual(view.project(flat).map(Math.round), pixel.map(Math.round))
+})
+
+test('zoom keeps the selected region in frame; north-up preserves local tilt and zoom', () => {
+  const island = camera(330, 46, .96, 248, 244)
+  const coast = camera(330, 28, 11, 386, 315, 2)
+  const north = camera(0, 28, 11, 386, 315, 2)
+  for (let n = 0; n <= 10; n++) {
+    const t = n / 10
+    const view = between(island, coast, t)
+    const [x, y] = view.project([386, 315])
+    assert.ok(x >= 0 && x <= 560 && y >= 0 && y <= 465)
+    assert.ok(Math.abs(view.zoom - between(coast, island, 1 - t).zoom) < 1e-9)
+    const turn = between(coast, north, t)
+    assert.ok(turn.yaw >= 330 && turn.yaw <= 360)
+    assert.equal(turn.tilt, 28)
+    assert.equal(turn.zoom, 11)
+    assert.deepEqual(turn.project([386, 315]), [280, 233])
+  }
+})
+
+test('home marker stays clear of beach labels and points to off-screen home', () => {
+  const labels = [[350, 41], [208, 41]]
+  const pin = homePlacement([326, 145], [[317, 146], [334, 142]], labels)
+  assert.equal(pin.direction, null)
+  assert.ok(pin.v > 100 && pin.v < 145)
+  const east = homePlacement([900, 233], [], labels)
+  assert.equal(east.direction, 0)
+  assert.ok(east.u < 490)
+  assert.equal(homePlacement([-90, 233], [], labels).direction, 180)
+  assert.ok(homePlacement([350, 41], [], labels).direction < 0)
 })
 
 test('NWS products preserve the night forecast headings, cache reads and fail closed on stale data', async () => {

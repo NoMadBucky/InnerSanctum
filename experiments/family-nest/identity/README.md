@@ -198,6 +198,11 @@ holds the prior service, LaunchAgent plist, a database backup taken with
 the service stopped, and the image IDs in `release.json`. Preserve the
 current account and plan databases during service rollback. Further live
 changes require [approval for both services](../publishing/README.md#private-trip-route).
+
+The [island map update](../publishing/README.md#island-map-update) later
+replaced the private elevation and hillshade grid. Its rollback requires
+restoring the previous grid before reverting the web image.
+
 With `FAMILY_TRIP_DIR` unset the browser routes are disabled. Invalid trip
 files disable the trip and leave native sign-in and calendar requests available.
 
@@ -254,10 +259,13 @@ The [map](../site/atlas.js) uses an approximate outline derived from the
 [2024 Census county boundaries](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip)
 (GEOID `15007`, main island). Positions are for orientation only.
 `trip.guide.map` holds the beach pins, reporting stations, simplified roads
-and routes. The driving view traces selected road segments. The radar
-preserves the bearing to the pin and uses road miles to the listed stop
-as the radius. Stops may precede a walk or shuttle. Confirm access and
-directions separately. Road geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+and routes. Tap the island or a label to zoom to a coastal area. Drag to
+rotate and tap the compass for north-up. The home switch uses the guide's
+home name and the approximate driving origin. An arrow points toward home
+when its pin is off screen or covered by a beach label. The driving view
+traces selected road segments to the listed stop. Stops may precede a walk
+or shuttle. Confirm access and directions separately. Road geometry
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 via [Geofabrik](https://download.geofabrik.de/north-america/us/hawaii.html).
 
 Where the guide assigns water cells, the reader requests one island-wide
@@ -274,13 +282,16 @@ The separate NWS layers show observed beach faces and shore forecasts.
 The [relief renderer](../site/terrain.js) uses [USGS 3DEP](https://www.usgs.gov/3d-elevation-program)
 elevation and hillshade. Its deflate payload has two row-delta byte
 planes, with elevation stored in 6.4 m steps and zero reserved for water.
+The grid is limited to 4,194,304 cells. The renderer uses smaller frames
+during motion, then supersamples the settled view and interpolates
+magnified land cells. The wave forecast retains its original grid spacing.
 The client falls back to JavaScript if WebAssembly is unavailable and to a
 flat map without a usable grid. Rebuild the small, import-free renderer
 from `experiments/family-nest/` after editing [relief.c](../terrain/relief.c):
 
 ```sh
 uv run --no-project --with ziglang==0.17.1 python -m ziglang cc \
-  -target wasm32-freestanding -Oz -nostdlib -Wl,--no-entry \
+  -target wasm32-freestanding -O3 -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export-memory -Wl,--strip-all \
   -o site/relief.wasm terrain/relief.c
 chmod 644 site/relief.wasm
