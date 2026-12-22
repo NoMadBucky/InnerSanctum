@@ -1,6 +1,7 @@
 import { bindChat } from './chat.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
+import { bindFiles } from './files.js'
 import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
 
 const $ = selector => document.querySelector(selector)
@@ -8,6 +9,48 @@ const gate = $('#gate')
 const button = $('#authenticate')
 const message = $('#message')
 const remember = $('#remember')
+// Reuse one silent, locally served loop across the entry and Home link.
+// The still image also covers reduced motion, blocked playback and offline use.
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const film = document.createElement('video')
+film.muted = film.loop = film.playsInline = film.disablePictureInPicture = film.disableRemotePlayback = true
+film.setAttribute('aria-hidden', 'true')
+film.hidden = true
+let moving = !reduced.matches && !navigator.connection?.saveData
+let loading
+function playEmblem() {
+  if (!moving || document.hidden || !film.parentNode) return film.pause()
+  loading ??= fetch('/sanctum.mp4', { credentials: 'omit', redirect: 'error' }).then(async response => {
+    if (!response.ok) throw new Error()
+    film.src = URL.createObjectURL(await response.blob())
+  })
+  loading.then(() => {
+    if (moving && !document.hidden) return film.play()
+  }).catch(() => {
+    if (!film.src) loading = undefined
+    moving = false
+    motionControls()
+  })
+}
+function motionControls() {
+  const text = moving ? 'Pause emblem animation' : 'Play emblem animation'
+  for (const button of document.querySelectorAll('[data-motion]')) {
+    button.title = text
+    if (button.classList.contains('landscape')) button.setAttribute('aria-label', text)
+    else button.textContent = text
+    button.onclick = () => { moving = !moving; motionControls() }
+  }
+  playEmblem()
+}
+function placeEmblem() {
+  const holder = $(gate.hidden ? '#go-home .emblem' : '#gate .emblem')
+  holder.append(film)
+  motionControls()
+}
+film.onplaying = () => { film.hidden = false }
+reduced.onchange = () => { moving = !reduced.matches; motionControls() }
+document.addEventListener('visibilitychange', playEmblem)
+placeEmblem()
 const tailnet = location.protocol === 'https:'
 if (tailnet) {
   $('#setup code').textContent += `${location.hostname}/`
@@ -17,7 +60,9 @@ if (tailnet) {
 let enrolled = document.body.dataset.enrolled === 'true'
 let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
 const connectionHash = /^#(?:connections|connection=[\w-]+)$/
-if (location.hash && !connectionHash.test(location.hash) && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) {
+const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
+if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash)
+    && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -148,7 +193,9 @@ function openLibrary(data) {
   gate.hidden = true
   remember.checked = false
   document.body.append($('#library').content.cloneNode(true))
-  const input = $('input[type=search]')
+  placeEmblem()
+  $('#cloud-dashboard').href = 'https://dash.cloudflare.com/'
+  const input = $('#collection input[type=search]')
   const dialog = $('#preview')
   const views = document.querySelectorAll('[data-view]')
   const projects = new Map(data.projects.map(project => [project.alias, project]))
@@ -213,6 +260,7 @@ function openLibrary(data) {
     images.clear()
     $('#workspace').remove()
     gate.hidden = false
+    placeEmblem()
     if (mode === 'leave') return
     if (mode === 'expired' && remembered) return resume()
     history.replaceState(null, '', '/')
@@ -295,6 +343,7 @@ function openLibrary(data) {
     detail.append(element('code', item.path))
     dialog.showModal()
     detail.scrollTop = 0
+    if (item.local) return files.preview(item, detail, signal)
     if (item.text !== undefined) return detail.append(element('pre', item.text))
     const status = element('p', 'Loading preview…')
     status.role = 'status'
@@ -333,7 +382,7 @@ function openLibrary(data) {
     const tile = item.assets ? projectLink(item) : element('button')
     tile.className = 'tile'
     const format = asset.path.split('.').at(-1).toUpperCase()
-    const label = item.assets ? `${item.assets.length} assets` : format === 'MD' ? 'Guide' : format
+    const label = item.assets ? `${item.assets.length} highlights` : format === 'MD' ? 'Guide' : format
     const caption = element('span')
     caption.className = 'caption'
     caption.append(element('strong', item.name), element('small', label))
@@ -361,13 +410,16 @@ function openLibrary(data) {
     assets: 'Selected artwork, videos and guides from the original project folders.',
     files: 'Four repository documents. Personal folders haven’t been indexed.',
   }
-  const chat = bindChat({ request, element, signal: events.signal })
-  const connections = bindConnections({ data, projects, element, icon, show, projectLink })
+  const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
+  const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
+  const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
+    row, signal: events.signal, discuss: chat.discuss })
   const desk = bindDesk({
     initial: data.settings, projects, request, element, icon, render, signal: events.signal,
     showAreas() {
       input.value = ''
       view = 'areas'
+      if (files && location.hash !== '#areas') history.pushState(null, '', '#areas')
       render()
     },
   })
@@ -378,9 +430,14 @@ function openLibrary(data) {
     list.replaceChildren()
     cards.replaceChildren()
     $('#scope').textContent = scope[view]
+    if (files) files.render(view)
     const areas = desk.render(view, filter)
     for (const tab of views) {
       const key = tab.dataset.view
+      if (files && (key === 'files' || key === 'assets')) {
+        tab.setAttribute('aria-pressed', String(key === view))
+        continue
+      }
       const matches = key === 'areas' ? areas : data[key].filter(item => {
         const terms = [item.name, item.path, item.text, item.alias, item.address, item.summary,
           item.source, item.guidance, item.note, item.kind, item.date, item.type]
@@ -403,6 +460,8 @@ function openLibrary(data) {
 
   function openProject(project) {
     connections.forProject(project)
+    $('#project-chat').onclick = () => chat.discuss(project.alias)
+    if (files) files.forProject(project)
     $('#related-areas').textContent = desk.related(project.alias)
     $('#project-kind').textContent = project.kind
     $('#project-title').textContent = project.name
@@ -448,8 +507,10 @@ function openLibrary(data) {
   function navigate(event) {
     if (dialog.open) dialog.close()
     if ($('#editor').open) $('#editor').close()
+    chat.closePicker()
     const chatting = location.hash === '#chat'
     const params = new URLSearchParams(location.hash.slice(1))
+    const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const project = !exploring && projects.get(params.get('project'))
     $('#collection').hidden = !!project || chatting || exploring
@@ -458,6 +519,7 @@ function openLibrary(data) {
     $('#chat').hidden = !chatting
     $('#open-chat').hidden = chatting
     if (!chatting) chat.leave()
+    if (files && $('#collection').hidden) files.leave()
     if (exploring) {
       connections.open(params.get('connection'))
       $('#connections-title').focus({ preventScroll: true })
@@ -469,20 +531,46 @@ function openLibrary(data) {
     } else if (project) {
       // Keep the original return link when Back revisits this history entry.
       const previous = history.state?.from ?? (event ? new URL(event.oldURL).hash : '')
-      const from = connectionHash.test(previous) ? previous : '#library'
+      const from = connectionHash.test(previous) || libraryHash.test(previous) ? previous : '#library'
       if (!history.state) history.replaceState({ from }, '')
       $('#back').href = from
-      $('#back').replaceChildren(icon('arrow-left'), from === '#library' ? 'Library' : 'Connections')
+      $('#back').replaceChildren(icon('arrow-left'), connectionHash.test(from) ? 'Connections' : 'Library')
       openProject(project)
       $('#project-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else {
+      if (files && section) {
+        view = section[1]
+        files.enter(view, projects.has(section[2]) ? section[2] : '')
+      } else if (!location.hash && files) {
+        view = 'projects'
+      }
       render()
-      input.focus({ preventScroll: true })
+      if (files && section) window.scrollTo(0, 0)
+      else input.focus({ preventScroll: true })
     }
   }
+  $('#go-home').onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return
+    event.preventDefault()
+    if (location.hash) history.pushState(null, '', '/')
+    input.value = ''
+    view = 'projects'
+    if (files) files.home()
+    connections.reset()
+    navigate()
+    $('.library-title h1').focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }
   for (const tab of views) {
-    tab.onclick = () => { view = tab.dataset.view; render() }
+    tab.onclick = () => {
+      const next = tab.dataset.view
+      if (files && location.hash !== `#${next}`) location.hash = `#${next}`
+      else {
+        view = next
+        render()
+      }
+    }
   }
   input.oninput = render
   window.addEventListener('hashchange', navigate, { signal: events.signal })

@@ -1,3 +1,5 @@
+import { bindSources } from './sources.js'
+
 const $ = selector => document.querySelector(selector)
 
 const errors = {
@@ -10,6 +12,7 @@ const errors = {
   busy: 'The local model is busy. Try again when it finishes.',
   timeout: 'The model took too long to respond. Try a shorter message.',
   invalid: 'Check your message and try again.',
+  sources: 'A source changed or expired. Remove it in Choose sources or open the file again to review its text.',
 }
 
 // Keep recent complete exchanges in the tab. Leave room for the grant and
@@ -38,7 +41,7 @@ async function readReply(response, append) {
   }
 }
 
-export function bindChat({ request, element, signal }) {
+export function bindChat({ request, element, signal, projects, macFiles }) {
   const model = $('#chat-model')
   const connect = $('#connect-chat')
   const key = $('#studio-key')
@@ -56,6 +59,15 @@ export function bindChat({ request, element, signal }) {
   let history = []
   let pending
   let configured = false
+  const sources = bindSources({
+    projects, element, signal, macFiles, hasMessages: () => !!log.childElementCount || !!prompt.value,
+    change() {
+      const sending = !!pending
+      clearConversation()
+      if (sending) controls(false)
+      reset.hidden = false
+    },
+  })
 
   function controls(busy) {
     check.disabled = change.disabled = cancel.disabled = key.disabled = busy
@@ -124,14 +136,17 @@ export function bindChat({ request, element, signal }) {
     return message
   }
 
-  function clear() {
+  function clearConversation() {
     pending?.abort()
     pending = undefined
     history = []
     log.replaceChildren()
     key.value = prompt.value = feedback.textContent = ''
-    context.textContent = 'No files attached'
     reset.hidden = true
+  }
+  function clear() {
+    clearConversation()
+    sources.reset()
   }
   signal.addEventListener('abort', clear, { once: true })
   reset.onclick = () => { clear(); controls(false); prompt.focus() }
@@ -162,7 +177,7 @@ export function bindChat({ request, element, signal }) {
     let complete = false
     feedback.textContent = 'Waiting for the local model…'
     try {
-      const response = await request('/chat', { id, messages }, controller.signal)
+      const response = await request('/chat', { id, messages, sources: sources.payload() }, controller.signal)
       const result = await readReply(response, delta => {
         if (controller.signal.aborted) return
         const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 48
@@ -201,5 +216,6 @@ export function bindChat({ request, element, signal }) {
   return {
     open() { if (!configured && connect.hidden) status() },
     leave() { key.value = '' },
+    discuss: sources.open, closePicker: sources.close,
   }
 }

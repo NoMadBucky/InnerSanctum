@@ -8,13 +8,20 @@ Each address has its own WebAuthn relying party and passkey.
 
 ## Browse the library
 
+Choose **Inner Sanctum** in the upper left to return home and clear search
+and filters. **Projects** and **Files** share a search box. After a passkey
+unlock, Home shows recently modified originals and up to three matching files
+as you type. The shortcuts open the last seven days, documents, images or
+the largest files. The animated brass emblem respects Reduce Motion. Select
+it at sign-in or use the footer control to pause or play it.
+
 Choose a project to see its purpose, source location, guide paths and dated
 registry update. A site opens in a new tab only when you follow its link.
 Milestones has a game endpoint only. Bijou opens with a native app overview
 and a link to its opening reel. **Library** brings you back to your search.
 
-The **Assets** tab searches the selected files by name, project or path.
-Each of these project pages also has its own gallery:
+Each registered project has **Project files** and **All project assets**.
+Three pages also keep handpicked highlights:
 
 - **Musky Theory** (`/#project=musky-theory`): first outing poster and tour,
   field log artwork, Lure Atlas, iPhone screen and pilot brief.
@@ -28,6 +35,51 @@ The alias can appear in browser history. A bookmark still requires sign-in.
 Images load as you browse. Selecting a video or guide loads it on demand.
 Close the preview with **Close** or Escape.
 
+### Files and assets on this Mac
+
+- Open **Files** (`/#files`) for names, paths, sizes and modification dates
+  under Desktop, Documents, Downloads, Pictures, Movies, Music and GitHub
+  in the Mac owner's home folder. Browse subfolders, choose a project or file
+  type, or search by words in the path. The four pinned workspace guides
+  remain available separately.
+- **Assets** (`/#assets`) collects recognized images, video, audio, fonts,
+  design files, 3D models and documents in the reviewed project directories.
+  Source code stays under Files. A project link such as `/#assets=bijou`
+  scopes the list to that project's folders. **Sources first** puts Musky
+  Theory's `LocalData/` at the end; **Hide LocalData** filters it out.
+  Working copies and originals can have identical names.
+- A passkey unlock covers this tab. After automatic sign-in, choose **Verify
+  with passkey** in Files or Assets to enable broader access. Until then
+  Home omits Mac file names and the server denies listing and preview requests.
+  Reloading or opening another tab requires verification again.
+- **Refresh** rereads the directory metadata. The checked time belongs to that
+  snapshot. Both listeners share one in-memory index, discarded after 15
+  minutes without use. Refresh invalidates previous file identifiers.
+  Unreadable or missing locations are flagged; the app cannot grant itself
+  macOS permissions.
+- Select a result to preview it. The gallery loads small image previews for
+  the current page. Some formats and codecs require their original apps.
+  **Copy Mac path** works with Finder's **Go to Folder** (Shift-Command-G)
+  on the Mac. Browsing leaves originals in place and unchanged.
+
+The [Mac library](library.mjs) maps the reviewed registry components to
+specific folders in one GitHub walk. Untracked originals count. Subkey uses
+`experiments/lounge/party/`; neighboring experiments and shared lounge files
+remain available through Files. A new registry entry cannot expand access.
+The [reader](library.py) skips hidden or cloud-only entries, other volumes,
+links, common credential names, backups, application databases, generated
+directories and the separate `OKF/` and `SourceFiles/` stores. These checks
+use names and filesystem metadata. An ordinary document may still contain
+sensitive information. Review the content before sharing it in Chat.
+
+Preview requests take random identifiers. The reader checks every path
+component again and verifies the file identity, size and change time.
+PDF pages and additional image formats are [rendered locally](render.swift).
+Office previews extract plain text from DOCX, XLSX and PPTX. Formatting and
+graphics are omitted. Preview limits are 2 MiB for plain text, 4 MiB for SVG,
+12 MiB for fonts, 32 MiB for supported Office files and 128 MiB for other
+supported media. Extracted text is capped at 2,000,000 bytes.
+
 ## Explore project connections
 
 Choose **Connections** beside **Library** or bookmark `/#connections`.
@@ -39,7 +91,7 @@ the Milestones playtest.
 
 - **Operations** distinguishes explicit hosting requirements from recorded
   use. The dates refer to observations in the [registry](../project-registry.md).
-  Inner Sanctum makes no live availability checks.
+  Inner Sanctum makes no live project availability checks.
 - **Shared locations** groups exact hosts and checkouts. Each project keeps
   its own routes and folders. Sharing a location implies no dependency.
 - **Components** lists the parts of each project. Choose one to open its
@@ -49,6 +101,15 @@ the Milestones playtest.
 Individual resources and shared locations have bookmarkable links, such as
 `/#connection=docker`. The browser can retain identifiers in history.
 Following a bookmark still requires an unlocked workspace.
+
+**Containers** opens `/#connection=docker`. It lists running and stopped
+containers on the local Docker Desktop engine, grouped by Compose project.
+Search by name, service, image, state or port. **Refresh** asks the engine for
+another snapshot. If the engine is unavailable, the last successful check
+stays labeled with its time. The [reader](containers.mjs) uses a fixed local
+socket and `docker container ls --all` with a limited output format. It
+doesn't inspect environments, logs or mounts, or control containers.
+The dated registry evidence appears separately below the inventory.
 
 ### How the catalog works
 
@@ -91,6 +152,13 @@ Connect Tailscale on the device opening the shortcut first. Tailscale
 encrypts the connection between peers. HTTP provides no browser-level TLS
 verification. Prefer HTTPS when DSM has a trusted certificate.
 
+When the saved address points to the DSM root, **Synology Photos** asks
+that same server and port to open `?launchApp=SYNO.Foto.AppInstance`. This
+requires the package and a Synology account with access. DSM may prompt for
+sign-in. The link carries no token. **Cloudflare Dashboard** opens
+<https://dash.cloudflare.com/> in a separate tab. Both shortcuts wait for a
+click, omit the referrer and leave authentication to the destination.
+
 **Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
 is a future idea. For now, open the private HTTPS address on an iPhone with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
@@ -104,18 +172,38 @@ Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
    checks the key against Studio's model list before saving it. Key
    permissions are set in Studio. **Change key** replaces the saved value.
    Revoke old keys in Studio.
-3. Send a message. Desktop Enter sends and Shift-Enter inserts a line break.
+3. **Chat access** starts with the conversation only. Use **Choose sources**
+   or **Discuss in Chat** on a project to review its summary, components
+   and dated update. Choosing a project grants no access to its files.
+4. For individual excerpts, choose **Browse files** in the picker. Open a
+   text preview, highlight just the passage you want, then choose **Review
+   in Chat**. For a PDF, try **Show page text** first. A short preview can
+   be shared in full. Check the file name, page and text in the review.
+   Choose **Use sources**. You can include up to four excerpts of 6,000
+   characters each, with a combined limit of 12,000 characters for all
+   project text and excerpts.
+5. Send a message. Desktop Enter sends and Shift-Enter inserts a line break.
    **Stop** cancels a reply. **New chat**, **Lock** and reload clear the
-   conversation from the tab. Use **Check connection** after starting Studio
-   or changing the loaded model.
+   conversation and selections from the tab. Applying a change to the
+   selection starts a new conversation so earlier replies cannot carry
+   information over. Use **Check connection** after starting Studio or
+   changing the loaded model.
 
 The server calls only `http://127.0.0.1:8989/v1/models` and
 `http://127.0.0.1:8989/v1/chat/completions`. It rejects redirects, checks for
 a loaded local chat model and leaves model selection to Studio. It sends
-plain text from the current conversation, with tools and MCP disabled.
-There is no cloud fallback or automatic access to files, notes or projects.
+the current conversation and only the selected references as plain text,
+with tools and MCP disabled. There is no cloud fallback or automatic access
+to windows, folders, credentials, research areas or other projects.
 Studio's own listener, logging and model settings remain under its control.
 The library works when Studio is offline.
+
+Each selected excerpt uses an identifier issued for a successful text preview
+in this verified tab. The server rechecks the original each time you send and
+passes only its name, applicable page number and selected text to the model.
+If the original changes, the index refreshes or the identifier drops out of
+the last 64 text previews, remove or reselect that excerpt. An unavailable
+selection stops the request before it reaches Studio.
 
 Inner Sanctum stores no transcript on disk. The browser sends up to ten recent
 complete exchanges and the current prompt, within a 48,000-byte JSON limit.
@@ -125,7 +213,10 @@ at once across the two addresses.
 
 ## Start on the Mac
 
-Use Node.js 22.13 or newer. From the repository root:
+Use Node.js 22.13 or newer. File browsing uses `/usr/bin/python3` with
+macOS file flags. PDF and additional image previews need `/usr/bin/swift`
+and the macOS SDK. The container view uses `/usr/local/bin/docker` and
+`~/.docker/run/docker.sock`. From the repository root:
 
 ```sh
 npm --prefix workspace ci --ignore-scripts
@@ -254,8 +345,8 @@ before the change. The following example uses a placeholder hostname.
   and `docs/operator-guide.md`. Dates describe recorded observations. The
   app makes no live project checks and does not index `OKF/` or `SourceFiles/`.
   Fonts and browser scripts are served locally.
-- [The preview list](previews.mjs) names the additional project files the
-  server may read. They come from `experiments/barrys-bijou/`,
+- [The highlights list](previews.mjs) names the curated previews available
+  at ordinary sign-in. They come from `experiments/barrys-bijou/`,
   `experiments/lounge/` and the optional sibling checkout `../MuskyTheory/`.
   A missing checkout affects only its previews. The server accepts fixed
   identifiers, rejects linked files and serves guides as plain text.

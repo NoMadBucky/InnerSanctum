@@ -1,0 +1,195 @@
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { homedir } from 'node:os'
+import { basename, extname, join } from 'node:path'
+
+const roots = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Movies', 'Music', 'GitHub']
+// Reviewed component boundaries. A new registry row or URL never grants file
+// access. All these directories are already inside the one GitHub walk.
+const projects = new Map([
+  ['landing', ['MatterKeep/Guide/public-site']],
+  ['barry', ['MatterKeep/Personal']],
+  ['litigation', ['MatterKeep-Litigation/Demo', 'MatterKeep-Litigation/website']],
+  ['bho', ['BHO/website']],
+  ['cove', ['MatterKeepCove']],
+  ['design', ['MatterKeep/Guide/design-site']],
+  ['gallery', ['BlonienCove']],
+  ['milestones', ['InnerSanctum/experiments/milestones']],
+  ['family-nest', ['InnerSanctum/experiments/family-nest']],
+  ['musky-theory', ['MuskyTheory']],
+  ['bijou', ['InnerSanctum/experiments/barrys-bijou']],
+  ['subkey', ['InnerSanctum/experiments/lounge/party']],
+])
+const components = [...projects].flatMap(([alias, paths]) => paths.map(path => [alias, `GitHub/${path}`]))
+const watch = [...roots, ...components.map(([, path]) => path)]
+const MB = 1024 * 1024
+const formats = new Map()
+function register(kind, extensions, type = '', mode = 'raw', limit = 128 * MB) {
+  for (const ext of extensions.split(' ')) formats.set(`.${ext}`, { kind, type, mode, limit })
+}
+register('image', 'jpg jpeg jfif', 'image/jpeg')
+for (const ext of ['png', 'gif', 'webp', 'avif', 'bmp']) register('image', ext, `image/${ext}`)
+register('image', 'ico', 'image/x-icon')
+register('image', 'svg', 'image/svg+xml', 'raw', 4 * MB)
+register('image', 'tif tiff heif heic dng icns cr2 nef arw psd', 'image/png', 'image')
+register('design', 'ai sketch fig indd afdesign afphoto procreate usdz obj glb gltf blend stl eps xd')
+register('video', 'mp4 m4v', 'video/mp4')
+register('video', 'mov', 'video/quicktime')
+register('video', 'webm', 'video/webm')
+register('video', 'avi mpg mpeg mkv wmv')
+register('audio', 'mp3', 'audio/mpeg')
+register('audio', 'm4a m4b', 'audio/mp4')
+for (const ext of ['ogg', 'wav', 'flac', 'opus', 'aac', 'aiff']) register('audio', ext, `audio/${ext}`)
+for (const ext of ['ttf', 'otf', 'woff', 'woff2']) register('font', ext, `font/${ext}`, 'raw', 12 * MB)
+register('document', 'doc xls ppt pages numbers epub odt ods odp rtf')
+register('document', 'pdf', 'image/png', 'pdf')
+register('document', 'docx xlsx pptx', 'text/plain', 'office', 32 * MB)
+register('document', 'md mdx markdown txt text csv tsv vtt srt rst', 'text/plain', 'raw', 2 * MB)
+register('code', 'css html htm js ts mjs jsx tsx swift py rb go rs sh c h cpp java json yaml yml toml xml', 'text/plain', 'raw', 2 * MB)
+
+function worker(input, signal, maxBuffer) {
+  return new Promise((resolve, reject) => {
+    const child = execFile('/usr/bin/python3', ['-I', '-B', '-S', join(import.meta.dirname, 'library.py')],
+      { maxBuffer, timeout: 75_000, signal, encoding: 'buffer' },
+      (error, output) => error ? reject(error) : resolve(output))
+    child.stdin.on('error', reject)
+    child.stdin.end(JSON.stringify(input))
+  })
+}
+
+function snapshot({ seen, rows, errors }) {
+  const folders = roots.map(name => ({ name, available: seen.includes(name), errors: errors[name] ?? 0, count: 0 }))
+  const totals = Object.fromEntries([...projects].map(([alias, paths]) =>
+    [alias, { available: paths.every(path => seen.includes(`GitHub/${path}`)), assets: 0, files: 0 }]))
+  const byID = new Map()
+  const files = []
+  let assets = 0
+  for (const [path, size, modified, stamp] of rows) {
+    const name = basename(path)
+    const root = path.split('/', 1)[0]
+    folders.find(folder => folder.name === root).count++
+    const alias = components.find(([, prefix]) => path.startsWith(`${prefix}/`))?.[0]
+    const format = formats.get(extname(name).toLowerCase())
+    const kind = format?.kind ?? 'other'
+    const asset = !!alias && kind !== 'other' && kind !== 'code'
+    if (alias) {
+      totals[alias].files++
+      if (asset) {
+        totals[alias].assets++
+        assets++
+      }
+    }
+    const id = randomBytes(16).toString('base64url')
+    const type = format?.type ?? ''
+    const item = { id, name, path, size, modified, kind, alias, type, tooLarge: !!type && size > format.limit,
+      pages: format?.mode === 'pdf', extract: format?.mode === 'office' }
+    byID.set(id, { path, stamp, format, size })
+    files.push({ item, asset, search: path.normalize().toLowerCase(), work: path.startsWith('GitHub/MuskyTheory/LocalData/') })
+  }
+  files.sort((a, b) => b.item.modified - a.item.modified || a.search.localeCompare(b.search))
+  return { checked: Date.now(), folders, totals, assets, files, byID }
+}
+
+const pageSize = 24
+const kinds = new Set(['', ...[...formats.values()].map(format => format.kind), 'other'])
+const sorts = ['recent', 'name', 'largest', 'source']
+function valid({ view, alias = '', kind = '', folder = '', query = '', order = 'recent', page = 0 }) {
+  return ['assets', 'files'].includes(view) && (alias === '' || projects.has(alias)) && kinds.has(kind)
+    && typeof folder === 'string' && folder.length <= 4096 && typeof query === 'string' && query.length <= 512
+    && sorts.includes(order) && Number.isSafeInteger(page) && page >= 0
+}
+
+function search(index, { view, alias, kind, folder, query = '', order, page = 0, week, hideWorking }) {
+  const terms = query.trim().normalize().toLowerCase().split(/\s+/).filter(Boolean)
+  const cutoff = week === true ? Date.now() - 7 * 86400_000 : 0
+  // Folder is a filter over known records, never an input to filesystem I/O.
+  const paths = projects.get(alias)
+  const component = paths?.length === 1 ? paths[0] : paths?.[0].split('/')[0]
+  const base = component ? `GitHub/${component}` : view === 'assets' ? 'GitHub' : ''
+  const prefix = [base, folder].filter(Boolean).map(part => `${part}/`).join('')
+  const children = new Map()
+  const matches = []
+  let matchingAssets = 0
+  let working = 0
+  for (const record of index.files) {
+    const { item, asset, search } = record
+    if ((view === 'assets' && !asset) || (alias && alias !== item.alias) || (kind && kind !== item.kind)
+        || (cutoff && item.modified < cutoff) || !item.path.startsWith(prefix)) continue
+    if (terms.length && !terms.every(term => search.includes(term))) continue
+    if (record.work) {
+      working++
+      if (hideWorking === true) continue
+    }
+    const end = item.path.indexOf('/', prefix.length)
+    if (end !== -1) {
+      const child = item.path.slice(prefix.length, end)
+      children.set(child, (children.get(child) ?? 0) + 1)
+    }
+    matches.push(record)
+    if (asset) matchingAssets++
+  }
+  if (order === 'source') matches.sort((a, b) => Number(a.work) - Number(b.work))
+  if (order === 'largest') matches.sort((a, b) => b.item.size - a.item.size)
+  if (order === 'name') matches.sort((a, b) => a.item.name.localeCompare(b.item.name))
+  const pages = Math.max(1, Math.ceil(matches.length / pageSize))
+  page = Math.min(page, pages - 1)
+  const items = matches.slice(page * pageSize, (page + 1) * pageSize).map(record => record.item)
+  return {
+    checked: index.checked, roots: index.folders, totals: index.totals, files: index.files.length,
+    assets: index.assets, count: matches.length, matchingAssets, working, items, page, pages,
+    folders: [...children].sort(([a], [b]) => a.localeCompare(b)),
+  }
+}
+
+// Only the Mac process and tests supply home. A scan is shared by both
+// listeners; neither the paths nor the per-snapshot IDs are saved to disk.
+export function createLibrary(home = homedir()) {
+  let current, pending, expiry
+  let reading = 0
+  function retain() {
+    clearTimeout(expiry)
+    expiry = setTimeout(() => { current = undefined }, 15 * 60_000).unref()
+  }
+  async function scan() {
+    const output = await worker({ home, roots, watch, mode: 'scan' }, undefined, 128 * MB)
+    current = snapshot(JSON.parse(output.toString()))
+    retain()
+  }
+  async function list(input) {
+    if (!valid(input)) return null
+    if (!current || input.refresh === true) pending ??= scan().finally(() => { pending = undefined })
+    await pending
+    retain()
+    return search(current, input)
+  }
+  async function preview({ id, page = 1, pdfText = false }, signal) {
+    const record = current?.byID.get(id)
+    if (!record?.format?.type || !Number.isSafeInteger(page) || page < 1 || page > 100_000) return null
+    const { path, stamp, format, size } = record
+    const { limit } = format
+    if (size > limit || (format.mode !== 'pdf' && (page !== 1 || pdfText)) || typeof pdfText !== 'boolean') return null
+    const mode = pdfText ? 'pdf-text' : format.mode
+    const type = pdfText ? 'text/plain' : format.type
+    if (reading >= 5) throw new Error('Busy')
+    retain()
+    reading++
+    try {
+      let content = await worker({ home, roots, mode, path, stamp, page, limit }, signal, limit + 1024)
+      if (!content.length || current?.byID.get(id) !== record) return null
+      let pages = 1
+      if (mode === 'pdf' || mode === 'image') {
+        const split = content.indexOf(10)
+        if (split < 1 || split > 6) return null
+        pages = Number(content.subarray(0, split))
+        content = content.subarray(split + 1)
+        if (!Number.isSafeInteger(pages) || pages < page || content.readUInt32BE() !== 0x89504e47) return null
+      }
+      return { type, content, pages, name: basename(path) }
+    } catch {
+      return null
+    } finally {
+      reading--
+    }
+  }
+  return { list, preview }
+}

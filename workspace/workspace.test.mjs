@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import {
   existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs'
@@ -12,6 +13,8 @@ import { start } from './server.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
 import { buildConnections } from './connections.mjs'
+import { containerSource } from './containers.mjs'
+import { createLibrary } from './library.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 
@@ -48,19 +51,27 @@ test('the locked server exposes only the entry and public assets', async t => {
   assert.equal(page.headers.get('cache-control'), 'no-store')
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
-    await fetch(origin + '/connections.js')]) {
+    await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
+    await fetch(origin + '/sources.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save/i)
   }
+  for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png']]) {
+    const response = await fetch(origin + path)
+    assert.equal(response.headers.get('content-type'), type)
+    await response.arrayBuffer()
+  }
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
     '/connections', '/connections.mjs', '/catalog.mjs',
+    '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
+    '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -210,6 +221,151 @@ test('changed evidence drops the affected operating links while keeping other us
   }
 })
 
+const samplePNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+function sampleMac(t) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-library-')))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const write = (file, text = 'Sample text') => {
+    const path = join(home, file)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+    return path
+  }
+  for (const root of ['Desktop', 'Documents', 'Downloads', 'GitHub', 'Movies', 'Pictures', 'Music']) {
+    mkdirSync(join(home, root))
+  }
+  const journal = 'GitHub/InnerSanctum/experiments/barrys-bijou'
+  const note = write('Documents/Research/Field notes.md', 'A line of text. <img src=https://example.invalid/>')
+  write(`${journal}/Design/Camera.png`, samplePNG)
+  write(`${journal}/Manual.md`, 'A project guide.')
+  write(`${journal}/App.swift`)
+  write('GitHub/InnerSanctum/experiments/lounge/party/Album.mp3')
+  write('GitHub/InnerSanctum/experiments/lounge/den/Sibling.png')
+  write('GitHub/MatterKeep/Guide/design-site/Font.woff2')
+  write('GitHub/MatterKeep/Guide/public-site/Logo.svg')
+  write('GitHub/MatterKeep-Litigation/Demo/Sample.md')
+  write('GitHub/MatterKeep-Litigation/website/Home.webp')
+  return { home, write, library: createLibrary(home), note, journal }
+}
+
+test('Mac library lists originals once, keeps component boundaries, and rechecks file identity on preview', async t => {
+  const { library, write, note, home } = sampleMac(t)
+  const privateFile = write('Outside/Private.md')
+  for (const name of ['.env', '.ssh/id_rsa', 'Archive.p12', 'Private.key', 'names.sqlite-wal', 'API-key.txt',
+    'App.app/Info.md', 'My Photos.photoslibrary/Original.png', 'Backups/old.txt', 'SynologyDrive/old.md',
+    'credentials.json', 'owner.sqlite', '.config/file.md', 'Test.xcresult/output.jpg', 'Secret.txt',
+    'Login Data', 'Session Storage/file', 'OAuth.json', '~$Draft.docx', 'Signing-key.txt']) {
+    write(`Desktop/${name}`)
+  }
+  for (const name of ['OKF', 'SourceFiles', 'okf-before-migration', '.git', 'node_modules']) {
+    write(`GitHub/InnerSanctum/${name}/Sample.md`)
+  }
+  linkSync(privateFile, join(home, 'Desktop', 'Linked.md'))
+  symlinkSync(privateFile, join(home, 'Documents', 'Linked.md'))
+  symlinkSync(dirname(privateFile), join(home, 'Desktop', 'Linked'))
+  const files = await library.list({ view: 'files' })
+  assert.equal(files.files, 10)
+  assert.equal(files.assets, 7)
+  assert.equal(files.totals.bijou.files, 3)
+  assert.equal(files.totals.bijou.assets, 2)
+  assert.equal(files.totals.subkey.assets, 1)
+  assert.equal(files.totals.litigation.assets, 2)
+  assert.equal(files.totals.landing.assets, 1)
+  assert.equal(files.totals.design.assets, 1)
+  assert.equal(files.totals.cove.available, false)
+  assert.equal(files.items.find(item => item.name === 'Sibling.png').alias, undefined)
+  assert.equal((await library.list({ view: 'assets', kind: 'image', alias: 'bijou' })).count, 1)
+  assert.equal((await library.list({ view: 'files', folder: '../Outside' })).count, 0)
+  assert.equal(await library.list({ view: 'files', page: -1 }), null)
+  assert.equal(await library.list({ view: 'assets', alias: 'unknown' }), null)
+  const { items: [record] } = await library.list({ view: 'files', query: 'notes FIELD' })
+  assert.equal(record.path, 'Documents/Research/Field notes.md')
+  assert.equal(await library.preview({ id: record.path }), null)
+  assert.equal((await library.preview({ id: record.id, path: privateFile })).content.toString(), readFileSync(note, 'utf8'))
+  writeFileSync(note, 'New version')
+  assert.equal(await library.preview(record), null)
+  const updated = await library.list({ view: 'files', query: 'Field notes', refresh: true })
+  assert.notEqual(updated.items[0].id, record.id)
+  assert.equal(await library.preview(record), null)
+  rmSync(dirname(note), { recursive: true })
+  symlinkSync(dirname(privateFile), dirname(note))
+  assert.equal(await library.preview(updated.items[0]), null)
+})
+
+test('a project gallery keeps local working copies visible and can filter them out', async t => {
+  const { library, write } = sampleMac(t)
+  write('GitHub/MuskyTheory/Artwork/Poster.jpg')
+  write('GitHub/MuskyTheory/LocalData/Testing/Posters/Poster.jpg')
+  const params = { view: 'assets', alias: 'musky-theory', order: 'source' }
+  const all = await library.list(params)
+  assert.equal(all.count, 2)
+  assert.equal(all.working, 1)
+  assert.deepEqual(all.folders, [['Artwork', 1], ['LocalData', 1]])
+  assert.match(all.items[0].path, /Artwork/)
+  const filtered = await library.list({ ...params, hideWorking: true })
+  assert.equal(filtered.count, 1)
+  assert.deepEqual(filtered.items, all.items.slice(0, 1))
+  assert.equal((await library.list({ ...params, folder: 'LocalData/Testing' })).count, 1)
+})
+
+test('Mac previews extract Office text and rasterize each PDF page without modifying originals',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const { library, write } = sampleMac(t)
+    const doc = write('Desktop/Report.docx')
+    const pdf = write('Desktop/Sheet.pdf')
+    execFileSync('/usr/bin/python3', ['-I', '-B', '-c', `
+import zipfile,sys
+with zipfile.ZipFile(sys.argv[1],'w') as z:
+ z.writestr('word/document.xml','<doc><p><r><t>Sample report</t></r></p></doc>')
+ z.writestr('ignored.txt','unrelated data')
+x=b'%PDF-1.4\\n'
+text='BT /F1 10 Tf 20 100 Td (Page two) Tj ET'
+offset=[]
+for i,s in enumerate(['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+                      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] /Resources << >> >>',
+                      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 150 400] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
+                      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+                      '<< /Length %d >>\\nstream\\n%s\\nendstream'%(len(text),text)]):
+ offset.append(len(x))
+ x+=(str(i+1)+' 0 obj\\n'+s+'\\nendobj\\n').encode()
+start=len(x)
+x+=('xref\\n0 7\\n0000000000 65535 f \\n'+''.join('%010d 00000 n \\n'%n for n in offset)
+    +'trailer\\n<< /Size 7 /Root 1 0 R >>\\nstartxref\\n'+str(start)+'\\n%%EOF\\n').encode()
+open(sys.argv[2],'wb').write(x)
+`, doc, pdf])
+    const originals = [readFileSync(doc), readFileSync(pdf)]
+    const { items } = await library.list({ view: 'files', folder: 'Desktop', order: 'name' })
+    const text = await library.preview(items[0])
+    assert.equal(text.content.toString(), 'Sample report')
+    const page = await library.preview({ id: items[1].id, page: 2 })
+    assert.equal(page.pages, 2)
+    assert.equal(page.content.readUInt32BE(), 0x89504e47)
+    const excerpt = await library.preview({ id: items[1].id, page: 2, pdfText: true })
+    assert.equal(excerpt.type, 'text/plain')
+    assert.equal(excerpt.content.toString().trim(), 'Page two')
+    assert.equal(await library.preview({ id: items[0].id, pdfText: true }), null)
+    assert.deepEqual([readFileSync(doc), readFileSync(pdf)], originals)
+  })
+
+test('local container listing fixes the socket, requests all states and ignores ambient Docker settings', async () => {
+  let calls = 0
+  const list = containerSource(async (command, args, options) => {
+    calls++
+    assert.equal(command, '/usr/local/bin/docker')
+    assert.equal(args[0], '--host')
+    assert.match(args[1], /^unix:\/\/\/.*\/\.docker\/run\/docker\.sock$/)
+    assert.deepEqual(args.slice(2, 6), ['container', 'ls', '--all', '--format'])
+    assert.doesNotMatch(args[6], /Command|Labels|Mounts|Env/)
+    assert.deepEqual(Object.keys(options.env), ['HOME', 'PATH'])
+    return { stdout: JSON.stringify(['123', 'name', 'image', 'exited', 'Exited (0)', '', '', '']) }
+  })
+  const [a, b] = await Promise.all([list(), list()])
+  assert.equal(calls, 1)
+  assert.equal(a, b)
+  assert.equal(a.containers[0].state, 'exited')
+  await assert.rejects(containerSource(async () => ({ stdout: 'bad response' }))())
+})
+
 test('only named local assets are readable, with a scoped Subkey guide', async () => {
   const assets = catalog().projects.flatMap(project => project.assets)
   assert.equal(new Set(assets.map(asset => asset.id)).size, 18)
@@ -292,6 +448,150 @@ async function enrolledPage(t, options = {}) {
   const { grant } = await (await signed).json()
   return { ...setup, page, click, grant }
 }
+
+test('all containers are searchable, grouped and refreshable independently of registry evidence', browserOptions, async t => {
+  let called = 0
+  const containers = async () => {
+    if (++called > 1) throw new Error('sensitive diagnostic')
+    return { checked: Date.now(), containers: [
+      { id: 'a1', group: 'alpha', service: 'web', name: 'demo-web', image: 'server', ports: '8000/tcp', state: 'running', status: 'Up' },
+      { id: 'b2', group: '', service: '', name: 'example-db', image: 'db', ports: '', state: 'exited', status: 'Exited (0)' },
+    ] }
+  }
+  const { page, click, origin, grant } = await enrolledPage(t, { containers })
+  assert.equal(called, 0)
+  await page.locator('#open-containers').click()
+  await page.getByText(/2 of 2 containers/).waitFor()
+  assert.equal(await page.locator('.container-entry').count(), 2)
+  assert.equal(await page.locator('#inventory h3').count(), 2)
+  await page.getByRole('searchbox').fill('8000')
+  assert.equal(await page.locator('.container-entry strong').first().textContent(), 'demo-web')
+  await page.getByRole('searchbox').clear()
+  await page.getByLabel('Container state').selectOption('exited')
+  assert.equal(await page.locator('.container-entry').count(), 1)
+  await click('Refresh')
+  await page.getByText(/Showing the previous check/).waitFor()
+  assert.doesNotMatch(await page.content(), /sensitive diagnostic/)
+  await page.setViewportSize({ width: 320, height: 700 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  await locked
+  assert.equal((await post(origin, '/containers', { grant })).status, 403)
+  assert.doesNotMatch(await page.content(), /demo-web|example-db/)
+})
+
+test('Files and Assets browse folders, filter, page and open project originals in a narrow tab', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let i = 0; i < 26; i++) write(`${journal}/Design/Study ${i}.md`)
+  const { page, click, origin, grant } = await enrolledPage(t, { library })
+  const outgoing = []
+  page.on('request', req => outgoing.push(req.url()))
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.locator('[data-view=files]').click()
+  await page.getByText(/36 files · Checked/).waitFor()
+  assert.ok(await fits())
+  await page.getByLabel('Browse subfolders').selectOption('Documents')
+  await page.getByText(/1 file · Checked/).waitFor()
+  await page.locator('#file-items button').click()
+  await page.locator('.local-preview pre').waitFor()
+  assert.match(await page.locator('.local-preview pre').textContent(), /<img src=/)
+  assert.equal(await page.locator('.local-preview img').count(), 0)
+  await click('Close')
+  await click('Clear filters')
+  await page.getByRole('searchbox').fill('Camera.png')
+  await page.locator('#file-items button').click()
+  await page.waitForFunction(() => document.querySelector('.local-preview img')?.naturalWidth === 1)
+  await page.locator('.preview-tools a').click()
+  await page.locator('#project-assets').click()
+  await page.getByText(/28 assets · Checked/).waitFor()
+  assert.equal(await page.locator('#file-project').inputValue(), 'bijou')
+  assert.equal(await page.locator('#file-items button').count(), 24)
+  assert.ok(await fits())
+  await click('Next')
+  await page.waitForFunction(() => document.querySelectorAll('#file-items button').length === 4)
+  await page.getByLabel('File type').selectOption('image')
+  await page.waitForFunction(() => document.querySelector('#file-items img')?.naturalWidth === 1)
+  assert.equal(await page.locator('#file-items button').count(), 1)
+  await page.locator('#file-project-link').click()
+  await page.locator('#project-files').click()
+  await page.getByText(/29 files · Checked/).waitFor()
+  await page.getByRole('searchbox').fill('App.swift')
+  await page.getByText(/1 file · Checked/).waitFor()
+  assert.deepEqual(outgoing.filter(url => new URL(url).origin !== origin || /Camera|Field|Study/.test(url)), [])
+  assert.equal((await post(origin, '/library/preview', { grant, id: '../../Documents/file' })).status, 404)
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Camera.png|Field notes|Study 1/)
+})
+
+test('the animated Home link resets search and file filters without losing the unlock', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, origin, grant } = await enrolledPage(t, { library })
+  await page.waitForFunction(() => document.querySelector('#go-home video')?.currentTime > 0)
+  const home = page.getByRole('link', { name: 'Inner Sanctum home' })
+  assert.equal(await home.getAttribute('href'), '/')
+  const search = page.getByRole('searchbox')
+  await search.fill('Field notes')
+  await page.locator('#file-matches button').waitFor()
+  assert.match(await page.locator('#file-matches a').textContent(), /1 matching file/)
+  await home.click()
+  assert.equal(await search.inputValue(), '')
+  await page.locator('[data-preset=image]').click()
+  await page.getByText(/4 files · Checked/).waitFor()
+  await page.getByLabel('Project filter').selectOption('bijou')
+  await page.getByText(/1 file · Checked/).waitFor()
+  await page.locator('#go-home img').click()
+  assert.equal(page.url(), origin + '/')
+  await page.locator('[data-view=files]').click()
+  await page.getByText(/10 files · Checked/).waitFor()
+  assert.equal(await page.getByLabel('File type').inputValue(), '')
+  assert.equal(await page.getByLabel('Project filter').inputValue(), '')
+  await page.locator('#go-home em').click()
+  await page.getByRole('link', { name: /Bijou/ }).click()
+  await page.locator('#project-title').waitFor()
+  await home.click()
+  assert.equal(page.url(), origin + '/')
+  assert.equal((await post(origin, '/check', { grant })).status, 204)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => document.querySelector('#go-home video').paused)
+  await page.reload()
+  await page.locator('#gate img').waitFor()
+  assert.equal(await page.locator('#gate video').getAttribute('src'), null)
+})
+
+test('a remembered sign-in needs a fresh passkey for the Mac library in each tab', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, click, origin } = await enrolledPage(t, { library })
+  await click('Lock')
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  await page.locator('[data-view=files]').click()
+  await page.locator('#file-items button').first().waitFor()
+  const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await page.reload()
+  const snapshot = await (await resumed).json()
+  const { grant } = snapshot
+  assert.equal(snapshot.verified, false)
+  assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
+  assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
+  assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
+  assert.equal((await post(origin, '/library/verify', { grant, challenge: 'bogus' })).status, 401)
+  const verified = page.waitForResponse(res => res.url() === origin + '/library/verify')
+  await click('Verify with passkey')
+  const response = await verified
+  assert.equal(response.status(), 204)
+  assert.equal((await post(origin, '/library/verify', response.request().postDataJSON())).status, 401)
+  await page.locator('#file-items button').first().waitFor()
+  assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 200)
+  const other = await page.context().newPage()
+  await other.goto(origin + '/#assets=bijou')
+  await other.getByRole('button', { name: 'Verify with passkey' }).waitFor()
+  assert.doesNotMatch(await other.content(), /Camera.png/)
+  await click('Lock')
+  await other.locator('#workspace').waitFor({ state: 'detached' })
+  assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
+})
 
 test('connections link back to the exact component and registry evidence and preserve both searches', browserOptions, async t => {
   const { page, click, launcher } = await enrolledPage(t)
@@ -450,6 +750,7 @@ test('areas, original project links and the NAS shortcut survive a restart; comp
 
 test('a confirmed NAS link is private, has a Tailscale reminder and never connects automatically', browserOptions, async t => {
   const { origin, launcher, page, click, grant } = await enrolledPage(t)
+  assert.equal(await page.locator('#photos-row').isVisible(), false)
   const directory = dirname(launcher)
   const nas = 'http://100.101.102.103:5000/'
   const outbound = []
@@ -470,6 +771,13 @@ test('a confirmed NAS link is private, has a Tailscale reminder and never connec
   assert.equal(await link.getAttribute('href'), nas)
   assert.equal(await link.getAttribute('target'), '_blank')
   assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+  for (const [name, href] of [['Synology Photos', nas + '?launchApp=SYNO.Foto.AppInstance'],
+    ['Cloudflare Dashboard', 'https://dash.cloudflare.com/']]) {
+    const shortcut = page.getByRole('link', { name, exact: true })
+    assert.equal(await shortcut.getAttribute('href'), href)
+    assert.equal(await shortcut.getAttribute('target'), '_blank')
+    assert.equal(await shortcut.getAttribute('rel'), 'noopener noreferrer')
+  }
   await page.getByText('HTTP · Connect Tailscale first').waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.locator('#edit-nas').click()
@@ -479,9 +787,36 @@ test('a confirmed NAS link is private, has a Tailscale reminder and never connec
   await page.getByText(/HTTP is limited/).waitFor()
   assert.equal(preferences(directory).nas, nas)
   await page.keyboard.press('Escape')
+  await page.locator('#edit-nas').click()
+  page.once('dialog', dialog => dialog.accept())
+  await click('Remove shortcut')
+  await page.getByRole('button', { name: 'Set up' }).waitFor()
+  assert.equal(await page.locator('#photos-row').isVisible(), false)
+  assert.equal(await page.locator('#nas-photos').getAttribute('href'), null)
+  assert.equal(await page.locator('#nas-name a').count(), 0)
+  assert.equal(await page.locator('#cloud-dashboard').isVisible(), true)
   await click('Lock')
   assert.doesNotMatch(await page.content(), /100\.101\.102\.103/)
   assert.deepEqual(outbound, [])
+})
+
+test('Cloudflare opens on request in a separate tab without forwarding workspace details', browserOptions, async t => {
+  const { page, origin, grant } = await enrolledPage(t)
+  const outbound = []
+  await page.context().route('**/*', route => {
+    const request = route.request()
+    if (new URL(request.url()).origin === origin) return route.continue()
+    outbound.push([request.url(), request.headers().referer, request.postData()])
+    return route.fulfill({ contentType: 'text/html', body: '<title>Simulated dashboard</title>' })
+  })
+  const opened = page.context().waitForEvent('page')
+  await page.getByRole('link', { name: 'Cloudflare Dashboard' }).click()
+  const dashboard = await opened
+  await dashboard.waitForLoadState()
+  assert.deepEqual(outbound, [['https://dash.cloudflare.com/', undefined, null]])
+  assert.ok(await dashboard.evaluate(() => !window.opener && !document.referrer))
+  assert.equal(page.url(), origin + '/')
+  assert.equal((await post(origin, '/check', { grant })).status, 204)
 })
 
 const fakeKey = 'sk-unsloth-disposable-key-for-tests'
@@ -508,6 +843,128 @@ function studioFixture() {
   })
   return studio
 }
+
+test('Chat sends just reviewed pages and the selected file text, and resets the conversation on access changes',
+  browserOptions, async t => {
+    const { library, note } = sampleMac(t)
+    const studio = studioFixture()
+    studio.saved = fakeKey
+    const { page, click, origin, grant } = await enrolledPage(t, { library, chat: studio.chat })
+    const calls = () => studio.requests.filter(x => x.url.endsWith('/chat/completions'))
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.locator('#open-chat').click()
+    await page.locator('#prompt').waitFor()
+    assert.match(await page.locator('#shared-sources').textContent(), /Conversation only/)
+    await click('Choose sources')
+    assert.equal(await page.locator('#sources :checked').count(), 0)
+    await page.getByRole('link', { name: 'Browse files' }).click()
+    await page.getByRole('searchbox').fill('Field notes')
+    await page.locator('#file-items button').click()
+    await page.locator('.local-preview pre').evaluate(pre => {
+      const range = document.createRange()
+      range.setStart(pre.firstChild, 2)
+      range.setEnd(pre.firstChild, 14)
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+    })
+    await page.getByText('12 characters selected.').waitFor()
+    await click('Review in Chat')
+    await page.getByRole('checkbox', { name: 'Bijou', exact: true }).check()
+    const review = await page.locator('#source-review').textContent()
+    assert.match(review, /Field notes.md\nline of text/)
+    assert.match(review, /Bijou.*Movie journal/)
+    assert.doesNotMatch(review, /Musky Theory|Milestones|BHO|example.invalid|Documents\/|\.png|barrys-bijou/)
+    assert.equal(calls().length, 0)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await click('Use sources')
+    await page.locator('#prompt').fill('Describe these sources')
+    const sent = page.waitForRequest(req => req.url() === origin + '/chat')
+    await click('Send')
+    await page.getByText('A local answer.').waitFor()
+    const payload = (await sent).postDataJSON()
+    assert.deepEqual(payload.sources.projects, ['bijou'])
+    assert.doesNotMatch(JSON.stringify(payload), /Field notes|line of text|movie journal|Documents\/|example.invalid/)
+    const completion = JSON.parse(calls()[0].body)
+    assert.equal(completion.enable_tools, false)
+    assert.equal(completion.mcp_enabled, false)
+    assert.equal(completion.messages[0].role, 'system')
+    assert.match(completion.messages.at(-1).content, /Movie journal/)
+    assert.match(completion.messages.at(-1).content, /"file":"Field notes.md","excerpt":"line of text"/)
+    assert.doesNotMatch(calls()[0].body, /Musky Theory|Milestones|BHO|example.invalid|Documents\/|\.png|barrys-bijou/)
+    await click('Choose sources')
+    await page.getByRole('checkbox', { name: 'Field notes.md' }).uncheck()
+    await click('Start new chat')
+    assert.equal(await page.locator('#messages > div').count(), 0)
+    await page.locator('#prompt').fill('New topic')
+    await click('Send')
+    await page.getByText('A local answer.').waitFor()
+    assert.match(calls()[1].body, /Movie journal/)
+    assert.doesNotMatch(calls()[1].body, /Describe these sources|local answer|Field notes|line of text/)
+    await click('New chat')
+    await page.locator('#prompt').fill('Plain conversation')
+    await click('Send')
+    await page.getByText('A local answer.').waitFor()
+    assert.deepEqual(JSON.parse(calls()[2].body).messages, [{ role: 'user', content: 'Plain conversation' }])
+    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
+    await page.locator('#go-home').click()
+    await page.getByRole('link', { name: /Subkey/ }).click()
+    await click('Discuss in Chat')
+    assert.match(await page.locator('#source-review').textContent(), /Subkey/)
+    await page.keyboard.press('Escape')
+    assert.equal(calls().length, 3)
+    const file = payload.sources.files[0]
+    writeFileSync(note, 'A changed private document.')
+    for (const sources of [
+      { projects: ['../../other'], files: [] },
+      { projects: ['subkey'], files: [{ ...file, token: 'unknown' }] },
+      { projects: [], files: [{ ...file, end: 10_000 }] },
+      { projects: [], files: [{ ...file, start: -1 }] },
+      payload.sources,
+    ]) {
+      const result = await post(origin, '/chat', { grant, messages: payload.messages, sources })
+      assert.deepEqual(await result.json(), { error: 'sources' })
+    }
+    assert.equal(calls().length, 3)
+    await click('Lock')
+    assert.equal((await post(origin, '/chat', payload)).status, 403)
+  })
+
+test('a file excerpt requires a successful text preview in the same verified tab', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const studio = studioFixture()
+  studio.saved = fakeKey
+  const { page, click, origin } = await enrolledPage(t, { library, chat: studio.chat })
+  await click('Lock')
+  await page.locator('#remember').check()
+  const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await click('Unlock with passkey')
+  const { grant } = await (await signed).json()
+  const { items } = await (await post(origin, '/library', { grant, view: 'files', query: 'Field notes' })).json()
+  const { id } = items[0]
+  const send = async (grant, token) => post(origin, '/chat', {
+    grant, messages: [{ role: 'user', content: 'Test' }],
+    sources: { projects: [], files: [{ token, start: 0, end: 3 }] },
+  })
+  assert.deepEqual(await (await send(grant, id)).json(), { error: 'sources' })
+  const response = await post(origin, '/library/preview', { grant, id })
+  const token = response.headers.get('X-Text-Preview')
+  assert.ok(token)
+  await response.text()
+  const other = await page.context().newPage()
+  const resumed = other.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await other.goto(origin + '/#files')
+  const second = (await (await resumed).json()).grant
+  assert.deepEqual(await (await send(second, token)).json(), { error: 'sources' })
+  assert.equal((await post(origin, '/library/preview', { grant: second, id })).status, 401)
+  assert.equal(studio.requests.length, 0)
+  assert.match(await (await send(grant, token)).text(), /A local answer/)
+  const preview = library.preview
+  library.preview = async input => ({ ...await preview(input), content: Buffer.from('Unreviewed replacement text') })
+  assert.deepEqual(await (await send(grant, token)).json(), { error: 'sources' })
+  library.preview = preview
+  await library.list({ view: 'files', refresh: true })
+  assert.deepEqual(await (await send(grant, token)).json(), { error: 'sources' })
+})
 
 test('chat checks the key, refuses unloaded models, and forwards only bounded local text turns', browserOptions, async t => {
   const studio = studioFixture()

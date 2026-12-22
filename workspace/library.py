@@ -1,0 +1,219 @@
+"""Local metadata walk and descriptor-relative reads for the Mac workspace.
+
+The parent supplies the approved roots and, on preview, a path and identity
+from its own snapshot. Node's Stats omits macOS hidden and dataless flags.
+Run with the system Python in isolated mode, without site packages or pyc.
+"""
+
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import unicodedata
+import zipfile
+from contextlib import contextmanager
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+HIDDEN_OR_DATALESS = 0x00008000 | 0x40000000  # UF_HIDDEN, SF_DATALESS
+READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+DIRECTORY = READ | os.O_DIRECTORY
+IGNORE = {
+    "library", "system", "applications", "caches", "cache", "tmp", "temp",
+    "node_modules", "vendor", "venv", "env", "__pycache__", "deriveddata",
+    "build", "dist", "target", "coverage", "pods", "xcuserdata", "checkouts",
+    "index.noindex", "modulecache.noindex", "logs", "keychains", "private",
+    "synologydrive", "onedrive", "dropbox", "google drive", "icloud drive",
+    "cloudstorage", "mobile documents", "time machine", "backups.backupdb",
+    "containers", "databases", "cookies", "login data", "local state", "session storage",
+    "local storage", "browser data", "web data", "indexeddb", "leveldb", "ssh", "gnupg",
+}
+SENSITIVE = re.compile(
+    r"(?:^|[\W_])(?:okf|sourcefiles|synologydrive|backups?|migration[-_ ]?cop(?:y|ies)|"
+    r"credentials?|secrets?|access[-_ ]?tokens?|refresh[-_ ]?tokens?|tokens?|passwords?|"
+    r"passphrases?|api[-_ ]?keys?|private[-_ ]?keys?|keychains?|auth[-_ ]?keys?|"
+    r"id_(?:rsa|dsa|ecdsa|ed25519)|service[-_ ]?accounts?|kubeconfig|netrc|dotenv|"
+    r"wallets?|recovery[-_ ]?codes?|env|envrc|authinfo|keypairs?|passkeys?|"
+    r"signing[-_ ]?keys?|oauth|client[-_ ]?secrets?|htpasswd|npmrc|pypirc)(?:$|[\W_])"
+)
+IGNORE_SUFFIX = re.compile(
+    r"\.(?:app|appex|photolibrary|photoslibrary|musiclibrary|imovielibrary|fcpbundle|"
+    r"vmwarevm|pvm|sparsebundle|backupbundle|bundle|framework|xcarchive|xcresult|"
+    r"dsym|noindex|icloud|download|crdownload|part|sqlite\d*|db\d*|mdb|ldb|realm|sql|log|bak|old|dmg|"
+    r"pem|p12|p8|pfx|cer|crt|key|keychain-db|kdbx?|jks|keystore|mobileprovision|"
+    r"provisionprofile|ovpn|env|xcconfig|plist|ipa|o|a|pcm|pyc|dylib|swiftmodule)"
+    r"(?:-(?:wal|shm|journal))?$"
+)
+
+
+def allowed(name):
+    key = unicodedata.normalize("NFKC", name).casefold()
+    return (
+        bool(key) and not key.startswith((".", "~$")) and key not in IGNORE
+        and not any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or c in "/\\" for c in key)
+        and not SENSITIVE.search(key) and not IGNORE_SUFFIX.search(key)
+        and not key.startswith(("okf-", "sourcefiles-", "synologydrive ", "backup-"))
+    )
+
+
+def visible(info, device):
+    return info.st_dev == device and not (getattr(info, "st_flags", 0) & HIDDEN_OR_DATALESS)
+
+
+def stamp(info):
+    return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_ctime_ns}"
+
+
+@contextmanager
+def child(parent, name, info, directory):
+    """Pin one path component at a time. Never follow a link at any level."""
+    fd = os.open(name, DIRECTORY if directory else READ, dir_fd=parent)
+    try:
+        actual = os.fstat(fd)
+        if not os.path.samestat(info, actual) or not visible(actual, info.st_dev):
+            raise ValueError("Object changed")
+        if not directory and (stamp(actual) != stamp(info) or actual.st_nlink != 1):
+            raise ValueError("File changed")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def scan(home, request, device):
+    rows, seen, errors = [], set(), {}
+    watched = set(request["watch"])
+
+    def walk(parent, folder, name, depth):
+        path = f"{folder}/{name}" if folder else name
+        if not allowed(name):
+            return
+        try:
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if not visible(info, device):
+                return
+            if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and depth > 0:
+                rows.append([path, info.st_size, info.st_mtime_ns // 1000000, stamp(info)])
+            elif stat.S_ISDIR(info.st_mode):
+                if depth >= 100:
+                    raise ValueError("Directory too deep")
+                with child(parent, name, info, True) as fd:
+                    with os.scandir(fd) as entries:
+                        if path in watched:
+                            seen.add(path)
+                        for entry in entries:
+                            walk(fd, path, entry.name, depth + 1)
+        except (OSError, ValueError):
+            root = path.split("/", 1)[0]
+            errors[root] = errors.get(root, 0) + 1
+
+    for root in request["roots"]:
+        walk(home, "", root, 0)
+    json.dump({"rows": rows, "seen": sorted(seen), "errors": errors}, sys.stdout, separators=(",", ":"))
+
+
+def office_text(fd):
+    # Plain text only. Do not unpack archives, follow links, or run macros.
+    parts = re.compile(r"word/document.xml|ppt/slides/slide\d+\.xml|xl/(?:sharedStrings|worksheets/sheet\d+)\.xml")
+    output, strings = bytearray(), []
+    remaining = 12 * 1024 * 1024
+
+    def append(value, separator="\n"):
+        # Repeated Excel shared strings can expand well beyond the XML size.
+        if len(output) >= 2_000_000:
+            return
+        output.extend(value[:2_000_000 - len(output)].encode("utf8"))
+        output.extend(separator.encode("utf8"))
+
+    with os.fdopen(os.dup(fd), "rb") as stream, zipfile.ZipFile(stream) as archive:
+        for item in sorted(archive.infolist(), key=lambda i: (len(i.filename), i.filename)):
+            if not parts.fullmatch(item.filename):
+                continue
+            remaining -= item.file_size
+            if remaining < 0 or item.flag_bits & 1:
+                raise ValueError("Document too large or encrypted")
+            xml = archive.read(item)
+            if b"<!DOCTYPE" in xml.upper() or b"\0" in xml:
+                raise ValueError("Unexpected document")
+            doc = ElementTree.fromstring(xml)
+            if item.filename == "xl/sharedStrings.xml":
+                strings = ["".join(si.itertext()) for si in doc.findall("{*}si")]
+            elif item.filename.startswith("xl/"):
+                for row in doc.iterfind(".//{*}row"):
+                    for cell in row.findall("{*}c"):
+                        value = cell.findtext("{*}v", "") or "".join(cell.itertext())
+                        if cell.get("t") == "s" and value.isdigit() and int(value) < len(strings):
+                            value = strings[int(value)]
+                        append(value, "\t")
+                        if len(output) >= 2_000_000:
+                            return output[:2_000_000]
+                    if output.endswith(b"\t"):
+                        output[-1] = 10
+            else:
+                for paragraph in doc.iterfind(".//{*}p"):
+                    append("".join(node.text or "" for node in paragraph.iterfind(".//{*}t")))
+                    if len(output) >= 2_000_000:
+                        return output[:2_000_000]
+    return output.strip()
+
+
+def preview(parent, request, device, parts):
+    name = parts[0]
+    if not allowed(name):
+        raise ValueError("Excluded")
+    info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    if not visible(info, device):
+        raise ValueError("Unavailable")
+    if len(parts) > 1:
+        with child(parent, name, info, True) as fd:
+            return preview(fd, request, device, parts[1:])
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or stamp(info) != request["stamp"]:
+        raise ValueError("Stale record")
+    mode = request["mode"]
+    if info.st_size > request["limit"]:
+        raise ValueError("Too large")
+    with child(parent, name, info, False) as fd:
+        if mode == "office":
+            sys.stdout.buffer.write(office_text(fd))
+        elif mode in {"pdf", "pdf-text", "image"}:
+            # The renderer gets the already checked descriptor, never a user path.
+            subprocess.run(
+                ["/usr/bin/swift", str(Path(__file__).with_name("render.swift")), mode, str(request["page"])],
+                stdin=fd, check=True, timeout=25, stderr=subprocess.DEVNULL,
+            )
+        else:
+            left = info.st_size
+            while left:
+                chunk = os.read(fd, min(left, 256 * 1024))
+                if not chunk:
+                    raise ValueError("Short read")
+                sys.stdout.buffer.write(chunk)
+                left -= len(chunk)
+        if stamp(os.fstat(fd)) != stamp(info):
+            raise ValueError("File changed")
+
+
+def main():
+    request = json.load(sys.stdin)
+    home = os.open(request["home"], DIRECTORY)
+    try:
+        device = os.fstat(home).st_dev
+        if request["mode"] == "scan":
+            scan(home, request, device)
+        else:
+            parts = request["path"].split("/")
+            if parts[0] not in request["roots"] or len(parts) < 2:
+                raise ValueError("Outside library")
+            preview(home, request, device, parts)
+    finally:
+        os.close(home)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        # File paths and document parser errors must not reach service logs.
+        sys.exit(1)

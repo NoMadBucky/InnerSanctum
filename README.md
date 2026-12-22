@@ -18,8 +18,9 @@ the visual prototype.
 
 ## Start here
 
-* [Local workspace](workspace/README.md): Browse passkey-protected project
-  pages, artwork, films and guides on this Mac or over private Tailscale HTTPS.
+* [Local workspace](workspace/README.md): Search Mac files and projects,
+  browse their assets, check local containers and choose sources for local
+  chat. Unlock with a passkey on this Mac or over private Tailscale HTTPS.
 * [Project index](index.md): Map of the repository and its historical records.
 * [Operator guide](docs/operator-guide.md): Existing concept and journal
   commands, previews, receipts, recovery, and migration references.

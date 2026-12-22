@@ -116,6 +116,9 @@ export function bindDesk({ initial, projects, request, element, icon, render, sh
     const name = $('#nas-name')
     name.textContent = 'Synology NAS'
     $('#edit-nas').textContent = nas ? 'Edit' : 'Set up'
+    const photos = $('#nas-photos')
+    $('#photos-row').hidden = true
+    photos.removeAttribute('href')
     if (nas) {
       const link = element('a', 'Synology NAS')
       link.href = nas
@@ -125,6 +128,12 @@ export function bindDesk({ initial, projects, request, element, icon, render, sh
       link.append(icon('out'))
       name.replaceChildren(link)
       if (link.protocol === 'http:') name.append(element('small', 'HTTP · Connect Tailscale first'))
+      // Only a DSM root can launch the package. Keep the same approved
+      // origin and let DSM handle sign-in; never copy a session token.
+      if (link.pathname === '/') {
+        photos.href = new URL('?launchApp=SYNO.Foto.AppInstance', link.href).href
+        $('#photos-row').hidden = false
+      }
     }
     const highlights = $('#highlights')
     const current = active()

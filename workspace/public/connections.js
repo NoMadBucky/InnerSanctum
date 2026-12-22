@@ -1,14 +1,21 @@
+import { inventory } from './containers.js'
+
 const $ = selector => document.querySelector(selector)
 const kinds = { operation: 'Operations', host: 'Shared host', checkout: 'Shared checkout', component: 'Components' }
 const relations = { requires: 'Hosting requirements', used: 'Recorded use' }
 const shared = item => item.kind === 'host' || item.kind === 'checkout'
 const title = item => item.kind === 'checkout' ? item.name.replace(/^\.\.\//, '') : item.name
 
-export function bindConnections({ data, projects, element, icon, show, projectLink }) {
+export function bindConnections({ data, projects, element, icon, show, projectLink, request }) {
   const search = $('#connection-search')
   const filters = $('#connection-filters')
   const results = $('#connection-results')
   const registry = data.files.find(file => file.path === data.registryPath)
+  const engine = data.connections.find(item => item.inventory)
+  if (engine) {
+    $('#open-containers').hidden = false
+    $('#open-containers').href = `#connection=${engine.id}`
+  }
   $('#read-registry').onclick = () => show(registry)
   let filter = 'all'
 
@@ -65,6 +72,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
 
   function matches(item, query) {
     const words = [item.name, kinds[item.kind]]
+    if (item.inventory) words.push('containers compose')
     if (item.project) words.push(item.project.name, item.project.alias, item.detail)
     else for (const entry of item.entries) {
       words.push(entry.alias, projects.get(entry.alias).name, partName(entry),
@@ -80,9 +88,9 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const aliases = new Set(item.entries?.map(entry => entry.alias))
     const label = item.project?.name ?? (shared(item) ? kinds[item.kind]
       : `${aliases.size} project${aliases.size === 1 ? '' : 's'}`)
-    top.append(element('small', label), icon('right'))
+    top.append(element('small', item.inventory ? 'Local inventory' : label), icon('right'))
     const description = item.detail ?? [...aliases].map(alias => projects.get(alias).name).join(' · ')
-    link.append(top, element('h3', title(item)), element('p', description))
+    link.append(top, element('h3', title(item)), element('p', item.inventory ? 'All running and stopped containers' : description))
     return link
   }
 
@@ -120,6 +128,11 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const isShared = shared(item)
     const heading = element('h2', isShared ? 'Projects here' : 'Projects and components')
     results.replaceChildren(heading)
+    if (item.inventory) {
+      results.prepend(inventory({ request, element, icon }))
+      heading.textContent = 'Recorded project requirements'
+      heading.hidden = !item.entries.length
+    }
     for (const entry of item.entries) {
       const project = projects.get(entry.alias)
       const row = element('article')
@@ -156,11 +169,19 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
       index()
     } else {
-      intro.textContent = shared(item)
+      intro.textContent = item.inventory
+        ? 'Read-only inventory by Compose group. Container state comes from this Mac. Project requirements below come from the registry.'
+        : shared(item)
         ? `${kinds[item.kind]} · A shared location alone doesn’t establish an operating dependency.`
         : 'These records describe past observations and requirements. Current availability hasn’t been checked.'
       detail(item)
     }
   }
-  return { terms, forProject, open }
+  function reset() {
+    filter = 'all'
+    search.value = ''
+    for (const button of filters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.kind === filter))
+    results.replaceChildren()
+  }
+  return { terms, forProject, open, reset }
 }

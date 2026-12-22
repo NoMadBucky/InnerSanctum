@@ -5,6 +5,13 @@
   font-display: swap;
 }
 @font-face {
+  font-family: Newsreader;
+  src: url('/italic.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
   font-family: 'DM Sans';
   src: url('/sans.woff2') format('woff2');
   font-weight: 100 1000;
@@ -24,7 +31,7 @@
 * { box-sizing: border-box }
 body, h1, h2, p, ul { margin: 0 }
 [hidden], .symbols { display: none !important }
-button, input, textarea { color: inherit; font: inherit }
+button, input, textarea, select { color: inherit; font: inherit }
 button {
   background: transparent;
   border: 0;
@@ -37,7 +44,7 @@ button {
   font-weight: 560;
 }
 button:disabled { cursor: wait; opacity: .65 }
-button, summary, input, a { -webkit-tap-highlight-color: transparent }
+button, summary, input, a, select { -webkit-tap-highlight-color: transparent }
 a { color: inherit; text-decoration: none }
 :focus-visible { outline: 3px solid #be792c; outline-offset: 4px }
 svg {
@@ -65,7 +72,17 @@ code, pre { font: .88rem/1.65 ui-monospace, 'SF Mono', monospace; overflow-wrap:
   padding: 3rem 5vw;
   background: radial-gradient(ellipse at 40% 40%, #fffcf5, transparent 75%);
 }
-.landscape { width: min(34vw, 24rem); height: auto }
+.landscape {
+  width: min(32vw, 22rem); height: auto;
+  filter: drop-shadow(0 3px 2px #4c2d113d) drop-shadow(0 18px 18px #4c2d111d);
+}
+.emblem { position: relative; display: block; flex: none; border-radius: 50% 50% 10% 10% / 42% 42% 8% 8% }
+.emblem img { display: block; width: 100%; height: auto }
+.emblem video {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  mask: url('/sanctum.webp') center / 100% 100% no-repeat;
+  -webkit-mask: url('/sanctum.webp') center / 100% 100% no-repeat;
+}
 .entry { width: min(41vw, 28rem) }
 .entry h1 { font-size: clamp(3rem, 5.6vw, 4.4rem); word-spacing: .045em }
 .eyebrow {
@@ -104,8 +121,16 @@ summary { cursor: pointer; color: var(--ink); font-weight: 560 }
 /* The unlocked library */
 #workspace { max-width: 71rem; margin: auto; padding: 0 4vw 4rem }
 header, .overview, nav, .dialog-top { display: flex; align-items: center }
-header { height: 5.75rem; border-bottom: 1px solid var(--line); gap: .7rem }
-header span { font: 520 1.65rem/1 var(--serif); letter-spacing: -.04em; margin: .28rem auto 0 0 }
+header {
+  height: 6.2rem; border-bottom: 1px solid #c4af89; gap: .7rem;
+  box-shadow: 0 2px 0 var(--paper), 0 3px 0 #ddcfb5;
+}
+#go-home { display: inline-flex; align-items: center; gap: .85rem; margin-right: auto; border-radius: .4rem }
+#go-home .emblem { width: 3rem; filter: drop-shadow(0 2px 1px #59350032) }
+#go-home span:last-child { font: 550 1.95rem/1 var(--serif); letter-spacing: -.045em; margin-top: .3rem; white-space: nowrap }
+#go-home em, .entry h1 em { font-weight: 500 }
+#go-home:hover em { color: var(--brass) }
+.library-title h1 { outline: none }
 footer {
   border-top: 1px solid var(--line); margin-top: 2.75rem; padding-top: 1rem; color: var(--muted);
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -134,6 +159,8 @@ nav button { padding: .75rem 0; color: var(--muted); border-bottom: 2px solid tr
 nav [aria-pressed=true] { color: var(--ink); border-color: var(--ink) }
 nav span { background: #e7e9e0; padding: .05rem .5rem; border-radius: 1rem; font-size: .8rem }
 nav [aria-pressed=true] span { color: white; background: var(--ink) }
+nav span:empty { display: none }
+#open-containers { margin-left: auto; display: flex; align-items: center; gap: .45rem; font-size: .94rem; font-weight: 550 }
 #scope, #results span, small { color: var(--muted) }
 #scope { font-size: .9rem; margin: 1.25rem 0 }
 #results { list-style: none; padding: 0 }
@@ -154,7 +181,7 @@ strong { font-weight: 600 }
 small { font-variant-numeric: tabular-nums }
 
 /* Interests, research and private shortcuts */
-.split, .actions, .connections > div, #nas-name a, #areas a { display: flex; align-items: center; gap: .65rem }
+.split, .actions, .connections > div, .connections a, #areas a { display: flex; align-items: center; gap: .65rem }
 .split { justify-content: space-between }
 .actions { gap: 1.3rem }
 .text-button, #areas .actions button { min-height: 2.6rem; gap: .3rem; font-size: .9rem; white-space: nowrap }
@@ -180,12 +207,14 @@ small { font-variant-numeric: tabular-nums }
 }
 #highlights button:hover { box-shadow: inset 0 0 0 1px #a6bcaa }
 .connections { border-left: 1px solid #cdd6c9; padding-left: 1.6rem; align-self: center }
+#desk > div:first-child { align-self: center }
 .connections > div { min-height: 2.6rem; font-size: .95rem }
 .connections strong { margin-right: auto; font-weight: 530 }
 .connections small { font-size: .88rem }
-#nas-name a { gap: .3rem }
+.connections a { gap: .3rem; font-weight: 530 }
+.connections a:hover { color: var(--brass); text-decoration: underline }
 #nas-name small { display: block; color: var(--brass); font-size: .8rem; font-weight: 450 }
-#nas-name a svg, #areas a svg { width: 1em; height: 1em }
+.connections a svg, #areas a svg { width: 1em; height: 1em }
 #areas .split { margin-bottom: 1rem }
 #areas article {
   display: flex; justify-content: space-between; align-items: start; gap: 1rem;
@@ -330,6 +359,101 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 #locations code { display: block; margin-top: .4rem }
 #record #date { font-size: .9rem; color: var(--brass); margin: .45rem 0 .75rem; font-variant-numeric: tabular-nums }
 
+/* The Mac's files and the projects they belong to */
+#file-shortcuts, #file-shortcuts > *, #project-library, .file-path, #file-crumbs, .file-path label,
+#file-pages, #file-pages label, .preview-tools, .preview-tools a, #file-project-link {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+}
+#file-shortcuts {
+  justify-content: space-between; padding: .8rem 1.25rem; margin-top: 1.45rem;
+  border: 1px solid var(--line); border-radius: .85rem; background: #fffdf8;
+}
+#file-shortcuts:not([hidden]) ~ #desk { margin-top: .85rem }
+#file-shortcuts > a { font-weight: 600 }
+#file-shortcuts [data-preset] { padding: .45rem .75rem; border-radius: 1.5rem; background: #eef0e7; font-size: .89rem }
+#file-shortcuts [data-preset]:hover { background: #e1e8dd }
+#file-shortcuts #recent-files {
+  width: 100%; min-width: 0; display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  gap: 1rem; padding-top: .65rem; border-top: 1px solid var(--line);
+}
+#recent-files button {
+  display: block; text-align: left; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: .87rem; font-weight: 500;
+}
+#recent-files button:hover { color: var(--brass); text-decoration: underline }
+#file-matches:not([hidden]) {
+  display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; padding: 1rem; margin-top: 1rem;
+  background: #e9ede3; border-radius: .8rem; font-size: .9rem;
+}
+#file-matches a { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600 }
+#file-matches button { max-width: min(100%, 14rem); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#file-matches :is(a,button):hover { text-decoration: underline }
+#project-library { margin: -1rem 0 1.6rem }
+#project-library span { color: var(--brass) }
+#file-verify { padding: 1.35rem; background: #e9ede3; border-radius: .85rem }
+#file-verify p { color: var(--muted); margin: .6rem 0 1rem }
+#file-verify p:empty { display: none }
+.file-toolbar { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; align-items: center; gap: .65rem }
+.file-toolbar select, .file-path select {
+  background: #fffdf8; font-weight: 500; font-size: .94rem; padding: .66rem .7rem; cursor: pointer;
+  border: 1px solid #c3cec5; border-radius: .6rem; width: 100%; min-width: 0; text-overflow: ellipsis;
+}
+.file-path { padding: 1rem 0; border-bottom: 1px solid var(--line); font-size: .92rem }
+#file-crumbs { gap: .35rem; max-width: 100% }
+#file-crumbs button { overflow-wrap: anywhere; text-align: left; min-height: 2rem }
+#file-crumbs svg { flex: none; width: 1.1em; height: 1.1em }
+.file-path select { width: auto; max-width: min(100%, 18rem); font-size: .88rem; padding: .5rem }
+.file-path label { margin-left: auto; gap: .4rem }
+#file-crumbs button:hover, .preview-tools a:hover, #open-containers:hover, #file-shortcuts a:hover,
+#file-project-link:hover, #pinned-guides button:hover { color: var(--brass); text-decoration: underline }
+.file-summary { margin: 1rem 0; flex-wrap: wrap }
+.file-summary #file-project-link { min-height: 1.5rem }
+#file-count { font-size: .88rem; font-variant-numeric: tabular-nums }
+#file-work { display: flex; align-items: center; gap: .4rem; font-size: .88rem; cursor: pointer }
+#file-work span { color: var(--muted) }
+#file-warning:not(:empty) { margin-bottom: 1rem }
+.file-list button {
+  width: 100%; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 6rem 7.5rem 1.1rem;
+  align-items: center; text-align: left; padding: .9rem .6rem; border-bottom: 1px solid var(--line);
+}
+.file-list button:hover { background: #e9ede4 }
+.file-list small, .local-tile small { font-weight: 430; display: block }
+.file-list button > small:not(.file-extension) { text-align: right }
+.file-list button > span, .local-tile > span:last-child { overflow-wrap: anywhere }
+.file-extension {
+  display: inline-flex; background: #e5eadf; border-radius: .45rem; padding: .55rem .2rem;
+  text-align: center; letter-spacing: .015em; font: 600 .7rem/1.3 'DM Sans', sans-serif; overflow-wrap: anywhere;
+}
+.local-tile { align-content: start; overflow: hidden; max-width: 100% }
+.local-tile strong { display: block; margin-top: .55rem; font-size: 1rem; line-height: 1.35 }
+.local-tile small { margin-top: .18rem; font-size: .8rem }
+.local-tile small:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.local-tile .art { font-size: 1.3rem; font-weight: 500 }
+#file-pages { margin-top: 1.5rem; justify-content: center; gap: 1rem }
+#file-page { width: 5rem; padding: .45rem; text-align: center }
+#pinned-guides { border-top: 1px solid var(--line); margin-top: 1.9rem; padding-top: 1.2rem }
+#pinned-guides ul { list-style: none; padding: 0 }
+#pinned-guides button { display: flex; flex-wrap: wrap; justify-content: flex-start; margin-top: .6rem }
+#pinned-guides button :is(small, span) { display: none }
+.preview-tools { justify-content: space-between; font-size: .91rem; margin: .65rem 0 }
+.preview-tools a { font-weight: 560; gap: .2rem }
+.local-preview audio { width: 100% }
+#detail .local-preview img { max-height: none; cursor: zoom-in }
+#detail .local-preview img.zoom { max-width: none; cursor: zoom-out }
+#detail p.font-sample { font: 2.35rem/1.45 LibrarySample, sans-serif }
+#inventory .file-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto }
+#inventory .hint, #inventory > div:last-child > p { margin-top: .85rem }
+#inventory h3 { margin: 1.4rem 0 .35rem; font-size: 1.15rem; font-weight: 600 }
+#inventory small { display: block; font-weight: 450 }
+#inventory h3 small { display: inline }
+.container-entry {
+  padding: .95rem 0; border-top: 1px solid var(--line); font-size: .94rem;
+  display: grid; grid-template-columns: 1fr 1.25fr .7fr; gap: 1rem;
+}
+.container-entry small { margin-top: .2rem; font-size: .82rem }
+.container-entry strong:is(.running, .other-state) { font-size: .86rem; color: var(--brass); text-transform: capitalize }
+.container-entry strong.running { color: #236449 }
+
 /* File and media previews */
 dialog {
   background: var(--paper);
@@ -343,6 +467,7 @@ dialog {
 dialog::backdrop { background: #102d2bb0 }
 .dialog-top { justify-content: space-between; padding: 1.5rem 1.6rem 1rem; border-bottom: 1px solid var(--line) }
 .dialog-top button { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50% }
+.dialog-top h2 { overflow-wrap: anywhere }
 #detail { overflow-y: auto; max-height: 68svh; padding: 1.5rem 1.6rem; overflow-wrap: anywhere }
 #detail code { color: var(--brass) }
 #detail p { margin-top: .7rem }
@@ -373,6 +498,24 @@ form .actions { margin-top: 1.25rem }
 #check-chat { flex: none; width: 2.5rem; height: 2.5rem }
 #check-chat:hover { color: var(--brass) }
 #chat .hint { font-size: .88rem }
+#chat-access { margin-top: 1rem; padding: .55rem 1.15rem 1rem; border: 1px solid var(--line); border-radius: 1rem }
+#shared-sources, #source-browse { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem }
+#shared-sources { color: var(--muted); font-size: .9rem }
+#shared-sources span { border-radius: .5rem; background: #e4eadd; padding: .3rem .6rem; overflow-wrap: anywhere }
+#sources { width: min(38rem, 94vw); overscroll-behavior: contain }
+#sources[open] { display: flex; flex-direction: column }
+#sources .fields { overflow: auto }
+#sources .hint, #source-notice { font-size: .9rem }
+#source-projects { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem }
+#sources label { display: flex; gap: .5rem; align-items: center; cursor: pointer; font-size: .92rem; min-height: 2.25rem; overflow-wrap: anywhere }
+#source-browse a { flex: none }
+#source-browse small { flex: 1 1 11rem }
+#source-review pre { border-left: 2px solid #c4af89; padding-left: .85rem; margin-top: 1rem; font-size: .84rem }
+.source-actions { padding: .9rem 1.35rem; border-top: 1px solid var(--line) }
+#source-notice { margin-bottom: .65rem; color: var(--brass) }
+#detail .excerpt-controls { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; margin-top: .7rem }
+#detail .excerpt-controls small { flex: 1 1 11rem }
+#detail .excerpt-controls + pre { margin-top: .8rem }
 .sheet, #compose { border: 1px solid #bdcbbd; border-radius: 1rem; margin-top: 1.4rem }
 .sheet { background: #e9ede3; padding: 1.6rem }
 .sheet h2 { margin-bottom: .65rem }
@@ -408,8 +551,9 @@ form .actions { margin-top: 1.25rem }
   header { height: 4.75rem }
   header .local, #results small { display: none }
   header { gap: .45rem }
-  header span { font-size: clamp(1.1rem, 5.35vw, 1.4rem) }
-  header img { width: 1.7rem }
+  #go-home { gap: .5rem }
+  #go-home span:last-child { font-size: clamp(1.1rem, 5.35vw, 1.5rem) }
+  #go-home .emblem { width: 2.05rem }
   #open-chat, #relock { font-size: .85rem; margin-left: 0; padding: .58rem .75rem; gap: .3rem }
   .overview { align-items: stretch; flex-direction: column; margin: 1.6rem 0 .65rem }
   .library-title { justify-content: space-between; gap: .35rem }
@@ -438,6 +582,11 @@ form .actions { margin-top: 1.25rem }
   #area-projects label { min-height: 2.6rem }
   #area-projects { gap: 0 .25rem }
   .sheet, .fields { padding: 1rem }
+  #chat-access { padding: .35rem .8rem .85rem }
+  #source-projects label { font-size: .84rem }
+  .source-actions { padding: .75rem }
+  #sources button { font-size: .84rem }
+  #sources .primary { padding-inline: .7rem }
   #messages:not(:empty) { max-height: max(10rem, 100dvh - 31rem) }
   #messages > div { padding: .7rem .85rem }
   .chat-status { font-size: .87rem }
@@ -468,4 +617,39 @@ form .actions { margin-top: 1.25rem }
   nav span { padding: .05rem .25rem; font-size: .72rem }
   #open-chat svg, #relock svg { display: none }
   #area-projects label { font-size: .85rem }
+}
+@media (max-width: 760px) {
+  nav:has(#open-containers:not([hidden])) { justify-content: space-between; gap: .25rem }
+  nav:has(#open-containers:not([hidden])) button { flex-direction: column; gap: .15rem; padding: .45rem .15rem }
+  #open-containers { margin: 0; font-size: .8rem; padding: .45rem 0; flex-direction: column; gap: .25rem }
+  #collection:has(#file-browser:not([hidden])) #scope { display: none }
+  #file-browser { margin-top: 1rem }
+  #file-matches button { max-width: 100% }
+  #file-shortcuts { padding: .9rem 1rem; margin-top: 1rem }
+  #file-shortcuts div { gap: .45rem }
+  #file-shortcuts [data-preset] { font-size: .82rem; padding: .45rem .65rem }
+  #file-shortcuts #recent-files { grid-template-columns: auto minmax(0, 1fr); gap: .5rem }
+  #recent-files button:not(:first-of-type) { display: none }
+  #project-library { margin: -.45rem 0 1.25rem }
+  .file-toolbar, #inventory .file-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem }
+  #inventory input { grid-column: 1/-1 }
+  .file-toolbar select, .file-path select { font-size: .88rem }
+  .file-path { gap: .4rem .65rem; padding: .65rem 0; font-size: .86rem }
+  .file-path label { margin-left: auto }
+  .file-path select { max-width: 55% }
+  .file-path #clear-files { margin-left: auto }
+  #file-crumbs { max-width: 100% }
+  .file-list button { grid-template-columns: 2.6rem minmax(0, 1fr) auto; padding: .8rem 0; gap: .45rem; font-size: .93rem }
+  .file-list button :is(svg, small:nth-child(4)) { display: none }
+  .file-list button small { font-size: .76rem }
+  #file-pages { gap: .5rem; font-size: .85rem }
+  #file-pages .map-link { padding: .5rem .7rem }
+  #file-pages label { gap: .4rem }
+  #file-page { width: 4rem }
+  .container-entry { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem }
+  .container-entry > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
+  .container-entry > :last-child { text-align: right; max-width: 8.5rem }
+}
+@media (max-width: 370px) {
+  nav:has(#open-containers:not([hidden])) button, #open-containers { font-size: .77rem }
 }

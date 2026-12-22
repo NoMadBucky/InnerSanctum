@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -6,7 +6,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { catalog } from './catalog.mjs'
-import { createChat } from './chat.mjs'
+import { createChat, projectPage } from './chat.mjs'
+import { containerSource } from './containers.mjs'
+import { createLibrary } from './library.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
@@ -18,13 +20,19 @@ const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
   ['/connections.js', ['text/javascript', read('public/connections.js')]],
+  ['/files.js', ['text/javascript', read('public/files.js')]],
+  ['/containers.js', ['text/javascript', read('public/containers.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
+  ['/sources.js', ['text/javascript', read('public/sources.js')]],
   ['/trusted.js', ['text/javascript', read('public/trusted.js')]],
   ['/mark.svg', ['image/svg+xml', read('public/mark.svg')]],
-  ['/lake.svg', ['image/svg+xml', read('public/lake.svg')]],
+  ['/sanctum.webp', ['image/webp', read('public/sanctum.webp')]],
+  ['/sanctum.mp4', ['video/mp4', read('public/sanctum.mp4')]],
+  ['/touch.png', ['image/png', read('public/touch.png')]],
   ['/passkeys.js', ['text/javascript', read('node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')]],
   ['/serif.woff2', ['font/woff2', read('node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2')]],
+  ['/italic.woff2', ['font/woff2', read('node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-italic.woff2')]],
   ['/sans.woff2', ['font/woff2', read('node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2')]],
 ])
 
@@ -44,11 +52,16 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
+  '/containers', '/library', '/library/preview', '/library/begin', '/library/verify',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
   '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
 const localChat = createChat()
 const listeners = new Set()
+
+// A text extractor can produce different output even for the same file.
+// Bind each selection to the bytes the tab saw, without retaining the text.
+const previewDigest = content => createHash('sha256').update(content).digest('hex')
 
 function revoke(grants, token) {
   const session = grants.get(token)
@@ -65,7 +78,7 @@ function renew(grants, token) {
   session.timer = setTimeout(() => revoke(grants, token), idle).unref()
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat }) {
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers, library }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -74,7 +87,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
   response.setHeader('Content-Security-Policy',
-    "default-src 'self'; img-src 'self' blob:; media-src blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'")
+    "default-src 'self'; img-src 'self' blob: data:; media-src blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'")
   if (shortcut && headers.host === shortcut.host && url === '/' && ['GET', 'HEAD'].includes(method)) {
     // The short name is only a convenience. No credentials or fragments travel through it.
     return response.writeHead(302, { Location: `${shortcut.origin}/#` }).end()
@@ -103,9 +116,68 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       revoke(grants, grant)
       throw new Denied()
     }
-    if (url.startsWith('/chat')) return chat(url, input, response, session.controller.signal)
+    if (url.startsWith('/chat')) return chat(url, input, response, session.controller.signal, {
+      pages: session.pages, previews: session.previews,
+      async read(source, signal) {
+        if (!session.verified || !library) return null
+        const result = await library.preview(source, signal)
+        return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
+      },
+    })
+    if (url === '/containers' || url.startsWith('/library')) {
+      const { signal } = session.controller
+      const check = () => {
+        if (signal.aborted || session.expires <= Date.now()) throw new Denied()
+      }
+      if (url === '/library/begin') {
+        const options = await keys.begin('unlock')
+        check()
+        session.challenge = options.challenge
+        return response.end(JSON.stringify(options))
+      }
+      if (url === '/library/verify') {
+        if (!session.challenge || session.challenge !== input.challenge) return response.writeHead(401).end()
+        delete session.challenge
+        try {
+          await keys.finish(input.challenge, input.credential, 'unlock')
+        } catch (error) {
+          if (error instanceof Denied) return response.writeHead(401).end()
+          throw error
+        }
+        check()
+        session.verified = true
+        return response.writeHead(204).end()
+      }
+      if (url !== '/containers' && !session.verified) return response.writeHead(401).end()
+      const controller = new AbortController()
+      response.once('close', () => controller.abort())
+      const job = AbortSignal.any([signal, controller.signal])
+      let result
+      try {
+        if (url === '/containers') result = await containers()
+        else if (url === '/library') result = await library.list(input)
+        else result = await library.preview(input, job)
+      } catch {
+        check()
+        return response.writeHead(503).end()
+      }
+      check()
+      if (!result) return response.writeHead(404).end()
+      if (url === '/library/preview') {
+        if (result.type === 'text/plain') {
+          const token = randomBytes(18).toString('base64url')
+          if (session.previews.size >= 64) session.previews.delete(session.previews.keys().next().value)
+          session.previews.set(token, {
+            id, page: input.page ?? 1, pdfText: input.pdfText === true, digest: previewDigest(result.content),
+          })
+          response.setHeader('X-Text-Preview', token)
+        }
+        return response.writeHead(200, { 'Content-Type': result.type, 'X-Page-Count': result.pages }).end(result.content)
+      }
+      return response.end(JSON.stringify(result))
+    }
     if (url === '/preferences') {
-      const { status, settings } = updatePreferences(directory, input, session.aliases)
+      const { status, settings } = updatePreferences(directory, input, session.pages)
       return response.writeHead(status).end(JSON.stringify(settings))
     }
     if (url === '/close') revoke(grants, grant)
@@ -143,12 +215,28 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   }
   // The snapshot is returned once. Each origin has its own bounded grant map.
   const snapshot = catalog()
+  if (containers) {
+    // The engine inventory remains accessible even when there are no
+    // currently supported registry claims about individual projects.
+    let item = snapshot.connections.find(item => item.id === 'docker')
+    if (!item) {
+      item = { id: 'docker', kind: 'operation', name: 'Docker', entries: [] }
+      snapshot.connections.unshift(item)
+    }
+    item.inventory = true
+  }
   const grant = randomBytes(32).toString('base64url')
   if (grants.size >= 32) revoke(grants, grants.keys().next().value)
-  const aliases = new Set(snapshot.projects.map(project => project.alias))
-  grants.set(grant, { controller: new AbortController(), aliases, browser })
+  const pages = new Map()
+  for (const project of snapshot.projects) {
+    project.chatText = projectPage(project)
+    pages.set(project.alias, project.chatText)
+  }
+  const verified = input.action !== 'resume'
+  grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser, verified })
   renew(grants, grant)
-  response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser }))
+  response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
+    macFiles: !!library, verified }))
 }
 
 function tailnetOrigin(name) {
@@ -158,7 +246,7 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat } = {}) {
+export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, library } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -173,7 +261,7 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, chat 
     // the trusted origin or credential directory from a request header.
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
-    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat }
+    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers, library }
     listeners.add(workspace)
     server.once('close', () => {
       listeners.delete(workspace)
@@ -202,10 +290,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (flag && (flag !== '--tailscale' || !name || process.argv.length !== 4)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
+  const sources = { library: createLibrary(), containers: containerSource() }
   if (name) {
-    const proxy = await start(directory, 18765, { tailnet: name })
+    const proxy = await start(directory, 18765, { tailnet: name, ...sources })
     console.log(`Loopback backend for ${proxy.origin}/ ready on 127.0.0.1:18765.`)
   }
-  const { origin } = await start(directory, 8765, { redirectTo: name })
+  const { origin } = await start(directory, 8765, { redirectTo: name, ...sources })
   console.log(`Inner Sanctum is listening at ${origin}/ on this Mac only.`)
 }

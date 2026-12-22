@@ -76,10 +76,10 @@ export class Passkeys {
     return options
   }
 
-  async finish(challenge, response) {
+  async finish(challenge, response, requiredAction) {
     const entry = this.#pending.get(challenge)
     this.#pending.delete(challenge)
-    if (!entry || entry.expires <= Date.now()) throw new Denied()
+    if (!entry || entry.expires <= Date.now() || (requiredAction && entry.action !== requiredAction)) throw new Denied()
     const expected = {
       response, expectedChallenge: challenge, expectedRPID: this.rpID,
       expectedOrigin: this.origin, requireUserVerification: true,

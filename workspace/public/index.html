@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>Inner Sanctum</title>
   <link rel="icon" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
   <link rel="stylesheet" href="/app.css">
   <script defer src="/passkeys.js"></script>
   <script type="module" src="/app.js"></script>
@@ -26,16 +27,21 @@
     <symbol id="bubble" viewBox="0 0 24 24"><path d="M20.5 11a8.5 8.5 0 0 1-8.5 8.5 10 10 0 0 1-4-.9l-5 2 1.6-5.2A8.6 8.6 0 1 1 20.5 11Z"/><path d="M8.5 9.5h7m-7 3.5H13"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="storage" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M7 8h1m-1 8h1"/></symbol>
+    <symbol id="photos" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 18 5-4 3 2 5-6 4 5"/></symbol>
     <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/></symbol>
     <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
     <symbol id="reload" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></symbol>
     <symbol id="nodes" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
   </svg>
   <main id="gate">
-    <img class="landscape" src="/lake.svg" alt="">
+    <button class="emblem landscape" type="button" data-motion aria-label="Play emblem animation">
+      <img src="/sanctum.webp" width="880" height="1062" alt="">
+    </button>
     <div class="entry">
       <div class="eyebrow">Private workspace</div>
-      <h1>Inner Sanctum</h1>
+      <h1>Inner <em>Sanctum</em></h1>
       <noscript>Enable JavaScript to use your passkey.</noscript>
       <p id="intro"></p>
       <div id="remember-choice" hidden>
@@ -62,8 +68,10 @@
   <template id="library">
     <div id="workspace">
       <header>
-        <img src="/mark.svg" alt="" width="36" height="42">
-        <span>Inner Sanctum</span>
+        <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">
+          <span class="emblem"><img src="/sanctum.webp" alt="" width="48" height="58"></span>
+          <span>Inner <em>Sanctum</em></span>
+        </a>
         <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
         <a id="open-chat" href="#chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat</a>
         <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
@@ -72,20 +80,32 @@
         <section id="collection" aria-label="Library">
           <div class="overview">
             <div class="library-title">
-              <h1>Library</h1>
+              <h1 tabindex="-1">Library</h1>
               <a class="map-link" href="#connections"><svg aria-hidden="true"><use href="#nodes"/></svg>Connections</a>
             </div>
             <label class="search">
               <svg aria-hidden="true"><use href="#find"/></svg>
-              <input type="search" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, assets and files">
+              <input type="search" maxlength="512" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, assets and files">
             </label>
           </div>
           <nav aria-label="Library">
             <button data-view="projects" aria-pressed="true">Projects <span></span></button>
-            <button data-view="areas" aria-pressed="false">Areas <span></span></button>
-            <button data-view="assets" aria-pressed="false">Assets <span></span></button>
             <button data-view="files" aria-pressed="false">Files <span></span></button>
+            <button data-view="assets" aria-pressed="false">Assets <span></span></button>
+            <button data-view="areas" aria-pressed="false">Areas <span></span></button>
+            <a id="open-containers" aria-label="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
+          <section id="file-shortcuts" hidden aria-label="Files on this Mac">
+            <a href="#files"><svg aria-hidden="true"><use href="#folder"/></svg>Files on this Mac</a>
+            <div>
+              <button data-preset="week">Last 7 days</button>
+              <button data-preset="document">Documents</button>
+              <button data-preset="image">Images</button>
+              <button data-preset="largest">Largest files</button>
+            </div>
+            <div id="recent-files" hidden></div>
+          </section>
+          <section id="file-matches" aria-label="Matching files" hidden></section>
           <section id="desk" aria-label="Overview">
             <div>
               <div class="split">
@@ -100,6 +120,14 @@
                 <strong id="nas-name">Synology NAS</strong>
                 <button class="text-button" id="edit-nas">Set up</button>
               </div>
+              <div id="photos-row" hidden>
+                <svg aria-hidden="true"><use href="#photos"/></svg>
+                <a id="nas-photos" target="_blank" rel="noopener noreferrer">Synology Photos<svg aria-hidden="true"><use href="#out"/></svg></a>
+              </div>
+              <div>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 0 1-.4-9A7 7 0 0 1 19 10a4 4 0 1 1 0 8Z"/></svg>
+                <a id="cloud-dashboard" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard<svg aria-hidden="true"><use href="#out"/></svg></a>
+              </div>
               <div>
                 <svg aria-hidden="true"><use href="#home"/></svg>
                 <strong>Home Hub</strong>
@@ -109,6 +137,50 @@
           </section>
           <p id="desk-error" class="warning" role="status"></p>
           <p id="scope" role="status"></p>
+          <section id="file-browser" aria-label="Mac library" hidden>
+            <div id="file-verify" hidden>
+              <h2>Files on this Mac</h2>
+              <p>Confirm your passkey to browse files and project galleries in this tab. Your saved sign-in stays active.</p>
+              <button class="primary compact" id="verify-files"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
+              <p role="status" id="verify-feedback"></p>
+            </div>
+            <div id="file-tools" hidden>
+              <div class="file-toolbar">
+                <select id="file-project" aria-label="Project filter"></select>
+                <select id="file-kind" aria-label="File type">
+                  <option value="">All types</option><option value="image">Images</option>
+                  <option value="video">Video</option><option value="audio">Audio</option>
+                  <option value="document">Documents</option><option value="design">Design &amp; 3D</option>
+                  <option value="font">Fonts</option><option value="code">Source code</option>
+                  <option value="other">Other</option>
+                </select>
+                <select id="file-sort" aria-label="Sort files">
+                  <option value="recent">Newest first</option><option value="source">Sources first</option>
+                  <option value="name">Name A–Z</option><option value="largest">Largest first</option>
+                </select>
+                <button id="refresh-files" class="text-button"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              </div>
+              <div class="file-path">
+                <div id="file-crumbs"></div>
+                <select id="file-folder" aria-label="Browse subfolders"></select>
+                <label><input id="file-week" type="checkbox">Last 7 days</label>
+                <button class="text-button" id="clear-files">Clear filters</button>
+              </div>
+              <div class="split file-summary">
+                <p class="hint" role="status" id="file-count"></p>
+                <label id="file-work" hidden><input type="checkbox">Hide LocalData <span></span></label>
+                <a id="file-project-link" class="text-button" hidden></a>
+              </div>
+              <p class="warning" role="status" id="file-warning"></p>
+              <div id="file-items"></div>
+              <div id="file-pages" hidden>
+                <button class="map-link" id="file-prev">Previous</button>
+                <label>Page <input type="number" inputmode="numeric" min="1" id="file-page"> of <span></span></label>
+                <button class="map-link" id="file-next">Next</button>
+              </div>
+            </div>
+            <details id="pinned-guides"><summary>Pinned workspace guides</summary><ul></ul></details>
+          </section>
           <section id="areas" hidden aria-label="Interests and research">
             <div class="split">
               <h2>Active areas</h2>
@@ -154,8 +226,13 @@
             </div>
             <button id="cover" hidden></button>
           </div>
+          <div id="project-library" hidden>
+            <a class="map-link" id="project-files"><svg aria-hidden="true"><use href="#folder"/></svg>Project files</a>
+            <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All project assets</a>
+            <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
+          </div>
           <section id="gallery">
-            <h2>Selected assets</h2>
+            <h2>Highlights</h2>
             <div class="grid" id="asset-list"></div>
           </section>
           <section id="project-connections" aria-label="Project connections">
@@ -192,7 +269,14 @@
             <button id="check-chat" aria-label="Check connection" title="Check connection"><svg aria-hidden="true"><use href="#reload"/></svg></button>
             <button class="text-button" id="change-key" hidden>Change key</button>
           </div>
-          <p class="hint">Only this conversation goes to Unsloth. Inner Sanctum clears it when you lock or reload.</p>
+          <p class="hint">Only your conversation and chosen sources go to Unsloth on this Mac. Lock or reload to clear both.</p>
+          <section id="chat-access" aria-label="Chat access">
+            <div class="split">
+              <strong>Chat access</strong>
+              <button class="text-button" id="choose-sources"><svg aria-hidden="true"><use href="#plus"/></svg>Choose sources</button>
+            </div>
+            <div id="shared-sources" role="status"></div>
+          </section>
           <form id="connect-chat" class="sheet" autocomplete="off" hidden>
             <h2>Connect Unsloth</h2>
             <p>On the Mac, open Unsloth Studio → Settings → API. Create an <strong>inference-only</strong> key for Inner Sanctum and paste it here.</p>
@@ -209,7 +293,7 @@
           <form id="compose" hidden autocomplete="off">
             <textarea id="prompt" rows="3" maxlength="4096" aria-label="Message" placeholder="Message the local model…" spellcheck="false" autocorrect="off"></textarea>
             <div class="split">
-              <small id="chat-context">No files attached</small>
+              <small id="chat-context">Conversation only</small>
               <button type="submit" class="primary compact" id="send-message">Send<svg aria-hidden="true"><use href="#send"/></svg></button>
               <button type="button" class="primary compact" id="stop-chat" hidden>Stop</button>
             </div>
@@ -218,8 +302,35 @@
       </main>
       <footer>
         <small id="sign-in-policy"></small>
+        <button data-motion class="text-button">Play emblem animation</button>
         <button id="lock-all" class="text-button">Lock all browsers</button>
       </footer>
+      <dialog id="sources" aria-labelledby="sources-title">
+        <div class="dialog-top">
+          <h2 id="sources-title">Chat access</h2>
+          <button aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="fields">
+          <p class="hint">Review the text that will accompany each message. Chat can’t open folders, other projects or windows.</p>
+          <fieldset>
+            <legend>Project pages</legend>
+            <div id="source-projects"></div>
+          </fieldset>
+          <div id="source-excerpts"></div>
+          <div id="source-browse">
+            <a href="#files" class="map-link"><svg aria-hidden="true"><use href="#folder"/></svg>Browse files</a>
+            <small>Open a text preview and choose “Review in Chat” to add an excerpt.</small>
+          </div>
+          <div id="source-review"></div>
+        </div>
+        <div class="source-actions">
+          <p id="source-notice" role="status"></p>
+          <div class="split">
+            <button id="remove-sources" class="text-button">Clear selection</button>
+            <button id="apply-sources" class="primary compact">Use sources</button>
+          </div>
+        </div>
+      </dialog>
       <dialog id="preview" aria-labelledby="detail-title">
         <div class="dialog-top">
           <h2 id="detail-title"></h2>
