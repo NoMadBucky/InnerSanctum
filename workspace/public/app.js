@@ -1,7 +1,12 @@
+import { bindChat } from './chat.js'
+import { bindDesk } from './desk.js'
+import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
+
 const $ = selector => document.querySelector(selector)
 const gate = $('#gate')
 const button = $('#authenticate')
 const message = $('#message')
+const remember = $('#remember')
 const tailnet = location.protocol === 'https:'
 if (tailnet) {
   $('#setup code').textContent += `${location.hostname}/`
@@ -10,11 +15,12 @@ if (tailnet) {
 
 let enrolled = document.body.dataset.enrolled === 'true'
 let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
-if (location.hash && !/^#project=[a-z0-9-]+$/.test(location.hash)) history.replaceState(null, '', '/')
+if (location.hash && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) history.replaceState(null, '', '/')
 
 function showGate() {
   const needsFile = !enrolled && !setup
   $('#setup').hidden = !needsFile
+  $('#remember-choice').hidden = !enrolled
   button.hidden = needsFile
   $('#authenticate span').textContent = enrolled ? 'Unlock with passkey' : 'Create passkey'
   const intro = $('#intro')
@@ -47,10 +53,13 @@ $('#copy-path').onclick = async () => {
 
 async function post(route, body) {
   const response = await fetch(`/auth/${route}`, {
-    method: 'POST', credentials: 'omit',
+    method: 'POST', credentials: 'omit', redirect: 'error',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!response.ok) {
+    if (response.status === 403 && body.action === 'resume' && route === 'begin') {
+      await forgetBrowser()
+    }
     if (response.status === 403 && route === 'begin' && !enrolled) {
       setup = null
       showGate()
@@ -63,15 +72,40 @@ async function post(route, body) {
   return response.json()
 }
 
+async function resume() {
+  if (!enrolled || button.disabled || gate.hidden) return
+  button.disabled = true
+  try {
+    const data = await resumeBrowser(post)
+    if (data) {
+      message.textContent = ''
+      openLibrary(data)
+    }
+  } catch {
+    message.textContent = 'Use your passkey to sign in again.'
+  } finally {
+    button.disabled = false
+  }
+}
+resume()
+window.addEventListener('pageshow', event => { if (event.persisted) resume() })
+
 button.onclick = async () => {
   button.disabled = true
+  remember.disabled = true
   message.textContent = 'Follow the passkey prompt on your device.'
   try {
     const action = enrolled ? 'unlock' : 'register'
     const optionsJSON = await post('begin', { action, setup })
     const { startAuthentication, startRegistration } = window.SimpleWebAuthnBrowser
     const credential = await (enrolled ? startAuthentication : startRegistration)({ optionsJSON })
-    const result = await post('finish', { challenge: optionsJSON.challenge, credential })
+    let browser
+    if (enrolled && remember.checked) {
+      try { browser = await prepareBrowser() } catch {
+        throw new Error('This browser couldn’t save a sign-in key. Uncheck the box to unlock for this visit.')
+      }
+    }
+    const result = await post('finish', { challenge: optionsJSON.challenge, credential, remember: browser })
     if (result.registered) {
       setup = null
       enrolled = true
@@ -86,6 +120,7 @@ button.onclick = async () => {
       ? 'The passkey prompt was cancelled or timed out. You can try again.'
       : error instanceof TypeError ? 'Couldn’t reach Inner Sanctum on this Mac.' : error.message
   } finally {
+    remember.disabled = false
     button.disabled = false
   }
 }
@@ -107,67 +142,94 @@ function icon(name) {
 
 function openLibrary(data) {
   gate.hidden = true
+  remember.checked = false
   document.body.append($('#library').content.cloneNode(true))
   const input = $('input[type=search]')
-  const dialog = $('dialog')
+  const dialog = $('#preview')
   const views = document.querySelectorAll('[data-view]')
   const projects = new Map(data.projects.map(project => [project.alias, project]))
   data.assets = data.projects.flatMap(project => project.assets)
   let view = 'projects'
   const images = new Map()
   const urls = new Set()
-  const { grant, idle } = data
+  const { grant, idle, remembered } = data
   let lastActivity = Date.now()
   let reported = lastActivity
   const events = new AbortController()
+  const channel = window.BroadcastChannel && new BroadcastChannel('inner-sanctum-lock')
+  if (channel) channel.onmessage = event => {
+    if (remembered || event.data === 'all') lock('elsewhere')
+  }
+  $('#sign-in-policy').textContent = remembered
+    ? 'Signed in on this browser until you lock it.'
+    : 'This tab locks after 15 minutes of inactivity.'
 
-  function request(route, id, signal = events.signal) {
-    return fetch(route, {
-      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ grant, id }), keepalive: route === '/lock',
-      signal: route === '/lock' ? undefined : signal,
+  async function request(route, fields = {}, signal = events.signal) {
+    const closing = ['/lock', '/lock-all', '/close'].includes(route)
+    const response = await fetch(route, {
+      method: 'POST', credentials: 'omit', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...fields, grant }), keepalive: closing,
+      signal: closing ? undefined : AbortSignal.any([events.signal, signal]),
     })
+    if (!closing && response.status === 403) lock('expired')
+    return response
   }
 
-  // Keep preview access in step with actual activity. A suspended tab must
-  // check its deadline before attempting to renew.
+  // Check for remote revocation even in a quiet tab. Only remembered
+  // browsers can renew without activity or resume after a server restart.
   const timer = setInterval(() => {
     const now = Date.now()
-    if (now - lastActivity >= idle) return lock()
-    if (lastActivity > reported && now - reported >= 60_000) {
+    if (!remembered && now - lastActivity >= idle) return lock()
+    if (now - reported >= 30_000) {
+      const route = remembered || lastActivity > reported ? '/active' : '/check'
       reported = now
-      request('/active').then(response => {
-        if (response.status === 403) lock()
-      }).catch(() => {}) // A disconnected Mac still locks locally.
+      request(route).catch(() => {}) // A disconnected Mac still locks ordinary sessions locally.
     }
   }, 1000)
-  function lock() {
+  function lock(mode = 'manual') {
     if (events.signal.aborted) return
+    const forget = mode === 'all' || (mode === 'manual' && remembered)
+    if (forget) channel?.postMessage(mode)
+    channel?.close()
     clearInterval(timer)
     events.abort()
-    request('/lock').catch(() => {}) // The server also expires abandoned grants.
+    const route = { all: '/lock-all', manual: '/lock', leave: '/close' }[mode]
+    if (route) request(route).then(response => {
+      if (!response.ok) throw new Error()
+    }).catch(() => {
+      if (forget) message.textContent = 'Couldn’t confirm the lock on the Mac. Sign back in and use Lock all browsers.'
+    })
+    if (forget && remembered) forgetBrowser().catch(() => {
+      message.textContent = 'Couldn’t clear this browser’s key. Clear site data before leaving this profile.'
+    })
     clearPreview()
     dialog.close()
+    $('#editor').close()
     for (const url of urls) URL.revokeObjectURL(url)
     images.clear()
     $('#workspace').remove()
     gate.hidden = false
+    if (mode === 'leave') return
+    if (mode === 'expired' && remembered) return resume()
     history.replaceState(null, '', '/')
     button.focus()
   }
   for (const name of ['pointerdown', 'keydown', 'scroll', 'visibilitychange']) {
     document.addEventListener(name, () => {
-      if (Date.now() - lastActivity >= idle) lock()
+      if (!remembered && Date.now() - lastActivity >= idle) lock()
+      else if (name === 'visibilitychange' && !document.hidden) request('/check').catch(() => {})
       else if (name !== 'visibilitychange') lastActivity = Date.now()
     }, { signal: events.signal, capture: true })
   }
-  window.addEventListener('pagehide', lock, { signal: events.signal })
-  $('#relock').onclick = lock
-  $('dialog button').onclick = () => dialog.close()
+  window.addEventListener('pagehide', () => lock('leave'), { signal: events.signal })
+  $('#relock').onclick = () => lock()
+  $('#lock-all').onclick = () => {
+    if (confirm('Forget saved sign-ins and lock all Inner Sanctum browsers? Your passkeys will stay registered.')) lock('all')
+  }
+  $('#preview button').onclick = () => dialog.close()
 
   async function preview(asset, signal) {
-    const response = await request('/preview', asset.id, signal)
-    if (response.status === 403) lock()
+    const response = await request('/preview', { id: asset.id }, signal)
     if (!response.ok) throw new Error('Preview unavailable')
     const blob = await response.blob()
     if (signal.aborted || events.signal.aborted) throw new Error('Closed')
@@ -291,9 +353,19 @@ function openLibrary(data) {
 
   const scope = {
     projects: 'Open a project for its source, guides and last recorded update.',
+    areas: 'Interests and research you’ve added. Pause an area to put it aside.',
     assets: 'Selected artwork, videos and guides from the original project folders.',
     files: 'Four repository documents. Personal folders haven’t been indexed.',
   }
+  const chat = bindChat({ request, element, signal: events.signal })
+  const desk = bindDesk({
+    initial: data.settings, projects, request, element, icon, render, signal: events.signal,
+    showAreas() {
+      input.value = ''
+      view = 'areas'
+      render()
+    },
+  })
   function render() {
     const filter = input.value.trim().toLowerCase()
     const list = $('#results')
@@ -301,9 +373,10 @@ function openLibrary(data) {
     list.replaceChildren()
     cards.replaceChildren()
     $('#scope').textContent = scope[view]
+    const areas = desk.render(view, filter)
     for (const tab of views) {
       const key = tab.dataset.view
-      const matches = data[key].filter(item => {
+      const matches = key === 'areas' ? areas : data[key].filter(item => {
         const terms = [item.name, item.path, item.text, item.alias, item.address, item.summary,
           item.source, item.guidance, item.note, item.kind, item.date, item.type]
         if (item.id) terms.push(projects.get(item.alias).name)
@@ -313,7 +386,7 @@ function openLibrary(data) {
       })
       tab.querySelector('span').textContent = matches.length
       tab.setAttribute('aria-pressed', String(key === view))
-      if (key !== view) continue
+      if (key !== view || view === 'areas') continue
       for (const item of matches) {
         if (item.assets?.length || item.id) cards.append(card(item))
         else list.append(row(item))
@@ -323,6 +396,7 @@ function openLibrary(data) {
   }
 
   function openProject(project) {
+    $('#related-areas').textContent = desk.related(project.alias)
     $('#project-kind').textContent = project.kind
     $('#project-title').textContent = project.name
     $('#summary').textContent = project.summary
@@ -366,11 +440,20 @@ function openLibrary(data) {
 
   function navigate() {
     if (dialog.open) dialog.close()
+    if ($('#editor').open) $('#editor').close()
+    const chatting = location.hash === '#chat'
     const alias = new URLSearchParams(location.hash.slice(1)).get('project')
     const project = projects.get(alias)
-    $('#collection').hidden = !!project
+    $('#collection').hidden = !!project || chatting
     $('#project').hidden = !project
-    if (project) {
+    $('#chat').hidden = !chatting
+    $('#open-chat').hidden = chatting
+    if (!chatting) chat.leave()
+    if (chatting) {
+      chat.open()
+      $('#chat-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (project) {
       openProject(project)
       $('#project-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)

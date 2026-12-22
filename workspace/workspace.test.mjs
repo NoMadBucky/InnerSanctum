@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import {
-  existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
+  existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
 import { catalog } from './catalog.mjs'
+import { createChat } from './chat.mjs'
+import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 
 async function fixture(t, options = {}) {
@@ -43,15 +45,18 @@ test('the locked server exposes only the entry and public assets', async t => {
   assert.equal(statSync(launcher).mode & 0o777, 0o600)
   const page = await fetch(origin)
   assert.equal(page.headers.get('cache-control'), 'no-store')
-  for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css')]) {
+  for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
+    await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js')]) {
     assert.doesNotMatch(await response.text(), /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b/i)
   }
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
+    '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
-  for (const path of ['/preview', '/active', '/lock']) {
+  for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
+    '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
   for (const action of ['register', 'unlock']) {
@@ -59,6 +64,71 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal(res.status, 403)
   }
   assert.equal((await post(origin, '/auth/finish', { challenge: 'missing' })).status, 403)
+})
+
+test('workspace settings only accept private shortcuts and known project aliases; unsafe files stay intact', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-settings-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'preferences.json')
+  const source = join(directory, 'other')
+  const aliases = new Set(['bijou'])
+  const save = change => updatePreferences(directory, { revision: 0, ...change }, aliases).status
+  for (const nas of ['javascript:alert(1)', 'http://nas.local/', 'https://example.com/',
+    'https://login:password@nas.local/', 'https://nas.local/?key=secret', 'https://nas.local/#token',
+    'https://nas.local.example.org', 'https://127.0.0.1:8989', 'https://100.128.0.1', 'https://172.32.0.1']) {
+    assert.equal(save({ action: 'nas', nas }), 400, nas)
+  }
+  const area = { name: 'Test', note: '', projects: [], paused: false }
+  for (const invalid of [{ name: '  ' }, { note: 'a'.repeat(1001) }, { projects: ['unknown'] }, { paused: 1 }]) {
+    assert.equal(save({ action: 'area', area: { ...area, ...invalid } }), 400)
+  }
+  assert.equal(existsSync(file), false)
+  for (const nas of ['https://nas.local:5001/', 'https://test.example.ts.net/', 'https://10.0.0.2/',
+    'https://192.168.1.253/', 'https://100.64.1.2/', 'https://172.31.255.255/', 'https://[fd00::1]/']) {
+    assert.equal(save({ action: 'nas', nas }), 200)
+    assert.equal(preferences(directory).nas, nas)
+    rmSync(file)
+  }
+  writeFileSync(source, 'private', { mode: 0o600 })
+  for (const link of [symlinkSync, linkSync]) {
+    link(source, file)
+    assert.equal(preferences(directory), null)
+    assert.equal(save({ action: 'nas', nas: '' }), 503)
+    rmSync(file)
+  }
+  writeFileSync(file, 'broken', { mode: 0o600 })
+  assert.equal(save({ action: 'area', area }), 503)
+  assert.equal(readFileSync(file, 'utf8'), 'broken')
+  assert.equal(readFileSync(source, 'utf8'), 'private')
+})
+
+test('the HTTP exception requires a separately confirmed Tailscale IP and port and ends on replacement', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-tailnet-nas-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const address = 'http://100.101.102.103:5000/'
+  function set(nas, confirmedHTTP) {
+    const revision = preferences(directory).revision
+    return updatePreferences(directory, { action: 'nas', revision, nas, confirmedHTTP: nas },
+      new Set(), { confirmedHTTP }).status
+  }
+  for (const bad of ['http://100.63.255.255:5000/', 'http://100.128.0.0:5000/', 'http://nas.example.ts.net:5000/',
+    'http://192.168.0.2:5000/', 'http://localhost:5000/', 'http://100.101.102.103.example.org:5000/',
+    'http://user@100.101.102.103:5000/', address + '?token=secret', address + '#login', address + 'files',
+    address + 'files/..', 'http://0x64.101.102.103:5000/']) {
+    assert.equal(set(bad, bad), 400, bad)
+  }
+  assert.equal(set(address), 400)
+  assert.equal(set(address, address), 200)
+  assert.equal(set(address.slice(0, -1)), 200)
+  assert.equal(set('http://100.101.102.104:5000/'), 400)
+  assert.equal(set('http://100.101.102.103:5001/'), 400)
+  assert.equal(set('http://100.101.102.103/'), 400)
+  assert.equal(preferences(directory).nas, address)
+  assert.equal(set('https://nas.local:5001/'), 200)
+  assert.equal(set(address), 400)
+  assert.equal(set(address, address), 200)
+  assert.equal(set(''), 200)
+  assert.equal(set(address), 400)
 })
 
 test('the catalog keeps distinct projects in a shared checkout and lists only approved documents', () => {
@@ -137,7 +207,13 @@ const browserOptions = {
 async function withAuthenticator(t) {
   const browser = await chromium.launch({ executablePath })
   t.after(() => browser.close())
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await addAuthenticator(page)
+  return page
+}
+
+async function addAuthenticator(page) {
   page.setDefaultTimeout(8000)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('WebAuthn.enable')
@@ -145,8 +221,275 @@ async function withAuthenticator(t) {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   })
-  return page
 }
+
+async function enrolledPage(t, options = {}) {
+  const setup = await fixture(t, options)
+  const { origin, launcher } = setup
+  const page = await withAuthenticator(t)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  t.after(() => assert.deepEqual(errors, []))
+  const click = name => page.getByRole('button', { name, exact: true }).click()
+  await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
+  await page.waitForURL(origin + '/')
+  await click('Create passkey')
+  const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish'
+    && res.request().postDataJSON().credential?.type === 'public-key'
+    && !!res.request().postDataJSON().credential.response?.signature)
+  await click('Unlock with passkey')
+  const { grant } = await (await signed).json()
+  return { ...setup, page, click, grant }
+}
+
+test('areas, original project links and the NAS shortcut survive a restart; competing edits fail safely', browserOptions, async t => {
+  const { page, origin, grant, click, launcher, restart } = await enrolledPage(t)
+  const file = join(dirname(launcher), 'preferences.json')
+  assert.equal(existsSync(file), false)
+  const note = 'Which films are silent? <img src="https://example.invalid/">'
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.getByText('Home Hub', { exact: true }).waitFor()
+  assert.equal(await page.locator('#nas-name a').count(), 0)
+  assert.ok(await fits())
+  await click('Add area')
+  await page.getByLabel('Area of interest').fill('Cinema')
+  await page.getByLabel(/Question or note/).fill(note)
+  await page.getByLabel('Bijou').check()
+  await page.getByLabel('Subkey').check()
+  await click('Save area')
+  await click('Cinema')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  const settings = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(settings.areas[0].projects.sort(), ['bijou', 'subkey'])
+  assert.equal((await post(origin, '/preferences', { grant, revision: 0, action: 'nas', nas: '' })).status, 409)
+  assert.equal((await post(origin, '/preferences', { grant, revision: 1, action: 'nas', nas: '' }, 'https://wrong.example')).status, 403)
+  assert.equal(await page.locator('#areas article p').textContent(), note)
+  assert.equal(await page.locator('#areas img').count(), 0)
+  await page.locator('#areas a[href="#project=bijou"]').click()
+  await page.getByText('Active areas: Cinema').waitFor()
+  await page.locator('#back').click()
+  await page.getByRole('searchbox').fill('silent')
+  assert.equal(await page.locator('#areas article').count(), 1)
+  await page.getByRole('searchbox').clear()
+  await click('Edit')
+  await page.locator('#area-name').fill('Film history')
+  await click('Save area')
+  await page.locator('#areas h3').getByText('Film history').waitFor()
+  await click('Pause')
+  await page.locator('#paused-areas article').waitFor()
+  await page.locator('[data-view=projects]').click()
+  await page.getByText('All areas are paused.').waitFor()
+  await page.locator('[data-view=areas]').click()
+  await click('Resume')
+  await page.locator('#active-areas article').waitFor()
+  await page.locator('[data-view=projects]').click()
+  await click('Set up')
+  await page.locator('#nas-url').fill('https://public.example/')
+  await click('Save shortcut')
+  await page.getByText(/Enter a private HTTPS/).waitFor()
+  await page.locator('#nas-url').fill('https://nas.local:5001/files')
+  await click('Save shortcut')
+  const nas = page.locator('#nas-name a')
+  assert.equal(await nas.getAttribute('href'), 'https://nas.local:5001/files')
+  assert.equal(await nas.getAttribute('rel'), 'noopener noreferrer')
+  await page.setViewportSize({ width: 320, height: 680 })
+  assert.ok(await fits())
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Film history|nas\.local:5001/)
+  await restart()
+  await page.reload()
+  await click('Unlock with passkey')
+  await click('Film history')
+  await click('Edit')
+  page.once('dialog', dialog => dialog.accept())
+  await click('Remove area')
+  await page.getByText('Add a topic or question to get started.').waitFor()
+  assert.equal(preferences(dirname(launcher)).areas.length, 0)
+  assert.equal(preferences(dirname(launcher)).nas, 'https://nas.local:5001/files')
+})
+
+test('a confirmed NAS link is private, has a Tailscale reminder and never connects automatically', browserOptions, async t => {
+  const { origin, launcher, page, click, grant } = await enrolledPage(t)
+  const directory = dirname(launcher)
+  const nas = 'http://100.101.102.103:5000/'
+  const outbound = []
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === origin) return route.continue()
+    outbound.push(url.origin)
+    return route.abort()
+  })
+  const set = { grant, action: 'nas', nas, revision: 0, confirmedHTTP: nas }
+  assert.equal((await post(origin, '/preferences', set)).status, 400)
+  assert.equal(updatePreferences(directory, set, new Set(), { confirmedHTTP: nas }).status, 200)
+  await page.reload()
+  assert.doesNotMatch(await page.content(), /100\.101\.102\.103/)
+  await page.setViewportSize({ width: 320, height: 680 })
+  await click('Unlock with passkey')
+  const link = page.getByRole('link', { name: 'Synology NAS' })
+  assert.equal(await link.getAttribute('href'), nas)
+  assert.equal(await link.getAttribute('target'), '_blank')
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+  await page.getByText('HTTP · Connect Tailscale first').waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator('#edit-nas').click()
+  await page.getByText(/This HTTP exception ends/).waitFor()
+  await page.locator('#nas-url').fill('http://100.101.102.105:5000/')
+  await click('Save shortcut')
+  await page.getByText(/HTTP is limited/).waitFor()
+  assert.equal(preferences(directory).nas, nas)
+  await page.keyboard.press('Escape')
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /100\.101\.102\.103/)
+  assert.deepEqual(outbound, [])
+})
+
+const fakeKey = 'sk-unsloth-disposable-key-for-tests'
+const localModel = { id: 'sample/Example', owned_by: 'unsloth-studio', loaded: true, context_length: 8192 }
+const eventStream = text => `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`
+const finished = 'data: [DONE]\n\n'
+
+function studioFixture() {
+  const studio = {
+    saved: null, requests: [], models: [localModel], status: 200,
+    answer: () => new Response(eventStream('A local answer.') + finished),
+  }
+  studio.chat = createChat({
+    keychain: {
+      read: async () => studio.saved,
+      save: async key => { studio.saved = key },
+    },
+    async transport(url, options) {
+      studio.requests.push({ url, ...options })
+      if (studio.status !== 200) return new Response('private Studio error', { status: studio.status })
+      if (url.endsWith('/models')) return Response.json({ data: studio.models })
+      return studio.answer(options.signal)
+    },
+  })
+  return studio
+}
+
+test('chat checks the key, refuses unloaded models, and forwards only bounded local text turns', browserOptions, async t => {
+  const studio = studioFixture()
+  const { origin, page, click, grant, launcher } = await enrolledPage(t, { chat: studio.chat })
+  const other = await fixture(t, { chat: studio.chat })
+  const api = (path, fields = {}) => post(origin, path, { grant, ...fields })
+  const connect = key => api('/chat/connect', { key }).then(res => res.json())
+  assert.equal((await post(other.origin, '/chat/status', { grant })).status, 403)
+  assert.equal((await post(origin, '/chat/connect', { grant, key: fakeKey }, other.origin)).status, 403)
+  assert.deepEqual(await connect(fakeKey + '\nhelp'), { error: 'key' })
+  assert.equal(studio.requests.length, 0)
+  studio.status = 401
+  assert.deepEqual(await connect(fakeKey), { error: 'key' })
+  assert.equal(studio.saved, null)
+  studio.status = 200
+  studio.models = [{ ...localModel, loaded: false }, { ...localModel, task: 'image' },
+    { ...localModel, id: 'external::cloud::name' }, { ...localModel, owned_by: 'third-party' }]
+  assert.deepEqual(await connect(fakeKey), { connected: true, model: null, context: null })
+  const user = { role: 'user', content: 'Synthetic prompt' }
+  assert.deepEqual(await (await api('/chat', { messages: [user] })).json(), { error: 'model' })
+  studio.models = [localModel]
+  const count = studio.requests.length
+  for (const messages of [[], [null], [{ role: 'system', content: 'bad' }], [user, user, user],
+    [{ ...user, content: [{ type: 'image_url' }] }], [{ ...user, content: 'a'.repeat(4097) }]]) {
+    assert.match((await (await api('/chat', { messages })).json()).error, /invalid|length/)
+  }
+  assert.equal(studio.requests.length, count)
+  const data = await api('/chat', {
+    messages: [{ ...user, extra: 1 }], tools: [{}], model: 'external::cloud::name',
+    provider_id: 'external', url: 'https://example.com/', enable_tools: true,
+  })
+  assert.equal(data.headers.get('cache-control'), 'no-store')
+  assert.match(await data.text(), /A local answer/)
+  const last = studio.requests.at(-1)
+  assert.equal(last.url, 'http://127.0.0.1:8989/v1/chat/completions')
+  assert.deepEqual(JSON.parse(last.body), {
+    messages: [user], stream: true, max_tokens: 1024, enable_tools: false, mcp_enabled: false,
+    enable_thinking: false, context_overflow: 'error',
+  })
+  assert.ok(studio.requests.every(req => req.redirect === 'error'
+    && req.headers.Authorization === `Bearer ${fakeKey}` && req.url.startsWith('http://127.0.0.1:8989/v1/')))
+  assert.equal(existsSync(join(dirname(launcher), 'preferences.json')), false)
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  await locked
+  for (const path of ['/chat/status', '/chat/connect', '/chat', '/preferences']) {
+    assert.equal((await api(path)).status, 403)
+  }
+})
+
+test('phone chat streams plain text, remembers recent turns, clears and cancels on stop or lock', browserOptions, async t => {
+  const studio = studioFixture()
+  const { origin, page, click } = await enrolledPage(t, { chat: studio.chat })
+  await page.setViewportSize({ width: 375, height: 812 })
+  const outgoing = []
+  page.on('request', req => outgoing.push(req.url()))
+  const open = () => page.getByRole('link', { name: 'Chat', exact: true }).click()
+  await open()
+  await page.locator('#studio-key').fill(fakeKey)
+  await click('Save to Keychain')
+  await page.getByText(/Unsloth · Example · 8,192 tokens/).waitFor()
+  assert.equal(studio.saved, fakeKey)
+  assert.equal(await page.locator('#studio-key').inputValue(), '')
+  const reply = 'A private reply: <b>café</b>.'
+  studio.answer = () => {
+    const bytes = new TextEncoder().encode('data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\r\n\r\n'
+      + eventStream(reply) + finished)
+    return new Response(new ReadableStream({
+      start(controller) {
+        for (const byte of bytes) controller.enqueue(Uint8Array.of(byte))
+        controller.close()
+      },
+    }))
+  }
+  async function send(text) {
+    await page.locator('#prompt').fill(text)
+    await click('Send')
+  }
+  await send('A first question')
+  await page.getByText(reply, { exact: true }).waitFor()
+  assert.equal(await page.locator('#messages b').count(), 0)
+  assert.doesNotMatch(await page.locator('#messages').textContent(), /hidden/)
+  await send('Next question')
+  await page.locator('#messages > div:nth-child(4) p').getByText(reply).waitFor()
+  assert.deepEqual(JSON.parse(studio.requests.at(-1).body).messages.map(turn => turn.content),
+    ['A first question', reply, 'Next question'])
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await click('New chat')
+  assert.equal(await page.locator('#messages > div').count(), 0)
+  studio.answer = signal => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(eventStream('Working…')))
+      signal.addEventListener('abort', () => controller.error(signal.reason), { once: true })
+    },
+  }))
+  await send('Pause this')
+  await page.getByText('Working…').waitFor()
+  const stopped = studio.requests.at(-1)
+  assert.equal(JSON.parse(stopped.body).messages.length, 1)
+  const cancelled = page.waitForResponse(res => res.url() === origin + '/chat/stop')
+  await click('Stop')
+  assert.equal((await cancelled).status(), 204)
+  await page.getByText('Reply stopped.').waitFor()
+  assert.equal(await page.locator('#prompt').inputValue(), 'Pause this')
+  assert.ok(stopped.signal.aborted)
+  await click('New chat')
+  await send('Lock during this reply')
+  await page.getByText('Working…').waitFor()
+  const pending = studio.requests.at(-1)
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  await locked
+  assert.ok(pending.signal.aborted)
+  assert.doesNotMatch(await page.content(), /Lock during this reply|Working…|A private reply|disposable-key/)
+  assert.deepEqual(outgoing.filter(url => new URL(url).origin !== origin), [])
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0])
+  await click('Unlock with passkey')
+  await open()
+  await page.locator('#compose').waitFor()
+  assert.equal(await page.locator('#messages > div').count(), 0)
+})
 
 test('owner enrollment, verified unlock, replay rejection, lock and restart', browserOptions, async t => {
   const { origin, launcher, restart } = await fixture(t)
@@ -201,6 +544,77 @@ test('owner enrollment, verified unlock, replay rejection, lock and restart', br
     Date.now = () => later
     document.dispatchEvent(new Event('visibilitychange'))
   })
+  assert.equal(await page.locator('#workspace').count(), 0)
+})
+
+test('remembering a browser requires a passkey, survives refresh and idle, and ends on explicit lock', browserOptions, async t => {
+  const studio = studioFixture()
+  studio.saved = fakeKey
+  const { page, click, grant: original, origin } = await enrolledPage(t, { chat: studio.chat })
+  const finish = () => page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  const lock = async () => {
+    const response = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    assert.equal((await response).status(), 204)
+  }
+  await lock()
+  const remember = page.getByRole('checkbox', { name: /Keep me signed in/ })
+  assert.equal(await remember.isChecked(), false)
+  await remember.check()
+  const signIn = finish()
+  await click('Unlock with passkey')
+  const signed = await signIn
+  const { grant, remembered } = await signed.json()
+  assert.ok(remembered)
+  assert.notEqual(grant, original)
+  const { id } = signed.request().postDataJSON().remember
+  const begin = () => post(origin, '/auth/begin', { action: 'resume', id })
+  const forged = await (await begin()).json()
+  const invalid = { action: 'resume', challenge: forged.challenge, signature: Buffer.alloc(64).toString('base64') }
+  assert.equal((await post(origin, '/auth/finish', invalid)).status, 403)
+  await page.locator('#open-chat').click()
+  await page.locator('#prompt').fill('This message should disappear on refresh')
+  await click('Send')
+  await page.getByText('A local answer.').waitFor()
+  const resumed = finish()
+  await page.reload()
+  const next = await resumed
+  const proof = next.request().postDataJSON()
+  assert.equal(proof.action, 'resume')
+  assert.notEqual((await next.json()).grant, grant)
+  assert.equal((await post(origin, '/auth/finish', proof)).status, 403)
+  assert.equal((await page.context().cookies()).length, 0)
+  await page.locator('#compose').waitFor()
+  assert.equal(await page.locator('#messages > div').count(), 0)
+  assert.equal(await page.locator('#prompt').inputValue(), '')
+  await page.locator('#chat .back').click()
+  assert.equal(await page.evaluate(async () => {
+    const db = await new Promise(resolve => {
+      const open = indexedDB.open('inner-sanctum')
+      open.onsuccess = () => resolve(open.result)
+    })
+    const key = db.transaction('browser').objectStore('browser').get('current')
+    db.close()
+    return new Promise(resolve => { key.onsuccess = () => resolve(key.result.key.extractable) })
+  }), false)
+  await page.evaluate(() => {
+    const later = Date.now() + 48 * 60 * 60_000
+    Date.now = () => later
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.locator('#workspace').waitFor()
+  const otherTab = await page.context().newPage()
+  await otherTab.goto(origin + '/#project=bijou')
+  await otherTab.getByRole('heading', { name: 'Bijou', exact: true }).waitFor()
+  const outstanding = await (await begin()).json()
+  await click('Add area')
+  await page.keyboard.press('Escape')
+  await lock()
+  await otherTab.locator('#workspace').waitFor({ state: 'detached' })
+  assert.equal((await begin()).status, 403)
+  assert.equal((await post(origin, '/auth/finish', { ...proof, challenge: outstanding.challenge })).status, 403)
+  await page.reload()
+  await page.waitForFunction(() => !document.querySelector('#authenticate').disabled)
   assert.equal(await page.locator('#workspace').count(), 0)
 })
 
@@ -295,6 +709,79 @@ function forward(server, host, path, payload, origin) {
   })
 }
 
+async function simulateProxy(page, server) {
+  await page.route('**/*', async route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (url.protocol === 'file:') return route.continue()
+    if (url.origin !== remote) return route.abort()
+    const result = await forward(server, url.host, url.pathname, req.postDataBuffer(), req.headers().origin)
+    await route.fulfill(result)
+  })
+}
+
+test('a trusted profile reopens after browser and app restarts; a separate HTTPS browser can revoke it', browserOptions, async t => {
+  const { origin, launcher, restart } = await fixture(t)
+  const profile = mkdtempSync(join(tmpdir(), 'sanctum-browser-'))
+  const launch = () => chromium.launchPersistentContext(profile, { executablePath })
+  let context = await launch()
+  const proxy = await start(dirname(launcher), 0, { tailnet })
+  t.after(async () => {
+    await context.close()
+    await new Promise(resolve => proxy.server.close(resolve))
+    rmSync(profile, { recursive: true, force: true })
+  })
+  const page = context.pages()[0]
+  await addAuthenticator(page)
+  await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
+  await page.waitForURL(origin + '/')
+  await page.getByRole('button', { name: 'Create passkey' }).click()
+  await page.locator('#remember').check()
+  const enrolled = page.waitForResponse(res => res.url() === origin + '/auth/finish'
+    && !!res.request().postDataJSON().remember)
+  await page.getByRole('button', { name: 'Unlock with passkey' }).click()
+  const { id } = (await enrolled).request().postDataJSON().remember
+  await page.locator('#workspace').waitFor()
+  await context.close()
+  await restart()
+  context = await launch() // Fresh browser process, no virtual authenticator attached.
+  const restored = context.pages()[0]
+  restored.setDefaultTimeout(6000)
+  const resumed = restored.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await restored.goto(origin)
+  await restored.locator('#workspace').waitFor()
+  const { grant } = await (await resumed).json()
+
+  const independent = await withAuthenticator(t)
+  await independent.goto(origin)
+  await independent.waitForFunction(() => !document.querySelector('#authenticate').disabled)
+  assert.equal(await independent.locator('#workspace').count(), 0)
+  const host = new URL(remote).host
+  const resumeBody = JSON.stringify({ action: 'resume', id })
+  assert.equal((await forward(proxy.server, host, '/auth/begin', resumeBody, remote)).status, 403)
+  await simulateProxy(independent, proxy.server)
+  await independent.goto(pathToFileURL(join(dirname(launcher), tailnet, 'Setup.html')).href, { waitUntil: 'commit' })
+  await independent.waitForURL(remote + '/')
+  await independent.getByRole('button', { name: 'Create passkey' }).click()
+  await independent.locator('#remember').check()
+  await independent.getByRole('button', { name: 'Unlock with passkey' }).click()
+  await independent.locator('#workspace').waitFor()
+  const remoteResume = independent.waitForResponse(res => res.url() === remote + '/auth/finish')
+  await independent.reload()
+  assert.ok((await (await remoteResume).json()).remembered)
+  const locked = independent.waitForResponse(res => res.url() === remote + '/lock-all')
+  independent.once('dialog', dialog => dialog.accept())
+  await independent.getByRole('button', { name: 'Lock all browsers' }).click()
+  assert.equal((await locked).status(), 204)
+  assert.equal((await post(origin, '/check', { grant })).status, 403)
+  assert.equal((await post(origin, '/auth/begin', { action: 'resume', id })).status, 403)
+  await restored.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await restored.locator('#workspace').waitFor({ state: 'detached' })
+  await restored.reload()
+  await restored.waitForFunction(() => !document.querySelector('#authenticate').disabled)
+  assert.equal(await restored.locator('#workspace').count(), 0)
+})
+
 test('the Mac shortcut only redirects the root and the proxy pins its own origin', async t => {
   const local = await fixture(t, { redirectTo: tailnet })
   const proxy = await fixture(t, { tailnet })
@@ -314,14 +801,7 @@ test('the Mac shortcut only redirects the root and the proxy pins its own origin
 test('the HTTPS hostname can enroll and unlock with its own passkey', browserOptions, async t => {
   const { server, origin, launcher } = await fixture(t, { tailnet })
   const page = await withAuthenticator(t)
-  await page.route('**/*', async route => {
-    const req = route.request()
-    const url = new URL(req.url())
-    if (url.protocol === 'file:') return route.continue()
-    if (url.origin !== remote) return route.abort()
-    const result = await forward(server, url.host, url.pathname, req.postDataBuffer(), req.headers().origin)
-    await route.fulfill(result)
-  })
+  await simulateProxy(page, server)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
   await page.waitForURL(origin + '/')
   const begin = page.waitForResponse(response => response.url() === origin + '/auth/begin')

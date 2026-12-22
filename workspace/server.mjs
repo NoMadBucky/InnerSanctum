@@ -6,14 +6,20 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { catalog } from './catalog.mjs'
+import { createChat } from './chat.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
+import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
+import { TrustedBrowsers } from './trusted.mjs'
 
 const read = path => readFileSync(join(import.meta.dirname, path))
 const page = read('public/index.html').toString()
 const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
+  ['/desk.js', ['text/javascript', read('public/desk.js')]],
+  ['/chat.js', ['text/javascript', read('public/chat.js')]],
+  ['/trusted.js', ['text/javascript', read('public/trusted.js')]],
   ['/mark.svg', ['image/svg+xml', read('public/mark.svg')]],
   ['/lake.svg', ['image/svg+xml', read('public/lake.svg')]],
   ['/passkeys.js', ['text/javascript', read('node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')]],
@@ -36,9 +42,29 @@ async function body(request) {
 }
 
 const idle = 15 * 60_000
-const previewRoutes = new Set(['/preview', '/active', '/lock'])
+const privateRoutes = new Set([
+  '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
+  '/chat/status', '/chat/connect', '/chat/stop', '/chat',
+])
+const localChat = createChat()
+const listeners = new Set()
 
-async function serve(request, response, keys, host, shortcut, grants) {
+function revoke(grants, token) {
+  const session = grants.get(token)
+  if (!session) return
+  grants.delete(token)
+  clearTimeout(session.timer)
+  session.controller.abort()
+}
+
+function renew(grants, token) {
+  const session = grants.get(token)
+  session.expires = Date.now() + idle
+  clearTimeout(session.timer)
+  session.timer = setTimeout(() => revoke(grants, token), idle).unref()
+}
+
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -63,39 +89,65 @@ async function serve(request, response, keys, host, shortcut, grants) {
     response.writeHead(200, { 'Content-Type': type })
     return response.end(content)
   }
-  if (method !== 'POST' || !(previewRoutes.has(url) || url === '/auth/begin' || url === '/auth/finish')) {
+  if (method !== 'POST' || !(privateRoutes.has(url) || url === '/auth/begin' || url === '/auth/finish')) {
     return response.writeHead(404).end()
   }
   if (headers.origin !== keys.origin || headers['content-type'] !== 'application/json') throw new Denied()
   const input = await body(request)
-  if (previewRoutes.has(url)) {
+  response.setHeader('Content-Type', 'application/json')
+  if (privateRoutes.has(url)) {
     const { grant, id } = input
-    if (!(grants.get(grant) > Date.now())) {
-      grants.delete(grant)
+    const session = grants.get(grant)
+    if (!session || session.expires <= Date.now()) {
+      revoke(grants, grant)
       throw new Denied()
     }
-    if (url === '/lock') grants.delete(grant)
-    if (url === '/active') grants.set(grant, Date.now() + idle)
+    if (url.startsWith('/chat')) return chat(url, input, response, session.controller.signal)
+    if (url === '/preferences') {
+      const { status, settings } = updatePreferences(directory, input, session.aliases)
+      return response.writeHead(status).end(JSON.stringify(settings))
+    }
+    if (url === '/close') revoke(grants, grant)
+    if (url === '/lock') {
+      if (session.browser) {
+        browsers.forget(session.browser)
+        for (const [token, tab] of grants) if (tab.browser === session.browser) revoke(grants, token)
+      } else revoke(grants, grant)
+    }
+    if (url === '/lock-all') {
+      for (const listener of listeners) {
+        if (listener.directory !== directory) continue
+        listener.browsers.forget()
+        for (const token of listener.grants.keys()) revoke(listener.grants, token)
+      }
+    }
+    if (url === '/active') renew(grants, grant)
     if (url !== '/preview') return response.writeHead(204).end()
     const asset = await readPreview(id)
-    if (!(grants.get(grant) > Date.now())) throw new Denied()
+    if (session.controller.signal.aborted || session.expires <= Date.now()) throw new Denied()
     if (!asset) return response.writeHead(404).end()
     return response.writeHead(200, { 'Content-Type': asset.type }).end(asset.content)
   }
-  response.setHeader('Content-Type', 'application/json')
   if (url === '/auth/begin') {
+    if (input.action === 'resume') return response.end(JSON.stringify(browsers.begin(input.id)))
     return response.end(JSON.stringify(await keys.begin(input.action, input.setup)))
   }
-  const state = await keys.finish(input.challenge, input.credential)
-  if (state !== 'unlocked') return response.end(JSON.stringify({ registered: true }))
-  // The snapshot is returned once. Only curated previews are available to the
-  // unlocked tab afterwards. Each listener owns a separate, bounded grant map.
+  let browser
+  if (input.action === 'resume') {
+    browser = browsers.finish(input)
+  } else {
+    const state = await keys.finish(input.challenge, input.credential)
+    if (state !== 'unlocked') return response.end(JSON.stringify({ registered: true }))
+    if (input.remember) browser = browsers.remember(input.remember)
+  }
+  // The snapshot is returned once. Each origin has its own bounded grant map.
   const snapshot = catalog()
   const grant = randomBytes(32).toString('base64url')
-  for (const [key, expires] of grants) if (expires <= Date.now()) grants.delete(key)
-  if (grants.size >= 32) grants.delete(grants.keys().next().value)
-  grants.set(grant, Date.now() + idle)
-  response.end(JSON.stringify({ ...snapshot, grant, idle }))
+  if (grants.size >= 32) revoke(grants, grants.keys().next().value)
+  const aliases = new Set(snapshot.projects.map(project => project.alias))
+  grants.set(grant, { controller: new AbortController(), aliases, browser })
+  renew(grants, grant)
+  response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser }))
 }
 
 function tailnetOrigin(name) {
@@ -105,7 +157,7 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo } = {}) {
+export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -120,11 +172,18 @@ export async function start(directory, port = 8765, { tailnet, redirectTo } = {}
     // the trusted origin or credential directory from a request header.
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
-    server.once('close', () => keys.db.close())
+    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat }
+    listeners.add(workspace)
+    server.once('close', () => {
+      listeners.delete(workspace)
+      for (const token of grants.keys()) revoke(grants, token)
+      keys.db.close()
+    })
     server.on('request', (request, response) => {
-      serve(request, response, keys, host, shortcut, grants).catch(error => {
+      serve(request, response, workspace).catch(error => {
         const denied = error instanceof Denied
         if (!denied) console.error('Workspace request failed:', error.code ?? error.name)
+        if (response.headersSent) return response.destroy()
         response.writeHead(denied ? 403 : 500).end()
       })
     })

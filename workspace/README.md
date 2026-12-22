@@ -1,9 +1,10 @@
 # Inner Sanctum local workspace
 
-The workspace is a single-owner, read-only page at
-<http://localhost:8765/>. The app binds only to `127.0.0.1`. The optional
-Tailscale Serve configuration below adds a private HTTPS address. Each
-address has its own WebAuthn relying party and passkey.
+The workspace is a single-owner dashboard at <http://localhost:8765/>.
+The project library is read-only. After unlocking, the owner can manage
+research areas, set a Synology shortcut and chat with a local model. The app
+binds only to `127.0.0.1`. Tailscale Serve can add a private HTTPS address.
+Each address has its own WebAuthn relying party and passkey.
 
 ## Browse the library
 
@@ -23,9 +24,68 @@ Each of these project pages also has its own gallery:
   meeting section of the shared lounge guide.
 
 Append the fragment to either workspace address to bookmark a project.
-The alias can appear in browser history. A bookmark still requires an unlock.
+The alias can appear in browser history. A bookmark still requires sign-in.
 Images load as you browse. Selecting a video or guide loads it on demand.
 Close the preview with **Close** or Escape.
+
+## Interests and private connections
+
+Use **Add area** to save a topic, an optional question or note, and links to
+registered projects. The first four active areas appear on the Projects view.
+**Areas** searches all topics, including paused ones. Edit, pause, resume or
+remove an area there. Removing an area leaves the projects and originals intact.
+The list starts empty. No topics are inferred.
+
+Under **Synology NAS**, choose **Set up** and enter the private HTTPS address
+for DSM or File Station. Examples include `https://diskstation.local:5001/`
+and `https://nas.example.ts.net:5001/`. Use a trusted address reachable from
+the device opening the link. Keep credentials, query strings and fragments
+out of the shortcut. The browser opens it in a new tab on request. Synology
+handles authentication. The workspace does no discovery, proxying, mounting,
+sync or file indexing on the NAS.
+
+For a NAS that runs Tailscale directly, the owner can separately approve
+one HTTP shortcut. Verify the peer in the Mac's Tailscale device list and
+confirm the exact IPv4 address and DSM port with the owner. Only a local
+call to `updatePreferences` can supply the `confirmedHTTP` option. The
+saved root URL is the approval; web requests cannot grant it or change the
+HTTP destination. Replacing or removing the shortcut clears the exception.
+
+Connect Tailscale on the device opening the shortcut first. Tailscale
+encrypts the connection between peers. HTTP provides no browser-level TLS
+verification. Prefer HTTPS when DSM has a trusted certificate.
+
+**Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
+is a future idea. For now, open the private HTTPS address on an iPhone with
+Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
+
+## Chat with Unsloth on the Mac
+
+1. In Unsloth Studio on the Mac, load a local chat model. Open **Settings →
+   API**, create a dedicated **inference-only** key and copy it once.
+2. Unlock the workspace and choose **Chat** (or bookmark `/#chat`). Paste
+   the key in **Unsloth API key** and choose **Save to Keychain**. The Mac
+   checks the key against Studio's model list before saving it. Key
+   permissions are set in Studio. **Change key** replaces the saved value.
+   Revoke old keys in Studio.
+3. Send a message. Desktop Enter sends and Shift-Enter inserts a line break.
+   **Stop** cancels a reply. **New chat**, **Lock** and reload clear the
+   conversation from the tab. Use **Check connection** after starting Studio
+   or changing the loaded model.
+
+The server calls only `http://127.0.0.1:8989/v1/models` and
+`http://127.0.0.1:8989/v1/chat/completions`. It rejects redirects, checks for
+a loaded local chat model and leaves model selection to Studio. It sends
+plain text from the current conversation, with tools and MCP disabled.
+There is no cloud fallback or automatic access to files, notes or projects.
+Studio's own listener, logging and model settings remain under its control.
+The library works when Studio is offline.
+
+Inner Sanctum stores no transcript on disk. The browser sends up to ten recent
+complete exchanges and the current prompt, within a 48,000-byte JSON limit.
+Each prompt may contain up to 4,096 characters. Replies stream as plain text,
+with a 1,024-token limit and a three-minute timeout. Only one reply can run
+at once across the two addresses.
 
 ## Start on the Mac
 
@@ -45,12 +105,44 @@ open -a Safari "$HOME/Library/Application Support/Inner Sanctum/Setup.html"
 
 Select **Create passkey**, approve the browser prompt, then select
 **Unlock with passkey**. For later visits, open <http://localhost:8765/>.
-Close the page or choose **Lock** to discard the view. Reloading or
-15 minutes of inactivity also locks it.
 
-To stop the server, press Control-C in the terminal running it. A restart uses
-the same registered passkey. There is no automatic startup or network setup.
+To stop a manually started server, press Control-C in its terminal. A restart
+uses the same registered passkey. The npm command installs no startup agent.
 If the server stops while a page is unlocked, lock or close that page too.
+
+## Stay signed in on a personal browser
+
+Select **Keep me signed in on this browser** before unlocking with a passkey.
+That browser profile can reopen the same address after refreshes, browser
+quits and Mac restarts, with no fixed expiry. Anyone using the profile can
+open the library. Leave the box unchecked on shared devices. Ordinary tabs
+lock on reload, close or 15 minutes of inactivity.
+
+- **Lock** forgets this browser at this address. The Tailscale address and
+  localhost have independent browser keys as well as independent passkeys.
+- **Lock all browsers** at the bottom of the page revokes remembered sign-ins
+  and open sessions on both running listeners. Passkeys stay registered.
+  Connected tabs check for revocation every 30 seconds and when brought to
+  the foreground. A disconnected device can still display previously loaded
+  content until it reconnects or closes the page.
+- Clearing site data, browser eviction or a private browsing session ending
+  can remove the saved key. Sign in with the passkey again to restore access.
+  The library snapshot and chat history are discarded on every reload.
+
+## Persistent access on the host Mac
+
+The owner-approved installation uses the user LaunchAgent
+`local.innersanctum.workspace` in `~/Library/LaunchAgents/`. It starts the
+dual-listener command below from this checkout at login and restarts it on
+exit. Tailscale Serve runs in background mode (`--bg`) on HTTPS port 8765.
+The Mac must be awake, the user logged in and Tailscale connected. No
+terminal needs to stay open. Do not start a second copy on those ports.
+
+Inspect with `launchctl print "gui/$(id -u)/local.innersanctum.workspace"`
+and `tailscale serve status --json`. A restart invalidates temporary grants
+and regenerates any pending enrollment file. Startup, route, update and rollback
+operations require approval for the specific change. Keep other Serve routes
+intact and Funnel off.
 
 ## Optional Tailscale session
 
@@ -103,18 +195,30 @@ before the change. The following example uses a placeholder hostname.
   enrollment secret in a URL fragment. The page clears the fragment, and the
   server invalidates it on restart or successful registration. Each hostname
   accepts one credential. There is no web reset or password fallback.
-- A verified passkey assertion returns one snapshot and a random preview
-  token. The tab holds the token in memory and sends it only in same-origin
-  POST bodies. No session cookies or persistent browser storage are used.
-  Active tabs periodically renew access. **Lock** discards the view, revokes
+- Remembering a browser requires a fresh passkey assertion. The browser
+  stores a non-exportable Web Crypto signing key in this origin's IndexedDB.
+  The server keeps the public key and browser ID in `owner.sqlite`, bound
+  to the owner and exact origin. Resuming requires a signature over a fresh,
+  single-use challenge valid for one minute.
+- A successful sign-in returns one snapshot and a random access token.
+  The tab holds the token in memory and sends it only in same-origin POST
+  bodies. There are no session cookies. Active tabs and remembered browsers
+  periodically renew access. **Lock** discards the view, revokes
   the media URLs and requests revocation on the Mac. Unrenewed tokens expire
   after 15 minutes. Restarting clears every token. The Mac account still
   controls access to files on disk.
+- Both addresses share the owner's areas and shortcut in `preferences.json`
+  (mode `0600` in the private workspace directory). Updates check the last
+  seen revision and replace the file atomically. If another tab has saved
+  changes, reload to refresh. Settings stay outside the repository,
+  Personal OKF and BHO. The optional Studio key is a separate macOS Keychain
+  item, service `local.innersanctum.workspace.unsloth`, account `studio`.
+  The server never sends the saved key to clients.
 - The snapshot includes `project-registry.md`, `README.md`, `docs/roadmap.md`,
   and `docs/operator-guide.md`. Dates describe recorded observations. The
-  app makes no live checks and does not index `OKF/` or `SourceFiles/`.
+  app makes no live project checks and does not index `OKF/` or `SourceFiles/`.
   Fonts and browser scripts are served locally.
-- [The preview list](previews.mjs) names the only additional files the
+- [The preview list](previews.mjs) names the additional project files the
   server may read. They come from `experiments/barrys-bijou/`,
   `experiments/lounge/` and the optional sibling checkout `../MuskyTheory/`.
   A missing checkout affects only its previews. The server accepts fixed
@@ -126,4 +230,5 @@ before the change. The following example uses a placeholder hostname.
 Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
-and disposable state directories. They never enroll a key on the user's page.
+disposable state directories, a simulated Keychain and simulated Studio
+responses. They never enroll a key on the user's page.
