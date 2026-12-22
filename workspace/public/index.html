@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
   <title>Inner Sanctum</title>
-  <link rel="icon" href="/mark.svg">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/sunset.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
   <link rel="stylesheet" href="/app.css">
   <script defer src="/passkeys.js"></script>
@@ -69,7 +70,7 @@
     <div id="workspace">
       <header>
         <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">
-          <span class="emblem"><img src="/sanctum.webp" alt="" width="48" height="58"></span>
+          <span class="emblem"><img src="/sanctum.webp" alt="" width="112" height="135"></span>
           <span>Inner <em>Sanctum</em></span>
         </a>
         <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
@@ -136,11 +137,33 @@
             </div>
           </section>
           <p id="desk-error" class="warning" role="status"></p>
+          <section id="cloud-panel" aria-label="Cloudflare inventory" hidden>
+            <div class="split">
+              <h2>Cloudflare</h2>
+              <span id="cloud-status" class="hint"></span>
+              <button class="text-button" id="cloud-refresh" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              <button class="map-link" id="cloud-action" hidden>Connect Cloudflare</button>
+            </div>
+            <div id="cloud-data" hidden>
+              <div id="cloud-filters" role="group" aria-label="Cloudflare resources">
+                <button data-cloud="domains" aria-pressed="true">Domains <span></span></button>
+                <button data-cloud="workers" aria-pressed="false">Workers <span></span></button>
+                <button data-cloud="hosts" aria-pressed="false">Worker hosts <span></span></button>
+                <button data-cloud="pages" aria-pressed="false">Pages <span></span></button>
+                <button data-cloud="tunnels" aria-pressed="false">Tunnels <span></span></button>
+                <input id="cloud-filter" type="search" placeholder="Filter this list" aria-label="Filter Cloudflare resources" maxlength="128" autocomplete="off">
+              </div>
+              <p class="hint" id="cloud-alerts" role="status"></p>
+              <p class="hint" id="cloud-checked"></p>
+              <ul id="cloud-rows" aria-describedby="cloud-checked" tabindex="0"></ul>
+            </div>
+            <p class="warning" id="cloud-warning" role="status"></p>
+          </section>
           <p id="scope" role="status"></p>
           <section id="file-browser" aria-label="Mac library" hidden>
             <div id="file-verify" hidden>
               <h2>Files on this Mac</h2>
-              <p>Confirm your passkey to browse files and project galleries in this tab. Your saved sign-in stays active.</p>
+              <p>Confirm your passkey to unlock files, project galleries and the Cloudflare panel in this tab. Your saved sign-in stays active.</p>
               <button class="primary compact" id="verify-files"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
               <p role="status" id="verify-feedback"></p>
             </div>
@@ -305,6 +328,32 @@
         <button data-motion class="text-button">Play emblem animation</button>
         <button id="lock-all" class="text-button">Lock all browsers</button>
       </footer>
+      <dialog id="cloud-settings" aria-labelledby="cloud-title">
+        <div class="dialog-top">
+          <h2 id="cloud-title">Connect Cloudflare</h2>
+          <button aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <form class="fields" id="cloud-form" autocomplete="off">
+          <p class="hint">The Mac checks one account every 30 seconds while Home is visible in a verified tab. It saves your account ID and token in Keychain.</p>
+          <p class="hint"><a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" rel="noopener noreferrer" target="_blank">Create a dedicated read-only token<svg aria-hidden="true"><use href="#out"/></svg></a> for this account. Grant only the categories you want:</p>
+          <ul>
+            <li>Domains: Zone Read</li>
+            <li>Workers and custom hosts: Workers Metadata Read-Only</li>
+            <li>Pages: Pages Metadata Read</li>
+            <li>Tunnels: Cloudflare Tunnel Read</li>
+          </ul>
+          <label for="cloud-account">Cloudflare account ID</label>
+          <input id="cloud-account" required maxlength="32" pattern="[A-Fa-f0-9]{32}" placeholder="32 characters" spellcheck="false" autocapitalize="none" autocomplete="off">
+          <label for="cloud-token">Read-only API token</label>
+          <input id="cloud-token" type="password" required maxlength="256" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <small>Use an API token, never your global API key. Connecting replaces the previous connection on this Mac.</small>
+          <div class="actions">
+            <button class="primary compact" type="submit">Connect and save</button>
+            <button class="text-button" type="button" id="cloud-disconnect" hidden>Disconnect</button>
+          </div>
+          <p class="warning" role="status" id="cloud-error"></p>
+        </form>
+      </dialog>
       <dialog id="sources" aria-labelledby="sources-title">
         <div class="dialog-top">
           <h2 id="sources-title">Chat access</h2>

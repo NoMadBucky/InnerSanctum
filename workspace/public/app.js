@@ -1,4 +1,5 @@
 import { bindChat } from './chat.js'
+import { bindCloudflare } from './cloudflare.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindFiles } from './files.js'
@@ -226,6 +227,21 @@ function openLibrary(data) {
     return response
   }
 
+  // A remembered sign-in needs one fresh passkey check in this tab before
+  // either the Mac library or the Cloudflare account becomes accessible.
+  async function verifyTab() {
+    const start = await request('/library/begin')
+    if (!start.ok) throw new Error()
+    const optionsJSON = await start.json()
+    events.signal.throwIfAborted()
+    const credential = await window.SimpleWebAuthnBrowser.startAuthentication({ optionsJSON })
+    const response = await request('/library/verify', { challenge: optionsJSON.challenge, credential })
+    if (!response.ok) throw new Error()
+    events.signal.throwIfAborted()
+    data.verified = true
+    if (!$('#collection').hidden) render()
+  }
+
   // Check for remote revocation even in a quiet tab. Only remembered
   // browsers can renew without activity or resume after a server restart.
   const timer = setInterval(() => {
@@ -413,7 +429,8 @@ function openLibrary(data) {
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
   const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
-    row, signal: events.signal, discuss: chat.discuss })
+    row, signal: events.signal, discuss: chat.discuss, verifyTab })
+  const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
   const desk = bindDesk({
     initial: data.settings, projects, request, element, icon, render, signal: events.signal,
     showAreas() {
@@ -432,6 +449,7 @@ function openLibrary(data) {
     $('#scope').textContent = scope[view]
     if (files) files.render(view)
     const areas = desk.render(view, filter)
+    if (cloud) cloud.show(!$('#collection').hidden && !$('#desk').hidden)
     for (const tab of views) {
       const key = tab.dataset.view
       if (files && (key === 'files' || key === 'assets')) {
@@ -520,6 +538,7 @@ function openLibrary(data) {
     $('#open-chat').hidden = chatting
     if (!chatting) chat.leave()
     if (files && $('#collection').hidden) files.leave()
+    if (cloud && $('#collection').hidden) cloud.show(false)
     if (exploring) {
       connections.open(params.get('connection'))
       $('#connections-title').focus({ preventScroll: true })
@@ -557,6 +576,7 @@ function openLibrary(data) {
     input.value = ''
     view = 'projects'
     if (files) files.home()
+    if (cloud) cloud.reset()
     connections.reset()
     navigate()
     $('.library-title h1').focus({ preventScroll: true })

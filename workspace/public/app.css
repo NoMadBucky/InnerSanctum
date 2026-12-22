@@ -122,12 +122,12 @@ summary { cursor: pointer; color: var(--ink); font-weight: 560 }
 #workspace { max-width: 71rem; margin: auto; padding: 0 4vw 4rem }
 header, .overview, nav, .dialog-top { display: flex; align-items: center }
 header {
-  height: 6.2rem; border-bottom: 1px solid #c4af89; gap: .7rem;
+  padding-block: 1rem; border-bottom: 1px solid #c4af89; gap: .7rem;
   box-shadow: 0 2px 0 var(--paper), 0 3px 0 #ddcfb5;
 }
-#go-home { display: inline-flex; align-items: center; gap: .85rem; margin-right: auto; border-radius: .4rem }
-#go-home .emblem { width: 3rem; filter: drop-shadow(0 2px 1px #59350032) }
-#go-home span:last-child { font: 550 1.95rem/1 var(--serif); letter-spacing: -.045em; margin-top: .3rem; white-space: nowrap }
+#go-home { display: inline-flex; align-items: center; gap: 1.2rem; margin-right: auto; border-radius: .4rem }
+#go-home .emblem { width: clamp(5.25rem, 10vw, 7rem); filter: drop-shadow(0 3px 2px #59350032) }
+#go-home span:last-child { font: 550 clamp(2rem, 3.5vw, 2.65rem)/1 var(--serif); letter-spacing: -.045em; margin-top: .3rem; white-space: nowrap }
 #go-home em, .entry h1 em { font-weight: 500 }
 #go-home:hover em { color: var(--brass) }
 .library-title h1 { outline: none }
@@ -228,6 +228,36 @@ small { font-variant-numeric: tabular-nums }
 #paused-title { margin: 2rem 0 1rem }
 #paused-areas { color: var(--muted) }
 #related-areas:not(:empty) { margin-top: 1rem; overflow-wrap: anywhere; color: var(--brass); font-size: .95rem }
+
+/* Cloudflare's read-only account inventory */
+#cloud-panel {
+  margin-top: .85rem; padding: .8rem 1.35rem; border: 1px solid var(--line);
+  border-radius: .85rem; background: #fffdf8; overflow-wrap: anywhere;
+}
+#cloud-panel .split { flex-wrap: wrap; justify-content: flex-start; gap: .45rem 1rem }
+#cloud-panel h2 { font-size: 1.7rem; margin-top: .25rem }
+#cloud-panel .hint { font-size: .86rem }
+#cloud-status { margin-right: auto }
+#cloud-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin: .8rem 0 }
+#cloud-filters button {
+  min-height: 2.25rem; background: #eef0e7; border-radius: 1.5rem;
+  font-size: .86rem; gap: .4rem; padding: .4rem .7rem;
+}
+#cloud-filters button:hover { background: #e1e8dd }
+#cloud-filters button[aria-pressed=true] { background: var(--ink); color: white }
+#cloud-filters span { font-variant-numeric: tabular-nums; font-size: .8rem }
+#cloud-filters input { flex: 1 1 10rem; width: 0; padding: .45rem .75rem; font-size: .88rem }
+#cloud-alerts:not(:empty) { color: var(--brass); margin-bottom: .4rem; font-weight: 600 }
+#cloud-rows { list-style: none; padding: 0; max-height: 13rem; overflow-y: auto; margin-top: .45rem }
+#cloud-rows li { display: flex; justify-content: space-between; gap: .15rem .8rem; flex-wrap: wrap; padding: .55rem 0; border-top: 1px solid var(--line) }
+#cloud-rows strong, #cloud-rows small { font-weight: 520; font-size: .9rem }
+#cloud-rows .attention small { color: var(--brass); font-weight: 650 }
+#cloud-settings { width: min(35rem, 94vw) }
+#cloud-settings a { text-decoration: underline; color: var(--ink) }
+#cloud-settings svg { vertical-align: middle }
+#cloud-settings .hint + .hint { margin-top: .85rem }
+#cloud-settings ul { padding-left: 1.3rem; margin-top: .55rem; font-size: .9rem }
+#cloud-settings .actions { flex-wrap: wrap; gap: .45rem 1rem }
 
 /* Browse the same connections from a project or a shared resource. */
 .library-title, .map-link, .connection-links, .connection-links a, #connection-results article a {
@@ -548,13 +578,12 @@ form .actions { margin-top: 1.25rem }
   #intro { font-size: 1rem; margin-bottom: 1.35rem }
   .primary { width: min(100%, 19rem) }
   .entry .local { margin-top: 1.6rem }
-  header { height: 4.75rem }
+  header { padding-block: .75rem; gap: .45rem }
   header .local, #results small { display: none }
-  header { gap: .45rem }
   #go-home { gap: .5rem }
   #go-home span:last-child { font-size: clamp(1.1rem, 5.35vw, 1.5rem) }
-  #go-home .emblem { width: 2.05rem }
-  #open-chat, #relock { font-size: .85rem; margin-left: 0; padding: .58rem .75rem; gap: .3rem }
+  #go-home .emblem { width: min(16vw, 18vh, 5.25rem) }
+  #open-chat, #relock { font-size: .85rem; margin-left: 0; padding: .58rem .6rem; gap: .3rem }
   .overview { align-items: stretch; flex-direction: column; margin: 1.6rem 0 .65rem }
   .library-title { justify-content: space-between; gap: .35rem }
   .map-link { font-size: .84rem; padding: .55rem .75rem; gap: .35rem }
@@ -576,6 +605,13 @@ form .actions { margin-top: 1.25rem }
   #desk { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .5rem 1rem; margin-top: 1rem }
   .connections { border: none; border-top: 1px solid #cdd6c9; padding: .3rem 0 0 }
   .connections > div { min-height: 2.35rem }
+  #cloud-panel { padding: .85rem 1rem }
+  #cloud-panel .split { gap: .4rem .6rem }
+  #cloud-panel h2 { margin-right: auto; font-size: 1.5rem }
+  #cloud-status { order: 1; flex-basis: 100% }
+  #cloud-panel button { font-size: .83rem }
+  #cloud-panel .map-link { padding-inline: .6rem }
+  #cloud-filters input { flex-basis: 100%; font-size: 1rem }
   #areas article { display: block; padding: 1rem 0 .55rem }
   #areas .actions { margin-top: .35rem }
   #areas h2 { font-size: 1.7rem }

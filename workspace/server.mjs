@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { catalog } from './catalog.mjs'
 import { createChat, projectPage } from './chat.mjs'
+import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
@@ -22,11 +23,13 @@ const assets = new Map([
   ['/connections.js', ['text/javascript', read('public/connections.js')]],
   ['/files.js', ['text/javascript', read('public/files.js')]],
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
+  ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
   ['/sources.js', ['text/javascript', read('public/sources.js')]],
   ['/trusted.js', ['text/javascript', read('public/trusted.js')]],
-  ['/mark.svg', ['image/svg+xml', read('public/mark.svg')]],
+  ['/favicon.ico', ['image/x-icon', read('public/favicon.ico')]],
+  ['/sunset.svg', ['image/svg+xml', read('public/sunset.svg')]],
   ['/sanctum.webp', ['image/webp', read('public/sanctum.webp')]],
   ['/sanctum.mp4', ['video/mp4', read('public/sanctum.mp4')]],
   ['/touch.png', ['image/png', read('public/touch.png')]],
@@ -52,7 +55,7 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/library', '/library/preview', '/library/begin', '/library/verify',
+  '/containers', '/cloudflare', '/library', '/library/preview', '/library/begin', '/library/verify',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
   '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
@@ -78,7 +81,7 @@ function renew(grants, token) {
   session.timer = setTimeout(() => revoke(grants, token), idle).unref()
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers, library }) {
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers, cloudflare, library }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -124,7 +127,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (url === '/containers' || url.startsWith('/library')) {
+    if (url === '/containers' || url === '/cloudflare' || url.startsWith('/library')) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -155,6 +158,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       let result
       try {
         if (url === '/containers') result = await containers()
+        else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/library') result = await library.list(input)
         else result = await library.preview(input, job)
       } catch {
@@ -236,7 +240,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser, verified })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
-    macFiles: !!library, verified }))
+    macFiles: !!library, cloudflare: !!cloudflare, verified }))
 }
 
 function tailnetOrigin(name) {
@@ -246,7 +250,7 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, library } = {}) {
+export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare, library } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -261,7 +265,7 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, chat 
     // the trusted origin or credential directory from a request header.
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
-    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers, library }
+    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers, cloudflare, library }
     listeners.add(workspace)
     server.once('close', () => {
       listeners.delete(workspace)
@@ -290,7 +294,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (flag && (flag !== '--tailscale' || !name || process.argv.length !== 4)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
-  const sources = { library: createLibrary(), containers: containerSource() }
+  const sources = { library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource() }
   if (name) {
     const proxy = await start(directory, 18765, { tailnet: name, ...sources })
     console.log(`Loopback backend for ${proxy.origin}/ ready on 127.0.0.1:18765.`)

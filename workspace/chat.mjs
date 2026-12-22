@@ -1,36 +1,11 @@
-import { execFile } from 'node:child_process'
+import { passwordItem } from './keychain.mjs'
 
 const endpoint = 'http://127.0.0.1:8989/v1'
 const service = 'local.innersanctum.workspace.unsloth'
 const keyFormat = /^sk-unsloth-[a-zA-Z0-9_-]{16,256}$/
 
-// Give security(1) only a fixed service/account. Keep the secret off the
-// command line, out of the environment, and out of child-process errors.
-function security(args, input = '') {
-  return new Promise((resolve, reject) => {
-    const child = execFile('/usr/bin/security', args, { timeout: 15_000, maxBuffer: 4096 },
-      (error, stdout) => {
-        if (!error) resolve(stdout.trim())
-        else if (!input && error.code === 44) resolve(null) // errSecItemNotFound
-        else reject(new ChatError('keychain'))
-      })
-    child.stdin.on('error', () => reject(new ChatError('keychain')))
-    child.stdin.end(input)
-  })
-}
-
-const macKeychain = {
-  read: () => security(['find-generic-password', '-s', service, '-a', 'studio', '-w']),
-  async save(key) {
-    // -i reads commands on stdin. Only one restricted, whitespace-free token
-    // can vary; never interpolate arbitrary user input into this command.
-    if (!keyFormat.test(key)) throw new ChatError('key')
-    await security(['-i'], `add-generic-password -U -s ${service} -a studio -w ${key}\n`)
-    if (await this.read() !== key) throw new ChatError('keychain')
-  },
-}
-
 class ChatError extends Error {}
+const macKeychain = passwordItem(service, 'studio', keyFormat, () => new ChatError('keychain'))
 
 // Use the very same text for the owner's review and the model. A project
 // never implies access to its checkout, guides, links or neighboring records.

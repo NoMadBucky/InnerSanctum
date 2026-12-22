@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Sunset on the lake</title>
+  <defs>
+    <clipPath id="tile"><rect width="64" height="64" rx="11"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#cb5961"/>
+      <stop offset=".46" stop-color="#ff8a40"/>
+      <stop offset="1" stop-color="#ffcf69"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#628fa0"/>
+      <stop offset=".48" stop-color="#37657a"/>
+      <stop offset="1" stop-color="#133549"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0 0h64v42H0z"/>
+    <circle fill="#fff4b4" cx="34" cy="21" r="14"/>
+    <path fill="#515575" d="M0 21l10-3 14 7 12 4 12-5 16-10v28H0z"/>
+    <path fill="#214359" d="M0 25l16 2 12 6 13-2 14-7 9-2v20H0z"/>
+    <path fill="url(#lake)" d="M0 36h64v28H0z"/>
+    <!-- At 16px each reflection has its own row with clear water between. -->
+    <path fill="#ffb352" d="M18 36h32l-6 4H24zm5 8h21l-4 4H27zm5 8h12l-3 4h-6z"/>
+    <path fill="#fff1ac" d="M24 36h20v4H24zm4 8h12v4H28zm4 8h4v4h-4z"/>
+    <path fill="#082b35" d="M0 30l7 6 9 3 5 6 7 2-28 2zm64-2-10 5-5 7-9 2 24 1z"/>
+    <path fill="#082b35" d="M10 9 4 25h3L1 35h5L0 44h21l-7-10h5l-7-10h4zM57 22l-6 12h3l-6 7h16l-5-8h3z"/>
+    <path fill="#08232c" d="M0 54l13 4 5 6H0zm64-5-11 6-11 3-9 6h31z"/>
+  </g>
+</svg>

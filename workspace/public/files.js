@@ -22,7 +22,7 @@ function imageURL(blob, signal) {
   return url
 }
 
-export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss }) {
+export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss, verifyTab }) {
   const panel = $('#file-browser')
   const items = $('#file-items')
   const project = $('#file-project')
@@ -40,7 +40,6 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   const searchLabel = input.getAttribute('aria-label')
   const highlights = $('#file-matches')
   const recent = $('#recent-files')
-  let verified = data.verified
   let snapshot, view, activeRoute, preset, controller, timer
   let folder = ''
   let page = 0
@@ -111,7 +110,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   async function latest() {
     // Only an explicit passkey unlock can populate the Home strip. Request
     // names and dates; don't load previews until a specific file is chosen.
-    if (!verified) return
+    if (!data.verified) return
     controller = new AbortController()
     const active = controller.signal
     try {
@@ -136,12 +135,12 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   // A library search can surface files even when no registered project matches.
   // Never prompt for a passkey in response to typing.
   function findFiles(query) {
-    const link = element('a', verified ? 'Search all files' : 'Verify to search files')
+    const link = element('a', data.verified ? 'Search all files' : 'Verify to search files')
     link.href = '#files'
     link.onclick = () => { activeRoute = undefined }
     highlights.hidden = false
     highlights.append(link)
-    if (!verified || query.length < 2) return
+    if (!data.verified || query.length < 2) return
     controller = new AbortController()
     const active = controller.signal
     timer = setTimeout(async () => {
@@ -167,16 +166,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     const feedback = $('#verify-feedback')
     feedback.textContent = 'Follow the passkey prompt on your device.'
     try {
-      const start = await request('/library/begin')
-      if (!start.ok) throw new Error()
-      const optionsJSON = await start.json()
-      if (signal.aborted) return
-      const credential = await window.SimpleWebAuthnBrowser.startAuthentication({ optionsJSON })
-      const response = await request('/library/verify', { challenge: optionsJSON.challenge, credential })
-      if (!response.ok) throw new Error()
-      verified = true
+      await verifyTab()
       feedback.textContent = ''
-      if (!panel.hidden) render(view)
     } catch {
       feedback.textContent = 'Verification didn’t finish. Try your passkey again.'
     } finally {
@@ -468,10 +459,10 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     input.setAttribute('aria-label', input.placeholder)
     $('#scope').textContent = gallery ? 'Media, fonts, design files and documents in registered project folders.'
       : 'Browse originals on this Mac. Select a file to preview it or copy its Finder path.'
-    $('#file-verify').hidden = verified
-    $('#file-tools').hidden = !verified
+    $('#file-verify').hidden = data.verified
+    $('#file-tools').hidden = !data.verified
     pinned.hidden = gallery
-    if (!verified) return
+    if (!data.verified) return
     for (const option of kind.options) option.hidden = gallery && ['code', 'other'].includes(option.value)
     update(0, false, input.value ? 180 : 0)
   }

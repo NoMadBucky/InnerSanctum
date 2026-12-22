@@ -2,8 +2,9 @@
 
 The workspace is a single-owner dashboard at <http://localhost:8765/>.
 The project library is read-only. After unlocking, the owner can manage
-research areas, set a Synology shortcut and chat with a local model. The app
-binds only to `127.0.0.1`. Tailscale Serve can add a private HTTPS address.
+research areas, set a Synology shortcut, connect a read-only Cloudflare
+inventory and chat with a local model. The app binds only to `127.0.0.1`.
+Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
 
 ## Browse the library
@@ -12,8 +13,9 @@ Choose **Inner Sanctum** in the upper left to return home and clear search
 and filters. **Projects** and **Files** share a search box. After a passkey
 unlock, Home shows recently modified originals and up to three matching files
 as you type. The shortcuts open the last seven days, documents, images or
-the largest files. The animated brass emblem respects Reduce Motion. Select
-it at sign-in or use the footer control to pause or play it.
+the largest files. The brass emblem runs on a 30-second loop at sign-in and
+in the Home link. It respects Reduce Motion. Select it at sign-in or use the
+footer control to pause or play it.
 
 Choose a project to see its purpose, source location, guide paths and dated
 registry update. A site opens in a new tab only when you follow its link.
@@ -49,8 +51,8 @@ Close the preview with **Close** or Escape.
   Theory's `LocalData/` at the end; **Hide LocalData** filters it out.
   Working copies and originals can have identical names.
 - A passkey unlock covers this tab. After automatic sign-in, choose **Verify
-  with passkey** in Files or Assets to enable broader access. Until then
-  Home omits Mac file names and the server denies listing and preview requests.
+  with passkey** in Files, Assets or the Cloudflare panel to enable all three.
+  Until then Home omits Mac file names and the Cloudflare inventory.
   Reloading or opening another tab requires verification again.
 - **Refresh** rereads the directory metadata. The checked time belongs to that
   snapshot. Both listeners share one in-memory index, discarded after 15
@@ -162,6 +164,45 @@ click, omit the referrer and leave authentication to the destination.
 **Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
 is a future idea. For now, open the private HTTPS address on an iPhone with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
+
+## Cloudflare on Home
+
+The optional panel shows one account. The separate **Cloudflare Dashboard**
+shortcut works without connecting the panel.
+
+1. On Home, choose **Connect Cloudflare**. After an automatic sign-in, first
+   choose **Verify with passkey** in this tab.
+2. In Cloudflare, copy the [account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
+   and create a dedicated [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/).
+   Restrict it to this account and the domains you want. Give it only the
+   read permissions below for the lists you need. Never supply a global key
+   or a token with write access. Cloudflare controls the token's permissions.
+3. Enter the ID and token in the panel and choose **Connect and save**.
+   The Mac checks access before saving. Use **Manage** to replace the
+   connection or **Disconnect** to remove it from Mac Keychain. Revoke the
+   old token separately in Cloudflare.
+
+| List | Read permission | Shows |
+| --- | --- | --- |
+| Domains | Zone → Zone → Read | Zone name and activation or pause state |
+| Workers | Workers Metadata Read-Only | Worker name and last update |
+| Worker hosts | Workers Metadata Read-Only | Custom hostnames and assigned Workers |
+| Pages | Pages Metadata Read | Project, subdomain and latest deployment stage status |
+| Tunnels | Cloudflare Tunnel Read | Tunnel name and reported health |
+
+Select a list to filter it or see its last successful check. A zone's state
+describes its Cloudflare configuration. Website uptime and registrar renewals
+are outside the panel's scope. Missing permissions and incomplete lists are
+flagged separately. A failed connection can leave older rows visible with
+their timestamp. Checks pause when Cloudflare asks the Mac to back off.
+
+Once connected, visible, verified Home tabs request updates every 30 seconds.
+Switching tabs, leaving Home, searching the library or locking stops that
+tab's checks. **Refresh** requests an earlier check. Both listeners share one
+in-memory snapshot and coalesce concurrent reads. The [reader](cloudflare.mjs)
+uses only HTTPS GET requests to `api.cloudflare.com`, rejects redirects and
+limits each paginated list to ten pages per check. It retains selected
+metadata in memory and offers no Cloudflare data source to Chat.
 
 ## Chat with Unsloth on the Mac
 
@@ -340,7 +381,9 @@ before the change. The following example uses a placeholder hostname.
   changes, reload to refresh. Settings stay outside the repository,
   Personal OKF and BHO. The optional Studio key is a separate macOS Keychain
   item, service `local.innersanctum.workspace.unsloth`, account `studio`.
-  The server never sends the saved key to clients.
+  The optional Cloudflare account ID and token use a different Keychain
+  item, service `local.innersanctum.workspace.cloudflare`, account `inventory`.
+  The server never returns saved secrets to clients.
 - The snapshot includes `project-registry.md`, `README.md`, `docs/roadmap.md`,
   and `docs/operator-guide.md`. Dates describe recorded observations. The
   app makes no live project checks and does not index `OKF/` or `SourceFiles/`.
@@ -357,5 +400,5 @@ before the change. The following example uses a placeholder hostname.
 Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
-disposable state directories, a simulated Keychain and simulated Studio
-responses. They never enroll a key on the user's page.
+disposable state directories, a simulated Keychain and simulated Studio and
+Cloudflare responses. They never enroll a key on the user's page.

@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
+import { cloudflareSource } from './cloudflare.mjs'
 import { buildConnections } from './connections.mjs'
 import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
@@ -52,26 +53,27 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
-    await fetch(origin + '/sources.js')]) {
+    await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save/i)
   }
-  for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png']]) {
+  for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
+    ['/sunset.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon']]) {
     const response = await fetch(origin + path)
     assert.equal(response.headers.get('content-type'), type)
     await response.arrayBuffer()
   }
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
-    '/connections', '/connections.mjs', '/catalog.mjs',
+    '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
+    '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -529,6 +531,21 @@ test('the animated Home link resets search and file filters without losing the u
   const { library } = sampleMac(t)
   const { page, origin, grant } = await enrolledPage(t, { library })
   await page.waitForFunction(() => document.querySelector('#go-home video')?.currentTime > 0)
+  assert.deepEqual(await page.locator('#go-home video').evaluate(video => [
+    video.duration, video.playbackRate, video.loop,
+  ]), [30, 1, true])
+  assert.deepEqual(await page.locator('link[rel=icon]').evaluateAll(async icons => Promise.all(icons.map(async icon => {
+    const image = new Image(16, 16)
+    image.src = icon.href
+    await image.decode()
+    return icon.getAttribute('href')
+  }))), ['/favicon.ico', '/sunset.svg'])
+  for (const [width, expected] of [[320, 51], [375, 60], [1280, 112]]) {
+    await page.setViewportSize({ width, height: 800 })
+    const box = await page.locator('#go-home .emblem').boundingBox()
+    assert.equal(Math.round(box.width), expected)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
   const home = page.getByRole('link', { name: 'Inner Sanctum home' })
   assert.equal(await home.getAttribute('href'), '/')
   const search = page.getByRole('searchbox')
@@ -819,6 +836,131 @@ test('Cloudflare opens on request in a separate tab without forwarding workspace
   assert.equal((await post(origin, '/check', { grant })).status, 204)
 })
 
+const account = 'a'.repeat(32)
+const cloudToken = 'cfat_' + 'disposable-'.repeat(4)
+const connectCloud = { action: 'connect', account, token: cloudToken }
+function cloudFixture() {
+  const state = {
+    now: Date.now(), calls: [], saved: null, deny: new Set(), offline: false, limited: false,
+    zoneAccount: account, tunnelStatus: 'healthy',
+  }
+  state.cloudflare = cloudflareSource({
+    keychain: {
+      read: async () => state.saved,
+      save: async value => { state.saved = value },
+      remove: async () => { state.saved = null },
+    },
+    now: () => state.now,
+    transport: async (url, options) => {
+      const { pathname, searchParams } = new URL(url)
+      state.calls.push({ url, options })
+      const path = pathname.replace(`/client/v4/accounts/${account}`, '').replace('/client/v4', '')
+      if (state.offline) throw new Error('private Cloudflare error')
+      if (state.limited) return new Response('private response', { status: 429, headers: { 'retry-after': '90' } })
+      if (state.deny.has(path)) return new Response('private response', { status: 403 })
+      const page = Number(searchParams.get('page') ?? 1)
+      const data = {
+        '/zones': { account: { id: state.zoneAccount }, name: `zone${page}.example`, status: page === 1 ? 'active' : 'pending' },
+        '/workers/workers': { name: 'demo-worker', updated_on: '2026-12-22T12:00:00Z', settings: { env: 'private binding' } },
+        '/workers/domains': { hostname: 'worker.example', service: 'demo-worker' },
+        '/pages/projects': { name: 'storybook', subdomain: 'storybook.pages.dev',
+          latest_deployment: { latest_stage: { status: 'failure' }, trigger: 'private commit' } },
+        '/cfd_tunnel': { name: 'demo-tunnel', status: state.tunnelStatus, connections: ['private address'] },
+      }
+      return Response.json({ success: true, result: [{ ...data[path], id: 'private identifier' }],
+        result_info: { page, total_pages: path === '/zones' ? 2 : 1 } })
+    },
+  })
+  return state
+}
+
+test('Cloudflare scopes reads, discards extra fields, paginates and handles missing permissions and cooldowns', async () => {
+  const state = cloudFixture()
+  const load = (input = { action: 'list' }) => state.cloudflare(input, new AbortController().signal)
+  assert.deepEqual(await load(), { connected: false })
+  for (const bad of [{ action: 'delete' }, { ...connectCloud, account: '../' },
+    { ...connectCloud, token: cloudToken + '\nother' }, { ...connectCloud, token: 'cfk_' + 't'.repeat(44) },
+    { ...connectCloud, token: 'cfoat_' + 'x'.repeat(34) }, { ...connectCloud, token: 'e'.repeat(40) }]) {
+    assert.deepEqual(await load(bad), { error: 'invalid' })
+  }
+  assert.equal(state.calls.length, 0)
+  const result = await load({ ...connectCloud, url: 'https://example.invalid', method: 'DELETE' })
+  assert.equal(state.saved, `${account}:${cloudToken}`)
+  assert.equal(result.groups.domains.items.length, 2)
+  assert.equal(result.groups.pages.items[0].state, 'failure')
+  assert.equal(result.groups.hosts.items[0].detail, 'demo-worker')
+  assert.doesNotMatch(JSON.stringify(result), /private|disposable|aaaaaaaa/)
+  assert.equal(state.calls.length, 6)
+  for (const { url, options } of state.calls) {
+    assert.equal(options.method, 'GET')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.headers.Authorization, `Bearer ${cloudToken}`)
+    assert.equal(options.body, undefined)
+    const { origin, pathname, searchParams } = new URL(url)
+    assert.equal(origin, 'https://api.cloudflare.com')
+    if (pathname === '/client/v4/zones') assert.equal(searchParams.get('account.id'), account)
+    else assert.ok(['workers/workers', 'workers/domains', 'pages/projects', 'cfd_tunnel']
+      .some(path => pathname === `/client/v4/accounts/${account}/${path}`))
+    if (pathname.endsWith('/cfd_tunnel')) assert.equal(searchParams.get('is_deleted'), 'false')
+    if (pathname.endsWith('/pages/projects')) assert.equal(searchParams.get('per_page'), '10')
+  }
+  assert.deepEqual(await load(), result)
+  assert.equal(state.calls.length, 6)
+  state.now += 30_000
+  state.deny.add('/pages/projects')
+  state.zoneAccount = 'b'.repeat(32)
+  const [first, second] = await Promise.all([load(), load()])
+  assert.deepEqual(first, second)
+  assert.equal(state.calls.length, 11)
+  assert.deepEqual(first.groups.pages, { error: 'permission' })
+  assert.equal(first.groups.domains.error, 'unavailable')
+  assert.equal(first.groups.domains.checked, result.groups.domains.checked)
+  assert.equal(first.groups.workers.items[0].name, 'demo-worker')
+  state.offline = true
+  assert.deepEqual(await load({ ...connectCloud, token: cloudToken + '2' }), { error: 'unavailable' })
+  assert.equal(state.saved, `${account}:${cloudToken}`)
+  state.offline = false
+  state.limited = true
+  state.now += 30_000
+  assert.equal((await load()).groups.tunnels.error, 'limited')
+  state.limited = false
+  const n = state.calls.length
+  state.now += 60_000
+  await load({ action: 'refresh' })
+  assert.equal(state.calls.length, n)
+  state.now += 30_000
+  assert.equal((await load()).groups.tunnels.error, undefined)
+  assert.deepEqual(await load({ action: 'disconnect' }), { connected: false })
+  assert.equal(state.saved, null)
+  assert.deepEqual(await load(), { connected: false })
+})
+
+test('Cloudflare only saves verified account access and clears permission failures without leaking provider errors', async () => {
+  const state = cloudFixture()
+  const load = input => state.cloudflare(input, new AbortController().signal)
+  state.deny = new Set(['/workers/workers', '/workers/domains', '/pages/projects', '/cfd_tunnel', '/zones'])
+  assert.deepEqual(await load(connectCloud), { error: 'permission' })
+  assert.equal(state.saved, null)
+  state.deny.delete('/zones')
+  const result = await load(connectCloud)
+  assert.equal(result.groups.domains.items.length, 2)
+  assert.deepEqual(result.groups.tunnels, { error: 'permission' })
+  state.now += 30_000
+  state.deny.add('/zones')
+  const denied = await load({ action: 'list' })
+  assert.deepEqual(denied.groups.domains, { error: 'permission' })
+  assert.doesNotMatch(JSON.stringify(denied), /private|zone1|disposable/)
+  const controller = new AbortController()
+  const original = state.saved
+  state.deny.clear()
+  const pending = state.cloudflare({ ...connectCloud, token: 'cfut_' + 'x'.repeat(44) }, controller.signal)
+  controller.abort()
+  assert.deepEqual(await pending, { error: 'unavailable' })
+  assert.equal(state.saved, original)
+  const broken = cloudflareSource({ keychain: { read: async () => { throw new Error('private') } } })
+  assert.deepEqual(await broken({ action: 'list' }, new AbortController().signal), { error: 'keychain' })
+})
+
 const fakeKey = 'sk-unsloth-disposable-key-for-tests'
 const localModel = { id: 'sample/Example', owned_by: 'unsloth-studio', loaded: true, context_length: 8192 }
 const eventStream = text => `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`
@@ -843,6 +985,100 @@ function studioFixture() {
   })
   return studio
 }
+
+test('Cloudflare refreshes on visible Home, requires verification and stays out of Chat', browserOptions, async t => {
+  const state = cloudFixture()
+  const studio = studioFixture()
+  studio.saved = fakeKey
+  const { library } = sampleMac(t)
+  const { page, click, origin, grant } = await enrolledPage(t, { library, cloudflare: state.cloudflare, chat: studio.chat })
+  await page.setViewportSize({ width: 320, height: 710 })
+  await page.clock.install()
+  await click('Connect Cloudflare')
+  assert.equal(state.calls.length, 0)
+  await page.locator('#cloud-account').fill(account)
+  await page.locator('#cloud-token').fill(cloudToken)
+  const connected = page.waitForResponse(res => res.url() === origin + '/cloudflare')
+  await click('Connect and save')
+  assert.doesNotMatch(await (await connected).text(), /private|disposable|aaaaaaaa/)
+  await page.getByText('zone1.example').waitFor()
+  assert.equal(await page.locator('#cloud-token').inputValue(), '')
+  assert.equal(state.calls.length, 6)
+  assert.match(await page.locator('#cloud-alerts').textContent(), /1 Pages project: latest deployment failed/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator('[data-cloud=hosts]').click()
+  await page.getByText('worker.example').waitFor()
+  await page.getByText('demo-worker').waitFor()
+  await page.locator('[data-cloud=tunnels]').click()
+  await page.getByText('healthy', { exact: true }).waitFor()
+  state.now += 30_000
+  state.tunnelStatus = 'degraded'
+  await page.clock.fastForward(30_500)
+  await page.getByText('degraded', { exact: true }).waitFor()
+  assert.equal(state.calls.length, 12)
+  assert.match(await page.locator('#cloud-alerts').textContent(), /1 tunnel: degraded/)
+  const visibility = hidden => page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await visibility(true)
+  state.now += 32_000
+  state.tunnelStatus = 'down'
+  await page.clock.fastForward(32_000)
+  assert.equal(state.calls.length, 12)
+  await visibility(false)
+  await page.getByText('down', { exact: true }).waitFor()
+  assert.equal(state.calls.length, 18)
+  state.offline = true
+  state.now += 10_000
+  await page.locator('#cloud-refresh').click()
+  await page.getByText(/Last successful check/).waitFor()
+  await page.getByText('down', { exact: true }).waitFor()
+  assert.equal(await page.locator('#cloud-alerts').textContent(), '')
+  state.offline = false
+  await page.locator('#cloud-filter').fill('missing')
+  await page.locator('#cloud-rows').getByText('No matches here.').waitFor()
+  await page.locator('#go-home').click()
+  assert.equal(await page.locator('#cloud-filter').inputValue(), '')
+  await page.getByText('zone1.example').waitFor()
+  await page.locator('#open-chat').click()
+  await page.locator('#prompt').fill('Hello')
+  await click('Send')
+  await page.getByText('A local answer.').waitFor()
+  assert.doesNotMatch(studio.requests.at(-1).body, /zone1|example|demo-tunnel|demo-worker|disposable|aaaa/i)
+  const before = state.calls.length
+  state.now += 32_000
+  await page.clock.fastForward(32_000)
+  assert.equal(state.calls.length, before)
+  await click('Lock')
+  assert.equal((await post(origin, '/cloudflare', { grant, action: 'list' })).status, 403)
+  assert.doesNotMatch(await page.content(), /zone1|demo-tunnel|demo-worker|disposable/)
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  await page.getByText('zone1.example').waitFor()
+  const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await page.reload()
+  const session = await (await resumed).json()
+  assert.equal(session.verified, false)
+  assert.doesNotMatch(JSON.stringify(session), /zone1\.example|demo-tunnel|demo-worker|disposable-/)
+  for (const action of ['list', 'refresh', 'connect', 'disconnect']) {
+    assert.equal((await post(origin, '/cloudflare', { ...connectCloud, grant: session.grant, action, verified: true })).status, 401)
+  }
+  const calls = state.calls.length
+  state.now += 32_000
+  await page.clock.fastForward(32_000)
+  assert.equal(state.calls.length, calls)
+  await click('Verify with passkey')
+  await page.getByText('zone1.example').waitFor()
+  await click('Manage')
+  page.once('dialog', dialog => dialog.accept())
+  await click('Disconnect')
+  await page.getByRole('button', { name: 'Connect Cloudflare' }).waitFor()
+  assert.equal(state.saved, null)
+  assert.doesNotMatch(await page.content(), /zone1\.example|demo-tunnel|demo-worker/)
+  await page.locator('[data-view=files]').click()
+  await page.locator('#file-items button').first().waitFor()
+})
 
 test('Chat sends just reviewed pages and the selected file text, and resets the conversation on access changes',
   browserOptions, async t => {
