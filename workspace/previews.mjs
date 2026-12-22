@@ -1,6 +1,7 @@
 import { constants } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
-import { extname, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
+import { renderPoster } from './library.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const types = {
@@ -47,8 +48,57 @@ export function assetsFor(alias) {
   return assets.filter(asset => asset.alias === alias)
 }
 
+// Ordinary sign-in can see these specific artworks, never a replacement at
+// the same path. Poster responses omit the source's camera and location data.
+const covers = [
+  ['landing', 'Shepherds by the castle', '../MatterKeep/Guide/public-site/src/matterkeep_public/matterkeep-michallon-shepherds.jpeg',
+    '04ae21e4460e3474538778b3d5096946bdd34a0969d7f0b5e34404e828063d83'],
+  ['litigation', 'The Architect’s Dream', '../MatterKeep-Litigation/website/matterkeep-architects-dream.jpeg',
+    '53b2d0dbc9d948db3a57d6ec61d6ba410a06f04f85168a0136f47f68a8cfd4e9'],
+  ['bho', 'Meadows', '../BHO/website/matterkeep-meadows.jpeg',
+    '70af5c39d0bc6351172baad19c3ec06d356018c6c11a3627c248536a7c6a26a2'],
+  ['cove', 'Bald eagle', '../MatterKeepCove/cove/static/eagle.png',
+    'f01659fc97f592978c1fbb19f5eb9fb36de38f1b457c25f9ee10da4542470609'],
+  ['design', 'Long valley', '../MatterKeep/Guide/design-site/src/matterkeep_design/etched_valley_stills/01-long-valley.png',
+    'bffc3fa4bcd5c2392f8d7f805cbfe3fa44cfbd62c1c5b69f1cb880ea0a897066'],
+  ['gallery', 'Sunset rainbow', '../BlonienCove/assets/sunset_rainbow.jpg',
+    '2493ca402b5e57d4f935270ad993204f8476b1d124ad37a9be1afa83bdf7fc33'],
+  ['milestones', 'Hourglass', 'experiments/milestones/Milestones/Assets.xcassets/hourglass-still.imageset/hourglass-still.jpg',
+    '7eb16da3e12acd83298c25a84a44a982ee7baa6a0d8bbf5fbfcf31d412515c52'],
+  ['family-nest', 'Parent birds', 'experiments/family-nest/FamilyNest/Assets.xcassets/ParentBirds.imageset/ParentBirds.png',
+    '7af6f0f05cead711d1b6328cf00e5f8771106818a274f408107c30634c9c9746'],
+]
+const posters = new Map()
+const sources = new Map()
+for (const [alias, name, path, digest] of covers) {
+  const id = `${alias}:poster`
+  posters.set(alias, { alias, id, name, path, type: 'image/jpeg' })
+  sources.set(id, { path, digest })
+}
+for (const asset of assets) {
+  if (!posters.has(asset.alias)) posters.set(asset.alias, asset)
+}
+const illustrations = ['barry', ...posters.keys()].map(alias => ({
+  alias, id: `${alias}:illustration`, name: alias === 'barry' ? 'Lakeside journal' : 'Project illustration',
+  path: `workspace/posters/${alias}.webp`, type: 'image/webp',
+}))
+export function posterFor(alias) {
+  const fallback = illustrations.find(item => item.alias === alias)
+  return posters.has(alias) ? { ...posters.get(alias), fallback } : fallback
+}
+
+const pending = new Map()
 export async function readPreview(id, base = root) {
-  const asset = assets.find(item => item.id === id)
+  const source = sources.get(id)
+  if (source) {
+    const key = resolve(base, source.path)
+    if (!pending.has(key)) {
+      const path = join(basename(base), source.path)
+      pending.set(key, renderPoster(dirname(base), path, source.digest).finally(() => pending.delete(key)))
+    }
+    return pending.get(key)
+  }
+  const asset = assets.find(item => item.id === id) ?? illustrations.find(item => item.id === id)
   if (!asset) return null
   const path = resolve(base, asset.path)
   let handle

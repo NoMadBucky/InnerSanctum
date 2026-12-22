@@ -40,6 +40,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   const searchLabel = input.getAttribute('aria-label')
   const highlights = $('#file-matches')
   const recent = $('#recent-files')
+  const samples = $('#project-samples')
   let snapshot, view, activeRoute, preset, controller, timer
   let folder = ''
   let page = 0
@@ -50,6 +51,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     clearTimeout(timer)
     controller?.abort()
     items.replaceChildren()
+    samples.replaceChildren()
+    $('#project-gallery').hidden = true
     highlights.replaceChildren()
     highlights.hidden = true
     recent.replaceChildren()
@@ -92,19 +95,56 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       location.hash = '#files'
     }
   }
-  function forProject(item) {
-    $('#project-library').hidden = false
+  function labelAssets(link) {
+    const total = snapshot?.totals[link.dataset.assets]
+    const label = total?.available ? `${count(total.assets)} ${total.assets === 1 ? 'asset' : 'assets'}` : 'Browse assets'
+    link.replaceChildren(label, icon('right'))
+  }
+  function assetLink(project) {
+    const link = element('a')
+    link.dataset.assets = project.alias
+    link.className = 'asset-link'
+    link.href = `#assets=${project.alias}`
+    link.onclick = () => { activeRoute = undefined }
+    labelAssets(link)
+    return link
+  }
+  function projectLinks(item) {
     for (const key of ['files', 'assets']) {
       const link = $(`#project-${key}`)
       link.href = `#${key}=${item.alias}`
+      link.onclick = () => { activeRoute = undefined }
       const total = snapshot?.totals[item.alias]?.[key]
       link.replaceChildren(icon(key === 'files' ? 'folder' : 'nodes'), key === 'files' ? 'Project files' : 'All project assets')
       if (total !== undefined) link.append(element('span', count(total)))
     }
   }
+  async function forProject(item) {
+    $('#project-library').hidden = false
+    projectLinks(item)
+    if (!data.verified) return
+    controller = new AbortController()
+    const active = controller.signal
+    try {
+      const response = await request('/library', { view: 'assets', alias: item.alias, order: 'source' }, active)
+      if (!response.ok) return
+      const result = await response.json()
+      if (active.aborted) return
+      snapshot = result
+      projectLinks(item)
+      if (!result.count) return
+      const browseAll = $('#browse-assets')
+      browseAll.href = `#assets=${item.alias}`
+      browseAll.onclick = () => { activeRoute = undefined }
+      browseAll.replaceChildren(`View all ${count(result.count)}`, icon('right'))
+      $('#project-gallery').hidden = false
+      displayItems(samples, result.items.slice(0, 6), true, active)
+    } catch { /* The full gallery link and its refresh control remain available. */ }
+  }
   function badges(files, assets) {
     $('[data-view=files] span').textContent = files === undefined ? '' : count(files)
     $('[data-view=assets] span').textContent = assets === undefined ? '' : count(assets)
+    for (const link of document.querySelectorAll('#cards [data-assets]')) labelAssets(link)
   }
 
   async function latest() {
@@ -175,8 +215,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     }
   }
 
-  async function read(item, signal, page = 1, pdfText = false) {
-    const response = await request('/library/preview', { id: item.id, page, pdfText }, signal)
+  async function read(item, signal, page = 1, pdfText = false, thumbnail = false) {
+    const response = await request('/library/preview', { id: item.id, page, pdfText, thumbnail }, signal)
     if (!response.ok) throw new Error()
     const blob = await response.blob()
     signal.throwIfAborted()
@@ -360,8 +400,19 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       ? 'A project folder is missing or inaccessible. Results may be incomplete.'
       : unavailable.length ? `Missing or partially accessible: ${unavailable.join(', ')}. Check access on the Mac.` : ''
     items.className = gallery ? 'grid' : 'file-list'
+    displayItems(items, result.items, gallery, active)
+    if (!result.items.length) items.append(element('p', 'No matches here. Clear filters or choose another folder.'))
+    $('#file-pages').hidden = result.pages <= 1
+    $('#file-prev').disabled = !page
+    $('#file-next').disabled = page + 1 >= result.pages
+    $('#file-page').value = page + 1
+    $('#file-page').max = result.pages
+    $('#file-pages span').textContent = count(result.pages)
+  }
+
+  function displayItems(container, records, gallery, active) {
     const thumbs = []
-    for (const item of result.items) {
+    for (const item of records) {
       const button = element('button')
       button.onclick = () => show({ ...item, local: true })
       const ext = item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : 'File'
@@ -373,10 +424,9 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         button.className = 'tile local-tile'
         const art = element('span', ext)
         art.className = 'art symbol'
-        if (item.kind === 'image' && item.type && !item.tooLarge && item.size <= 4 * 1024 * 1024
-            && !/\.(heic|heif|tiff?|dng|icns|cr2|nef|arw|psd)$/i.test(item.name)) thumbs.push({ art, item })
+        if ((item.kind === 'image' || item.pages) && item.type && !item.tooLarge) thumbs.push({ art, item })
         else if (item.kind === 'audio' || item.kind === 'video') art.replaceChildren(icon('play'))
-        info.append(element('small', path))
+        if (container !== samples) info.append(element('small', path))
         button.append(art, info)
       } else {
         const type = element('small', ext.slice(0, 8))
@@ -384,21 +434,16 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         button.append(type, info, element('small', size(item.size)), element('small', date(item.modified)), icon('right'))
       }
       button.title = `~/${item.path}`
-      items.append(button)
+      container.append(button)
     }
-    if (!result.items.length) items.append(element('p', 'No matches here. Clear filters or choose another folder.'))
-    $('#file-pages').hidden = result.pages <= 1
-    $('#file-prev').disabled = !page
-    $('#file-next').disabled = page + 1 >= result.pages
-    $('#file-page').value = page + 1
-    $('#file-page').max = result.pages
-    $('#file-pages span').textContent = count(result.pages)
     // Bound the number of in-flight images and discard the entire page on navigation.
     async function thumbnails() {
       while (thumbs.length && !active.aborted) {
         const { art, item } = thumbs.shift()
         try {
-          const { blob } = await read(item, active)
+          const resize = item.type !== 'image/svg+xml' && (item.pages || item.size > 768 * 1024
+            || /\.(heic|heif|tiff?|dng|icns|cr2|nef|arw|psd)$/i.test(item.name))
+          const { blob } = await read(item, active, 1, false, resize)
           const image = element('img')
           image.alt = ''
           image.onload = () => {
@@ -439,8 +484,9 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   }
   function render(next) {
     const query = input.value.trim()
-    $('.library-title h1').textContent = ({ files: 'Files', assets: 'Assets' })[next] ?? 'Library'
-    $('#file-shortcuts').hidden = next !== 'projects' || !!input.value.trim()
+    const projectsOnly = location.hash === '#projects'
+    $('.library-title h1').textContent = projectsOnly ? 'Projects' : ({ files: 'Files', assets: 'Assets' })[next] ?? 'Library'
+    $('#file-shortcuts').hidden = next !== 'projects' || !!query || projectsOnly
     if (!['assets', 'files'].includes(next)) {
       input.placeholder = 'Search the library'
       input.setAttribute('aria-label', searchLabel)
@@ -492,5 +538,5 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     pinned.open = false
     reset()
   }
-  return { render, enter, leave, preview, forProject, home }
+  return { render, enter, leave, preview, forProject, assetLink, home }
 }

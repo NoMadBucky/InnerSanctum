@@ -35,7 +35,6 @@ const assets = new Map([
   ['/touch.png', ['image/png', read('public/touch.png')]],
   ['/passkeys.js', ['text/javascript', read('node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')]],
   ['/serif.woff2', ['font/woff2', read('node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2')]],
-  ['/italic.woff2', ['font/woff2', read('node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-italic.woff2')]],
   ['/sans.woff2', ['font/woff2', read('node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2')]],
 ])
 

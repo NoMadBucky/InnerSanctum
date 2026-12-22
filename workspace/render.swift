@@ -1,5 +1,5 @@
 // Render a single document page or an image that a browser can't decode.
-// The original is supplied on stdin. Return a page count followed by PNG.
+// Return a page count and PNG, or a JPEG without source metadata for a reviewed poster.
 import Foundation
 import CoreGraphics
 import ImageIO
@@ -13,7 +13,8 @@ if CommandLine.arguments[1] == "pdf-text" {
     FileHandle.standardOutput.write(Data(text.utf8.prefix(2_000_000)))
     exit(0)
 }
-let edge = 2048
+let poster = CommandLine.arguments[1] == "poster"
+let edge = poster ? 1120 : CommandLine.arguments.last == "thumbnail" ? 540 : 2048
 var pages = 1
 let image: CGImage
 if CommandLine.arguments[1] == "pdf" {
@@ -48,8 +49,13 @@ if CommandLine.arguments[1] == "pdf" {
     image = snapshot
 }
 let output = NSMutableData()
-guard let destination = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil) else { exit(1) }
-CGImageDestinationAddImage(destination, image, nil)
+let format = poster ? "public.jpeg" : "public.png"
+guard let destination = CGImageDestinationCreateWithData(output, format as CFString, 1, nil) else { exit(1) }
+let properties: [CFString: Any] = [
+    kCGImageDestinationLossyCompressionQuality: 0.88,
+    kCGImageDestinationBackgroundColor: CGColor(red: 0.12, green: 0.26, blue: 0.26, alpha: 1),
+]
+CGImageDestinationAddImage(destination, image, poster ? properties as CFDictionary : nil)
 guard CGImageDestinationFinalize(destination) else { exit(1) }
 FileHandle.standardOutput.write(Data("\(pages)\n".utf8))
 FileHandle.standardOutput.write(output as Data)

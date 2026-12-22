@@ -69,7 +69,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
-    '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp']) {
+    '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
+    '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
@@ -159,6 +160,9 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
     assert.ok(project.guidance)
     assert.ok(project.source)
     assert.ok(project.summary)
+    assert.equal(project.poster.alias, project.alias)
+    assert.match(project.poster.type, /^image\//)
+    assert.equal((project.poster.fallback ?? project.poster).path, `workspace/posters/${project.alias}.webp`)
   }
   assert.match(byAlias.get('family-nest').source, /experiments\/family-nest/)
   assert.equal(byAlias.get('family-nest').links.length, 3)
@@ -284,6 +288,7 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
   assert.equal(record.path, 'Documents/Research/Field notes.md')
   assert.equal(await library.preview({ id: record.path }), null)
   assert.equal((await library.preview({ id: record.id, path: privateFile })).content.toString(), readFileSync(note, 'utf8'))
+  assert.equal(await library.preview({ id: record.id, thumbnail: true }), null)
   writeFileSync(note, 'New version')
   assert.equal(await library.preview(record), null)
   const updated = await library.list({ view: 'files', query: 'Field notes', refresh: true })
@@ -309,6 +314,24 @@ test('a project gallery keeps local working copies visible and can filter them o
   assert.deepEqual(filtered.items, all.items.slice(0, 1))
   assert.equal((await library.list({ ...params, folder: 'LocalData/Testing' })).count, 1)
 })
+
+test('gallery thumbnails use checked originals and never turn text or SVG into renderer input',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const { library, write, journal } = sampleMac(t)
+    const file = write(`${journal}/Artwork.png`, readFileSync(join(import.meta.dirname, 'public/touch.png')))
+    const { items } = await library.list({ view: 'assets', order: 'source', alias: 'bijou' })
+    assert.deepEqual(items.map(item => item.kind), ['image', 'image', 'document'])
+    const { id } = items.find(item => item.name === 'Artwork.png')
+    const thumb = await library.preview({ id, thumbnail: true })
+    assert.equal(thumb.type, 'image/png')
+    assert.ok(thumb.content.readUInt32BE(16) <= 540)
+    assert.deepEqual((await library.preview({ id })).content, readFileSync(file))
+    assert.equal(await library.preview({ id, thumbnail: 'yes' }), null)
+    const [svg] = (await library.list({ view: 'assets', alias: 'landing' })).items
+    assert.equal(await library.preview({ id: svg.id, thumbnail: true }), null)
+    writeFileSync(file, samplePNG)
+    assert.equal(await library.preview({ id, thumbnail: true }), null)
+  })
 
 test('Mac previews extract Office text and rasterize each PDF page without modifying originals',
   { skip: process.platform !== 'darwin' }, async t => {
@@ -342,6 +365,10 @@ open(sys.argv[2],'wb').write(x)
     const page = await library.preview({ id: items[1].id, page: 2 })
     assert.equal(page.pages, 2)
     assert.equal(page.content.readUInt32BE(), 0x89504e47)
+    const thumb = await library.preview({ id: items[1].id, thumbnail: true })
+    assert.equal(thumb.pages, 2)
+    assert.equal(Math.max(thumb.content.readUInt32BE(16), thumb.content.readUInt32BE(20)), 540)
+    assert.equal(await library.preview({ id: items[1].id, pdfText: true, thumbnail: true }), null)
     const excerpt = await library.preview({ id: items[1].id, page: 2, pdfText: true })
     assert.equal(excerpt.type, 'text/plain')
     assert.equal(excerpt.content.toString().trim(), 'Page two')
@@ -383,6 +410,29 @@ test('only named local assets are readable, with a scoped Subkey guide', async (
     }
   }
   for (const id of ['__proto__', null, ['bijou:icon'], 'subkey:../README.md', 'bijou:../../OKF', 'README.md']) {
+    assert.equal(await readPreview(id), null)
+  }
+})
+
+test('each project has independent poster art and changing a reviewed source cannot grant new access', async t => {
+  const { projects } = catalog()
+  assert.equal(new Set(projects.map(p => p.poster.id)).size, 12)
+  assert.equal(projects.filter(p => p.poster.id.endsWith(':poster')).length, 8)
+  assert.equal(projects.find(p => p.alias === 'barry').poster.id, 'barry:illustration')
+  for (const { poster, assets } of projects) {
+    if (assets.length) assert.equal(poster.id, assets[0].id)
+    const illustration = await readPreview((poster.fallback ?? poster).id)
+    assert.equal(illustration.type, 'image/webp')
+    assert.equal(illustration.content.toString('ascii', 8, 12), 'WEBP')
+  }
+  const { home, write } = sampleMac(t)
+  const base = join(home, 'GitHub/InnerSanctum')
+  const source = write('GitHub/BlonienCove/assets/sunset_rainbow.jpg', samplePNG)
+  assert.equal(await readPreview('gallery:poster', base), null)
+  rmSync(source)
+  symlinkSync(join(import.meta.dirname, 'public/touch.png'), source)
+  assert.equal(await readPreview('gallery:poster', base), null)
+  for (const id of ['../barry:illustration', 'barry:poster', 'gallery:original', 'unknown:illustration']) {
     assert.equal(await readPreview(id), null)
   }
 })
@@ -527,11 +577,62 @@ test('Files and Assets browse folders, filter, page and open project originals i
   assert.doesNotMatch(await page.content(), /Camera.png|Field notes|Study 1/)
 })
 
-test('the animated Home link resets search and file filters without losing the unlock', browserOptions, async t => {
+test('project posters link to complete galleries; the embedded sample and counts follow the project', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let i = 0; i < 25; i++) write(`${journal}/Design/Study ${i}.png`, samplePNG)
+  write('GitHub/MatterKeep/Personal/Index.md', 'Notebook')
+  const { page, click } = await enrolledPage(t, { library })
+  await page.getByText('27 assets', { exact: true }).waitFor()
+  await page.locator('[data-view=projects]').click()
+  await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
+  assert.equal(await page.locator('#desk').isVisible(), false)
+  assert.equal(await page.locator('#file-shortcuts').isVisible(), false)
+  assert.equal(await page.locator('#cards a.tile img').count(), 12)
+  assert.equal(await page.locator('#cards .asset-link').count(), 12)
+  assert.equal(await page.locator('#results a').count(), 0)
+  await page.locator('#cards a[href="#assets=bijou"]').click()
+  await page.getByText(/27 assets · Checked/).waitFor()
+  await page.getByLabel('File type').selectOption('document')
+  await page.getByText(/1 asset · Checked/).waitFor()
+  await page.locator('#file-project-link').click()
+  await page.locator('#project-samples img').first().waitFor()
+  assert.equal(await page.locator('#project-samples button').count(), 6)
+  assert.equal(await page.locator('#project-assets span').textContent(), '27')
+  await page.locator('#project-samples button').first().click()
+  await page.locator('.local-preview img').waitFor()
+  await click('Close')
+  await page.locator('#browse-assets').click()
+  await page.getByText(/27 assets · Checked/).waitFor()
+  assert.equal(await page.getByLabel('File type').inputValue(), '')
+  await page.locator('#go-home').click()
+  await page.locator('#cards a[href="#project=barry"]').click()
+  await page.waitForFunction(() => document.querySelector('#cover img')?.naturalWidth === 1120)
+  await page.getByRole('button', { name: /Index.md/ }).click()
+  assert.equal(await page.locator('.local-preview pre').textContent(), 'Notebook')
+  await click('Close')
+  assert.equal(await page.locator('#asset-list button').count(), 0)
+  assert.equal(await page.locator('#project-samples button').count(), 1)
+  // A missing cover should still open the same illustration the card displayed.
+  await page.route('**/preview', route => route.request().postDataJSON().id === 'gallery:poster'
+    ? route.fulfill({ status: 404 }) : route.continue())
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Index\.md|Study 22|barry:illustration/)
+  await click('Unlock with passkey')
+  const tile = page.locator('#cards a[href="#project=gallery"]')
+  await tile.locator('img').waitFor()
+  const posterURL = await tile.locator('img').getAttribute('src')
+  await tile.click()
+  await page.getByRole('button', { name: 'View Project illustration' }).click()
+  await page.locator('#detail img').waitFor()
+  assert.equal(await page.locator('#detail img').getAttribute('src'), posterURL)
+  assert.equal(await page.locator('#detail code').textContent(), 'workspace/posters/gallery.webp')
+})
+
+test('the centered globe keeps clear of the wordmark and actions; Home resets filters without locking', browserOptions, async t => {
   const { library } = sampleMac(t)
   const { page, origin, grant } = await enrolledPage(t, { library })
-  await page.waitForFunction(() => document.querySelector('#go-home video')?.currentTime > 0)
-  assert.deepEqual(await page.locator('#go-home video').evaluate(video => [
+  await page.waitForFunction(() => document.querySelector('header video')?.currentTime > 0)
+  assert.deepEqual(await page.locator('header video').evaluate(video => [
     video.duration, video.playbackRate, video.loop,
   ]), [30, 1, true])
   assert.deepEqual(await page.locator('link[rel=icon]').evaluateAll(async icons => Promise.all(icons.map(async icon => {
@@ -540,10 +641,17 @@ test('the animated Home link resets search and file filters without losing the u
     await image.decode()
     return icon.getAttribute('href')
   }))), ['/favicon.ico', '/sunset.svg'])
-  for (const [width, expected] of [[320, 51], [375, 60], [1280, 112]]) {
+  assert.equal(await page.locator('#go-home').innerHTML(), 'Inner Sanctum')
+  assert.equal(await page.locator('#gate h1').innerHTML(), 'Inner Sanctum')
+  for (const width of [320, 375, 760, 761, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    const box = await page.locator('#go-home .emblem').boundingBox()
-    assert.equal(Math.round(box.width), expected)
+    const box = await page.locator('header .emblem').boundingBox()
+    assert.ok(box.width >= 128 && Math.abs(box.width - box.height) < 1)
+    assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1)
+    for (const name of ['#go-home', '#open-chat', '#relock']) {
+      const element = await page.locator(name).boundingBox()
+      assert.ok(element.y + element.height <= box.y || element.x + element.width <= box.x || element.x >= box.x + box.width)
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   const home = page.getByRole('link', { name: 'Inner Sanctum home' })
@@ -558,23 +666,36 @@ test('the animated Home link resets search and file filters without losing the u
   await page.getByText(/4 files · Checked/).waitFor()
   await page.getByLabel('Project filter').selectOption('bijou')
   await page.getByText(/1 file · Checked/).waitFor()
-  await page.locator('#go-home img').click()
+  await home.click()
   assert.equal(page.url(), origin + '/')
   await page.locator('[data-view=files]').click()
   await page.getByText(/10 files · Checked/).waitFor()
   assert.equal(await page.getByLabel('File type').inputValue(), '')
   assert.equal(await page.getByLabel('Project filter').inputValue(), '')
-  await page.locator('#go-home em').click()
+  await home.click()
   await page.getByRole('link', { name: /Bijou/ }).click()
   await page.locator('#project-title').waitFor()
   await home.click()
   assert.equal(page.url(), origin + '/')
   assert.equal((await post(origin, '/check', { grant })).status, 204)
+  await page.getByRole('button', { name: 'Pause emblem animation' }).click()
+  await page.waitForFunction(() => document.querySelector('header video').paused)
+  await page.getByRole('button', { name: 'Play emblem animation' }).click()
+  await page.waitForFunction(() => !document.querySelector('header video').paused)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.waitForFunction(() => document.querySelector('#go-home video').paused)
+  await page.waitForFunction(() => document.querySelector('header video').paused)
   await page.reload()
   await page.locator('#gate img').waitFor()
   assert.equal(await page.locator('#gate video').getAttribute('src'), null)
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 820 })
+    const globe = await page.locator('#gate .emblem').boundingBox()
+    assert.ok(Math.abs(globe.x + globe.width / 2 - width / 2) < 1)
+    assert.ok(globe.width > width * (width < 400 ? .65 : .25))
+    assert.ok((await page.locator('#gate .entry').boundingBox()).y > globe.y + globe.height)
+  }
+  await page.locator('#gate .emblem').click()
+  await page.waitForFunction(() => document.querySelector('#gate video').currentTime > 0)
 })
 
 test('a remembered sign-in needs a fresh passkey for the Mac library in each tab', browserOptions, async t => {
@@ -593,6 +714,10 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
   assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
   assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
+  assert.equal((await post(origin, '/library/preview', { grant, thumbnail: true })).status, 401)
+  const poster = await post(origin, '/preview', { grant, id: 'barry:illustration' })
+  assert.equal(poster.status, 200)
+  assert.equal(poster.headers.get('content-type'), 'image/webp')
   assert.equal((await post(origin, '/library/verify', { grant, challenge: 'bogus' })).status, 401)
   const verified = page.waitForResponse(res => res.url() === origin + '/library/verify')
   await click('Verify with passkey')
@@ -605,6 +730,13 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   await other.goto(origin + '/#assets=bijou')
   await other.getByRole('button', { name: 'Verify with passkey' }).waitFor()
   assert.doesNotMatch(await other.content(), /Camera.png/)
+  await other.locator('#go-home').click()
+  assert.equal(await other.locator('#cards .asset-link').first().textContent(), 'Browse assets')
+  await other.locator('#cards a[href="#project=bijou"]').click()
+  await other.locator('#cover img').waitFor()
+  assert.equal(await other.locator('#project-gallery').isVisible(), false)
+  assert.equal(await other.locator('#project-assets span').count(), 0)
+  assert.doesNotMatch(await other.content(), /Camera.png/)
   await click('Lock')
   await other.locator('#workspace').waitFor({ state: 'detached' })
   assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
@@ -614,7 +746,7 @@ test('connections link back to the exact component and registry evidence and pre
   const { page, click, launcher } = await enrolledPage(t)
   const library = page.getByRole('searchbox', { name: /Search projects/ })
   await library.fill('Hosted site and planner')
-  assert.equal(await page.locator('#results a').count(), 1)
+  assert.equal(await page.locator('#cards a.tile').count(), 1)
   await page.getByRole('link', { name: 'Connections' }).click()
   await click('Operations')
   const search = page.getByRole('searchbox', { name: 'Search connections' })
@@ -1041,12 +1173,17 @@ test('Cloudflare refreshes on visible Home, requires verification and stays out 
   await page.locator('#go-home').click()
   assert.equal(await page.locator('#cloud-filter').inputValue(), '')
   await page.getByText('zone1.example').waitFor()
+  const before = state.calls.length
+  await page.locator('[data-view=projects]').click()
+  await page.locator('#cloud-panel').waitFor({ state: 'hidden' })
+  state.now += 32_000
+  await page.clock.fastForward(32_000)
+  assert.equal(state.calls.length, before)
   await page.locator('#open-chat').click()
   await page.locator('#prompt').fill('Hello')
   await click('Send')
   await page.getByText('A local answer.').waitFor()
   assert.doesNotMatch(studio.requests.at(-1).body, /zone1|example|demo-tunnel|demo-worker|disposable|aaaa/i)
-  const before = state.calls.length
   state.now += 32_000
   await page.clock.fastForward(32_000)
   assert.equal(state.calls.length, before)
@@ -1347,8 +1484,8 @@ test('owner enrollment, verified unlock, replay rejection, lock and restart', br
   assert.equal((await post(origin, '/auth/finish', signed.request().postDataJSON())).status, 403)
   await page.getByText('Milestones', { exact: true }).waitFor()
   await page.getByRole('searchbox').fill('family-nest')
-  assert.equal(await page.locator('#results a').count(), 1)
-  await page.locator('#results a').click()
+  assert.equal(await page.locator('#cards a.tile').count(), 1)
+  await page.locator('#cards a.tile').click()
   await page.getByRole('heading', { name: 'Family Nest' }).waitFor()
   assert.equal(await page.locator('#links a').count(), 3)
   await page.goBack()
@@ -1644,7 +1781,12 @@ test('the HTTPS hostname can enroll and unlock with its own passkey', browserOpt
   const { grant, idle } = await (await signed).json()
   await page.getByText('Milestones', { exact: true }).waitFor()
   await page.getByText('Private tailnet', { exact: true }).last().waitFor()
-  await page.waitForFunction(() => document.querySelector('#cards a[href="#project=bijou"] img')?.naturalWidth > 0)
+  // Finish forwarding all the image requests before expiring the grant
+  // and tearing down the proxy, including the Mac-rendered posters.
+  await page.waitForFunction(() => {
+    const posters = [...document.querySelectorAll('#cards a.tile img')]
+    return posters.length === 12 && posters.every(image => image.naturalWidth > 0)
+  })
   const later = Date.now() + idle + 1
   t.mock.method(Date, 'now', () => later)
   const stale = await forward(server, new URL(remote).host, '/preview', JSON.stringify({ grant, id: 'bijou:icon' }), remote)

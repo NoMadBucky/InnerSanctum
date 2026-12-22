@@ -37,12 +37,12 @@
     <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
   </svg>
   <main id="gate">
-    <button class="emblem landscape" type="button" data-motion aria-label="Play emblem animation">
-      <img src="/sanctum.webp" width="880" height="1062" alt="">
+    <button class="emblem" type="button" data-motion aria-label="Play emblem animation">
+      <img src="/sanctum.webp" width="1120" height="1120" alt="">
     </button>
     <div class="entry">
       <div class="eyebrow">Private workspace</div>
-      <h1>Inner <em>Sanctum</em></h1>
+      <h1>Inner Sanctum</h1>
       <noscript>Enable JavaScript to use your passkey.</noscript>
       <p id="intro"></p>
       <div id="remember-choice" hidden>
@@ -69,13 +69,15 @@
   <template id="library">
     <div id="workspace">
       <header>
-        <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">
-          <span class="emblem"><img src="/sanctum.webp" alt="" width="112" height="135"></span>
-          <span>Inner <em>Sanctum</em></span>
-        </a>
-        <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
-        <a id="open-chat" href="#chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat</a>
-        <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
+        <div class="brand">
+          <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">Inner Sanctum</a>
+          <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
+        </div>
+        <span class="emblem" aria-hidden="true"><img src="/sanctum.webp" alt="" width="1120" height="1120"></span>
+        <div class="session-actions">
+          <a id="open-chat" href="#chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat</a>
+          <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
+        </div>
       </header>
       <main>
         <section id="collection" aria-label="Library">
@@ -254,6 +256,13 @@
             <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All project assets</a>
             <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
           </div>
+          <section id="project-gallery" aria-labelledby="project-gallery-title" hidden>
+            <div class="split">
+              <h2 id="project-gallery-title">Project assets</h2>
+              <a class="text-button" id="browse-assets">View all<svg aria-hidden="true"><use href="#right"/></svg></a>
+            </div>
+            <div class="grid" id="project-samples"></div>
+          </section>
           <section id="gallery">
             <h2>Highlights</h2>
             <div class="grid" id="asset-list"></div>
@@ -339,7 +348,7 @@
           <ul>
             <li>Domains: Zone Read</li>
             <li>Workers and custom hosts: Workers Metadata Read-Only</li>
-            <li>Pages: Pages Metadata Read</li>
+            <li>Pages: Pages Metadata Read, or Pages Read if that’s the available read option</li>
             <li>Tunnels: Cloudflare Tunnel Read</li>
           </ul>
           <label for="cloud-account">Cloudflare account ID</label>

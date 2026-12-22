@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { buildConnections, componentsFor } from './connections.mjs'
-import { assetsFor } from './previews.mjs'
+import { assetsFor, posterFor } from './previews.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const registryPath = 'project-registry.md'
@@ -51,7 +51,7 @@ export function catalog() {
       projects.set(alias, {
         alias, name, kind, summary, address: urls[0]?.slice(8) ?? value,
         links: socket ? [] : urls, socket, source: plain(source).replace(/^\. · /, 'InnerSanctum · '),
-        guidance: plain(guidance), locations, assets: assetsFor(alias), components: componentsFor(alias),
+        guidance: plain(guidance), locations, assets: assetsFor(alias), poster: posterFor(alias), components: componentsFor(alias),
       })
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(value) && projects.has(alias)) {
       const project = projects.get(alias)

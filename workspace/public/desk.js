@@ -191,8 +191,8 @@ export function bindDesk({ initial, projects, request, element, icon, render, sh
       const names = active().filter(area => area.projects.includes(alias)).map(area => area.name)
       return names.length ? `Active areas: ${names.join(' · ')}` : ''
     },
-    render(view, filter) {
-      $('#desk').hidden = view !== 'projects' || !!filter
+    render(view, filter, projectsOnly) {
+      $('#desk').hidden = view !== 'projects' || !!filter || projectsOnly
       $('#areas').hidden = view !== 'areas'
       if (!$('#desk').hidden) overview()
       const matches = areas().filter(area => [area.name, area.note,

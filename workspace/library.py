@@ -5,6 +5,7 @@ from its own snapshot. Node's Stats omits macOS hidden and dataless flags.
 Run with the system Python in isolated mode, without site packages or pyc.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -169,18 +170,28 @@ def preview(parent, request, device, parts):
     if len(parts) > 1:
         with child(parent, name, info, True) as fd:
             return preview(fd, request, device, parts[1:])
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or stamp(info) != request["stamp"]:
-        raise ValueError("Stale record")
     mode = request["mode"]
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Not a regular file")
+    if mode != "poster" and stamp(info) != request["stamp"]:
+        raise ValueError("Stale record")
     if info.st_size > request["limit"]:
         raise ValueError("Too large")
     with child(parent, name, info, False) as fd:
         if mode == "office":
             sys.stdout.buffer.write(office_text(fd))
-        elif mode in {"pdf", "pdf-text", "image"}:
+        elif mode in {"pdf", "pdf-text", "image", "poster"}:
+            if mode == "poster":
+                digest = hashlib.sha256()
+                while chunk := os.read(fd, 256 * 1024):
+                    digest.update(chunk)
+                if digest.hexdigest() != request["digest"]:
+                    raise ValueError("Unreviewed artwork")
+                os.lseek(fd, 0, os.SEEK_SET)
             # The renderer gets the already checked descriptor, never a user path.
             subprocess.run(
-                ["/usr/bin/swift", str(Path(__file__).with_name("render.swift")), mode, str(request["page"])],
+                ["/usr/bin/swift", str(Path(__file__).with_name("render.swift")), mode, str(request["page"]),
+                 "thumbnail" if request.get("thumbnail") else "preview"],
                 stdin=fd, check=True, timeout=25, stderr=subprocess.DEVNULL,
             )
         else:

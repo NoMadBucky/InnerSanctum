@@ -5,13 +5,6 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Newsreader;
-  src: url('/italic.woff2') format('woff2');
-  font-weight: 200 800;
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
   font-family: 'DM Sans';
   src: url('/sans.woff2') format('woff2');
   font-weight: 100 1000;
@@ -66,25 +59,26 @@ code, pre { font: .88rem/1.65 ui-monospace, 'SF Mono', monospace; overflow-wrap:
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(3rem, 8vw, 8rem);
-  padding: 3rem 5vw;
-  background: radial-gradient(ellipse at 40% 40%, #fffcf5, transparent 75%);
+  gap: clamp(1.6rem, 4svh, 2.8rem);
+  padding: 2rem 5vw;
+  background: radial-gradient(ellipse at 50% 30%, #e0eadf, #fffdf6 42%, transparent 75%);
 }
-.landscape {
-  width: min(32vw, 22rem); height: auto;
-  filter: drop-shadow(0 3px 2px #4c2d113d) drop-shadow(0 18px 18px #4c2d111d);
+.emblem {
+  position: relative; flex: none; display: block;
+  aspect-ratio: 1; border-radius: 50%;
+  box-shadow: 0 .25rem .4rem #0b453819, 0 1rem 2.1rem #0c392b23, 0 0 4.5rem #6ec59830;
 }
-.emblem { position: relative; display: block; flex: none; border-radius: 50% 50% 10% 10% / 42% 42% 8% 8% }
+#gate .emblem { width: min(80vw, clamp(12rem, 100svh - 28rem, 47svh), 32rem) }
 .emblem img { display: block; width: 100%; height: auto }
 .emblem video {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  mask: url('/sanctum.webp') center / 100% 100% no-repeat;
-  -webkit-mask: url('/sanctum.webp') center / 100% 100% no-repeat;
+  clip-path: circle(49.95%);
 }
-.entry { width: min(41vw, 28rem) }
-.entry h1 { font-size: clamp(3rem, 5.6vw, 4.4rem); word-spacing: .045em }
+.entry { width: min(100%, 34rem); text-align: center }
+.entry h1 { font-size: clamp(2.6rem, 12.2vw, 4.65rem); word-spacing: .035em }
 .eyebrow {
   color: var(--brass);
   display: flex;
@@ -96,11 +90,12 @@ code, pre { font: .88rem/1.65 ui-monospace, 'SF Mono', monospace; overflow-wrap:
   text-transform: uppercase;
   margin-bottom: 1.6rem;
 }
-.eyebrow::before { content: ''; background: currentColor; height: 1px; width: 2rem }
-#intro { margin: .6rem 0 1.65rem; font-size: 1.08rem; max-width: 22rem; color: var(--muted) }
-#remember-choice { margin: 0 0 1.35rem; font-size: .95rem }
+.entry .eyebrow { justify-content: center; margin-bottom: 1.1rem }
+.eyebrow::before, .entry .eyebrow::after { content: ''; background: currentColor; height: 1px; width: 2rem }
+#intro { margin: .35rem auto 1.25rem; font-size: 1.05rem; color: var(--muted); text-wrap: balance }
+#remember-choice { margin: 0 0 1.15rem; font-size: .95rem }
 #remember-choice label { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; font-weight: 560 }
-#remember-choice small { display: block; max-width: 21rem; margin: .3rem 0 0 1.65rem; font-size: .84rem }
+#remember-choice small { display: block; margin: .25rem auto 0; font-size: .84rem; text-wrap: balance }
 .primary {
   padding: .9rem 1.75rem;
   background: var(--ink);
@@ -111,25 +106,36 @@ code, pre { font: .88rem/1.65 ui-monospace, 'SF Mono', monospace; overflow-wrap:
 }
 .primary:hover { background: #265951 }
 .primary svg { width: 1.45rem; height: 1.45rem }
-#setup, #message { font-size: .9rem; color: var(--muted); max-width: 23rem }
+#setup, #message { margin-inline: auto; font-size: .9rem; color: var(--muted); max-width: 23rem }
 #setup p, #setup details { margin-top: .75rem }
 summary { cursor: pointer; color: var(--ink); font-weight: 560 }
 #message:not(:empty) { color: var(--brass); margin-top: 1rem }
 .local { display: flex; gap: .45rem; align-items: center; color: var(--muted); font-size: .85rem }
-.entry .local { margin-top: 2rem }
+.entry .local { margin-top: 1.5rem; justify-content: center }
 
 /* The unlocked library */
 #workspace { max-width: 71rem; margin: auto; padding: 0 4vw 4rem }
-header, .overview, nav, .dialog-top { display: flex; align-items: center }
+.overview, nav, .dialog-top, .session-actions { display: flex; align-items: center }
 header {
-  padding-block: 1rem; border-bottom: 1px solid #c4af89; gap: .7rem;
+  display: grid; align-items: center; grid-template-columns: 1fr auto 1fr;
+  padding-block: 1.25rem; border-bottom: 1px solid #c4af89; gap: .7rem;
   box-shadow: 0 2px 0 var(--paper), 0 3px 0 #ddcfb5;
+  background: radial-gradient(ellipse closest-side, #d8eadc85, transparent);
 }
-#go-home { display: inline-flex; align-items: center; gap: 1.2rem; margin-right: auto; border-radius: .4rem }
-#go-home .emblem { width: clamp(5.25rem, 10vw, 7rem); filter: drop-shadow(0 3px 2px #59350032) }
-#go-home span:last-child { font: 550 clamp(2rem, 3.5vw, 2.65rem)/1 var(--serif); letter-spacing: -.045em; margin-top: .3rem; white-space: nowrap }
-#go-home em, .entry h1 em { font-weight: 500 }
-#go-home:hover em { color: var(--brass) }
+header .emblem {
+  grid-area: 1 / 2; pointer-events: none; user-select: none;
+  width: clamp(11rem, min(23vw, 26svh), 16rem);
+  box-shadow: 0 .2rem .25rem #0b453819, 0 .55rem 1rem #0c392b1e, 0 0 3.5rem #6ec59824;
+}
+.brand { grid-area: 1 / 1 }
+.brand .local { margin-top: .3rem }
+.session-actions { grid-area: 1 / 3; justify-self: end; gap: .7rem }
+#go-home {
+  display: inline-block; border-radius: .4rem;
+  font: 530 clamp(2rem, 3.5vw, 2.75rem)/1.1 var(--serif);
+  letter-spacing: -.04em; white-space: nowrap;
+}
+#go-home:hover { color: var(--brass) }
 .library-title h1 { outline: none }
 footer {
   border-top: 1px solid var(--line); margin-top: 2.75rem; padding-top: 1rem; color: var(--muted);
@@ -139,10 +145,10 @@ footer {
   display: inline-flex; align-items: center; gap: .5rem;
   border-radius: 2rem; border: 1px solid #bac7bc; font-size: .9rem; padding: .5rem 1rem; font-weight: 560;
 }
-#open-chat { margin-left: 1rem; border-color: transparent; background: #e4eadd }
+#open-chat { border-color: transparent; background: #e4eadd }
 #open-chat:hover { background: #d5e0d0 }
 #relock:hover, #results :is(a, button):hover, .dialog-top button:hover { background: #e9ede4 }
-.overview { justify-content: space-between; gap: 1rem; margin: 3rem 0 1.4rem }
+.overview { justify-content: space-between; gap: 1rem; margin: 2rem 0 1rem }
 .search { position: relative; display: flex; align-items: center; width: min(22rem, 50%) }
 .search svg { position: absolute; left: 1rem; color: var(--muted) }
 input:not([type=checkbox]), textarea {
@@ -312,6 +318,24 @@ small { font-variant-numeric: tabular-nums }
 /* Project pages and the shared asset gallery */
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.65rem 1.35rem }
 #cards:not(:empty) + #results:not(:empty) { margin-top: 2rem; border-top: 1px solid var(--line) }
+.project-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto; align-content: start; align-items: center; gap: .5rem .3rem;
+}
+.project-card a.tile {
+  grid-area: 1 / 1 / 3 / 3; display: grid; grid-template-rows: subgrid;
+  grid-template-columns: subgrid; align-items: center;
+}
+.project-card .art { grid-column: 1/-1 }
+.asset-link, #browse-assets {
+  display: inline-flex; align-items: center; font-weight: 560; gap: .2rem;
+}
+.asset-link {
+  grid-area: 2 / 2; z-index: 1; min-height: 2.2rem; font-size: .86rem;
+  color: var(--brass); font-variant-numeric: tabular-nums;
+}
+.asset-link:hover { text-decoration: underline; text-underline-offset: .2rem }
+.asset-link svg, #browse-assets svg { width: 1em; height: 1em }
 .tile { display: block; text-align: left; border-radius: .8rem; font-weight: 400; min-width: 0 }
 .tile:hover strong, #back:hover, .back:hover { color: var(--brass) }
 .caption {
@@ -352,6 +376,7 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 .art.icon { background: radial-gradient(ellipse at 50% 95%, #293f52, #0d2034 75%) }
 .art.icon img { padding: 6% }
 .art img.wide { object-fit: cover }
+:is(.project-card, #cover) .art:not(.icon) img { object-fit: cover; object-position: center 32% }
 @media (prefers-reduced-motion: no-preference) {
   .art img { transition: transform .25s ease }
   :is(.tile, #cover):hover .art img { transform: scale(1.03) }
@@ -379,8 +404,14 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 }
 #links :is(a, button):hover { background: #e9ede4 }
 #cover { border-radius: .8rem; width: 100% }
-#gallery, #record { border-top: 1px solid var(--line); padding: 2.2rem 0 }
-#gallery h2 { margin-bottom: 1.3rem }
+#gallery, #record, #project-gallery { border-top: 1px solid var(--line); padding: 2rem 0 }
+#gallery h2, #project-gallery .split { margin-bottom: 1.3rem }
+#project-samples { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .85rem }
+#project-samples .art { aspect-ratio: 1.25 }
+#project-samples strong {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem;
+}
+#project-samples .local-tile small { font-size: .75rem }
 #record { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3rem; overflow-wrap: anywhere }
 #record p { color: var(--muted) }
 #record h3 { font-size: .9rem; margin: 0 0 .35rem }
@@ -563,26 +594,24 @@ form .actions { margin-top: 1.25rem }
 #compose:focus-within { border-color: var(--ink); box-shadow: 0 0 0 2px #24443f15 }
 #prompt { border: none; outline: none; resize: none; padding: 0; border-radius: 0 }
 #compose .split { margin-top: .5rem }
+@media (max-width: 955px) {
+  #cards:has(.project-card) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #project-samples { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
 @media (max-width: 760px) {
-  #gate { flex-direction: column; gap: 2rem; padding: 2.5rem 6vw }
-  .landscape { width: min(51vw, 25vh, 14.5rem) }
-  .entry { width: min(100%, 25rem); text-align: center }
-  .entry h1 { font-size: clamp(2.6rem, 11.8vw, 3.5rem) }
-  .eyebrow, .entry .local { justify-content: center }
-  .eyebrow { margin-bottom: 1rem; font-size: .65rem }
-  .eyebrow::after { content: ''; width: 2rem; height: 1px; background: currentColor }
-  #intro, #message, #setup { margin-inline: auto }
-  #remember-choice small { margin-inline: auto }
+  #gate { padding: 1.35rem 5vw }
+  #gate .emblem { width: min(80vw, clamp(10rem, 100svh - 26rem, 44svh), 24rem) }
+  .entry .eyebrow { margin-bottom: .9rem; font-size: .65rem }
   #remember-choice { font-size: .9rem }
   footer { margin-top: 2rem; flex-direction: column; gap: .2rem; text-align: center }
-  #intro { font-size: 1rem; margin-bottom: 1.35rem }
+  #intro { font-size: 1rem; margin-bottom: 1rem }
   .primary { width: min(100%, 19rem) }
-  .entry .local { margin-top: 1.6rem }
-  header { padding-block: .75rem; gap: .45rem }
+  .entry .local { margin-top: 1.2rem }
+  header { grid-template-columns: 1fr auto; padding-block: .9rem; gap: .45rem }
+  header .emblem { grid-area: 2 / 1 / 3 / -1; justify-self: center; width: clamp(8rem, min(43vw, 23svh), 12rem) }
+  .session-actions { grid-area: 1 / 2; gap: .35rem }
   header .local, #results small { display: none }
-  #go-home { gap: .5rem }
-  #go-home span:last-child { font-size: clamp(1.1rem, 5.35vw, 1.5rem) }
-  #go-home .emblem { width: min(16vw, 18vh, 5.25rem) }
+  #go-home { font-size: clamp(1.3rem, 6.35vw, 2rem) }
   #open-chat, #relock { font-size: .85rem; margin-left: 0; padding: .58rem .6rem; gap: .3rem }
   .overview { align-items: stretch; flex-direction: column; margin: 1.6rem 0 .65rem }
   .library-title { justify-content: space-between; gap: .35rem }
@@ -630,21 +659,25 @@ form .actions { margin-top: 1.25rem }
   #results span { grid-row: 2; font-size: .9rem }
   #results svg { grid-column: 2; grid-row: 1 / 3 }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem .85rem }
-  #cards:has(a) { grid-template-columns: 1fr; gap: .9rem }
-  #cards a.tile { display: flex; gap: 1rem; align-items: center }
-  #cards a.tile .art { width: 36% }
+  .project-card { display: flex; flex-direction: column; align-items: start; gap: 0 }
+  .project-card a.tile { display: block; width: 100% }
+  .project-card a.tile strong { display: block; margin-top: .65rem; font-size: clamp(1.22rem, 5.6vw, 1.65rem) }
+  .asset-link { font-size: .82rem }
   .caption { display: grid; gap: .2rem; margin-top: .55rem }
-  a.tile .caption { margin: 0 }
-  a.tile strong { font-size: 1.5rem }
   .tile small { font-size: .8rem }
   #cards:not(:empty) + #results:not(:empty) { margin-top: 1.25rem }
   #back, .back { margin: .9rem 0 }
   .hero, #record { grid-template-columns: minmax(0, 1fr); gap: 1.6rem }
   .hero { padding: .65rem 0 1.6rem }
   #summary { font-size: 1rem }
-  #gallery, #record { padding: 1.6rem 0 }
+  #gallery, #record, #project-gallery { padding: 1.6rem 0 }
+  #project-gallery h2 { font-size: 1.65rem }
+  #project-gallery .split { margin-bottom: .75rem }
   .dialog-top, #detail { padding: 1rem }
   #detail-title { font-size: 1.6rem }
+}
+@media (max-width: 535px) {
+  #project-samples { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (max-width: 370px) {
   .library-title h1 { font-size: 2.8rem }

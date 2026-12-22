@@ -10,7 +10,7 @@ const gate = $('#gate')
 const button = $('#authenticate')
 const message = $('#message')
 const remember = $('#remember')
-// Reuse one silent, locally served loop across the entry and Home link.
+// Keep the same silent loop running as the globe moves from the entry to the header.
 // The still image also covers reduced motion, blocked playback and offline use.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const film = document.createElement('video')
@@ -37,14 +37,14 @@ function motionControls() {
   const text = moving ? 'Pause emblem animation' : 'Play emblem animation'
   for (const button of document.querySelectorAll('[data-motion]')) {
     button.title = text
-    if (button.classList.contains('landscape')) button.setAttribute('aria-label', text)
+    if (button.classList.contains('emblem')) button.setAttribute('aria-label', text)
     else button.textContent = text
     button.onclick = () => { moving = !moving; motionControls() }
   }
   playEmblem()
 }
 function placeEmblem() {
-  const holder = $(gate.hidden ? '#go-home .emblem' : '#gate .emblem')
+  const holder = $(gate.hidden ? 'header .emblem' : '#gate .emblem')
   holder.append(film)
   motionControls()
 }
@@ -317,7 +317,7 @@ function openLibrary(data) {
     return images.get(asset.id)
   }
 
-  function artwork(asset) {
+  function artwork(asset, onFallback) {
     const box = element('span')
     box.className = 'art'
     if (asset.type.startsWith('image/')) {
@@ -325,7 +325,11 @@ function openLibrary(data) {
       const img = element('img')
       img.alt = ''
       img.onload = () => img.classList.toggle('wide', img.naturalWidth > 1.5 * img.naturalHeight)
-      img.onerror = () => box.replaceChildren('Image unavailable')
+      img.onerror = () => {
+        if (!asset.fallback || events.signal.aborted) return box.replaceChildren('Image unavailable')
+        onFallback?.(asset.fallback)
+        box.replaceWith(artwork(asset.fallback))
+      }
       box.append(img)
       image(asset).then(url => { img.src = url }, img.onerror)
     } else {
@@ -392,21 +396,33 @@ function openLibrary(data) {
     return link
   }
 
-  function card(item) {
-    const project = projects.get(item.alias)
-    const asset = item.assets ? item.assets[0] : item
-    const tile = item.assets ? projectLink(item) : element('button')
+  function projectCard(project) {
+    const wrapper = element('div')
+    wrapper.className = 'project-card'
+    const tile = projectLink(project)
+    tile.className = 'tile'
+    const title = element('strong', project.name)
+    title.id = `card-${project.alias}`
+    tile.append(artwork(project.poster), title)
+    wrapper.append(tile)
+    if (files) {
+      const link = files.assetLink(project)
+      link.setAttribute('aria-describedby', title.id)
+      wrapper.append(link)
+    }
+    return wrapper
+  }
+
+  function card(asset) {
+    const tile = element('button')
     tile.className = 'tile'
     const format = asset.path.split('.').at(-1).toUpperCase()
-    const label = item.assets ? `${item.assets.length} highlights` : format === 'MD' ? 'Guide' : format
     const caption = element('span')
     caption.className = 'caption'
-    caption.append(element('strong', item.name), element('small', label))
+    caption.append(element('strong', asset.name), element('small', format === 'MD' ? 'Guide' : format))
     tile.append(artwork(asset), caption)
-    if (!item.assets) {
-      tile.onclick = () => show(asset)
-      if (view === 'assets') tile.append(element('small', project.name))
-    }
+    tile.onclick = () => show(asset)
+    if (view === 'assets') tile.append(element('small', projects.get(asset.alias).name))
     return tile
   }
 
@@ -421,7 +437,7 @@ function openLibrary(data) {
   }
 
   const scope = {
-    projects: 'Open a project for its source, guides and last recorded update.',
+    projects: 'Open a poster for project details, or use the link beside its title to browse assets.',
     areas: 'Interests and research you’ve added. Pause an area to put it aside.',
     assets: 'Selected artwork, videos and guides from the original project folders.',
     files: 'Four repository documents. Personal folders haven’t been indexed.',
@@ -430,6 +446,7 @@ function openLibrary(data) {
   const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
     row, signal: events.signal, discuss: chat.discuss, verifyTab })
+  if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
   const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
   const desk = bindDesk({
     initial: data.settings, projects, request, element, icon, render, signal: events.signal,
@@ -448,7 +465,8 @@ function openLibrary(data) {
     cards.replaceChildren()
     $('#scope').textContent = scope[view]
     if (files) files.render(view)
-    const areas = desk.render(view, filter)
+    const projectsOnly = files && location.hash === '#projects'
+    const areas = desk.render(view, filter, projectsOnly)
     if (cloud) cloud.show(!$('#collection').hidden && !$('#desk').hidden)
     for (const tab of views) {
       const key = tab.dataset.view
@@ -462,14 +480,17 @@ function openLibrary(data) {
         if (item.id) terms.push(projects.get(item.alias).name)
         if (item.links) terms.push(...item.links, item.socket, ...item.locations)
         if (item.components) terms.push(...connections.terms(item))
+        if (item.poster) terms.push(item.poster.name, item.poster.path)
         for (const asset of item.assets ?? []) terms.push(asset.name, asset.path)
         return terms.join(' ').toLowerCase().includes(filter)
       })
       tab.querySelector('span').textContent = matches.length
-      tab.setAttribute('aria-pressed', String(key === view))
+      const selected = key === view && (key !== 'projects' || !files || projectsOnly)
+      tab.setAttribute('aria-pressed', String(selected))
       if (key !== view || view === 'areas') continue
       for (const item of matches) {
-        if (item.assets?.length || item.id) cards.append(card(item))
+        if (item.poster) cards.append(projectCard(item))
+        else if (item.id) cards.append(card(item))
         else list.append(row(item))
       }
       if (!matches.length) list.append(element('li', `No ${view} match your search.`))
@@ -512,13 +533,18 @@ function openLibrary(data) {
       }
     }
     const cover = $('#cover')
-    const [first] = project.assets
-    cover.hidden = $('#gallery').hidden = !first
-    if (first) {
-      cover.setAttribute('aria-label', `View ${first.name}`)
-      cover.replaceChildren(artwork(first))
-      cover.onclick = () => show(first)
+    cover.hidden = !project.poster
+    if (project.poster) {
+      const select = asset => {
+        if (cover.firstChild !== art) return
+        cover.setAttribute('aria-label', `View ${asset.name}`)
+        cover.onclick = () => show(asset)
+      }
+      const art = artwork(project.poster, select)
+      cover.replaceChildren(art)
+      select(project.poster)
     }
+    $('#gallery').hidden = !project.assets.length
     $('#asset-list').replaceChildren(...project.assets.map(card))
   }
 

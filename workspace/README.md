@@ -13,17 +13,27 @@ Choose **Inner Sanctum** in the upper left to return home and clear search
 and filters. **Projects** and **Files** share a search box. After a passkey
 unlock, Home shows recently modified originals and up to three matching files
 as you type. The shortcuts open the last seven days, documents, images or
-the largest files. The brass emblem runs on a 30-second loop at sign-in and
-in the Home link. It respects Reduce Motion. Select it at sign-in or use the
-footer control to pause or play it.
+the largest files.
 
-Choose a project to see its purpose, source location, guide paths and dated
-registry update. A site opens in a new tab only when you follow its link.
+The centered globe runs on a 30-second loop at sign-in and above the
+library. The sunset represents Inner Sanctum. Twelve smaller scenes orbit
+behind it, one for each project. The public animation uses illustrations
+and contains no private project files or names. Reduce Motion starts with
+a still image. Select the globe at sign-in or use the workspace footer to
+pause or play the animation.
+
+Choose **Projects** (`/#projects`) for the poster grid without Home panels.
+Choose a project's poster to see its purpose, source location, guide paths
+and dated registry update. Select the asset count beside the title to open
+the full project gallery directly. A site opens in a new tab only when you
+follow its link.
 Milestones has a game endpoint only. Bijou opens with a native app overview
 and a link to its opening reel. **Library** brings you back to your search.
 
 Each registered project has **Project files** and **All project assets**.
-Three pages also keep handpicked highlights:
+After passkey verification the project page shows up to six items from its
+folders. **View all** opens the gallery with the project selected and other
+filters cleared. Three pages also keep handpicked highlights:
 
 - **Musky Theory** (`/#project=musky-theory`): first outing poster and tour,
   field log artwork, Lure Atlas, iPhone screen and pilot brief.
@@ -48,19 +58,24 @@ Close the preview with **Close** or Escape.
   design files, 3D models and documents in the reviewed project directories.
   Source code stays under Files. A project link such as `/#assets=bijou`
   scopes the list to that project's folders. **Sources first** puts Musky
-  Theory's `LocalData/` at the end; **Hide LocalData** filters it out.
+  Theory's `LocalData/` at the end and shows images first within each group.
+  **Hide LocalData** filters out those working copies.
   Working copies and originals can have identical names.
 - A passkey unlock covers this tab. After automatic sign-in, choose **Verify
   with passkey** in Files, Assets or the Cloudflare panel to enable all three.
-  Until then Home omits Mac file names and the Cloudflare inventory.
+  Until then, the selected posters remain available and **Browse assets**
+  leads to verification. Counts, folder contents and Cloudflare inventory
+  stay private.
   Reloading or opening another tab requires verification again.
 - **Refresh** rereads the directory metadata. The checked time belongs to that
   snapshot. Both listeners share one in-memory index, discarded after 15
   minutes without use. Refresh invalidates previous file identifiers.
   Unreadable or missing locations are flagged; the app cannot grant itself
   macOS permissions.
-- Select a result to preview it. The gallery loads small image previews for
-  the current page. Some formats and codecs require their original apps.
+- Select a result to preview it. The gallery loads thumbnails on the current
+  page, including the first page of PDFs. Large photos and additional Mac
+  image formats get resized locally. Some formats and codecs require their
+  original apps.
   **Copy Mac path** works with Finder's **Go to Folder** (Shift-Command-G)
   on the Mac. Browsing leaves originals in place and unchanged.
 
@@ -130,7 +145,7 @@ the routing table. Adding a connection grants no new access to files or services
 ## Interests and private shortcuts
 
 Use **Add area** to save a topic, an optional question or note, and links to
-registered projects. The first four active areas appear on the Projects view.
+registered projects. The first four active areas appear on Home.
 **Areas** searches all topics, including paused ones. Edit, pause, resume or
 remove an area there. Removing an area leaves the projects and originals intact.
 The list starts empty. No topics are inferred.
@@ -187,8 +202,11 @@ shortcut works without connecting the panel.
 | Domains | Zone → Zone → Read | Zone name and activation or pause state |
 | Workers | Workers Metadata Read-Only | Worker name and last update |
 | Worker hosts | Workers Metadata Read-Only | Custom hostnames and assigned Workers |
-| Pages | Pages Metadata Read | Project, subdomain and latest deployment stage status |
+| Pages | Pages Metadata Read or Pages Read | Project, subdomain and latest deployment stage status |
 | Tunnels | Cloudflare Tunnel Read | Tunnel name and reported health |
+
+If the token editor offers only **Pages → Read**, this permits reading
+additional project details. The panel keeps only the fields above.
 
 Select a list to filter it or see its last successful check. A zone's state
 describes its Cloudflare configuration. Website uptime and registrar renewals
@@ -388,12 +406,17 @@ before the change. The following example uses a placeholder hostname.
   and `docs/operator-guide.md`. Dates describe recorded observations. The
   app makes no live project checks and does not index `OKF/` or `SourceFiles/`.
   Fonts and browser scripts are served locally.
-- [The highlights list](previews.mjs) names the curated previews available
-  at ordinary sign-in. They come from `experiments/barrys-bijou/`,
-  `experiments/lounge/` and the optional sibling checkout `../MuskyTheory/`.
-  A missing checkout affects only its previews. The server accepts fixed
-  identifiers, rejects linked files and serves guides as plain text.
-  Neither registry paths nor links in guides grant access to other files.
+- [The preview list](previews.mjs) names the posters and handpicked
+  highlights available at ordinary sign-in. Musky Theory, Bijou and Subkey
+  use their first highlight. Barry has an original notebook illustration.
+  The remaining eight posters reference specific reviewed images in the
+  project folders. The Mac checks the file contents against a fixed digest
+  and generates a resized JPEG without the source photo's location or camera
+  metadata. If the artwork changes or is unavailable, the project has its
+  own [illustrated fallback](posters/). These illustrations stay outside
+  the public asset routes. The server accepts fixed identifiers, rejects
+  linked files and serves guides as plain text. Neither registry paths nor
+  links in guides grant access to other files.
 
 ## Verify
 

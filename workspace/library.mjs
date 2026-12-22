@@ -57,6 +57,17 @@ function worker(input, signal, maxBuffer) {
   })
 }
 
+// Fixed paths and digests from previews.mjs only. This does not walk the
+// library, create file IDs, or give a remembered browser access to originals.
+export async function renderPoster(home, path, digest) {
+  try {
+    const output = await worker({ home, roots: [path.split('/')[0]], path, digest,
+      mode: 'poster', page: 1, limit: 24 * MB }, undefined, 4 * MB)
+    if (output.readUInt32BE() !== 0x310affd8) return null // "1\n" followed by JPEG
+    return { type: 'image/jpeg', content: output.subarray(2) }
+  } catch { return null }
+}
+
 function snapshot({ seen, rows, errors }) {
   const folders = roots.map(name => ({ name, available: seen.includes(name), errors: errors[name] ?? 0, count: 0 }))
   const totals = Object.fromEntries([...projects].map(([alias, paths]) =>
@@ -128,7 +139,12 @@ function search(index, { view, alias, kind, folder, query = '', order, page = 0,
     matches.push(record)
     if (asset) matchingAssets++
   }
-  if (order === 'source') matches.sort((a, b) => Number(a.work) - Number(b.work))
+  if (order === 'source') {
+    // Keep working copies last. Lead with images inside each group so a
+    // batch of recently edited guides doesn't push the artwork off page 1.
+    matches.sort((a, b) => Number(a.work) - Number(b.work)
+      || (view === 'assets' ? Number(b.item.kind === 'image') - Number(a.item.kind === 'image') : 0))
+  }
   if (order === 'largest') matches.sort((a, b) => b.item.size - a.item.size)
   if (order === 'name') matches.sort((a, b) => a.item.name.localeCompare(b.item.name))
   const pages = Math.max(1, Math.ceil(matches.length / pageSize))
@@ -162,19 +178,22 @@ export function createLibrary(home = homedir()) {
     retain()
     return search(current, input)
   }
-  async function preview({ id, page = 1, pdfText = false }, signal) {
+  async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal) {
     const record = current?.byID.get(id)
     if (!record?.format?.type || !Number.isSafeInteger(page) || page < 1 || page > 100_000) return null
     const { path, stamp, format, size } = record
     const { limit } = format
     if (size > limit || (format.mode !== 'pdf' && (page !== 1 || pdfText)) || typeof pdfText !== 'boolean') return null
-    const mode = pdfText ? 'pdf-text' : format.mode
-    const type = pdfText ? 'text/plain' : format.type
+    if (typeof thumbnail !== 'boolean' || (thumbnail && (pdfText || page !== 1 ||
+        (format.kind !== 'image' && format.mode !== 'pdf') || format.type === 'image/svg+xml'))) return null
+    const mode = pdfText ? 'pdf-text' : thumbnail && format.kind === 'image' ? 'image' : format.mode
+    const type = pdfText ? 'text/plain' : thumbnail ? 'image/png' : format.type
     if (reading >= 5) throw new Error('Busy')
     retain()
     reading++
     try {
-      let content = await worker({ home, roots, mode, path, stamp, page, limit }, signal, limit + 1024)
+      let content = await worker({ home, roots, mode, path, stamp, page, limit, thumbnail },
+        signal, thumbnail ? 4 * MB : limit + 1024)
       if (!content.length || current?.byID.get(id) !== record) return null
       let pages = 1
       if (mode === 'pdf' || mode === 'image') {
