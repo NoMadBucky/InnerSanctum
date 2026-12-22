@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
-  existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
+  existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -18,6 +18,7 @@ import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
+import { taskService, taskSource } from './tasks.mjs'
 
 async function fixture(t, options = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-test-'))
@@ -53,7 +54,7 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
-    await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js')]) {
+    await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save/i)
@@ -68,13 +69,14 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
+    '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
+    '/tasks', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -178,6 +180,7 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
   assert.match(byAlias.get('subkey').source, /experiments\/lounge\/party/)
   assert.deepEqual(files.map(file => file.path), [
     'project-registry.md', 'README.md', 'docs/roadmap.md', 'docs/operator-guide.md',
+    '../MuskyTheory/docs/pilot.md', 'experiments/barrys-bijou/README.md', 'experiments/lounge/README.md',
   ])
 })
 
@@ -271,11 +274,11 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
   symlinkSync(dirname(privateFile), join(home, 'Desktop', 'Linked'))
   const files = await library.list({ view: 'files' })
   assert.equal(files.files, 10)
-  assert.equal(files.assets, 7)
+  assert.equal(files.assets, 5)
   assert.equal(files.totals.bijou.files, 3)
-  assert.equal(files.totals.bijou.assets, 2)
+  assert.equal(files.totals.bijou.assets, 1)
   assert.equal(files.totals.subkey.assets, 1)
-  assert.equal(files.totals.litigation.assets, 2)
+  assert.equal(files.totals.litigation.assets, 1)
   assert.equal(files.totals.landing.assets, 1)
   assert.equal(files.totals.design.assets, 1)
   assert.equal(files.totals.cove.available, false)
@@ -299,6 +302,28 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
   assert.equal(await library.preview(updated.items[0]), null)
 })
 
+test('TXT and MD stay previewable documents in Files and never enter gallery results or counts', async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (const name of ['idea.TXT', 'notes.txt', 'brief.Md']) write(`${journal}/Notes/${name}`, name)
+  write(`${journal}/Report.pdf`)
+  write(`${journal}/notes.txt.png`, samplePNG)
+  const files = await library.list({ view: 'files', alias: 'bijou', kind: 'document' })
+  assert.equal(files.count, 5)
+  assert.equal(files.matchingAssets, 1)
+  assert.equal(files.totals.bijou.files, 8)
+  assert.equal(files.totals.bijou.assets, 3)
+  for (const item of files.items.filter(item => item.path.includes('/Notes/'))) {
+    const result = await library.preview(item)
+    assert.equal(result.type, 'text/plain')
+    assert.equal(result.content.toString(), item.name)
+  }
+  const gallery = await library.list({ view: 'assets', alias: 'bijou', order: 'source' })
+  assert.deepEqual(gallery.items.map(item => item.kind), ['image', 'image', 'document'])
+  assert.deepEqual(gallery.folders, [['Design', 1]])
+  assert.equal((await library.list({ view: 'assets', query: 'idea.txt' })).count, 0)
+  assert.equal((await library.list({ view: 'files', query: 'idea.txt' })).matchingAssets, 0)
+})
+
 test('a project gallery keeps local working copies visible and can filter them out', async t => {
   const { library, write } = sampleMac(t)
   write('GitHub/MuskyTheory/Artwork/Poster.jpg')
@@ -320,7 +345,7 @@ test('gallery thumbnails use checked originals and never turn text or SVG into r
     const { library, write, journal } = sampleMac(t)
     const file = write(`${journal}/Artwork.png`, readFileSync(join(import.meta.dirname, 'public/touch.png')))
     const { items } = await library.list({ view: 'assets', order: 'source', alias: 'bijou' })
-    assert.deepEqual(items.map(item => item.kind), ['image', 'image', 'document'])
+    assert.deepEqual(items.map(item => item.kind), ['image', 'image'])
     const { id } = items.find(item => item.name === 'Artwork.png')
     const thumb = await library.preview({ id, thumbnail: true })
     assert.equal(thumb.type, 'image/png')
@@ -396,9 +421,13 @@ test('local container listing fixes the socket, requests all states and ignores 
 })
 
 test('only named local assets are readable, with a scoped Subkey guide', async () => {
-  const assets = catalog().projects.flatMap(project => project.assets)
-  assert.equal(new Set(assets.map(asset => asset.id)).size, 18)
-  for (const asset of assets) {
+  const { projects, files } = catalog()
+  const assets = projects.flatMap(project => project.assets)
+  assert.equal(assets.length, 15)
+  assert.ok(assets.every(item => !/\.(txt|md)$/i.test(item.path)))
+  const previews = [...assets, ...files.filter(file => file.id)]
+  assert.equal(new Set(previews.map(asset => asset.id)).size, 18)
+  for (const asset of previews) {
     assert.match(asset.path, /^(?:\.\.\/MuskyTheory\/(?:assets\/home\/|docs\/pilot\.md)|experiments\/(?:barrys-bijou\/|lounge\/(?:party\/art\/|README\.md)))/)
     if (asset.alias === 'musky-theory' && !existsSync(join(import.meta.dirname, '../../MuskyTheory'))) continue
     const result = await readPreview(asset.id)
@@ -535,7 +564,7 @@ test('all containers are searchable, grouped and refreshable independently of re
 
 test('Files and Assets browse folders, filter, page and open project originals in a narrow tab', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
-  for (let i = 0; i < 26; i++) write(`${journal}/Design/Study ${i}.md`)
+  for (let i = 0; i < 26; i++) write(`${journal}/Design/Study ${i}.csv`)
   const { page, click, origin, grant } = await enrolledPage(t, { library })
   const outgoing = []
   page.on('request', req => outgoing.push(req.url()))
@@ -557,12 +586,12 @@ test('Files and Assets browse folders, filter, page and open project originals i
   await page.waitForFunction(() => document.querySelector('.local-preview img')?.naturalWidth === 1)
   await page.locator('.preview-tools a').click()
   await page.locator('#project-assets').click()
-  await page.getByText(/28 assets · Checked/).waitFor()
+  await page.getByText(/27 assets · Checked/).waitFor()
   assert.equal(await page.locator('#file-project').inputValue(), 'bijou')
   assert.equal(await page.locator('#file-items button').count(), 24)
   assert.ok(await fits())
   await click('Next')
-  await page.waitForFunction(() => document.querySelectorAll('#file-items button').length === 4)
+  await page.waitForFunction(() => document.querySelectorAll('#file-items button').length === 3)
   await page.getByLabel('File type').selectOption('image')
   await page.waitForFunction(() => document.querySelector('#file-items img')?.naturalWidth === 1)
   assert.equal(await page.locator('#file-items button').count(), 1)
@@ -580,6 +609,7 @@ test('Files and Assets browse folders, filter, page and open project originals i
 test('project posters link to complete galleries; the embedded sample and counts follow the project', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
   for (let i = 0; i < 25; i++) write(`${journal}/Design/Study ${i}.png`, samplePNG)
+  write(`${journal}/Budget.csv`)
   write('GitHub/MatterKeep/Personal/Index.md', 'Notebook')
   const { page, click } = await enrolledPage(t, { library })
   await page.getByText('27 assets', { exact: true }).waitFor()
@@ -596,7 +626,8 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.getByText(/1 asset · Checked/).waitFor()
   await page.locator('#file-project-link').click()
   await page.locator('#project-samples img').first().waitFor()
-  assert.equal(await page.locator('#project-samples button').count(), 6)
+  assert.equal(await page.locator('#project-samples button').count(), 24)
+  assert.ok(await page.locator('#project-samples img').count() < 24)
   assert.equal(await page.locator('#project-assets span').textContent(), '27')
   await page.locator('#project-samples button').first().click()
   await page.locator('.local-preview img').waitFor()
@@ -605,13 +636,17 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.getByText(/27 assets · Checked/).waitFor()
   assert.equal(await page.getByLabel('File type').inputValue(), '')
   await page.locator('#go-home').click()
+  assert.equal(await page.locator('#cards a[href="#files=barry"]').textContent(), '1 file')
   await page.locator('#cards a[href="#project=barry"]').click()
   await page.waitForFunction(() => document.querySelector('#cover img')?.naturalWidth === 1120)
+  assert.equal(await page.locator('#project-assets').isVisible(), false)
+  assert.equal(await page.locator('#project-gallery').isVisible(), false)
+  assert.equal(await page.locator('#asset-list button').count(), 0)
+  assert.equal(await page.locator('#project-samples button').count(), 0)
+  await page.locator('#project-files').click()
   await page.getByRole('button', { name: /Index.md/ }).click()
   assert.equal(await page.locator('.local-preview pre').textContent(), 'Notebook')
   await click('Close')
-  assert.equal(await page.locator('#asset-list button').count(), 0)
-  assert.equal(await page.locator('#project-samples button').count(), 1)
   // A missing cover should still open the same illustration the card displayed.
   await page.route('**/preview', route => route.request().postDataJSON().id === 'gallery:poster'
     ? route.fulfill({ status: 404 }) : route.continue())
@@ -626,6 +661,141 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.locator('#detail img').waitFor()
   assert.equal(await page.locator('#detail img').getAttribute('src'), posterURL)
   assert.equal(await page.locator('#detail code').textContent(), 'workspace/posters/gallery.webp')
+})
+
+test('recent originals appear in five vertical rows, newest first, on desktop and mobile', browserOptions, async t => {
+  const { library, write } = sampleMac(t)
+  for (let i = 0; i < 6; i++) {
+    const path = write(`Documents/Latest ${i}.md`, `Recent ${i}`)
+    const stamp = new Date(Date.now() + (1 + i) * 60000)
+    utimesSync(path, stamp, stamp)
+  }
+  const { page, click } = await enrolledPage(t, { library })
+  const rows = page.locator('#recent-files li button')
+  await rows.last().waitFor()
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 860 })
+    assert.deepEqual(await rows.locator('strong').allTextContents(), [5, 4, 3, 2, 1].map(i => `Latest ${i}.md`))
+    assert.ok(await rows.evaluateAll(nodes => nodes.every((node, i) => {
+      const bounds = node.getBoundingClientRect()
+      return bounds.height > 0 && bounds.right <= innerWidth && (!i || bounds.top >= nodes[i - 1].getBoundingClientRect().bottom)
+        && node.querySelector('time').dateTime && node.querySelector('small').textContent === 'Documents'
+    })))
+  }
+  await rows.last().click()
+  await page.locator('#detail').getByText('Recent 1', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await click('View all files')
+  await page.locator('#file-items button').first().waitFor()
+  assert.equal(await page.locator('#file-sort').inputValue(), 'recent')
+  assert.match(await page.locator('#file-items button').first().textContent(), /Latest 5/)
+})
+
+test('dragging a project asset follows the mouse, preserves ordinary clicks and releases capture', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let i = 0; i < 30; i++) write(`${journal}/Data/Table ${i}.csv`)
+  const { page } = await enrolledPage(t, { library })
+  await page.locator('#cards a[href="#project=bijou"]').click()
+  const strip = page.locator('#project-samples')
+  await strip.locator('img').first().waitFor()
+  await strip.scrollIntoViewIfNeeded()
+  const { x, y, width } = await strip.boundingBox()
+  await page.mouse.move(x + width * .6, y + 40)
+  await page.mouse.down()
+  await page.mouse.move(x + width * .6 - 180, y + 48, { steps: 8 })
+  assert.deepEqual(await strip.evaluate(el => [el.classList.contains('dragging'), Math.round(el.scrollLeft)]), [true, 180])
+  await page.mouse.move(x + width * .6 - 90, y + 30, { steps: 4 })
+  await page.mouse.up()
+  assert.ok(await strip.evaluate(el => !el.classList.contains('dragging') && Math.abs(el.scrollLeft - 90) < 3))
+  assert.ok(await page.locator('#preview').isHidden())
+  await strip.locator('button').nth(1).click()
+  await page.locator('#preview').waitFor()
+  await page.keyboard.press('Escape')
+  await page.mouse.move(x + 120, y + 40)
+  await page.mouse.down()
+  await page.mouse.move(x + 60, y + 45, { steps: 4 })
+  await page.evaluate(() => { location.hash = '#projects' })
+  await strip.locator('button').first().waitFor({ state: 'detached' })
+  await page.mouse.up()
+  assert.ok(await strip.evaluate(el => !el.classList.contains('dragging')))
+})
+
+test('project assets scroll both ways across pages, with keyboard support and bounded retention', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let i = 0; i < 98; i++) write(`${journal}/Data/Table ${i}.csv`)
+  const { page, click } = await enrolledPage(t, { library })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.locator('#cards a[href="#project=bijou"]').click()
+  const strip = page.locator('#project-samples')
+  await strip.locator('button').first().waitFor()
+  assert.ok(await strip.evaluate(el => el.scrollWidth > el.clientWidth))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.ok(await page.locator('#sample-prev').isDisabled())
+  await click('Next project assets')
+  await page.waitForFunction(() => document.querySelector('#project-samples').scrollLeft > 0)
+  await click('Previous project assets')
+  await page.waitForFunction(() => document.querySelector('#project-samples').scrollLeft < 1)
+  await page.locator('#sample-next').press('Tab')
+  assert.ok(await strip.locator('button').first().evaluate(el => document.activeElement === el))
+  await page.keyboard.press('ArrowRight')
+  assert.ok(await strip.locator('button').nth(1).evaluate(el => document.activeElement === el))
+  await page.keyboard.press('Tab')
+  assert.ok(await page.locator('#asset-list button').first().evaluate(el => document.activeElement === el))
+  const options = { view: 'assets', alias: 'bijou', order: 'source' }
+  for (const pageNumber of [1, 2, 3, 4]) {
+    const { items } = await library.list({ ...options, page: pageNumber })
+    await strip.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await strip.getByText(items.at(-1).name, { exact: true }).waitFor({ state: 'attached' })
+    assert.ok(await strip.locator('button').count() <= 72)
+    assert.equal(await strip.locator('button[tabindex="0"]').count(), 1)
+  }
+  await strip.evaluate(el => { el.scrollLeft = el.scrollWidth })
+  await page.waitForFunction(() => document.querySelector('#sample-next').disabled)
+  for (const pageNumber of [1, 0]) {
+    const { items } = await library.list({ ...options, page: pageNumber })
+    await strip.evaluate(el => { el.scrollLeft = 0 })
+    await strip.getByText(items[0].name, { exact: true }).waitFor({ state: 'attached' })
+  }
+  await strip.evaluate(el => { el.scrollLeft = 0 })
+  await strip.locator('img').first().waitFor()
+  assert.doesNotMatch(await strip.textContent(), /Manual\.md/)
+  await page.locator('#browse-assets').click()
+  await page.getByText(/99 assets · Checked/).waitFor()
+  assert.equal(await strip.locator('button').count(), 0)
+})
+
+test('font cards render the local faces independently and release them on navigation or lock', browserOptions, async t => {
+  const { library, write } = sampleMac(t)
+  const dir = 'GitHub/MatterKeep/Guide/design-site'
+  const otf = '/System/Library/Fonts/Supplemental/STIXGeneralBol.otf'
+  const woff = join(import.meta.dirname, '../experiments/family-nest/site/assets/fonts/dm-sans.woff2')
+  write(`${dir}/Font.woff2`, readFileSync(woff))
+  write(`${dir}/Serif.OTF`, readFileSync(existsSync(otf) ? otf : join(dirname(woff), 'eb-garamond.woff2')))
+  write(`${dir}/Invalid.otf`, 'Unreadable font')
+  const { page, click } = await enrolledPage(t, { library })
+  const faces = () => page.evaluate(() => [...document.fonts].filter(face => face.family.startsWith('Library')).length)
+  await page.locator('#cards a[href="#project=design"]').click()
+  const samples = page.locator('#project-samples .font-specimen')
+  await samples.nth(1).waitFor()
+  assert.equal(await faces(), 2)
+  assert.equal(new Set(await samples.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontFamily))).size, 2)
+  assert.ok(await samples.evaluateAll(nodes => nodes.every(node => node.textContent.includes('Aa') &&
+    [...document.fonts].some(face => face.family === node.style.fontFamily && face.status === 'loaded'))))
+  assert.equal(await page.locator('#project-samples .art.symbol').textContent(), 'OTF')
+  await page.locator('#project-samples button').filter({ hasText: 'Serif.OTF' }).click()
+  await page.locator('.local-preview .font-sample').waitFor()
+  assert.equal(await faces(), 3)
+  await click('Close')
+  await page.locator('#browse-assets').click()
+  await page.locator('#file-items .font-specimen').nth(1).waitFor()
+  assert.equal(await faces(), 2)
+  await page.locator('#go-home').click()
+  assert.equal(await faces(), 0)
+  await page.locator('#cards a[href="#assets=design"]').click()
+  await page.locator('#file-items .font-specimen').nth(1).waitFor()
+  await click('Lock')
+  assert.equal(await faces(), 0)
 })
 
 test('the centered globe keeps clear of the wordmark and actions; Home resets filters without locking', browserOptions, async t => {
@@ -713,6 +883,7 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   assert.equal(snapshot.verified, false)
   assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
   assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
+  assert.equal((await post(origin, '/tasks', { grant, verified: true, action: 'list' })).status, 401)
   assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
   assert.equal((await post(origin, '/library/preview', { grant, thumbnail: true })).status, 401)
   const poster = await post(origin, '/preview', { grant, id: 'barry:illustration' })
@@ -740,6 +911,184 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   await click('Lock')
   await other.locator('#workspace').waitFor({ state: 'detached' })
   assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
+})
+
+test('tasks bind revisions and writes to a verified list, preserve missing stores and reject stale priorities', async t => {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-tasks-')))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  assert.equal(taskSource(folder), undefined)
+  const items = [{ id: 'personal:1234567', title: 'Private task', project: '', revision: 'b'.repeat(64), order: 1 }]
+  let attempted = 0
+  const service = taskService(folder, {
+    personal: async input => {
+      if (input.action === 'list') return { items }
+      attempted++
+      throw new Error('Lost response')
+    },
+    work: async () => { throw new Error('Unavailable') },
+  }, { personal: 'write', work: 'write' })
+  const session = { pages: new Map([['bho', ''], ['gallery', '']]) }
+  const run = input => service(input, session, new AbortController().signal)
+  const { result } = await run({ action: 'list' })
+  const { token } = result
+  assert.deepEqual(result.unavailable, ['work'])
+  assert.deepEqual(result.writable, ['personal'])
+  const move = { action: 'highlight', token, id: items[0].id, version: 0 }
+  assert.equal((await run({ ...move, id: 'work:1234567' })).status, 409)
+  assert.equal((await run(move)).status, 200)
+  assert.equal((await run({ ...move, action: 'remove' })).status, 409)
+  const saved = join(folder, 'task-highlights.json')
+  assert.equal(statSync(saved).mode & 0o777, 0o600)
+  assert.deepEqual(JSON.parse(readFileSync(saved)), { ids: [items[0].id], revision: 1 })
+  const create = { action: 'create', token, source: 'personal', project: 'gallery', title: 'Draft', text: '', due: '' }
+  assert.equal((await run({ ...create, project: 'unknown' })).status, 400)
+  assert.equal((await run({ ...create, project: 'bho' })).status, 400)
+  assert.equal((await run({ ...create, project: 'bho', source: 'work' })).status, 409)
+  const edit = { ...create, action: 'edit', ...items[0] }
+  assert.equal((await run({ ...edit, source: 'work', project: 'bho' })).status, 409)
+  assert.equal((await run({ ...edit, revision: 'a'.repeat(64) })).status, 409)
+  assert.equal((await run({ ...edit, action: 'delete' })).status, 400)
+  assert.equal(attempted, 0)
+  await assert.rejects(run(create), /Lost response/)
+  assert.equal((await run(create)).status, 409)
+  assert.equal(attempted, 1)
+  rmSync(saved)
+  symlinkSync(join(folder, 'other'), saved)
+  assert.equal((await run({ action: 'list' })).result.order, null)
+})
+
+const workPython = join(import.meta.dirname, '../../BHO/website/.venv/bin/python')
+const taskOptions = { timeout: 60000, skip: browserOptions.skip
+  || (!existsSync(workPython) || !existsSync(join(import.meta.dirname, '../.venv/bin/python')))
+    && 'Task integration requires the two local Python environments' }
+
+test('task board uses native disposable publishers, filters deadlines and keeps highlights independent', taskOptions, async t => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-task-test-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  execFileSync(workPython, ['-IB', join(import.meta.dirname, 'fixtures/task_bundles.py'), base])
+  const tasks = taskSource(base, base)
+  const { library } = sampleMac(t)
+  const { page, click, origin, grant, restart } = await enrolledPage(t, { tasks, library, containers: async () => ({ containers: [] }) })
+  const results = page.locator('#task-list strong')
+  const priority = page.locator('#priority-list strong')
+  const ready = async () => page.locator('#refresh-tasks:enabled').waitFor()
+  const personal = join(base, 'bundle/Events/tasks/1234567.md')
+  const work = join(base, 'firm/Events/tasks/1234567.md')
+  const before = [personal, work].map(file => readFileSync(file, 'utf8'))
+  await page.locator('#open-tasks span').getByText('2', { exact: true }).waitFor()
+  const cards = await page.locator('#cards .project-card strong').allTextContents()
+  await page.locator('#open-tasks').click()
+  await ready()
+  assert.deepEqual(await results.allTextContents(), ['Prepare agenda', 'Choose frame'])
+  await page.locator('#task-project').selectOption('bho')
+  assert.deepEqual(await results.allTextContents(), ['Prepare agenda'])
+  await page.locator('#task-project').selectOption('')
+  await page.locator('#task-assignment').selectOption('none')
+  assert.deepEqual(await results.allTextContents(), ['Choose frame'])
+  await page.locator('#task-assignment').selectOption('mine')
+  assert.deepEqual(await results.allTextContents(), ['Prepare agenda'])
+  await page.locator('#task-assignment').selectOption('')
+  await page.locator('#task-list .task-entry').last().dragTo(page.locator('#priority-panel'))
+  await priority.first().waitFor()
+  await click('Highlight Prepare agenda')
+  await priority.nth(1).waitFor()
+  assert.deepEqual(await priority.allTextContents(), ['Choose frame', 'Prepare agenda'])
+  await page.locator('#priority-list .task-entry').last().dragTo(page.locator('#priority-title'))
+  await page.waitForFunction(() => document.querySelector('#priority-list strong').textContent === 'Prepare agenda')
+  await click('Move up: Choose frame')
+  await page.waitForFunction(() => document.querySelector('#priority-list strong').textContent === 'Choose frame')
+  assert.deepEqual(await results.allTextContents(), ['Prepare agenda', 'Choose frame'])
+  assert.deepEqual([personal, work].map(file => readFileSync(file, 'utf8')), before)
+  await page.locator('#go-home').click()
+  await page.locator('#home-tasks').waitFor()
+  assert.deepEqual(await page.locator('#cards .project-card strong').allTextContents(), cards)
+  await page.setViewportSize({ width: 320, height: 800 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator('#home-tasks a').first().click()
+  await ready()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await click('Add task')
+  await page.locator('#task-title').fill('Pick materials')
+  await page.locator('#task-destination').selectOption('design')
+  await page.locator('#task-date').fill('2027-05-04')
+  await page.locator('#task-time').fill('09:30:00')
+  await page.locator('#task-text').fill('Example details')
+  assert.ok(await page.locator('#task-editor').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await click('Create task')
+  await results.getByText('Pick materials', { exact: true }).waitFor()
+  assert.deepEqual(await results.allTextContents(), ['Pick materials', 'Prepare agenda', 'Choose frame'])
+  assert.match(readFileSync(join(base, 'bundle/log.md'), 'utf8'), /Pick materials/)
+  assert.doesNotMatch(readFileSync(join(base, 'firm/log.md'), 'utf8'), /Pick materials/)
+  await results.first().click()
+  await page.locator('#task-title').fill('Select materials')
+  assert.equal(await page.locator('#task-destination option[value=bho]').count(), 0)
+  await click('Save changes')
+  await results.getByText('Select materials', { exact: true }).waitFor()
+  await results.first().click()
+  await click('Complete')
+  await page.locator('#task-editor').waitFor({ state: 'hidden' })
+  await ready()
+  await page.locator('#task-status').selectOption('Completed')
+  assert.deepEqual(await results.allTextContents(), ['Select materials'])
+  await page.locator('#task-status').selectOption('open')
+  await click('Add task')
+  await page.locator('#task-destination').selectOption('bho')
+  await page.locator('#task-title').fill('Review proposed schedule')
+  await page.locator('#task-date').fill('2027-01-15')
+  const accept = () => page.once('dialog', d => d.accept())
+  accept()
+  await click('Create task')
+  await results.getByText('Review proposed schedule', { exact: true }).waitFor()
+  assert.match(readFileSync(join(base, 'firm/log.md'), 'utf8'), /Review proposed schedule/)
+  assert.doesNotMatch(readFileSync(join(base, 'bundle/log.md'), 'utf8'), /Review proposed schedule/)
+  await results.first().click()
+  await page.locator('#task-editor').waitFor()
+  assert.ok(await page.locator('#task-destination').isDisabled())
+  await page.locator('#task-title').fill('Review schedule')
+  accept()
+  await click('Save changes')
+  await results.getByText('Review schedule', { exact: true }).waitFor()
+  await results.first().click()
+  accept()
+  await click('Complete')
+  await page.locator('#task-editor').waitFor({ state: 'hidden' })
+  await ready()
+  await page.locator('#task-status').selectOption('Completed')
+  await results.getByText('Review schedule', { exact: true }).click()
+  page.once('dialog', d => d.dismiss())
+  await click('Delete')
+  assert.ok(await page.locator('#task-editor').isVisible())
+  accept()
+  await click('Delete')
+  await page.locator('#task-editor').waitFor({ state: 'hidden' })
+  await ready()
+  assert.deepEqual(await results.allTextContents(), ['Select materials'])
+  await page.locator('#task-status').selectOption('open')
+  await results.last().click()
+  await page.locator('#task-title').fill('Conflicting edit')
+  writeFileSync(personal, before[0] + '\nExternal edit.\n')
+  await click('Save changes')
+  await page.locator('#task-error').getByText(/changed/).waitFor()
+  assert.ok(await page.locator('#save-task').isDisabled())
+  assert.equal(readFileSync(personal, 'utf8'), before[0] + '\nExternal edit.\n')
+  await click('Close task')
+  await click('Lock')
+  assert.equal((await post(origin, '/tasks', { grant, action: 'list' })).status, 403)
+  assert.doesNotMatch(await page.content(), /Prepare agenda|Choose frame|Conflicting edit/)
+  await restart()
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  await page.locator('#home-tasks').waitFor()
+  assert.deepEqual(await page.locator('#home-tasks strong').allTextContents(), ['Choose frame', 'Prepare agenda'])
+  await page.reload()
+  await page.locator('#open-tasks').click()
+  await page.locator('#verify-tasks').waitFor()
+  assert.doesNotMatch(await page.content(), /Prepare agenda|Choose frame/)
+  await click('Verify with passkey')
+  await priority.nth(1).waitFor()
+  await page.locator('#priority-list .task-star').first().click()
+  await page.waitForFunction(() => document.querySelectorAll('#priority-list li').length === 1)
+  assert.deepEqual(await priority.allTextContents(), ['Prepare agenda'])
 })
 
 test('connections link back to the exact component and registry evidence and preserve both searches', browserOptions, async t => {
@@ -1618,7 +1967,8 @@ test('private project links, artwork, a film, guides and search work on a phone'
   await page.getByRole('heading', { name: 'Bijou', exact: true }).waitFor()
   assert.equal(await page.locator('#links a').count(), 0)
   await page.waitForFunction(() => document.querySelector('#cover img')?.naturalWidth > 0)
-  assert.equal(await page.locator('#asset-list button').count(), 6)
+  assert.equal(await page.locator('#asset-list button').count(), 5)
+  assert.equal(await page.locator('#links button').filter({ hasText: 'Movie journal guide' }).count(), 1)
   await click('Watch opening reel')
   await page.locator('dialog video[controls]').waitFor()
   const movie = await page.locator('dialog video').getAttribute('src')
@@ -1641,6 +1991,14 @@ test('private project links, artwork, a film, guides and search work on a phone'
   assert.equal(await page.locator('#links a').getAttribute('href'), 'https://muskytheory.com/')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.locator('#back').click()
+  await page.getByRole('button', { name: /^Assets/ }).click()
+  await page.getByRole('searchbox').fill('First meeting guide')
+  assert.equal(await page.locator('#cards button').count(), 0)
+  await page.getByRole('button', { name: /^Files/ }).click()
+  await page.locator('#results button').filter({ hasText: 'First meeting guide' }).click()
+  await page.locator('#detail pre').waitFor()
+  assert.doesNotMatch(await page.locator('#detail pre').textContent(), /Barry’s Lounge/)
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /^Assets/ }).click()
   await page.getByRole('searchbox').fill('disco.webp')
   assert.equal(await page.locator('#cards button').count(), 1)

@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { buildConnections, componentsFor } from './connections.mjs'
-import { assetsFor, posterFor } from './previews.mjs'
+import { assetsFor, guides, posterFor } from './previews.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const registryPath = 'project-registry.md'
@@ -29,7 +29,8 @@ const descriptions = new Map([
 
 const plain = text => text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('`', '').trim()
 
-// The registry describes locations. Only the fixed list above supplies documents.
+// The registry describes locations. Only the fixed documents and reviewed
+// project guides supply file previews at ordinary sign-in.
 export function catalog() {
   const files = documents.map(([path, name]) => {
     const absolute = resolve(root, path)
@@ -60,5 +61,6 @@ export function catalog() {
     }
   }
   const items = [...projects.values()]
+  files.push(...guides.filter(guide => projects.has(guide.alias)))
   return { projects: items, files, registryPath, connections: buildConnections(items) }
 }

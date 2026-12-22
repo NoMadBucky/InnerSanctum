@@ -25,7 +25,11 @@ const watch = [...roots, ...components.map(([, path]) => path)]
 const MB = 1024 * 1024
 const formats = new Map()
 function register(kind, extensions, type = '', mode = 'raw', limit = 128 * MB) {
-  for (const ext of extensions.split(' ')) formats.set(`.${ext}`, { kind, type, mode, limit })
+  for (const ext of extensions.split(' ')) {
+    // Notes stay searchable and previewable under Files → Documents.
+    const asset = kind !== 'code' && ext !== 'md' && ext !== 'txt'
+    formats.set(`.${ext}`, { kind, type, mode, limit, asset })
+  }
 }
 register('image', 'jpg jpeg jfif', 'image/jpeg')
 for (const ext of ['png', 'gif', 'webp', 'avif', 'bmp']) register('image', ext, `image/${ext}`)
@@ -82,7 +86,7 @@ function snapshot({ seen, rows, errors }) {
     const alias = components.find(([, prefix]) => path.startsWith(`${prefix}/`))?.[0]
     const format = formats.get(extname(name).toLowerCase())
     const kind = format?.kind ?? 'other'
-    const asset = !!alias && kind !== 'other' && kind !== 'code'
+    const asset = !!alias && !!format?.asset
     if (alias) {
       totals[alias].files++
       if (asset) {

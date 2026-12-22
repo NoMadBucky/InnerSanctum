@@ -27,6 +27,7 @@
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="bubble" viewBox="0 0 24 24"><path d="M20.5 11a8.5 8.5 0 0 1-8.5 8.5 10 10 0 0 1-4-.9l-5 2 1.6-5.2A8.6 8.6 0 1 1 20.5 11Z"/><path d="M8.5 9.5h7m-7 3.5H13"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.3 7 .9-5.1 5 1.3 7-6.2-3.3-6.2 3.3 1.3-7L2 9.2l7-.9Z"/></symbol>
     <symbol id="storage" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M7 8h1m-1 8h1"/></symbol>
     <symbol id="photos" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 18 5-4 3 2 5-6 4 5"/></symbol>
     <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/></symbol>
@@ -95,9 +96,17 @@
             <button data-view="projects" aria-pressed="true">Projects <span></span></button>
             <button data-view="files" aria-pressed="false">Files <span></span></button>
             <button data-view="assets" aria-pressed="false">Assets <span></span></button>
+            <a id="open-tasks" href="#tasks" hidden>Tasks <span></span></a>
             <button data-view="areas" aria-pressed="false">Areas <span></span></button>
             <a id="open-containers" aria-label="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
+          <section id="home-tasks" hidden aria-label="Highlighted tasks">
+            <div class="split">
+              <h2>Highlighted tasks</h2>
+              <a class="text-button" href="#tasks">All tasks<svg aria-hidden="true"><use href="#right"/></svg></a>
+            </div>
+            <ol></ol>
+          </section>
           <section id="file-shortcuts" hidden aria-label="Files on this Mac">
             <a href="#files"><svg aria-hidden="true"><use href="#folder"/></svg>Files on this Mac</a>
             <div>
@@ -165,7 +174,7 @@
           <section id="file-browser" aria-label="Mac library" hidden>
             <div id="file-verify" hidden>
               <h2>Files on this Mac</h2>
-              <p>Confirm your passkey to unlock files, project galleries and the Cloudflare panel in this tab. Your saved sign-in stays active.</p>
+              <p>Confirm your passkey to unlock files, project galleries, tasks and the Cloudflare panel in this tab. Your saved sign-in stays active.</p>
               <button class="primary compact" id="verify-files"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
               <p role="status" id="verify-feedback"></p>
             </div>
@@ -218,6 +227,50 @@
           <div class="grid" id="cards"></div>
           <ul id="results"></ul>
         </section>
+        <section id="tasks" aria-labelledby="tasks-title" hidden>
+          <div class="split">
+            <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+            <button class="text-button" id="refresh-tasks" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+          </div>
+          <div class="split">
+            <h1 id="tasks-title" tabindex="-1">Tasks</h1>
+            <button class="primary compact" id="add-task" hidden><svg aria-hidden="true"><use href="#plus"/></svg>Add task</button>
+          </div>
+          <div id="task-verify" hidden>
+            <p>Confirm your passkey to see and manage tasks in this tab.</p>
+            <button class="primary compact" id="verify-tasks"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
+          </div>
+          <p id="task-notice" role="status" class="hint"></p>
+          <p id="task-warning" role="alert" class="warning"></p>
+          <div id="task-board" hidden>
+            <aside id="priority-panel" aria-labelledby="priority-title">
+              <h2 id="priority-title">Highlighted tasks</h2>
+              <p class="hint">Drag tasks here or use the star. Arrange them in any order.</p>
+              <ol id="priority-list"></ol>
+            </aside>
+            <section aria-labelledby="deadline-title">
+              <div class="split">
+                <h2 id="deadline-title">By deadline</h2>
+                <small id="task-count" role="status"></small>
+              </div>
+              <div id="task-filters">
+                <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                  <input id="task-search" type="search" maxlength="256" autocomplete="off" placeholder="Search tasks" aria-label="Search tasks">
+                </label>
+                <select id="task-project" aria-label="Filter tasks by project"></select>
+                <select id="task-status" aria-label="Task status">
+                  <option value="open">Open</option><option value="all">All statuses</option>
+                  <option>Completed</option><option>Failed</option>
+                </select>
+                <select id="task-assignment" aria-label="Task assignment">
+                  <option value="">Anyone</option><option value="mine">Assigned to me</option>
+                  <option value="none">Unassigned</option><option value="others">Others</option>
+                </select>
+              </div>
+              <ol id="task-list"></ol>
+            </section>
+          </div>
+        </section>
         <section id="connections" aria-labelledby="connections-title" hidden>
           <div class="split">
             <a class="back" id="connections-back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
@@ -260,8 +313,18 @@
             <div class="split">
               <h2 id="project-gallery-title">Project assets</h2>
               <a class="text-button" id="browse-assets">View all<svg aria-hidden="true"><use href="#right"/></svg></a>
+              <div id="sample-controls" hidden>
+                <button id="sample-prev" aria-label="Previous project assets" aria-controls="project-samples">
+                  <svg aria-hidden="true"><use href="#right"/></svg>
+                </button>
+                <button id="sample-next" aria-label="Next project assets" aria-controls="project-samples">
+                  <svg aria-hidden="true"><use href="#right"/></svg>
+                </button>
+              </div>
             </div>
-            <div class="grid" id="project-samples"></div>
+            <div id="project-samples" role="group" aria-labelledby="project-gallery-title"
+              aria-description="Use the left and right arrow keys to browse assets."></div>
+            <p class="warning" id="sample-warning" role="status"></p>
           </section>
           <section id="gallery">
             <h2>Highlights</h2>
@@ -337,6 +400,34 @@
         <button data-motion class="text-button">Play emblem animation</button>
         <button id="lock-all" class="text-button">Lock all browsers</button>
       </footer>
+      <dialog id="task-editor" aria-labelledby="task-heading">
+        <div class="dialog-top">
+          <h2 id="task-heading">Add task</h2>
+          <button aria-label="Close task"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <form class="fields" id="task-form" autocomplete="off">
+          <label for="task-title">Task</label>
+          <input id="task-title" required maxlength="500" spellcheck="false" autocorrect="off">
+          <label for="task-destination">Project</label>
+          <select id="task-destination"></select>
+          <small id="task-store"></small>
+          <label id="task-mine" hidden><input type="checkbox"> Assign to me</label>
+          <div class="task-dates">
+            <label>Due date<input id="task-date" type="date"></label>
+            <label>Time <small>optional</small><input id="task-time" type="time" step="1"></label>
+          </div>
+          <small id="task-zone"></small>
+          <p id="task-description" class="hint"></p>
+          <label for="task-text">Notes <small>Markdown</small></label>
+          <textarea id="task-text" rows="5" maxlength="40000" spellcheck="false" autocorrect="off"></textarea>
+          <div class="actions">
+            <button class="primary compact" type="submit" id="save-task">Save</button>
+            <button class="text-button" type="button" id="change-task-status">Complete</button>
+            <button class="text-button" type="button" id="delete-task">Delete</button>
+          </div>
+          <p id="task-error" role="alert" class="warning"></p>
+        </form>
+      </dialog>
       <dialog id="cloud-settings" aria-labelledby="cloud-title">
         <div class="dialog-top">
           <h2 id="cloud-title">Connect Cloudflare</h2>

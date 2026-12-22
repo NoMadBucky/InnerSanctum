@@ -15,6 +15,13 @@ from . import clerk_archive, concept, journal, migration, readiness, timestamp_c
 def parser():
     command = argparse.ArgumentParser(prog="innersanctum", description=__doc__)
     groups = command.add_subparsers(required=True)
+    task = groups.add_parser("task", help="Read or change Personal tasks using a JSON request on stdin")
+    task.set_defaults(action="task")
+    target = task.add_mutually_exclusive_group(required=True)
+    target.add_argument("--bundle")
+    target.add_argument("--live-checkout")
+    task.add_argument("--expect-adoption")
+    task.add_argument("--actor")
     bijou = groups.add_parser("bijou", help="Manage movie rankings on a fixture or adopted Personal checkout")
     bijou_actions = bijou.add_subparsers(required=True)
     for name in ("catalog", "place", "import"):
@@ -233,7 +240,12 @@ def main(argv=None):
                     raise Refused("The adopted checkout does not match the expected checkpoint receipt.")
                 if successor is not None and (args.action.startswith("clerk-") or archive_pin is not None) and expected is None:
                     raise Refused("Pin the exact adoption checkpoint for an adopted Clerk operation.")
-                if args.action.startswith("bijou-"):
+                if args.action == "task":
+                    from . import tasks
+                    if successor and expected is None:
+                        raise Refused("Pin the adopted checkout for Personal tasks.")
+                    result = tasks.handle(root, successor, args.actor, input_bytes("-", limit=65536))
+                elif args.action.startswith("bijou-"):
                     from . import bijou
                     if successor and expected is None:
                         raise Refused("Pin the adopted checkout for Personal Bijou.")

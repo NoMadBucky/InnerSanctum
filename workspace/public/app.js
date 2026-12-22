@@ -3,6 +3,7 @@ import { bindCloudflare } from './cloudflare.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindFiles } from './files.js'
+import { bindTasks } from './tasks.js'
 import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
 
 const $ = selector => document.querySelector(selector)
@@ -63,7 +64,7 @@ let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
 const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) {
+    && !/^#(?:project=[a-z0-9-]+|chat|tasks)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -228,7 +229,7 @@ function openLibrary(data) {
   }
 
   // A remembered sign-in needs one fresh passkey check in this tab before
-  // either the Mac library or the Cloudflare account becomes accessible.
+  // the Mac library, tasks or the Cloudflare account become accessible.
   async function verifyTab() {
     const start = await request('/library/begin')
     if (!start.ok) throw new Error()
@@ -419,7 +420,7 @@ function openLibrary(data) {
     const format = asset.path.split('.').at(-1).toUpperCase()
     const caption = element('span')
     caption.className = 'caption'
-    caption.append(element('strong', asset.name), element('small', format === 'MD' ? 'Guide' : format))
+    caption.append(element('strong', asset.name), element('small', format))
     tile.append(artwork(asset), caption)
     tile.onclick = () => show(asset)
     if (view === 'assets') tile.append(element('small', projects.get(asset.alias).name))
@@ -437,10 +438,10 @@ function openLibrary(data) {
   }
 
   const scope = {
-    projects: 'Open a poster for project details, or use the link beside its title to browse assets.',
+    projects: 'Open a poster for project details, or select the count beside its title to browse assets or files.',
     areas: 'Interests and research you’ve added. Pause an area to put it aside.',
-    assets: 'Selected artwork, videos and guides from the original project folders.',
-    files: 'Four repository documents. Personal folders haven’t been indexed.',
+    assets: 'Selected artwork and videos from the original project folders.',
+    files: 'Pinned workspace and project guides. Personal folders haven’t been indexed.',
   }
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
   const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
@@ -448,6 +449,7 @@ function openLibrary(data) {
     row, signal: events.signal, discuss: chat.discuss, verifyTab })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
   const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
+  const tasks = data.tasks && bindTasks({ data, projects, request, element, icon, verifyTab, signal: events.signal })
   const desk = bindDesk({
     initial: data.settings, projects, request, element, icon, render, signal: events.signal,
     showAreas() {
@@ -467,6 +469,7 @@ function openLibrary(data) {
     if (files) files.render(view)
     const projectsOnly = files && location.hash === '#projects'
     const areas = desk.render(view, filter, projectsOnly)
+    if (tasks) tasks.home(!$('#collection').hidden && !$('#desk').hidden)
     if (cloud) cloud.show(!$('#collection').hidden && !$('#desk').hidden)
     for (const tab of views) {
       const key = tab.dataset.view
@@ -479,7 +482,10 @@ function openLibrary(data) {
           item.source, item.guidance, item.note, item.kind, item.date, item.type]
         if (item.id) terms.push(projects.get(item.alias).name)
         if (item.links) terms.push(...item.links, item.socket, ...item.locations)
-        if (item.components) terms.push(...connections.terms(item))
+        if (item.components) {
+          terms.push(...connections.terms(item))
+          for (const file of data.files) if (file.alias === item.alias) terms.push(file.name, file.path)
+        }
         if (item.poster) terms.push(item.poster.name, item.poster.path)
         for (const asset of item.assets ?? []) terms.push(asset.name, asset.path)
         return terms.join(' ').toLowerCase().includes(filter)
@@ -490,7 +496,7 @@ function openLibrary(data) {
       if (key !== view || view === 'areas') continue
       for (const item of matches) {
         if (item.poster) cards.append(projectCard(item))
-        else if (item.id) cards.append(card(item))
+        else if (view === 'assets') cards.append(card(item))
         else list.append(row(item))
       }
       if (!matches.length) list.append(element('li', `No ${view} match your search.`))
@@ -532,6 +538,13 @@ function openLibrary(data) {
         links.append(watch)
       }
     }
+    for (const guide of data.files) {
+      if (guide.alias !== project.alias) continue
+      const open = element('button', guide.name)
+      open.prepend(icon('book'))
+      open.onclick = () => show(guide)
+      links.append(open)
+    }
     const cover = $('#cover')
     cover.hidden = !project.poster
     if (project.poster) {
@@ -553,11 +566,13 @@ function openLibrary(data) {
     if ($('#editor').open) $('#editor').close()
     chat.closePicker()
     const chatting = location.hash === '#chat'
+    const planning = !!tasks && location.hash === '#tasks'
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring
+    $('#collection').hidden = !!project || chatting || exploring || planning
+    if (tasks) tasks.show(planning)
     $('#project').hidden = !project
     $('#connections').hidden = !exploring
     $('#chat').hidden = !chatting
@@ -565,7 +580,10 @@ function openLibrary(data) {
     if (!chatting) chat.leave()
     if (files && $('#collection').hidden) files.leave()
     if (cloud && $('#collection').hidden) cloud.show(false)
-    if (exploring) {
+    if (planning) {
+      $('#tasks-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (exploring) {
       connections.open(params.get('connection'))
       $('#connections-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
@@ -602,6 +620,7 @@ function openLibrary(data) {
     input.value = ''
     view = 'projects'
     if (files) files.home()
+    if (tasks) tasks.reset()
     if (cloud) cloud.reset()
     connections.reset()
     navigate()

@@ -11,9 +11,10 @@ Each address has its own WebAuthn relying party and passkey.
 
 Choose **Inner Sanctum** in the upper left to return home and clear search
 and filters. **Projects** and **Files** share a search box. After a passkey
-unlock, Home shows recently modified originals and up to three matching files
-as you type. The shortcuts open the last seven days, documents, images or
-the largest files.
+unlock, Home lists the five most recently modified originals, newest first.
+Select a row to preview the file, or **View all files** for the full list.
+Search shows up to three matching files as you type. The shortcuts open the
+last seven days, documents, images or the largest files.
 
 The centered globe runs on a 30-second loop at sign-in and above the
 library. The sunset represents Inner Sanctum. Twelve smaller scenes orbit
@@ -25,15 +26,18 @@ pause or play the animation.
 Choose **Projects** (`/#projects`) for the poster grid without Home panels.
 Choose a project's poster to see its purpose, source location, guide paths
 and dated registry update. Select the asset count beside the title to open
-the full project gallery directly. A site opens in a new tab only when you
-follow its link.
+the full project gallery directly. A project without gallery assets shows
+its file count and links to **Project files** instead. A site opens in a
+new tab only when you follow its link.
 Milestones has a game endpoint only. Bijou opens with a native app overview
 and a link to its opening reel. **Library** brings you back to your search.
 
-Each registered project has **Project files** and **All project assets**.
-After passkey verification the project page shows up to six items from its
-folders. **View all** opens the gallery with the project selected and other
-filters cleared. Three pages also keep handpicked highlights:
+After passkey verification, drag **Project assets** horizontally with the
+mouse, swipe, scroll with a trackpad or use the arrow buttons. Click a card
+to open its preview. With an asset focused, use the left
+and right arrow keys to move between cards. More items load as you scroll.
+**View all** opens the grid with the project selected and other filters
+cleared. Three pages also have handpicked highlights and a separate guide:
 
 - **Musky Theory** (`/#project=musky-theory`): first outing poster and tour,
   field log artwork, Lure Atlas, iPhone screen and pilot brief.
@@ -52,17 +56,19 @@ Close the preview with **Close** or Escape.
 - Open **Files** (`/#files`) for names, paths, sizes and modification dates
   under Desktop, Documents, Downloads, Pictures, Movies, Music and GitHub
   in the Mac owner's home folder. Browse subfolders, choose a project or file
-  type, or search by words in the path. The four pinned workspace guides
-  remain available separately.
+  type, or search by words in the path. **Documents** includes `.txt` and
+  `.md` files. The four workspace guides and three project guides are also
+  available under **Pinned workspace guides**.
 - **Assets** (`/#assets`) collects recognized images, video, audio, fonts,
   design files, 3D models and documents in the reviewed project directories.
-  Source code stays under Files. A project link such as `/#assets=bijou`
+  Source code, `.txt` and `.md` stay under Files and are excluded from
+  gallery counts and searches. A project link such as `/#assets=bijou`
   scopes the list to that project's folders. **Sources first** puts Musky
   Theory's `LocalData/` at the end and shows images first within each group.
   **Hide LocalData** filters out those working copies.
   Working copies and originals can have identical names.
 - A passkey unlock covers this tab. After automatic sign-in, choose **Verify
-  with passkey** in Files, Assets or the Cloudflare panel to enable all three.
+  with passkey** in Files, Assets, Tasks or the Cloudflare panel.
   Until then, the selected posters remain available and **Browse assets**
   leads to verification. Counts, folder contents and Cloudflare inventory
   stay private.
@@ -74,10 +80,13 @@ Close the preview with **Close** or Escape.
   macOS permissions.
 - Select a result to preview it. The gallery loads thumbnails on the current
   page, including the first page of PDFs. Large photos and additional Mac
-  image formats get resized locally. Some formats and codecs require their
-  original apps.
+  image formats get resized locally. OTF, TTF, WOFF and WOFF2 cards show a
+  sample in the font itself. Select one for a larger sample. The browser
+  releases the fonts when their cards or previews close. Unreadable files
+  keep their format label. Some formats and codecs require their original apps.
   **Copy Mac path** works with Finder's **Go to Folder** (Shift-Command-G)
-  on the Mac. Browsing leaves originals in place and unchanged.
+  on the Mac. Browsing reads originals in place. The workspace saves no
+  thumbnail files, font installations or duplicate library items.
 
 The [Mac library](library.mjs) maps the reviewed registry components to
 specific folders in one GitHub walk. Untracked originals count. Subkey uses
@@ -96,6 +105,55 @@ Office previews extract plain text from DOCX, XLSX and PPTX. Formatting and
 graphics are omitted. Preview limits are 2 MiB for plain text, 4 MiB for SVG,
 12 MiB for fonts, 32 MiB for supported Office files and 128 MiB for other
 supported media. Extracted text is capped at 2,000,000 bytes.
+
+## Tasks and highlights
+
+When enabled, **Tasks** (`/#tasks`) shows open Personal and BHO tasks
+together. Timed deadlines sort by instant, date-only deadlines at the end
+of that day on the Mac, and undated tasks last. Search by title or filter
+by project, status or assignment. **All statuses** includes completed and
+failed tasks. Records in monthly `completed/` archives are read-only.
+**Refresh** reads both stores again. An unavailable store is labeled.
+
+Drag a task into **Highlighted tasks**, or select its star. Drag within
+highlights to reorder, or use the up and down buttons. Select the star
+again to remove a highlight. Highlights also appear on verified Home.
+Only the order of source-qualified IDs and its revision are saved in
+`task-highlights.json` in the private workspace directory. This leaves
+deadlines, project cards and both knowledge stores unchanged.
+
+**Add task** shows where the original will be filed. The BHO project
+selects shared Work OKF. All other projects and **No project** select
+Personal OKF. Personal project assignments use the task's existing `tags`
+field with `inner-sanctum:project:<alias>`. Existing tasks without this tag
+start under **No project**. All BHO tasks belong to BHO, including those
+assigned to others. New Work tasks default to **Assign to me**.
+
+Select a task to see its notes, edit it, complete or reopen it, or confirm
+deletion of the original. Edits stay in the original store. A Work change
+requires confirmation. If a save cannot be confirmed, copy any draft text,
+close the editor and refresh before deciding whether another edit is needed.
+The app never retries a write or sends tasks to Chat.
+
+### Operator setup
+
+Task access defaults to off. Only after approval, the Mac owner can enable
+the integration at startup with `task-access.json` (mode `0600` in the
+private workspace directory). Set `adoption` to the approved Personal
+adoption receipt SHA-256 and `personal` and `work` separately to `read` or
+`write`. Use `read` for a store whose writing has not been approved.
+Remove this file and restart the workspace to disable access. A rollback
+of the interface leaves confirmed user edits in their owning stores.
+
+The [task service](tasks.mjs) accepts verified tabs only. It calls the
+guarded `innersanctum task` command in the checkout's `.venv` for Personal,
+and the [Work bridge](work_tasks.py) in the sibling BHO website's `.venv`
+for the active, registered owner. The latter uses the native event
+publisher's authorization, validation, revision checks, reference checks
+and audit. Neither adapter starts the BHO website, changes registrations,
+releases a maintenance hold or enables a different publisher. Both locate
+originals under `Events/tasks/` and read back changes. Test only with
+external, disposable bundles.
 
 ## Explore project connections
 
@@ -404,7 +462,9 @@ before the change. The following example uses a placeholder hostname.
   The server never returns saved secrets to clients.
 - The snapshot includes `project-registry.md`, `README.md`, `docs/roadmap.md`,
   and `docs/operator-guide.md`. Dates describe recorded observations. The
-  app makes no live project checks and does not index `OKF/` or `SourceFiles/`.
+  catalog makes no live project checks. The file index excludes `OKF/` and
+  `SourceFiles/`. The optional task integration reads its own scoped records
+  after verification.
   Fonts and browser scripts are served locally.
 - [The preview list](previews.mjs) names the posters and handpicked
   highlights available at ordinary sign-in. Musky Theory, Bijou and Subkey
@@ -424,4 +484,7 @@ Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
 disposable state directories, a simulated Keychain and simulated Studio and
-Cloudflare responses. They never enroll a key on the user's page.
+Cloudflare responses. They never enroll a key on the user's page. The task
+browser integration uses synthetic stores and a disposable BHO registry;
+it requires both local Python environments. Run `uv run --locked pytest`
+from the repository root for the Personal writer tests.

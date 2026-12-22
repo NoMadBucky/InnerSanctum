@@ -38,11 +38,14 @@ const selected = [
   ]],
 ]
 
-const assets = selected.flatMap(([alias, directory, entries]) =>
+const previews = selected.flatMap(([alias, directory, entries]) =>
   entries.map(([key, name, file]) => ({
     alias, id: `${alias}:${key}`, name, path: `${directory}/${file}`,
     type: types[extname(file)],
   })))
+
+export const guides = previews.filter(item => item.type.startsWith('text/'))
+const assets = previews.filter(item => !guides.includes(item))
 
 export function assetsFor(alias) {
   return assets.filter(asset => asset.alias === alias)
@@ -98,7 +101,7 @@ export async function readPreview(id, base = root) {
     }
     return pending.get(key)
   }
-  const asset = assets.find(item => item.id === id) ?? illustrations.find(item => item.id === id)
+  const asset = previews.find(item => item.id === id) ?? illustrations.find(item => item.id === id)
   if (!asset) return null
   const path = resolve(base, asset.path)
   let handle

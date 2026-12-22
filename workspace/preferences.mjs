@@ -39,26 +39,41 @@ function validArea(area) {
 
 // Both passkey origins belong to one owner. Keep these settings separate from
 // credentials, source checkouts and the owner's knowledge stores.
-export function preferences(directory) {
+export function privateJSON(directory, filename, initial = null) {
   let fd
   try {
     const parent = lstatSync(directory)
     if (!parent.isDirectory() || parent.uid !== process.getuid() || (parent.mode & 0o077)) return null
-    fd = openSync(join(directory, 'preferences.json'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    fd = openSync(join(directory, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     const info = fstatSync(fd)
     if (!info.isFile() || info.nlink !== 1 || info.uid !== process.getuid()
         || (info.mode & 0o077) || info.size > 2_000_000) return null
-    const { revision, areas, nas } = JSON.parse(readFileSync(fd, 'utf8'))
-    if (Number.isSafeInteger(revision) && revision >= 0 && typeof nas === 'string' && nasAddress(nas) === nas
-        && Array.isArray(areas) && areas.length <= 100 && areas.every(validArea)) {
-      return { revision, areas, nas }
-    }
+    return JSON.parse(readFileSync(fd, 'utf8'))
   } catch (error) {
-    if (error.code === 'ENOENT' && fd === undefined) return { revision: 0, areas: [], nas: '' }
+    if (error.code === 'ENOENT' && fd === undefined) return initial
   } finally {
     if (fd !== undefined) closeSync(fd)
   }
   // Keep a damaged or unsafe file intact. The rest of the library still works.
+  return null
+}
+
+export function savePrivateJSON(directory, filename, settings) {
+  const temporary = join(directory, `.${filename}-${randomUUID()}`)
+  try {
+    writeFileSync(temporary, JSON.stringify(settings), { flag: 'wx', mode: 0o600, flush: true })
+    renameSync(temporary, join(directory, filename))
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+}
+
+export function preferences(directory) {
+  const { revision, areas, nas } = privateJSON(directory, 'preferences.json', { revision: 0, areas: [], nas: '' }) ?? {}
+  if (Number.isSafeInteger(revision) && revision >= 0 && typeof nas === 'string' && nasAddress(nas) === nas
+      && Array.isArray(areas) && areas.length <= 100 && areas.every(validArea)) {
+    return { revision, areas, nas }
+  }
   return null
 }
 
@@ -99,12 +114,6 @@ export function updatePreferences(directory, input, aliases, { confirmedHTTP } =
   } else return { status: 400 }
 
   settings.revision++
-  const temporary = join(directory, `.preferences-${randomUUID()}`)
-  try {
-    writeFileSync(temporary, JSON.stringify(settings), { flag: 'wx', mode: 0o600, flush: true })
-    renameSync(temporary, join(directory, 'preferences.json'))
-  } finally {
-    rmSync(temporary, { force: true })
-  }
+  savePrivateJSON(directory, 'preferences.json', settings)
   return { status: 200, settings }
 }

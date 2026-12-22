@@ -22,6 +22,16 @@ function imageURL(blob, signal) {
   return url
 }
 
+// Browser-only faces: each card uses a distinct family, independent of the
+// full-size preview. The browser releases them when the owning view closes.
+async function loadFont(blob, family, signal) {
+  const face = new FontFace(family, await blob.arrayBuffer())
+  await face.load()
+  signal.throwIfAborted()
+  document.fonts.add(face)
+  signal.addEventListener('abort', () => document.fonts.delete(face), { once: true })
+}
+
 export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss, verifyTab }) {
   const panel = $('#file-browser')
   const items = $('#file-items')
@@ -85,7 +95,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     activeRoute = location.hash
     if (preset || (alias && changed)) input.value = ''
     if (preset === 'week') week.checked = true
-    else if (preset === 'largest') order.value = preset
+    else if (preset === 'largest' || preset === 'recent') order.value = preset
     else if (preset) kind.value = preset
     preset = undefined
   }
@@ -96,15 +106,18 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     }
   }
   function labelAssets(link) {
-    const total = snapshot?.totals[link.dataset.assets]
-    const label = total?.available ? `${count(total.assets)} ${total.assets === 1 ? 'asset' : 'assets'}` : 'Browse assets'
+    const alias = link.dataset.assets
+    const total = snapshot?.totals[alias]
+    const key = total?.available && !total.assets ? 'files' : 'assets'
+    const n = total?.[key]
+    const label = total?.available ? `${count(n)} ${n === 1 ? key.slice(0, -1) : key}` : 'Browse assets'
+    link.href = `#${key}=${alias}`
     link.replaceChildren(label, icon('right'))
   }
   function assetLink(project) {
     const link = element('a')
     link.dataset.assets = project.alias
     link.className = 'asset-link'
-    link.href = `#assets=${project.alias}`
     link.onclick = () => { activeRoute = undefined }
     labelAssets(link)
     return link
@@ -115,6 +128,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       link.href = `#${key}=${item.alias}`
       link.onclick = () => { activeRoute = undefined }
       const total = snapshot?.totals[item.alias]?.[key]
+      link.hidden = key === 'assets' && total === 0 && snapshot.totals[item.alias].available
       link.replaceChildren(icon(key === 'files' ? 'folder' : 'nodes'), key === 'files' ? 'Project files' : 'All project assets')
       if (total !== undefined) link.append(element('span', count(total)))
     }
@@ -125,10 +139,15 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     if (!data.verified) return
     controller = new AbortController()
     const active = controller.signal
-    try {
-      const response = await request('/library', { view: 'assets', alias: item.alias, order: 'source' }, active)
-      if (!response.ok) return
+    async function getPage(page) {
+      const response = await request('/library', { view: 'assets', alias: item.alias, order: 'source', page }, active)
+      if (!response.ok) throw new Error()
       const result = await response.json()
+      active.throwIfAborted()
+      return result
+    }
+    try {
+      const result = await getPage(0)
       if (active.aborted) return
       snapshot = result
       projectLinks(item)
@@ -138,8 +157,168 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       browseAll.onclick = () => { activeRoute = undefined }
       browseAll.replaceChildren(`View all ${count(result.count)}`, icon('right'))
       $('#project-gallery').hidden = false
-      displayItems(samples, result.items.slice(0, 6), true, active)
+      projectStrip(result, getPage, active)
     } catch { /* The full gallery link and its refresh control remain available. */ }
+  }
+
+  function mouseScroll(active) {
+    let pointer, lastX, remainder, dragged = false
+    const options = { signal: active }
+    function stop() {
+      if (pointer !== undefined && samples.hasPointerCapture(pointer)) samples.releasePointerCapture(pointer)
+      pointer = undefined
+      samples.classList.remove('dragging')
+    }
+    samples.addEventListener('dragstart', event => event.preventDefault(), options)
+    samples.addEventListener('pointerdown', event => {
+      dragged = false
+      if (event.pointerType !== 'mouse' || event.button !== 0 || samples.scrollWidth <= samples.clientWidth) return
+      pointer = event.pointerId
+      lastX = event.clientX
+      remainder = 0
+    }, options)
+    // Start capture only after a deliberate drag so a click still opens the card.
+    window.addEventListener('pointermove', event => {
+      if (event.pointerId !== pointer) return
+      if (!(event.buttons & 1)) return stop()
+      const distance = lastX - event.clientX
+      if (!dragged) {
+        if (Math.abs(distance) < 4) return
+        samples.setPointerCapture(pointer)
+        samples.classList.add('dragging')
+        dragged = true
+      }
+      // Keep fractional mouse movement even on whole-pixel scroll surfaces.
+      // Read the current position each time: adding a page may have shifted it.
+      const target = samples.scrollLeft + distance + remainder
+      samples.scrollLeft = target
+      remainder = Math.abs(target - samples.scrollLeft) < 1 ? target - samples.scrollLeft : 0
+      lastX = event.clientX
+    }, options)
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      window.addEventListener(type, event => { if (pointer === event.pointerId) stop() }, options)
+    }
+    samples.addEventListener('click', event => {
+      if (dragged && event.detail) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }, { signal: active, capture: true })
+    window.addEventListener('blur', stop, options)
+    active.addEventListener('abort', stop, { once: true })
+  }
+
+  function projectStrip(first, getPage, active) {
+    const prev = $('#sample-prev')
+    const next = $('#sample-next')
+    const controls = $('#sample-controls')
+    const warning = $('#sample-warning')
+    const enqueue = thumbnailQueue(active, samples)
+    const batches = []
+    const buttons = samples.getElementsByTagName('button')
+    let tabStop
+    let loading = false
+    warning.textContent = ''
+
+    // One Tab stop in the row, even for projects with thousands of assets.
+    function select(button) {
+      if (!button || button === tabStop) return
+      if (tabStop) tabStop.tabIndex = -1
+      tabStop = button
+      tabStop.tabIndex = 0
+    }
+    function cardWidth() {
+      const { node } = batches[0]
+      return node.getBoundingClientRect().width / node.childElementCount
+    }
+
+    // Keep the visible cards in place when adding or dropping a page on
+    // the left. Even a very large project retains at most three pages.
+    function add(result, prepend) {
+      const node = element('div')
+      const lifetime = new AbortController()
+      const batch = { node, lifetime, page: result.page }
+      const left = samples.scrollLeft
+      if (prepend) {
+        samples.prepend(node)
+        batches.unshift(batch)
+      } else {
+        samples.append(node)
+        batches.push(batch)
+      }
+      displayItems(node, result.items, lifetime.signal, enqueue)
+      for (const button of node.children) button.tabIndex = -1
+      let shift = prepend ? node.getBoundingClientRect().width : 0
+      if (batches.length > 3) {
+        const old = prepend ? batches.pop() : batches.shift()
+        if (!prepend) shift -= old.node.getBoundingClientRect().width
+        old.lifetime.abort()
+        old.node.remove()
+      }
+      if (shift) samples.scrollLeft = left + shift
+    }
+
+    async function extend(page, prepend) {
+      loading = true
+      try {
+        const result = await getPage(page)
+        if (active.aborted) return
+        if (result.checked !== first.checked || result.page !== page) throw new Error()
+        add(result, prepend)
+      } catch {
+        if (!active.aborted) warning.textContent = 'Couldn’t load more assets. Open View all to refresh the gallery.'
+      } finally {
+        loading = false
+        if (!active.aborted) updateStrip()
+      }
+    }
+
+    function updateStrip() {
+      const left = samples.scrollLeft
+      const width = samples.clientWidth
+      const right = samples.scrollWidth - width - left
+      controls.hidden = samples.scrollWidth <= width + 1
+      prev.disabled = left <= 1
+      next.disabled = right <= 1
+      if (!width) return
+      if (!samples.contains(document.activeElement)) select(buttons[Math.max(0, Math.round(left / cardWidth()))])
+      if (loading || warning.textContent) return
+      const start = batches[0].page
+      const end = batches.at(-1).page
+      if (right < width && end + 1 < first.pages) extend(end + 1, false)
+      else if (left < width && start > 0) extend(start - 1, true)
+    }
+
+    function move(direction) {
+      const step = cardWidth()
+      const visible = Math.max(1, Math.floor(samples.clientWidth / step))
+      samples.scrollBy({ left: direction * visible * step,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      // An instant scroll can be followed by Tab before the scroll event fires.
+      updateStrip()
+    }
+    add(first, false)
+    samples.scrollLeft = 0
+    mouseScroll(active)
+    prev.addEventListener('click', () => move(-1), { signal: active })
+    next.addEventListener('click', () => move(1), { signal: active })
+    samples.addEventListener('focusin', event => select(event.target), { signal: active })
+    samples.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const i = [...buttons].indexOf(event.target)
+      if (i < 0) return
+      event.preventDefault()
+      buttons[i + (event.key === 'ArrowRight' ? 1 : -1)]?.focus()
+    }, { signal: active })
+    samples.addEventListener('scroll', updateStrip, { signal: active, passive: true })
+    const resize = new ResizeObserver(updateStrip)
+    resize.observe(samples)
+    active.addEventListener('abort', () => {
+      resize.disconnect()
+      for (const batch of batches) batch.lifetime.abort()
+      samples.replaceChildren()
+    }, { once: true })
+    updateStrip()
   }
   function badges(files, assets) {
     $('[data-view=files] span').textContent = files === undefined ? '' : count(files)
@@ -148,7 +327,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   }
 
   async function latest() {
-    // Only an explicit passkey unlock can populate the Home strip. Request
+    // Only an explicit passkey unlock can populate the Home list. Request
     // names and dates; don't load previews until a specific file is chosen.
     if (!data.verified) return
     controller = new AbortController()
@@ -161,13 +340,31 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       snapshot = result
       badges(result.files, result.assets)
       if (!result.count) return
-      recent.append(element('small', 'Recently modified'))
-      for (const item of result.items.slice(0, 3)) {
-        const button = element('button', item.name)
-        button.title = `~/${item.path} · ${date(item.modified)}`
+      const heading = element('div')
+      heading.className = 'split'
+      const title = element('h2', 'Recently modified')
+      title.id = 'recent-title'
+      const all = element('button', 'View all files')
+      all.className = 'text-button'
+      all.append(icon('right'))
+      all.onclick = () => { preset = 'recent'; location.hash = '#files' }
+      heading.append(title, all)
+      const list = element('ol')
+      list.setAttribute('aria-labelledby', title.id)
+      for (const item of result.items.slice(0, 5)) {
+        const li = element('li')
+        const button = element('button')
+        const time = new Date(item.modified)
+        const stamp = element('time', time.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
+        stamp.dateTime = time.toISOString()
+        button.title = `~/${item.path}`
+        button.append(element('strong', item.name), element('small', projects.get(item.alias)?.name
+          ?? item.path.split('/').at(-2)), stamp, icon('right'))
         button.onclick = () => show({ ...item, local: true })
-        recent.append(button)
+        li.append(button)
+        list.append(li)
       }
+      recent.append(heading, list)
       recent.hidden = false
     } catch { /* The Files tab offers a manual retry if the list is unavailable. */ }
   }
@@ -300,11 +497,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
           const text = await blob.text()
           addText(content, text, token, item.name, active)
         } else if (item.kind === 'font') {
-          const face = new FontFace('LibrarySample', await blob.arrayBuffer())
-          await face.load()
+          await loadFont(blob, 'LibrarySample', active)
           if (active.aborted) return
-          document.fonts.add(face)
-          active.addEventListener('abort', () => document.fonts.delete(face), { once: true })
           const sample = element('p', 'The quick brown fox jumps over the lazy dog. 0123456789')
           sample.className = 'font-sample'
           content.append(sample)
@@ -400,8 +594,17 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       ? 'A project folder is missing or inaccessible. Results may be incomplete.'
       : unavailable.length ? `Missing or partially accessible: ${unavailable.join(', ')}. Check access on the Mac.` : ''
     items.className = gallery ? 'grid' : 'file-list'
-    displayItems(items, result.items, gallery, active)
-    if (!result.items.length) items.append(element('p', 'No matches here. Clear filters or choose another folder.'))
+    displayItems(items, result.items, active, gallery && thumbnailQueue(active))
+    if (!result.items.length) {
+      const total = result.totals[selected]
+      if (gallery && total?.available && !total.assets && total.files) {
+        const link = element('a', 'Browse project files')
+        link.className = 'map-link'
+        link.href = `#files=${selected}`
+        link.onclick = () => { activeRoute = undefined }
+        items.append(link)
+      } else items.append(element('p', 'No matches here. Clear filters or choose another folder.'))
+    }
     $('#file-pages').hidden = result.pages <= 1
     $('#file-prev').disabled = !page
     $('#file-next').disabled = page + 1 >= result.pages
@@ -410,8 +613,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     $('#file-pages span').textContent = count(result.pages)
   }
 
-  function displayItems(container, records, gallery, active) {
-    const thumbs = []
+  function displayItems(container, records, active, enqueue) {
+    const gallery = !!enqueue
     for (const item of records) {
       const button = element('button')
       button.onclick = () => show({ ...item, local: true })
@@ -424,9 +627,10 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         button.className = 'tile local-tile'
         const art = element('span', ext)
         art.className = 'art symbol'
-        if ((item.kind === 'image' || item.pages) && item.type && !item.tooLarge) thumbs.push({ art, item })
-        else if (item.kind === 'audio' || item.kind === 'video') art.replaceChildren(icon('play'))
-        if (container !== samples) info.append(element('small', path))
+        if ((item.kind === 'image' || item.kind === 'font' || item.pages) && item.type && !item.tooLarge) {
+          enqueue(art, item, active)
+        } else if (item.kind === 'audio' || item.kind === 'video') art.replaceChildren(icon('play'))
+        if (container === items) info.append(element('small', path))
         button.append(art, info)
       } else {
         const type = element('small', ext.slice(0, 8))
@@ -436,26 +640,69 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       button.title = `~/${item.path}`
       container.append(button)
     }
-    // Bound the number of in-flight images and discard the entire page on navigation.
-    async function thumbnails() {
-      while (thumbs.length && !active.aborted) {
-        const { art, item } = thumbs.shift()
-        try {
-          const resize = item.type !== 'image/svg+xml' && (item.pages || item.size > 768 * 1024
-            || /\.(heic|heif|tiff?|dng|icns|cr2|nef|arw|psd)$/i.test(item.name))
-          const { blob } = await read(item, active, 1, false, resize)
-          const image = element('img')
-          image.alt = ''
-          image.onload = () => {
-            if (active.aborted) return
-            art.classList.remove('symbol')
-            art.replaceChildren(image)
-          }
-          image.src = await imageURL(blob, active)
-        } catch { /* Leave the format label if a thumbnail is unavailable. */ }
+  }
+
+  async function thumbnail({ art, item, active }) {
+    if (item.kind === 'font') {
+      const { blob } = await read(item, active)
+      const family = `LibraryCard_${item.id}`
+      await loadFont(blob, family, active)
+      if (active.aborted) return
+      const sample = element('span')
+      sample.className = 'font-specimen'
+      sample.style.fontFamily = family
+      sample.setAttribute('aria-hidden', 'true')
+      sample.append(element('span', 'Aa'), 'Inner Sanctum 123')
+      art.className = 'art font-card'
+      art.replaceChildren(sample)
+      return
+    }
+    const resize = item.type !== 'image/svg+xml' && (item.pages || item.size > 768 * 1024
+      || /\.(heic|heif|tiff?|dng|icns|cr2|nef|arw|psd)$/i.test(item.name))
+    const { blob } = await read(item, active, 1, false, resize)
+    const image = element('img')
+    image.alt = ''
+    image.onload = () => {
+      if (active.aborted) return
+      art.classList.remove('symbol')
+      art.replaceChildren(image)
+    }
+    image.src = await imageURL(blob, active)
+  }
+
+  // Share three slots across the strip's pages. Only fetch a preview when
+  // its card is visible or about to scroll into view.
+  function thumbnailQueue(signal, root) {
+    const waiting = new WeakMap()
+    const queue = new Set()
+    let busy = 0
+    function pump() {
+      while (!signal.aborted && busy < 3 && queue.size) {
+        const job = queue.values().next().value
+        queue.delete(job)
+        observer.unobserve(job.art)
+        if (job.active.aborted) continue
+        busy++
+        thumbnail(job).catch(() => { /* Keep the format label. */ }).finally(() => {
+          busy--
+          pump()
+        })
       }
     }
-    for (let i = 0; i < 3; i++) thumbnails()
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const job = waiting.get(entry.target)
+        if (entry.isIntersecting) queue.add(job)
+        else queue.delete(job)
+      }
+      pump()
+    }, { root, rootMargin: '360px' })
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true })
+    return (art, item, active) => {
+      waiting.set(art, { art, item, active })
+      observer.observe(art)
+      active.addEventListener('abort', () => observer.unobserve(art), { once: true })
+    }
   }
 
   function update(target = 0, rescan = false, wait = 0) {
@@ -503,7 +750,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     const gallery = view === 'assets'
     input.placeholder = gallery ? 'Search project assets' : 'Search file names and paths'
     input.setAttribute('aria-label', input.placeholder)
-    $('#scope').textContent = gallery ? 'Media, fonts, design files and documents in registered project folders.'
+    $('#scope').textContent = gallery ? 'Browse project media, fonts, design files and documents. Find .txt and .md under Files.'
       : 'Browse originals on this Mac. Select a file to preview it or copy its Finder path.'
     $('#file-verify').hidden = data.verified
     $('#file-tools').hidden = !data.verified
