@@ -6,11 +6,12 @@ Match the whole path: `matterkeep.com` means `landing`, not every MatterKeep
 workspace. `cove` and `gallery` are separate applications. For `milestones`,
 the hostname identifies the project; the only game endpoint is the exact
 WebSocket URL in its row. Neither `lounge.fyi` nor `lounge.fyi/milestones`
-is a match.
+is a match. Musky Theory uses `musky-theory`. Bijou is a native app;
+use `bijou` by alias only. Subkey has its own site at `subkey.party`.
 
 Checkout paths are relative to the InnerSanctum repository root and describe
 the local layout reviewed on 2026-11-24 (Milestones added 2026-12-17,
-Family Nest added 2026-12-18).
+Family Nest added 2026-12-18, Musky Theory, Bijou and Subkey added 2026-12-22).
 A source branch is not a deployed revision. Use the owner repository's root
 and component `AGENTS.md` where present before separately authorized source work.
 
@@ -27,6 +28,9 @@ and component `AGENTS.md` where present before separately authorized source work
 | `gallery` | <https://bloniencove.com/> | `../BlonienCove` · repository root · `main` | `README.md` and `main.py` identify the gallery; no current operator runbook found |
 | `milestones` | <https://milestones.lounge.fyi/> · `wss://milestones.lounge.fyi/play` | `.` · `experiments/milestones/` · `main` | [Game server and Cloudflare route](experiments/milestones/Design/Hosting.md) |
 | `family-nest` | <https://familynest.lounge.fyi/> · <https://familynest.lounge.fyi/join> · <https://familynest.lounge.fyi/blonien> | `.` · `experiments/family-nest/` · `main` | [Story, waitlist and Cloudflare route](experiments/family-nest/publishing/README.md) · [Private planner and native APIs](experiments/family-nest/publishing/README.md#private-trip-route) · [Identity and calendar](experiments/family-nest/identity/README.md) |
+| `musky-theory` | <https://muskytheory.com/> | `../MuskyTheory` · website at repository root and `iPhone/` · `main` | `README.md`, Publish through Cloudflare Tunnel; `docs/pilot.md` and `docs/m1-tracker.md` for the app |
+| `bijou` | Native app | `.` · `experiments/barrys-bijou/` · `main` | [Movie journal](experiments/barrys-bijou/README.md) · [Build and pairing guide](experiments/barrys-bijou/run.md) |
+| `subkey` | <https://subkey.party/> | `.` · `experiments/lounge/party/` and shared `experiments/lounge/` · `main` | [Browser beta](experiments/lounge/README.md#subkey) · [Worker and release checks](experiments/lounge/party/README.md#release-checks) |
 
 ## Last recorded status
 
@@ -45,6 +49,9 @@ those files or contact the services during a hub lookup.
 | `gallery` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel route and tailnet reachability on port 4304. This is not a fresh HTTPS check or authenticated gallery acceptance; supervisor and rollback procedure are unconfirmed. |
 | `milestones` | 2026-12-17 | [Build 12 playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) (`4a3588a`) used the dedicated `milestones-lounge` tunnel to `127.0.0.1:8787` on the development Mac. Two guests verified three-word invitations, Guess Along and automatic handoff over `wss://milestones.lounge.fyi/play` with trusted TLS. The HTTPS root returned 404. Both jobs are session-only. |
 | `family-nest` | 2026-12-21 | The [swell1 release and swell1a outlook fix](experiments/family-nest/publishing/README.md#surf-map-and-family-sharing) passed HTTPS and administrator checks at `/blonien`. The [island guide, check-in requests, location sharing and album](experiments/family-nest/README.md#island-guide-and-family-sharing) and native POST `/v1/trip`, `/v1/locations`, `/v1/album` were deployed. Hosting requires the logged-in development Mac, Docker and `familynest-lounge`. [iPhone trip screens](experiments/family-nest/README.md#iphone-design-preview) remain local; TestFlight distribution is on hold. The [0.2 (6) calendar pilot](experiments/family-nest/identity/README.md#private-iphone-preview) was waiting for review on 2026-12-18; status was not rechecked. |
+| `musky-theory` | 2026-12-17 | `../MuskyTheory/docs/m1-tracker.md` records an offline guest outing and sign-off through AC-07. The iPhone pilot was still in internal testing. The website uses a separately published snapshot, as described in `../MuskyTheory/README.md`. |
+| `bijou` | 2026-12-14 | The [iPhone and Mac movie journal](experiments/barrys-bijou/README.md) gained poster refresh, an updated opening reel, more quiz questions and rewatch dates in source revision `0fe8e72`. Distribution was not verified. |
+| `subkey` | 2026-12-20 | The [Subkey release record](experiments/lounge/party/README.md#winter-cabin-lights-and-musky-playback) reports a winter cabin update and a playback fix on the invite-only site. Sign-in, private-path and sign-out checks passed at release. |
 
 ## Operating boundary
 

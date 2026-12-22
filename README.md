@@ -18,6 +18,8 @@ the visual prototype.
 
 ## Start here
 
+* [Local workspace](workspace/README.md): Browse passkey-protected project
+  pages, artwork, films and guides on this Mac or over private Tailscale HTTPS.
 * [Project index](index.md): Map of the repository and its historical records.
 * [Operator guide](docs/operator-guide.md): Existing concept and journal
   commands, previews, receipts, recovery, and migration references.
@@ -41,7 +43,7 @@ not a restore backup or live reader acceptance. See the
 
 ## Project hub
 
-The [project registry](project-registry.md) routes work for sites and services. In
+The [project registry](project-registry.md) routes work for sites, apps and services. In
 OpenCode v2, this checkout defaults to the read-only `project-hub` agent:
 
 ```text

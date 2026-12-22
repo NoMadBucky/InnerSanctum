@@ -1,0 +1,19 @@
+{
+  "name": "inner-sanctum-workspace",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

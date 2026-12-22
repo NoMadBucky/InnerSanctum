@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6ef">
+  <title>Inner Sanctum</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/passkeys.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body data-enrolled="@@ENROLLED@@">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><path d="M13 12h9m-2 0v4m-4-4v3"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1"/></symbol>
+    <symbol id="mac" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 17v3m-5 .5h10"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="arrow-left" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zm9 1v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <main id="gate">
+    <img class="landscape" src="/lake.svg" alt="">
+    <div class="entry">
+      <div class="eyebrow">Private workspace</div>
+      <h1>Inner Sanctum</h1>
+      <noscript>Enable JavaScript to use your passkey.</noscript>
+      <p id="intro"></p>
+      <button id="authenticate" class="primary" hidden>
+        <svg aria-hidden="true"><use href="#key"/></svg><span></span>
+      </button>
+      <div id="setup" hidden>
+        <button id="copy-path" class="primary">
+          <svg aria-hidden="true"><use href="#copy"/></svg>Copy setup folder path
+        </button>
+        <p>In Finder, press ⇧⌘G, paste the path, then press Return and open <b>Setup.html</b>.</p>
+        <details>
+          <summary>Show folder path</summary>
+          <code>~/Library/Application Support/Inner Sanctum/</code>
+        </details>
+      </div>
+      <p id="message" role="status"></p>
+      <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
+    </div>
+  </main>
+  <template id="library">
+    <div id="workspace">
+      <header>
+        <img src="/mark.svg" alt="" width="36" height="42">
+        <span>Inner Sanctum</span>
+        <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
+        <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
+      </header>
+      <main>
+        <section id="collection" aria-label="Library">
+          <div class="overview">
+            <h1>Library</h1>
+            <label class="search">
+              <svg aria-hidden="true"><use href="#find"/></svg>
+              <input type="search" autocomplete="off" placeholder="Search projects, assets and files" aria-label="Search projects, assets and files">
+            </label>
+          </div>
+          <nav aria-label="Library">
+            <button data-view="projects" aria-pressed="true">Projects <span></span></button>
+            <button data-view="assets" aria-pressed="false">Assets <span></span></button>
+            <button data-view="files" aria-pressed="false">Files <span></span></button>
+          </nav>
+          <p id="scope" role="status"></p>
+          <div class="grid" id="cards"></div>
+          <ul id="results"></ul>
+        </section>
+        <article id="project" hidden>
+          <a id="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+          <div class="hero">
+            <div>
+              <div class="eyebrow" id="project-kind"></div>
+              <h1 id="project-title" tabindex="-1"></h1>
+              <p id="summary"></p>
+              <div id="links"></div>
+            </div>
+            <button id="cover" hidden></button>
+          </div>
+          <section id="gallery">
+            <h2>Selected assets</h2>
+            <div class="grid" id="asset-list"></div>
+          </section>
+          <section id="record">
+            <div>
+              <h2>Last recorded update</h2>
+              <p id="date"></p>
+              <p id="note"></p>
+            </div>
+            <div>
+              <h3>Source &amp; branch</h3>
+              <code id="source"></code>
+              <h3>Project guides</h3>
+              <p id="guidance"></p>
+              <details id="locations"><summary>Show guide paths</summary><div></div></details>
+            </div>
+          </section>
+        </article>
+      </main>
+      <dialog aria-labelledby="detail-title">
+        <div class="dialog-top">
+          <h2 id="detail-title"></h2>
+          <button aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div id="detail"></div>
+      </dialog>
+    </div>
+  </template>
+</body>
+</html>

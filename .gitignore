@@ -18,5 +18,6 @@ experiments/lounge/**/.wrangler/
 experiments/lounge/dist/
 experiments/lounge/data/
 experiments/family-nest/identity/node_modules/
+workspace/node_modules/
 
 

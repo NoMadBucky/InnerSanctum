@@ -1,0 +1,388 @@
+const $ = selector => document.querySelector(selector)
+const gate = $('#gate')
+const button = $('#authenticate')
+const message = $('#message')
+const tailnet = location.protocol === 'https:'
+if (tailnet) {
+  $('#setup code').textContent += `${location.hostname}/`
+  $('#setup p').textContent = 'On the host Mac, press ⇧⌘G in Finder, paste the path, then open Setup.html.'
+}
+
+let enrolled = document.body.dataset.enrolled === 'true'
+let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
+if (location.hash && !/^#project=[a-z0-9-]+$/.test(location.hash)) history.replaceState(null, '', '/')
+
+function showGate() {
+  const needsFile = !enrolled && !setup
+  $('#setup').hidden = !needsFile
+  button.hidden = needsFile
+  $('#authenticate span').textContent = enrolled ? 'Unlock with passkey' : 'Create passkey'
+  const intro = $('#intro')
+  if (enrolled) {
+    intro.textContent = 'Use your passkey to access your projects and files.'
+  } else if (tailnet) {
+    intro.textContent = needsFile
+      ? 'Finish passkey setup on the host Mac, then reload this page.'
+      : 'Create a passkey for this Tailscale address. Save it where your other devices can use it.'
+  } else {
+    intro.textContent = needsFile
+      ? 'Open the private setup file on this Mac to create your first passkey.'
+      : 'Create a passkey to protect your projects and files on this Mac.'
+  }
+  if (!window.PublicKeyCredential || !window.SimpleWebAuthnBrowser) {
+    button.disabled = true
+    message.textContent = 'Open this page in a browser with passkey support, such as Safari or Chrome.'
+  }
+}
+showGate()
+
+$('#copy-path').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('#setup code').textContent)
+    message.textContent = 'Folder path copied.'
+  } catch {
+    $('#setup details').open = true
+  }
+}
+
+async function post(route, body) {
+  const response = await fetch(`/auth/${route}`, {
+    method: 'POST', credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    if (response.status === 403 && route === 'begin' && !enrolled) {
+      setup = null
+      showGate()
+      throw new Error('That setup link is no longer valid. Reload this page to start again.')
+    }
+    throw new Error(response.status === 403
+      ? 'Couldn’t verify your passkey. Please try again.'
+      : 'The workspace could not be opened. Reload to try again.')
+  }
+  return response.json()
+}
+
+button.onclick = async () => {
+  button.disabled = true
+  message.textContent = 'Follow the passkey prompt on your device.'
+  try {
+    const action = enrolled ? 'unlock' : 'register'
+    const optionsJSON = await post('begin', { action, setup })
+    const { startAuthentication, startRegistration } = window.SimpleWebAuthnBrowser
+    const credential = await (enrolled ? startAuthentication : startRegistration)({ optionsJSON })
+    const result = await post('finish', { challenge: optionsJSON.challenge, credential })
+    if (result.registered) {
+      setup = null
+      enrolled = true
+      showGate()
+      message.textContent = 'Passkey saved. Unlock to open your library.'
+    } else {
+      message.textContent = ''
+      openLibrary(result)
+    }
+  } catch (error) {
+    message.textContent = error.name === 'NotAllowedError'
+      ? 'The passkey prompt was cancelled or timed out. You can try again.'
+      : error instanceof TypeError ? 'Couldn’t reach Inner Sanctum on this Mac.' : error.message
+  } finally {
+    button.disabled = false
+  }
+}
+
+function element(tag, text = '') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  return node
+}
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('aria-hidden', 'true')
+  const use = document.createElementNS(svg.namespaceURI, 'use')
+  use.setAttribute('href', `#${name}`)
+  svg.append(use)
+  return svg
+}
+
+function openLibrary(data) {
+  gate.hidden = true
+  document.body.append($('#library').content.cloneNode(true))
+  const input = $('input[type=search]')
+  const dialog = $('dialog')
+  const views = document.querySelectorAll('[data-view]')
+  const projects = new Map(data.projects.map(project => [project.alias, project]))
+  data.assets = data.projects.flatMap(project => project.assets)
+  let view = 'projects'
+  const images = new Map()
+  const urls = new Set()
+  const { grant, idle } = data
+  let lastActivity = Date.now()
+  let reported = lastActivity
+  const events = new AbortController()
+
+  function request(route, id, signal = events.signal) {
+    return fetch(route, {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grant, id }), keepalive: route === '/lock',
+      signal: route === '/lock' ? undefined : signal,
+    })
+  }
+
+  // Keep preview access in step with actual activity. A suspended tab must
+  // check its deadline before attempting to renew.
+  const timer = setInterval(() => {
+    const now = Date.now()
+    if (now - lastActivity >= idle) return lock()
+    if (lastActivity > reported && now - reported >= 60_000) {
+      reported = now
+      request('/active').then(response => {
+        if (response.status === 403) lock()
+      }).catch(() => {}) // A disconnected Mac still locks locally.
+    }
+  }, 1000)
+  function lock() {
+    if (events.signal.aborted) return
+    clearInterval(timer)
+    events.abort()
+    request('/lock').catch(() => {}) // The server also expires abandoned grants.
+    clearPreview()
+    dialog.close()
+    for (const url of urls) URL.revokeObjectURL(url)
+    images.clear()
+    $('#workspace').remove()
+    gate.hidden = false
+    history.replaceState(null, '', '/')
+    button.focus()
+  }
+  for (const name of ['pointerdown', 'keydown', 'scroll', 'visibilitychange']) {
+    document.addEventListener(name, () => {
+      if (Date.now() - lastActivity >= idle) lock()
+      else if (name !== 'visibilitychange') lastActivity = Date.now()
+    }, { signal: events.signal, capture: true })
+  }
+  window.addEventListener('pagehide', lock, { signal: events.signal })
+  $('#relock').onclick = lock
+  $('dialog button').onclick = () => dialog.close()
+
+  async function preview(asset, signal) {
+    const response = await request('/preview', asset.id, signal)
+    if (response.status === 403) lock()
+    if (!response.ok) throw new Error('Preview unavailable')
+    const blob = await response.blob()
+    if (signal.aborted || events.signal.aborted) throw new Error('Closed')
+    if (asset.type.startsWith('text/')) return blob.text()
+    const url = URL.createObjectURL(blob)
+    urls.add(url)
+    return url
+  }
+
+  function image(asset) {
+    if (!images.has(asset.id)) {
+      images.set(asset.id, preview(asset, events.signal).catch(error => {
+        images.delete(asset.id)
+        throw error
+      }))
+    }
+    return images.get(asset.id)
+  }
+
+  function artwork(asset) {
+    const box = element('span')
+    box.className = 'art'
+    if (asset.type.startsWith('image/')) {
+      if (asset.type === 'image/png') box.classList.add('icon')
+      const img = element('img')
+      img.alt = ''
+      img.onload = () => img.classList.toggle('wide', img.naturalWidth > 1.5 * img.naturalHeight)
+      img.onerror = () => box.replaceChildren('Image unavailable')
+      box.append(img)
+      image(asset).then(url => { img.src = url }, img.onerror)
+    } else {
+      box.classList.add('symbol')
+      box.append(icon(asset.type.startsWith('video/') ? 'play' : 'book'))
+    }
+    return box
+  }
+
+  const detail = $('#detail')
+  let current
+  function clearPreview() {
+    current?.abort()
+    const video = detail.querySelector('video')
+    if (video) {
+      video.pause()
+      URL.revokeObjectURL(video.src)
+      urls.delete(video.src)
+      video.removeAttribute('src')
+      video.load()
+    }
+    detail.replaceChildren()
+  }
+  dialog.onclose = clearPreview
+
+  async function show(item) {
+    clearPreview()
+    current = new AbortController()
+    const { signal } = current
+    $('#detail-title').textContent = item.name
+    detail.append(element('code', item.path))
+    dialog.showModal()
+    detail.scrollTop = 0
+    if (item.text !== undefined) return detail.append(element('pre', item.text))
+    const status = element('p', 'Loading preview…')
+    status.role = 'status'
+    detail.append(status)
+    try {
+      const picture = item.type.startsWith('image/')
+      const result = await (picture ? image(item) : preview(item, signal))
+      if (signal.aborted) return
+      if (item.type.startsWith('text/')) return status.replaceWith(element('pre', result))
+      const media = element(picture ? 'img' : 'video')
+      media.setAttribute('aria-label', item.name)
+      media.onerror = () => media.replaceWith(element('p', 'This browser could not display the file.'))
+      if (picture) media.alt = item.name
+      else {
+        media.playsInline = true
+        media.controls = true
+        media.disablePictureInPicture = true
+        media.disableRemotePlayback = true
+      }
+      media.src = result
+      status.replaceWith(media)
+    } catch {
+      status.textContent = 'Preview unavailable. Check that the original file is on this Mac.'
+    }
+  }
+
+  function projectLink(project) {
+    const link = element('a')
+    link.href = `#project=${project.alias}`
+    return link
+  }
+
+  function card(item) {
+    const project = projects.get(item.alias)
+    const asset = item.assets ? item.assets[0] : item
+    const tile = item.assets ? projectLink(item) : element('button')
+    tile.className = 'tile'
+    const format = asset.path.split('.').at(-1).toUpperCase()
+    const label = item.assets ? `${item.assets.length} assets` : format === 'MD' ? 'Guide' : format
+    const caption = element('span')
+    caption.className = 'caption'
+    caption.append(element('strong', item.name), element('small', label))
+    tile.append(artwork(asset), caption)
+    if (!item.assets) {
+      tile.onclick = () => show(asset)
+      if (view === 'assets') tile.append(element('small', project.name))
+    }
+    return tile
+  }
+
+  function row(item) {
+    const link = item.path ? element('button') : projectLink(item)
+    if (item.path) link.onclick = () => show(item)
+    link.append(element('strong', item.name), element('span', item.path ?? item.address),
+      element('small', item.path ? 'Markdown' : item.date), icon('right'))
+    const li = element('li')
+    li.append(link)
+    return li
+  }
+
+  const scope = {
+    projects: 'Open a project for its source, guides and last recorded update.',
+    assets: 'Selected artwork, videos and guides from the original project folders.',
+    files: 'Four repository documents. Personal folders haven’t been indexed.',
+  }
+  function render() {
+    const filter = input.value.trim().toLowerCase()
+    const list = $('#results')
+    const cards = $('#cards')
+    list.replaceChildren()
+    cards.replaceChildren()
+    $('#scope').textContent = scope[view]
+    for (const tab of views) {
+      const key = tab.dataset.view
+      const matches = data[key].filter(item => {
+        const terms = [item.name, item.path, item.text, item.alias, item.address, item.summary,
+          item.source, item.guidance, item.note, item.kind, item.date, item.type]
+        if (item.id) terms.push(projects.get(item.alias).name)
+        if (item.links) terms.push(...item.links, item.socket, ...item.locations)
+        for (const asset of item.assets ?? []) terms.push(asset.name, asset.path)
+        return terms.join(' ').toLowerCase().includes(filter)
+      })
+      tab.querySelector('span').textContent = matches.length
+      tab.setAttribute('aria-pressed', String(key === view))
+      if (key !== view) continue
+      for (const item of matches) {
+        if (item.assets?.length || item.id) cards.append(card(item))
+        else list.append(row(item))
+      }
+      if (!matches.length) list.append(element('li', `No ${view} match your search.`))
+    }
+  }
+
+  function openProject(project) {
+    $('#project-kind').textContent = project.kind
+    $('#project-title').textContent = project.name
+    $('#summary').textContent = project.summary
+    $('#source').textContent = project.source
+    $('#guidance').textContent = project.guidance
+    $('#locations').hidden = !project.locations.length
+    $('#locations').open = false
+    $('#locations div').replaceChildren(...project.locations.map(path => element('code', path)))
+    $('#date').textContent = project.date ?? 'Undated'
+    $('#note').textContent = project.note ?? 'No status recorded.'
+    const links = $('#links')
+    links.replaceChildren()
+    for (const url of project.links) {
+      const link = element('a', url.slice(8).replace(/\/$/, ''))
+      link.href = url
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      link.append(icon('out'))
+      links.append(link)
+    }
+    if (project.socket) links.append(element('code', project.socket))
+    if (!project.links.length && !project.socket) {
+      const film = project.assets.find(asset => asset.type.startsWith('video/'))
+      if (film) {
+        const watch = element('button', `Watch ${film.name.toLowerCase()}`)
+        watch.prepend(icon('play'))
+        watch.onclick = () => show(film)
+        links.append(watch)
+      }
+    }
+    const cover = $('#cover')
+    const [first] = project.assets
+    cover.hidden = $('#gallery').hidden = !first
+    if (first) {
+      cover.setAttribute('aria-label', `View ${first.name}`)
+      cover.replaceChildren(artwork(first))
+      cover.onclick = () => show(first)
+    }
+    $('#asset-list').replaceChildren(...project.assets.map(card))
+  }
+
+  function navigate() {
+    if (dialog.open) dialog.close()
+    const alias = new URLSearchParams(location.hash.slice(1)).get('project')
+    const project = projects.get(alias)
+    $('#collection').hidden = !!project
+    $('#project').hidden = !project
+    if (project) {
+      openProject(project)
+      $('#project-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else {
+      render()
+      input.focus({ preventScroll: true })
+    }
+  }
+  for (const tab of views) {
+    tab.onclick = () => { view = tab.dataset.view; render() }
+  }
+  input.oninput = render
+  window.addEventListener('hashchange', navigate, { signal: events.signal })
+  navigate()
+}
