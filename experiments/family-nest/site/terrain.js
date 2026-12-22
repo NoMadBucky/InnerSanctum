@@ -1,6 +1,27 @@
 // The compressed grid contains row deltas for two planes: elevation in
 // 6.4 m steps (zero = water), then hillshade from the same USGS elevations.
 const reliefBytes = async () => (await fetch('/relief.wasm?v=2')).arrayBuffer()
+export const mapFrame = { x: 0, y: 0, width: 560, height: 465 }
+
+// The island is centred on (280, 233) in map coordinates. In landscape
+// reserve ocean along the top and bottom for the controls, allowing for
+// the longest axis of the island even when the user rotates it.
+export function landscapeFrame(width, height, pitch) {
+  if (!width || !height) return mapFrame
+  // At high tilt the sixfold relief still rises above the foreshortened
+  // coast. Reserve vertical room for the tallest ridges on wide displays.
+  const h = Math.max(535 * height / width, Math.max(226, 484 * pitch) / Math.max(.55, 1 - 210 / height))
+  const w = h * width / height
+  return { x: 280 - w / 2, y: 233 - h / 2 + 18 * h / height, width: w, height: h }
+}
+
+// Keep the same pixel budget as the regular map. Both renderers write
+// into preallocated memory; never round the output size past its end.
+export function reliefSize(frame, d) {
+  const density = d * Math.sqrt(560 * 465 / (frame.width * frame.height))
+  return [Math.floor(frame.width * density), Math.floor(frame.height * density)]
+}
+
 const colours = [
   [1, 244, 224, 158], [4, 183, 205, 124], [20, 110, 177, 108],
   [60, 49, 133, 93], [118, 53, 115, 79], [165, 118, 149, 83],
@@ -58,10 +79,22 @@ function drawJS(land, cols, rows, out, w, h, ox, oy, xx, xy, yx, yy, lift, smoot
   }
 }
 
-export async function terrain(canvas, { x, y, scale, w, h, data, streets }) {
+const unpack = data => Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0))
+
+// Optional private, georeferenced HMRG hillshade. Never make land or roads
+// depend on the browser's support for this extra layer.
+async function seabed(tile) {
+  if (!tile || ![tile.x, tile.y, tile.width, tile.height].every(Number.isFinite) ||
+      tile.width <= 0 || tile.height <= 0 || typeof tile.data !== 'string' || tile.data.length > 2_000_000) return
+  const image = await createImageBitmap(new Blob([unpack(tile.data)], { type: 'image/webp' }))
+  if (image.width === 2001 && image.height === 1801) return { ...tile, image }
+  image.close()
+}
+
+export async function terrain(canvas, { x, y, scale, w, h, data, streets, seafloor }) {
   const cells = w * h
   if (![w, h, scale].every(n => Number.isInteger(n) && n > 0) || cells > 4 * 1024 * 1024) throw Error('Grid size')
-  const packed = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0))
+  const packed = unpack(data)
   const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))
   const grid = new Uint8Array(await new Response(stream).arrayBuffer())
   if (grid.length !== cells * 2) throw Error('Incomplete elevation data')
@@ -94,22 +127,26 @@ export async function terrain(canvas, { x, y, scale, w, h, data, streets }) {
   }
   function paint(camera, moving) {
     const { cx, cy, zoom, cos, sin, pitch, lift } = camera
-    const d = moving ? 1 : wasm ? 3 : 2
-    const width = 560 * d, height = 465 * d
-    if (canvas.width !== width) {
+    const frame = camera.frame || mapFrame
+    const d = moving ? (frame !== mapFrame && wasm ? 1.5 : 1) : wasm ? 3 : 2
+    const [width, height] = reliefSize(frame, d)
+    if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
     }
-    const factor = scale / (d * zoom)
-    const xx = cos * factor, xy = -sin * factor, yx = sin * factor / pitch, yy = cos * factor / pitch
-    const smooth = !moving && factor < 1
+    const dx = width / frame.width, dy = height / frame.height
+    const factor = scale / zoom
+    const xx = cos * factor / dx, xy = -sin * factor / dx
+    const yx = sin * factor / (pitch * dy), yy = cos * factor / (pitch * dy)
+    const smooth = !moving && factor < dx
     const offset = smooth ? .5 : 0
-    const ox = (cx - x) * scale - (xx * 280 + yx * 233) * d - offset
-    const oy = (cy - y) * scale - (xy * 280 + yy * 233) * d - offset
-    const args = [width, height, ox, oy, xx, xy, yx, yy, lift * d, smooth]
+    const u = (280 - frame.x) * dx, v = (233 - frame.y) * dy
+    const ox = (cx - x) * scale - xx * u - yx * v - offset
+    const oy = (cy - y) * scale - xy * u - yy * v - offset
+    const args = [width, height, ox, oy, xx, xy, yx, yy, lift * dy, smooth]
     if (wasm) wasm.draw(base, w, h, start, ...args)
     else drawJS(land, w, h, new Uint32Array(buffer, start), ...args)
     ctx.putImageData(new ImageData(new Uint8ClampedArray(buffer, start, width * height * 4), width, height), 0, 0)
   }
-  return { paint, elevation, streets }
+  return { paint, elevation, streets, seafloor: await seabed(seafloor).catch(() => undefined) }
 }

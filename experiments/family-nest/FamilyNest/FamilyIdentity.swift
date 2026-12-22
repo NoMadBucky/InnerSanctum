@@ -32,7 +32,10 @@ struct FamilyIdentity: Sendable {
         fileprivate let id: String
     }
 
-    enum Failure: Error { case expired, denied, unavailable }
+    enum Failure: Error { case expired, denied, unavailable, conflict }
+    #if NEST_PREVIEW
+    enum AlbumFailure: Error { case removed, tooLarge, format, full, busy }
+    #endif
 
     let clientID: String
     private let origin: URL
@@ -91,6 +94,23 @@ struct FamilyIdentity: Sendable {
         return try decoder.decode(CalendarFeed.Agenda.self, from: data)
     }
 
+    #if NEST_PREVIEW
+    func trip(_ token: String, for profile: Profile) async throws -> SavedTrip {
+        let data = try await post("trip", token: token)
+        let trip = try SavedTrip.decode(data)
+        guard trip.account == profile.account, trip.expires == profile.expires else { throw Failure.denied }
+        return trip
+    }
+
+    func locations(_ token: String, payload: Data) async throws -> Data {
+        try await post("locations", token: token, payload: payload)
+    }
+
+    func album(_ token: String, payload: Data) async throws -> Data {
+        try await post("album", token: token, payload: payload)
+    }
+    #endif
+
     func signOut(_ token: String) async throws {
         _ = try await post("sign-out", token: token)
     }
@@ -101,21 +121,39 @@ struct FamilyIdentity: Sendable {
         return person
     }
 
-    private func post(_ route: String, body: [String: String] = [:], token: String? = nil) async throws -> Data {
+    private func post(_ route: String, body: [String: String] = [:], token: String? = nil, payload: Data? = nil) async throws -> Data {
         var request = URLRequest(url: origin.appending(path: "v1/\(route)"))
         request.httpMethod = "POST"
+        #if NEST_PREVIEW
+        if route == "session" { request.timeoutInterval = 7 }
+        if route == "locations" { request.timeoutInterval = 10 }
+        #endif
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        request.httpBody = try JSONEncoder().encode(body)
+        request.httpBody = try payload ?? JSONEncoder().encode(body)
         return try await load(request)
     }
 
     private static func fetch(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await PrivateHTTP.session.data(for: request)
-        switch (response as? HTTPURLResponse)?.statusCode {
+        let status = (response as? HTTPURLResponse)?.statusCode
+        #if NEST_PREVIEW
+        if request.url?.path == "/v1/album" {
+            switch status {
+            case 404: throw AlbumFailure.removed
+            case 413: throw AlbumFailure.tooLarge
+            case 415: throw AlbumFailure.format
+            case 429: throw AlbumFailure.busy
+            case 507: throw AlbumFailure.full
+            default: break
+            }
+        }
+        #endif
+        switch status {
         case 200: return data
         case 401: throw Failure.expired
         case 403: throw Failure.denied
+        case 409: throw Failure.conflict
         default: throw Failure.unavailable
         }
     }

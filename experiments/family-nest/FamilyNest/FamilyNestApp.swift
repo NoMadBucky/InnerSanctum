@@ -2,6 +2,10 @@ import SwiftUI
 
 @main
 struct FamilyNestApp: App {
+    #if NEST_PREVIEW
+    init() { AlbumPlayback.clean() }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             FamilySignIn().tint(Color.nest)
@@ -14,16 +18,38 @@ struct SignedInNest: View {
     let identity: FamilyIdentity
     let signOut: () -> Void
     #if NEST_PREVIEW
+    let locations: TripLocations
     var body: some View {
-        NavigationStack {
-            SharedCalendar(identity: identity, expired: signOut)
-                .toolbar {
-                    NavigationLink {
-                        FamilyRoster(profile: profile, signOut: signOut)
-                    } label: {
-                        Label("My account · \(profile.person.capitalized)", systemImage: "person.crop.circle")
-                    }
+        TabView {
+            Tab("Calendar", systemImage: "calendar") {
+                NavigationStack {
+                    SharedCalendar(identity: identity, expired: signOut).toolbar { account }
                 }
+            }
+            Tab("Trip", systemImage: "suitcase") {
+                NavigationStack {
+                    TripScreen(identity: identity, profile: profile, signOut: signOut).toolbar { account }
+                }
+            }
+            Tab("Family", systemImage: "person.3") {
+                NavigationStack {
+                    FamilyMapScreen(identity: identity, profile: profile, locations: locations).toolbar { account }
+                }
+            }
+            .badge(locations.pending ? 1 : 0)
+            Tab("Album", systemImage: "photo.stack") {
+                NavigationStack {
+                    AlbumScreen(identity: identity, profile: profile, signOut: signOut).toolbar { account }
+                }
+            }
+        }
+    }
+
+    private var account: some View {
+        NavigationLink {
+            FamilyRoster(profile: profile, signOut: signOut)
+        } label: {
+            Label("My account · \(profile.person.capitalized)", systemImage: "person.crop.circle")
         }
     }
     #else
@@ -101,7 +127,7 @@ struct FamilyRoster: View {
                 Text("Signed in with Google")
             } footer: {
                 #if NEST_PREVIEW
-                Text("This calendar is read-only. Sign in with the same Google account on a new iPhone to see it again.")
+                Text("Calendar and plans are read-only. Signing out stops location sharing and removes the saved trip from this device.")
                 #else
                 Text("On a replacement phone, sign in with the same Google account to restore this profile. Encrypted messages still require phone approval. To recover saved history, you’ll need your backup and code.")
                 #endif

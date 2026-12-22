@@ -10,7 +10,17 @@ struct FamilySignIn: View {
     @State private var locked = true
     #if NEST_PREVIEW
     @State private var example = false
+    @State private var offline: SavedTrip?
+    @State private var locations = TripLocations()
     #endif
+
+    private var deadline: TimeInterval? {
+        #if NEST_PREVIEW
+        profile?.expires ?? offline?.expires
+        #else
+        profile?.expires
+        #endif
+    }
 
     private let identity: FamilyIdentity? = {
         func setting(_ key: String) -> String {
@@ -26,29 +36,69 @@ struct FamilySignIn: View {
     var body: some View {
         Group {
             if let profile, let identity {
-                SignedInNest(profile: profile, identity: identity, signOut: signOut)
-                    .id(profile.account)
-                    .disabled(locked)
-                    .overlay {
-                        if locked {
-                            Color(uiColor: .systemBackground).ignoresSafeArea()
-                            ProgressView("Checking your account…")
-                        }
-                    }
+                #if NEST_PREVIEW
+                SignedInNest(profile: profile, identity: identity, signOut: signOut, locations: locations).id(profile.account)
+                #else
+                SignedInNest(profile: profile, identity: identity, signOut: signOut).id(profile.account)
+                #endif
             } else {
+                #if NEST_PREVIEW
+                if let offline {
+                    OfflineTripScreen(trip: offline, retry: { Task { await resume() } }, signOut: signOut)
+                } else {
+                    welcome
+                }
+                #else
                 welcome
+                #endif
+            }
+        }
+        #if NEST_PREVIEW
+        .safeAreaInset(edge: .top) {
+            if locations.locating, !locked {
+                HStack {
+                    Image(systemName: "location.fill")
+                    if locations.oneTime { Text("Finding your pin…") }
+                    else if let until = locations.until { Text("Sharing until \(until, style: .time)") }
+                    Spacer()
+                    Button("Stop", role: .destructive) { locations.stop() }
+                        .accessibilityLabel("Stop sharing my location").buttonStyle(.bordered)
+                }
+                .padding(.horizontal).padding(.vertical, 4).background(.regularMaterial)
+            }
+        }
+        .task(id: !locked && phase == .active && profile != nil) {
+            guard !locked, phase == .active, let profile, let identity else { return }
+            var counter = 0
+            while !Task.isCancelled {
+                locations.tick()
+                if counter % 4 == 0 { await locations.refresh(identity, profile) }
+                counter += 1
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            }
+        }
+        .onChange(of: locations.rejected) {
+            if locations.rejected, !locked, phase == .active { signOut() }
+        }
+        #endif
+        .disabled(locked && deadline != nil)
+        .accessibilityHidden(locked && deadline != nil)
+        .overlay {
+            if locked && deadline != nil {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+                ProgressView("Checking your account…")
             }
         }
         .task { await resume() }
         .onChange(of: phase) { _, newPhase in
-            if newPhase == .background { locked = true }
+            if newPhase != .active { locked = true }
             if newPhase == .active, locked, !busy { Task { await resume() } }
         }
-        .task(id: profile?.expires) {
-            guard let expires = profile?.expires else { return }
+        .task(id: deadline) {
+            guard let expires = deadline else { return }
             let remaining = Date(timeIntervalSince1970: expires).timeIntervalSinceNow
             do { try await Task.sleep(for: .seconds(max(0, remaining))) } catch { return }
-            if profile?.expires == expires { await resume() }
+            if deadline == expires { await resume() }
         }
     }
 
@@ -71,7 +121,7 @@ struct FamilySignIn: View {
                 Text("Family Nest").font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .padding(.top, 6)
                 #if NEST_PREVIEW
-                Text("Sign in with your invited Google account. Your family calendar opens automatically.")
+                Text("Sign in with your invited Google account to see the family calendar and trip.")
                     .foregroundStyle(.secondary)
                 #else
                 Text("Use the Google account your family invited.")
@@ -129,22 +179,53 @@ struct FamilySignIn: View {
         locked = true
         busy = true
         retry = false
-        defer { busy = false; locked = phase == .background }
+        defer { busy = false; locked = phase != .active }
         do {
             guard let data = try PhoneSecrets.load(identity.keychainName) else {
                 profile = nil
+                #if NEST_PREVIEW
+                offline = nil
+                locations.reset()
+                try? TripVault.device(identity).clear()
+                #endif
                 return
             }
+            #if NEST_PREVIEW
+            if locations.rejected { throw FamilyIdentity.Failure.expired }
+            #endif
             profile = try await identity.resume(String(decoding: data, as: UTF8.self))
+            #if NEST_PREVIEW
+            offline = nil
+            #endif
             notice = nil
-        } catch FamilyIdentity.Failure.expired {
+        } catch FamilyIdentity.Failure.expired, FamilyIdentity.Failure.denied {
             profile = nil
+            #if NEST_PREVIEW
+            offline = nil
+            locations.reset()
+            try? TripVault.device(identity).clear()
+            #endif
             try? PhoneSecrets.remove(identity.keychainName)
             notice = "Your session ended. Please sign in again."
         } catch {
+            #if NEST_PREVIEW
+            if let deadline, deadline <= Date.now.timeIntervalSince1970 { locations.reset() }
+            #endif
             profile = nil
+            #if NEST_PREVIEW
+            // Connectivity failure may expose only the saved trip for this
+            // exact, unexpired login. Never fall back after a server rejection.
+            offline = nil
+            do {
+                if let token = try PhoneSecrets.load(identity.keychainName) {
+                    offline = try TripVault.device(identity).load(token: token)
+                }
+            } catch SavedTrip.Failure.expired {
+                try? TripVault.device(identity).clear()
+            } catch { /* Stay signed out if the protected copy is inaccessible. */ }
+            #endif
             retry = true
-            notice = "Couldn’t check your account. Unlock this phone and check your connection."
+            notice = "Couldn’t check your account. Unlock this device and check your connection."
         }
     }
 
@@ -153,12 +234,16 @@ struct FamilySignIn: View {
         busy = true
         notice = nil
         retry = false
-        defer { busy = false; locked = phase == .background }
+        defer { busy = false; locked = phase != .active }
         do {
             let attempt = try await identity.begin()
             let callback = try await browser.open(attempt.flow)
             let (person, token) = try await identity.finish(attempt, callback: callback)
             do {
+                #if NEST_PREVIEW
+                locations.reset()
+                try TripVault.device(identity).clear()
+                #endif
                 try PhoneSecrets.save(Data(token.utf8), as: identity.keychainName)
             } catch {
                 try? await identity.signOut(token)
@@ -180,6 +265,11 @@ struct FamilySignIn: View {
     private func signOut() {
         guard let identity, !busy else { return }
         profile = nil
+        #if NEST_PREVIEW
+        offline = nil
+        locations.reset()
+        try? TripVault.device(identity).clear()
+        #endif
         retry = false
         notice = nil
         do {
@@ -189,7 +279,7 @@ struct FamilySignIn: View {
                 Task { try? await identity.signOut(String(decoding: data, as: UTF8.self)) }
             }
         } catch {
-            notice = "Couldn’t clear the saved session. Unlock this iPhone and try again."
+            notice = "Couldn’t clear the saved session. Unlock this device and try again."
         }
     }
 }

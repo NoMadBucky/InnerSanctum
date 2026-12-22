@@ -273,6 +273,157 @@ Leave the account and plan databases in place. Restore the saved image
 using the [site rollback procedure](#rollback) with `before-coast4` in
 place of `previous`, then repeat the trip and site checks.
 
+## Shared planning and travel days
+
+On 2026-12-21 two approved updates to `/blonien` followed `coast4`.
+Both used owner-only backups with identity stopped, replaced only the
+`site` container and restarted the identity LaunchAgent. A restart clears
+browser sessions. The tunnel, waitlist and native sign-in and calendar
+service were preserved.
+
+* `days1` added shared plan and booking edits, version checks, private
+  chat, protected pass downloads and phone navigation. It installed the
+  web trip and chat modules. Image:
+  `sha256:a3b92affbe4a46089b1f6ea37d96017c76567ec05876233a3495d719dafb9908`.
+  `familynest-site-site:before-days1` retained `coast4`.
+* `days2` added the two travel days and their local clocks, preserving
+  airport-local ticket times. The service code stayed at `days1`.
+  Image: `sha256:7a34049dcd74cb29457de28b4956c9dbf7658e5c762e3d96b6f841973819cbc6`.
+  Public digest (80 files including `./` in paths):
+  `762b8db42de1d56d5fb5b502278767a6345e849dae70b2a38719c50991a2cbc5`.
+  At release, `familynest-site-site:before-days2` and `:previous` held
+  `days1`. Check image IDs before using mutable tags.
+
+Verification covered loopback and public HTTPS, 91 asset requests, four
+audio ranges, 24 excluded paths including `/v1/trip`, signed-out reads,
+native challenge and calendar. An invited administrator verified ten days,
+two plan clocks, five confirmed bookings, the ticket digest, print order,
+terrain, all 34 spots and sign-out. The `days2` checks compared accounts,
+chat, check-ins, passes and job settings with the backups. Separate
+Chromium and WebKit sessions with fictional accounts exercised concurrent
+edits, role restrictions, replies, reactions, pagination and retries.
+
+The private `Family Nest/rollback-20261221-days1/` and
+`Family Nest/rollback-20261221-days2/` directories contain the corresponding
+release records, previous settings and stopped database backups. For an
+approved reversal, first back up the current state and compare it with
+the release record. Rehearse the inverse edits on a database copy. Stop
+on changed versions or new entries affected by a shorter date range.
+With identity stopped, reverse only unchanged release edits and restore
+the corresponding settings and site image. A return past `days1` also
+requires the prior web trip module. Preserve later edits, chat, check-ins,
+account bindings and ticket files. Restart identity and repeat the
+[trip checks](#private-trip-route). `initialPlans` seeds an empty store
+once. Never rerun a historical migration to refresh an existing trip.
+
+## Local surf map preview
+
+`swell1` is a **local candidate** based on `days2`. The
+[feature guide](../README.md#local-trip-preview) covers the interactive
+map, selected-day schedule, discoveries, games, suggested stops and
+family features. The last recorded live release is [days2](#shared-planning-and-travel-days).
+
+The standalone `Kauai-Surf-Preview.html` in the owner-only
+`Family Nest Draft/` directory uses the general Princeville driving origin.
+It includes no member accounts, private itinerary, passes, check-ins,
+sharing or album. The dated SWAN example is valid December 21, 2026 at
+8 am HST. Saved district forecasts expire like live ones. The preview
+opens offline and waits for **Refresh** before contacting NWS, NOAA or
+PacIOOS. After that, it can refresh while open. It omits credentials and
+referrers. Check the displayed times and use current hazard information.
+The private planner keeps its separate driving origin.
+
+### Surf and weather design
+
+On December 21 the comparison with [Windy.com](https://www.windy.com/?waves,22.052,-159.532,10),
+[Windy.app](https://windy.app/news/long-awaited-swell-map-ios.html) and
+[Surfline Charts](https://support.surfline.com/hc/en-us/articles/16345467668763-Surfline-Charts-map-of-wave-height-period-wind-and-swell-components)
+informed the fixed scales, height and period layers, direction arrows and
+tap-to-inspect values. [Surf-Forecast](https://www.surf-forecast.com/regions/Kauai)
+illustrates the value of comparing regional conditions with individual
+spots. The planner keeps the [SWAN model](https://www.pacioos.hawaii.edu/metadata/swan_kauai.html),
+NWS beach observations, shore forecasts, winds and tides distinct. No
+third-party map or surf widgets load in the planner.
+
+The saved [model grid](../identity/README.md#island-guide) contains 13,246
+water samples. All 32 distinct guide cells for the 34 breaks matched the
+smaller query. Colored charts use the available grid; the moving overview
+blends representative coastal trains and a close-up uses the selected cell.
+Individual crests, foam and sets are illustrations. [Weather](../identity/README.md#local-weather-and-daylight)
+uses independent station and district timestamps. The switch hides the
+weather overlay while leaving present-day lighting and forecasts available.
+
+### Local verification
+
+On 2026-12-21 Chromium and WebKit exercised phone and tablet layouts,
+pinch, rotation, fullscreen and its viewport fallback, switching dates,
+forecast expiry, partial station reports, weather controls, charts and
+reduced motion. Both ran the games offline and completed all 12 discoveries.
+Tests also covered WebGL loss, Canvas fallback, missing terrain, concurrent
+edits, chat, check-in requests, delayed location callbacks, interrupted
+uploads, account replacement and album deletion. The seven-page itinerary
+and five separate passes were checked independently. See the [native
+checks and limitations](../identity/README.md#local-iphone-trip-viewer).
+
+From `experiments/family-nest`, verify the isolated web image without
+connecting it to the Mac service:
+
+```sh
+docker build --quiet --build-context webconfig=./publishing \
+  --file publishing/Dockerfile --tag nest-trip-local:swell1 ./site
+docker run --rm --network=none --read-only --tmpfs /tmp nest-trip-local:swell1 -t
+```
+
+The local image passed `nginx -t` and matched all 90 static files.
+These checks say nothing about the running service or public route.
+
+### Approval boundaries
+
+**Do not deploy this entire checkout for a map-only or story-only update.**
+The [proxy](nginx.conf) and [identity service](../identity/README.md#optional-private-web-trip)
+also contain new routes, permissions, schema changes and media processing.
+Each live operation needs approval of its exact target, action, checks and
+rollback. Build and verify only the approved subset.
+
+1. **Map and planner:** an isolated web release for `/blonien` would
+   need the reviewed site files, the existing `days2` routes and the
+   updated `conditions.mjs` for full-grid waves, station observations
+   and district forecasts. Separately review adding `terrain.seafloor`
+   to the private settings. A map-only release needs no new tables,
+   upload permission, location permission or native routes.
+2. **Family sharing:** review [locations](../identity/README.md#local-family-check-ins-and-location)
+   and the [album](../identity/README.md#local-family-album) separately.
+   The candidate adds `family_request`, `family_answer` and `family_media`,
+   private `album/` storage, FFmpeg and browser POST routes
+   `/blonien/locations` and `/blonien/album`. Only the trip shell allows
+   same-origin geolocation and blob images and video. Only album routes
+   accept 720 KiB JSON requests. Preserve the original limits elsewhere.
+3. **Native:** the local proxy also allows `/v1/locations` and `/v1/album`.
+   It still excludes `/v1/trip`. A web release must preserve the deployed
+   native allowlist unless the precise expansion is approved. The offline
+   viewer requires a separately reviewed `/v1/trip` route and service.
+   App distribution, provider changes and push delivery are separate work.
+
+Before an approved change, preserve the running site image, service
+modules, job settings and private trip configuration. With identity
+stopped, back up account and plan databases and any album together,
+owner-only. A restart clears web sessions. Recreate only `site` in
+`familynest-site`. Preserve the calendar reader, tunnel, waitlist and
+OAuth settings.
+
+Repeat the [site](#verify) and [trip](#private-trip-route) checks.
+Compare protected records and files to the backup. Check signed-in
+terrain, model and observation labels, weather, tour exit, roads, nearby
+listings and logout. Verify all unapproved routes stay excluded. Check
+signed-out rejection and `private, no-store` for approved APIs. Rehearse
+schema, permission, expiry, media and rollback tests with disposable data.
+
+For rollback restore the saved image, service and job settings. Revert
+only the approved terrain change in the private settings. Keep later
+edits, chat, account bindings, added tables and private album files.
+Restore databases and album from backup only with separate approval and
+reconciliation of later writes. Restart identity and repeat verification.
+
 ## Preview and artwork
 
 Serve only `site/` for the local story preview. From this directory:
@@ -334,43 +485,49 @@ The favicon comes from the Parent Birds app icon. The social image
 
 ## Private trip route
 
-The optional `/blonien` page serves a generic sign-in screen and local
+The deployed `days2` `/blonien` page serves a generic sign-in screen and local
 scripts, styles and artwork. Its [identity service](../identity/README.md#optional-private-web-trip)
 requires the exact registered family and a separate Google web client.
 The page has no public trip data, calendar token or location tracking.
 The proxy permits one GET callback and exact same-origin JSON POST routes
-for `login`, `session`, `conditions`, `terrain`, `save`, `delete`, `check-in`
-and `logout`. Only the trip shell allows WebAssembly compilation for the
+for `login`, `session`, `conditions`, `terrain`, `save`, `delete`, `check-in`,
+`chat`, `passes` and `logout`. Chat has a separate request limit so four
+browsers behind one address can poll without exhausting the login and
+calendar allowance. Only the trip shell allows WebAssembly compilation for the
 [island guide](../identity/README.md#island-guide). Its browser requests
 stay on the same origin until someone follows a link. Keep the browser
 cookies out of the native routes. Disable edge
 caching and request/response logging for these paths, including callback
 queries, cookies and authorization headers.
 
-Before activating the route, obtain approval for the following scope:
+The following scope describes initial activation. For later releases
+review the [release history](#shared-planning-and-travel-days) and
+[approval boundaries](#approval-boundaries) before proposing an update.
 
 1. **Target and change:** the `fyi.lounge.familynest.identity` LaunchAgent
    on the Mac and only the `familynest-site` web container serving
    `https://familynest.lounge.fyi/blonien`. Preserve the prior service,
    job settings and running web image. Back up private databases while
    quiescent. Verify the roster digest and OAuth callback locally. Install
-   the tested service modules together, preserve `calendar-reader`, set
+   the tested service modules together (including `chat.mjs`), preserve
+   `calendar-reader`, set
    `FAMILY_TRIP_DIR` and restart the job. Build and replace only `site`
    using the approved procedure below. Preserve the tunnel and waitlist.
 2. **Verify:** require `private, no-store` on the shell, callback and
-   API. Signed-out session, terrain and conditions reads must return 401
+   API. Signed-out session, chat, passes, terrain and conditions reads must return 401
    with `{}`. Confirm the public image excludes private files and exports.
    Check the existing story, invitation, native sign-in and calendar.
-   With authorized members verify Google sign-in, the administrator's
-   editing controls, read-only member view, forecast timestamps, map zoom,
-   driving and nearby views, sign-out and print preview. Never log the
-   itinerary. No production
-   mutations or invitations are part of these checks.
+   With authorized members verify Google sign-in, shared editing controls,
+   administrator-only deletion, chat visibility, any authorized ticket
+   download, forecast timestamps, map zoom, driving and nearby views,
+   sign-out and print preview. Never log the itinerary, messages or tickets.
+   Use a disposable trip for test posts, conflicts and other mutations.
+   No production mutations or invitations are part of these checks.
 3. **Rollback:** restore the saved web image and recreate only `site`.
    Restore the saved service and LaunchAgent settings together and
-   restart. Verify the trip routes are unavailable and the original
-   site and native endpoints work. Preserve account pins, plans, the
-   Keychain and signup volume.
+   restart. Verify the prior trip behavior, site and native endpoints.
+   Preserve account pins, plans, chat history, the Keychain and signup
+   volume. An earlier service can ignore the additional chat tables.
 
 ## Approved operations
 
@@ -408,7 +565,10 @@ docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q site)
 docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q waitlist)")" familynest-site-waitlist:previous
 ```
 
-For a story-only release, build and recreate just the web service:
+For a story-only release, first verify the build context and proxy match
+the approved release outside the story files. The current checkout also
+contains [unreleased trip changes](#approval-boundaries). From an isolated
+approved tree, build and recreate just the web service:
 
 ```sh
 docker compose --profile public build site

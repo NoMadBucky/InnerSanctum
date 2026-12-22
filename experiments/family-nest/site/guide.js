@@ -1,4 +1,5 @@
-import { el, island, options } from './atlas.js?v=2'
+import { el, svg, island, options } from './atlas.js?v=swell1'
+import { games } from './games.js?v=swell1'
 import { beachWave, dateAt, feet, modelWave, recent, stamp, waveMotion, zone } from './waves.js?v=1'
 export { el }
 
@@ -148,10 +149,10 @@ function modelCard(model, spot, saved, shared) {
   if (!wave) return el('p', 'caption', 'No hourly wave estimate for this spot.')
   const offset = spot.offset ? `about ${spot.offset} m from the pin` : 'within 50 m of the pin'
   return el('div', 'wave-card',
-    el('small', '', `${saved ? 'Saved example · ' : ''}PacIOOS forecast for ${stamp(model.at)}`),
-    el('strong', '', `${wave.value} significant height · from ${wave.direction} · ${Math.round(wave.seconds)} s peak`),
-    el('small', '', `Daily model · Approx. 500 m grid · Point ${offset}.${shared ? ' Shared by multiple spots.' : ''} ` +
-      'This estimates the average of the highest third of waves, not the height of breaking surf.'),
+    el('small', '', `PacIOOS · ${saved ? 'Saved example' : 'Forecast'} · ${stamp(model.at)}`),
+    el('strong', '', `${wave.value} significant height · from ${wave.direction} · ${wave.seconds.toFixed(1)} s peak`),
+    el('small', '', `Daily model · ~500 m grid · Point ${offset}.${shared ? ' Shared by multiple spots.' : ''} ` +
+      'Breaking surf can differ.'),
     waveMotion(wave, el))
 }
 
@@ -214,7 +215,7 @@ function comparison(choices, driving, pick) {
 
 // Public listings are bundled with the guide. A Maps link shares only the
 // chosen destination when opened; no GPS, venue lookup or third-party tiles.
-function placeCard(place) {
+export function placeCard(place) {
   const { kind, name, where, hours, special, note, url, phone, more } = place
   const params = new URLSearchParams({ api: 1, query: `${place.query || `${name}, ${where}`}, Kauai, HI` })
   const urls = [['Website', url], ['Map', `https://www.google.com/maps/search/?${params}`]]
@@ -294,7 +295,7 @@ function nearbyView(data, beachSelector) {
   return { panel, scope, select, show, base }
 }
 
-export function guideView(guide, loadTerrain, savedModel) {
+export function guideView(guide, loadTerrain, savedModel, tripGames) {
   const { map } = guide
   const warnings = el('div', 'warnings')
   warnings.setAttribute('role', 'status')
@@ -322,15 +323,17 @@ export function guideView(guide, loadTerrain, savedModel) {
   const beachSelector = el('div', 'beach-selector', picker, access)
   const nearby = guide.nearby && nearbyView(guide.nearby, beachSelector)
   const beachInfo = el('div', 'beach-info')
-  const outlook = el('div', 'outlook', shores, sample)
+  const resources = el('div', 'guide-resources')
+  const outlook = el('div', 'outlook', shores)
   const setNearby = nearby && (open => {
-    beachInfo.hidden = outlook.hidden = open
+    resources.hidden = beachInfo.hidden = outlook.hidden = open
     nearby.show(open)
   })
-  const { chart, select, pick, showNearby } = island(map, spot => {
+  const { chart, select, pick, showNearby, schedule, destroy, closeTour, selectedArea, hold } = island(map, spot => {
     picker.value = String(choices.findIndex(c => c.spot === spot))
     showSpot(true)
   }, loadTerrain, setNearby, guide.nearby?.home.name)
+  const play = tripGames || (map.name === 'Kauaʻi' && games(el, svg, hold))
   const compare = map.driving && comparison(choices, map.driving, spot => {
     pick(spot, true)
     chart.scrollIntoView({ block: 'start' })
@@ -375,6 +378,7 @@ export function guideView(guide, loadTerrain, savedModel) {
     warnings.replaceChildren(...notices.map(text => el('p', 'warning', text)),
       report ? el('small', '', `Conditions checked ${stamp(report.checked)}`) : el('small', '', message))
     if (notices.length) warnings.append(links([['Check NWS warnings', 'https://www.weather.gov/hfo/watchwarn']]))
+    if (!sample.hidden) warnings.append(sample)
     conditions.replaceChildren(...(report ? forecasts(guide, report) : []))
     showSpot()
   }
@@ -384,14 +388,17 @@ export function guideView(guide, loadTerrain, savedModel) {
     showSpot()
   }
   picker.onchange = () => pick(choices[picker.value].spot)
-  beachInfo.append(compare?.list || '', spotInfo, calendar?.card || '', el('p', 'safety', guide.safety),
+  beachInfo.append(compare?.list || '', spotInfo, calendar?.card || '')
+  resources.append(el('p', 'safety', guide.safety),
     ...notes(guide.surfGuides), conditions, links(guide.links))
-  if (map.driving) beachInfo.append(attribution())
-  const body = el('div', 'panel guide-body', warnings, outlook, chart, nearby?.scope || '', beachSelector, nearby?.panel || '', beachInfo)
-  if (guide.sections.length || nearby) {
+  if (map.driving) resources.append(attribution())
+  const body = el('div', 'panel guide-body', warnings, chart, nearby?.scope || '', outlook, beachSelector,
+    nearby?.panel || '', beachInfo, resources)
+  if (guide.sections.length || nearby || play) {
     const heading = el('div', 'guide-heading')
     if (nearby) {
-      const shortcut = el('button', '', `${guide.nearby.home.name} coffee, food & outings`)
+      const shortcut = el('button', '', `${guide.nearby.home.name} outings`)
+      shortcut.title = 'Coffee, food & outings near home'
       shortcut.type = 'button'
       shortcut.onclick = () => {
         nearby.base()
@@ -401,7 +408,8 @@ export function guideView(guide, loadTerrain, savedModel) {
       }
       heading.append(shortcut)
     } else heading.append(el('h3', '', 'Surf map'))
-    body.prepend(heading)
+    if (play) heading.append(play.launch)
+    warnings.after(heading)
     if (guide.sections.length) {
       const rides = el('h3', '', 'Getting around')
       rides.id = 'getting-around'
@@ -412,7 +420,7 @@ export function guideView(guide, loadTerrain, savedModel) {
     }
   }
   update(undefined, 'Checking weather and wave conditions…')
-  return { body, update }
+  return { body, update, schedule, destroy() { play?.close?.(); destroy() }, closeTour, selectedArea, hold }
 }
 
 // Keep printed copies useful offline. Readings, warnings and check-ins

@@ -6,6 +6,55 @@ shared Spaces; a person's contributions are written on their own PDS.
 See the [design](Design.md) for calendar, Signal Protocol messages, photos
 and documents, location, and the proposed `blonien.lounge.fyi` route.
 
+## Private trip planner
+
+The [family planner](https://familynest.lounge.fyi/blonien) uses the four
+reserved accounts. Sign in with the invited Google account. The
+[December 21 web release](publishing/README.md#shared-planning-and-travel-days)
+includes travel days, editable plans and bookings, the island guide, trip
+chat and optional check-ins. Flight tickets are read-only. Updating a
+reservation here does not change it with the provider.
+
+Before losing service, open **Bookings** and save the itinerary and passes
+as separate PDFs. Open both offline and check all pass pages. These private
+downloads remain on the device after sign-out. Editing and chat need a
+connection to the Mac. The [chat service](identity/README.md#shared-trip-planning)
+stores messages on the host, independently of the simulator's Signal lab.
+
+### Local trip preview
+
+The following features are in the December 21 checkout. The live planner
+still uses the [days2 release](publishing/README.md#shared-planning-and-travel-days).
+
+* The [surf map preview](publishing/README.md#local-surf-map-preview) adds
+  pinch and pan, moving swell, shaded seafloor and a full-screen tour. Tap
+  **Height** or **Period**, then tap colored water for the modeled values.
+  **Weather** shows or hides clouds, rain and temperatures. Tap the clock
+  for station reports, district forecasts and outlooks. Lighting always
+  follows the current time on Kauaʻi.
+* **Day & map** pairs the whole island with the selected day's schedule
+  on landscape tablets and desktops. Changing dates preserves the camera.
+  **Island ideas** uses the day and selected coast to suggest short stops.
+  Check opening hours and travel time before saving a draft.
+* In **Guide**, zoom in to find 12 illustrated discoveries across four
+  shores. The field guide has clues, progress and an off switch. **Games**
+  includes **Ride the Set** (up to four riders, timed or untimed) and
+  **Kauaʻi Stories** (four chapters on surfing, history, farming and
+  navigation). Finds and scores last until reload. Both games work offline
+  in the standalone surf preview.
+* In [Family](identity/README.md#local-family-check-ins-and-location),
+  request a check-in from everyone or reply by text or one approximate
+  pin. Continuous sharing is off by default. Start or stop your own
+  session on the web or in the app. The browser pauses while hidden.
+  Requests appear on return while still active. There are no push alerts.
+* The [family album](identity/README.md#local-family-album) opens from
+  Chat or Family on the web and from Album in Nest Preview. Take or select
+  a photo or short video, review it, then choose **Share with family**.
+  Sharing media and locations requires a connection.
+* A [read-only Trip tab](identity/README.md#local-iphone-trip-viewer) in
+  Nest Preview can save an encrypted copy until the current login expires.
+  The 12-hour session can end during a travel day. Keep the PDFs available.
+
 ## Nest Preview on TestFlight
 
 **Nest Preview 0.2 (6)** is the read-only calendar pilot for iPhones
@@ -29,6 +78,8 @@ Keychain accessible, and Docker and the [tunnel](publishing/README.md)
 running. The preview has its own Keychain and installs alongside the
 original Family Nest 0.2 (3). Switching from the old private server address
 requires one new Google sign-in. The practice tabs belong to the main app.
+Build 6 is the calendar pilot. Trip, Family and Album need a separate
+release review, an approved service and a new build number before distribution.
 
 ## Google sign-in and account recovery
 
@@ -223,6 +274,12 @@ swiftc -swift-version 6 \
   FamilyNest/{GoogleCalendar,FamilyIdentity,CalendarFeed,CheckIn,FamilyLab,FamilyMessage,Recovery}.swift \
   Tests/Offline.swift -o "$TMPDIR/family-nest-offline"
 TZ=America/Chicago "$TMPDIR/family-nest-offline"
+
+swiftc -swift-version 6 -D NEST_PREVIEW \
+  FamilyNest/{SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed}.swift \
+  Tests/SavedTripTests.swift -o "$TMPDIR/nest-trip-tests"
+TZ=Pacific/Honolulu "$TMPDIR/nest-trip-tests"
+TZ=America/Chicago "$TMPDIR/nest-trip-tests"
 ```
 
 The **disposable** Alice/Bob trial verifies cross-PDS edits, retries,

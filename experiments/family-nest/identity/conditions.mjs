@@ -8,7 +8,7 @@ async function publicData(path) {
       : `https://api.weather.gov/${path}`
   const response = await fetch(url, {
     headers: { 'User-Agent': 'FamilyNestForecast/1.0 (https://familynest.lounge.fyi/)' },
-    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5500),
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(path.startsWith('swan?') ? 9000 : 5500),
   })
   if (!response.ok) throw new Error('Forecast unavailable')
   return response.json()
@@ -110,6 +110,40 @@ async function tides(read, now) {
   return result
 }
 
+// Fixed forecast districts. Keep the wording, including the distinction
+// between coastal temperatures and the cooler inland elevations.
+async function islandForecasts(read, now) {
+  const zones = ['HIZ029', 'HIZ030', 'HIZ031', 'HIZ003', 'HIZ004']
+  const results = await Promise.allSettled(zones.map(async id => {
+    const { properties } = await read(`zones/forecast/${id}/forecast`)
+    const { zone, updated, periods } = properties
+    if ((zone && zone !== `https://api.weather.gov/zones/forecast/${id}`) ||
+        !fresh(updated, now) || !Array.isArray(periods)) return
+    const entries = periods.slice(0, 14).map(({ name, detailedForecast }) => ({ name, detailedForecast }))
+    if (entries.length && entries.every(p => typeof p.name === 'string' && typeof p.detailedForecast === 'string')) {
+      return [id, { issued: updated, periods: entries }]
+    }
+  }))
+  return Object.fromEntries(results.flatMap(r => r.value ? [r.value] : []))
+}
+
+// Some stations report only temperature. A missing ceiling or zero rain
+// over a previous hour says nothing about the sky at the observation time.
+async function skyReadings(read, now) {
+  const results = await Promise.allSettled(['HLIH1', 'PHLI', '044HI', 'PHBK'].map(async id => {
+    const { properties: p } = await read(`stations/${id}/observations/latest`)
+    if (p.station !== `https://api.weather.gov/stations/${id}` || !fresh(p.timestamp, now, 1.5)) return
+    const { value, unitCode, qualityControl } = p.temperature || {}
+    const fahrenheit = unitCode === 'wmoUnit:degC' && Number.isFinite(value) && value >= -10 && value <= 45 &&
+      ['C', 'S', 'V', 'G'].includes(qualityControl) ? Math.round(value * 1.8 + 32) : undefined
+    const description = typeof p.textDescription === 'string' ? p.textDescription.trim().slice(0, 100) : ''
+    const layers = Array.isArray(p.cloudLayers) ? p.cloudLayers.map(l => l?.amount) : []
+    const cover = ['OVC', 'BKN', 'SCT', 'FEW', 'CLR', 'SKC'].find(code => layers.includes(code))
+    if (fahrenheit != null || description || cover) return [id, { at: p.timestamp, fahrenheit, description, cover }]
+  }))
+  return Object.fromEntries(results.flatMap(r => r.value ? [r.value] : []))
+}
+
 // Fetch a single model hour for the island, independent of the viewer's
 // selection. The guide assigns each pin a fixed, nearby water cell on the
 // 0.005° grid. Never silently substitute a more distant cell or another hour.
@@ -120,11 +154,16 @@ export function waveCells(guide) {
 async function swan(read, hour, wanted) {
   const at = new Date(hour).toISOString().replace('.000Z', 'Z')
   const query = ['shgt', 'pper', 'pdir'].map(name =>
-    `${name}[(${at})][0][(21.845):(22.255)][(-159.81):(-159.27)]`).join(',')
+    `${name}[(${at})][0][(21.74):(22.345)][(-159.95):(-159.205)]`).join(',')
   const { table } = await read(`swan?${encodeURIComponent(query)}`)
   if (table.columnNames.join() !== 'time,depth,latitude,longitude,shgt,pper,pdir' ||
       table.columnUnits.join() !== 'UTC,m,degrees_north,degrees_east,meters,second,degrees') return null
   const cells = {}
+  // V1: 150 × 122, north first. Big-endian cm, tenths of a second,
+  // degrees FROM. A missing sample has a zero period, including on land.
+  // Keep the guide's configured cells at full precision, separately.
+  const field = new DataView(new ArrayBuffer(150 * 122 * 6))
+  let samples = 0
   for (const [time, depth, lat, lon, metres, seconds, fromDegrees] of table.rows) {
     if (time !== at || depth !== 0 || ![lat, lon, metres, seconds, fromDegrees].every(Number.isFinite)) continue
     // ERDDAP coordinates have small single-precision errors. Do not
@@ -132,10 +171,23 @@ async function swan(read, hour, wanted) {
     const y = Math.round(lat * 200), x = Math.round(lon * 200)
     if (Math.abs(lat * 200 - y) > .005 || Math.abs(lon * 200 - x) > .005) continue
     const key = `${y}:${x}`
-    if (wanted.has(key) && metres >= 0 && metres <= 30 && seconds > 0 && seconds <= 40 &&
-        fromDegrees >= 0 && fromDegrees <= 360) cells[key] = { metres, seconds, fromDegrees }
+    if (metres < 0 || metres > 30 || seconds <= 0 || seconds > 40 || fromDegrees < 0 || fromDegrees > 360) continue
+    if (wanted.has(key)) cells[key] = { metres, seconds, fromDegrees }
+    const col = x + 31990, row = 4469 - y
+    if (col < 0 || col >= 150 || row < 0 || row >= 122) continue
+    const offset = 6 * (row * 150 + col)
+    if (!field.getUint16(offset + 2)) samples++
+    field.setUint16(offset, Math.round(metres * 100))
+    field.setUint16(offset + 2, Math.max(1, Math.round(seconds * 10)))
+    field.setUint16(offset + 4, Math.round(fromDegrees))
   }
-  return Object.keys(cells).length ? { at, cells } : null
+  if (!Object.keys(cells).length) return null
+  if (!samples) return { at, cells }
+  // Also used by the standalone browser build; no Node-only Buffer.
+  let binary = ''
+  const bytes = new Uint8Array(field.buffer)
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return { at, cells, seaV1: btoa(binary) }
 }
 
 export function conditionsReader(read = publicData, clock = Date.now, cells = new Set()) {
@@ -155,14 +207,14 @@ export function conditionsReader(read = publicData, clock = Date.now, cells = ne
       tideTable = tides(read, now)
     }
     cached = Promise.allSettled([
-      surf(read, now), read('zones/forecast/HIZ029/forecast'), read('alerts/active?zone=HIZ029,HIZ030,HIZ031,HIZ003'),
-      beaches(read, now), wind(read, now), tideTable, waveModel,
-    ]).then(([waves, forecast, active, reports, stations, tide, model]) => {
-      const weather = forecast.value?.properties
-      const periods = fresh(weather?.updated, now) && weather.periods?.length && weather.periods.slice(0, 2)
+      surf(read, now), islandForecasts(read, now), read('alerts/active?zone=HIZ029,HIZ030,HIZ031,HIZ003,HIZ004'),
+      beaches(read, now), wind(read, now), tideTable, waveModel, skyReadings(read, now),
+    ]).then(([waves, forecast, active, reports, stations, tide, model, sky]) => {
+      const districts = forecast.value || {}
+      const weather = districts.HIZ029
       const alerts = Array.isArray(active.value?.features) && fresh(active.value.updated, now, 1)
         ? active.value.features.map(f => f.properties?.headline || f.properties?.event).filter(Boolean) : null
-      if (!waves.value || !periods || !alerts || stations.status === 'rejected' || reports.status === 'rejected' ||
+      if (!waves.value || Object.keys(districts).length !== 5 || !alerts || stations.status === 'rejected' || reports.status === 'rejected' ||
           (cells.size && !model.value)) {
         until = Math.min(until, now + 60_000)
       }
@@ -170,9 +222,9 @@ export function conditionsReader(read = publicData, clock = Date.now, cells = ne
       if (!model.value) waveHour = undefined
       return {
         checked: now, surf: waves.value || null, alerts: alerts || null,
-        swell: model.value || null,
+        swell: model.value || null, skyReports: sky.value || {},
         observations: reports.value || {}, wind: stations.value || {}, tides: tide.value || {},
-        weather: periods ? { issued: weather.updated, periods } : null,
+        districts, weather: weather ? { issued: weather.issued, periods: weather.periods.slice(0, 2) } : null,
       }
     })
     return cached

@@ -137,8 +137,8 @@ and keep request bodies, responses and authorization headers out of logs.
    without a path. Only Debug on the simulator also accepts
    `http://127.0.0.1:4782`. Debug can take both settings from the scheme's
    Run environment. Missing configuration keeps the app signed out.
-4. After separate deployment approval, route only the identity service's
-   five POST endpoints: `/v1/google/begin`, `/v1/google/finish`,
+4. The calendar pilot uses five native POST endpoints:
+   `/v1/google/begin`, `/v1/google/finish`,
    `/v1/session`, `/v1/calendar` and `/v1/sign-out`. Suppress caching and request-body
    and authorization logging. The simulator fixture bridge on port 4781
    can impersonate any lab seat and must stay private to the Mac.
@@ -203,6 +203,15 @@ The [island map update](../publishing/README.md#island-map-update) later
 replaced the private elevation and hillshade grid. Its rollback requires
 restoring the previous grid before reverting the web image.
 
+The [shared planning and travel-day releases](../publishing/README.md#shared-planning-and-travel-days)
+added chat, protected passes and day-specific clocks. The last deployed
+service on December 21 serves the browser planner and the existing native
+calendar. The checkout also implements a [native snapshot](#local-iphone-trip-viewer),
+location sharing and an album. Starting this code against a trip creates
+additional tables and can run album recovery. Use a disposable trip for
+testing. See the [release boundaries](../publishing/README.md#local-surf-map-preview)
+before proposing any live update.
+
 With `FAMILY_TRIP_DIR` unset the browser routes are disabled. Invalid trip
 files disable the trip and leave native sign-in and calendar requests available.
 
@@ -231,20 +240,63 @@ Keep these files private:
   Keep the optional `terrain` object alongside `trip` at the top level.
   Only the authenticated `terrain` POST returns it, so refreshing the
   session does not download the elevation grid or local streets again.
+* `passes.pdf` (optional): reviewed, receipt-free ticket pages. Set the
+  top-level `passBook` in `trip.json` to the saved reservation's `planId`,
+  `day`, `confirmation` and the PDF's lowercase hex `sha256`. An authorized
+  download rechecks the file, digest and booking. Changing the booking
+  type, date or confirmation can disconnect the passes. Confirm actual
+  plan IDs in the private database before enabling downloads.
 * `plans.sqlite`: created on first start, seeded once from `initialPlans`.
-  Subsequent edits and deletions persist here. Preserve it across upgrades.
+  Subsequent edits and deletions persist here. Changes to `initialPlans`
+  do not update an existing itinerary. Preserve the database across upgrades.
   The service hides expired check-ins and removes them on the next trip read
   or edit. Protect backups as carefully as the original.
 
 The login uses a five-minute state, nonce and PKCE challenge. A successful
 verified sign-in can pin the account subject. Each person has one 12-hour
 browser session in memory, independent of their iPhone session. Sign-out,
-replacement and service restarts invalidate browser sessions. Only the
-administrator can save or delete plans. Each member controls their own
-one- or four-hour check-in. A printed copy includes names and booking codes;
-it omits check-ins and transient conditions.
+replacement and service restarts invalidate browser sessions.
+In the checkout each browser login also receives an independent `viewId`.
+The planner echoes it after the first session read so the service can
+reject drafts and other actions from an old tab after the cookie changes.
+Only the verified cookie authenticates a browser.
 
-The [conditions reader](conditions.mjs) fetches fixed public NWS Honolulu
+### Shared trip planning
+
+All invited members can add and edit itinerary entries
+and reservations. Save checks the entry version and returns 409 for a
+concurrent edit. The editor keeps the unsaved text until the member
+chooses to reload or cancel. Only the administrator can delete entries.
+The issued flight schedule remains read-only. Planner edits have no
+effect on provider bookings or the shared calendar. Each member controls
+their own one- or four-hour check-in.
+
+`trip.dayZones` optionally maps an ISO date to a `zone` (IANA identifier)
+and a display `label`. Other dates use `trip.zone`. The itinerary,
+upcoming event and editor use the plan's local clock. Each flight retains
+the date, time and time zone of each airport. The last arrival day stays
+visible for connections and ground transport. Guide conditions use Hawaiʻi
+time regardless of the selected itinerary day.
+
+The [trip chat](chat.mjs) uses the same web session and private database.
+It adds message, reaction and per-member read tables without changing
+the plan schema. The sender comes from the verified session. Retrying
+the same send uses the original nonce. Replies reference a message ID.
+Removing your own message clears its text and reactions and leaves a
+placeholder. Backups may retain prior text. Messages are readable on
+the host and persist across restarts. This is separate from the simulator's
+Signal experiment. There is no external chat provider or push delivery.
+
+The web planner requires a connection to reopen, refresh or write.
+Chat refreshes every five seconds while visible. Session refreshes include
+an unread count without message text. An unsent draft stays in the tab
+until reload, session expiry or sign-out. Save the itinerary and ticket
+PDFs separately before going offline. Printing includes names and booking
+codes and omits chat, check-ins and transient conditions. Downloaded
+copies remain on the device after sign-out. The distributed calendar
+pilot has its own session and no trip sync.
+
+The deployed [conditions reader](conditions.mjs) fetches fixed public NWS Honolulu
 products: SRF shore forecasts, OMR beach observations and OSO wind stations,
 plus the northern forecast and alerts for the four coastal zones. It also
 requests NOAA high/low predictions at five fixed tide stations. Readings
@@ -252,6 +304,124 @@ are timestamped in Hawaiʻi time. Forecasts expire after 18 hours, beach
 observations after 24 and wind after two. Refreshes normally share a
 ten-minute cache. No device location, account, booking or selected beach
 goes to these services.
+
+### Local family check-ins and location
+
+The candidate exposes same-origin browser POST `/blonien/locations`
+and native bearer POST `/v1/locations`. The [service](locations.mjs)
+adds `family_request` and `family_answer` to `plans.sqlite`. A request
+posts to chat and prompts all four members, including the requester,
+for four hours or until closed. A written check-in, **I’m okay** or a
+one-time pin acknowledges it. The request and answers survive reconnects.
+The web session updates each minute, the open Family panel polls every
+15 seconds and the foreground app checks about every 20 seconds. No push
+service wakes a closed app. A request never activates tracking.
+
+Each person can start one sharing session across devices. A new start
+replaces the prior grant. Updates need that grant and the original login.
+Stop revokes the grant; **Remove my pin & stop sharing** can revoke a
+different device even while its pin is absent. The window ends after an
+hour or at login expiry, whichever comes first. The clients round fixes
+to three decimals before sending, show at least 100 m uncertainty and
+target 20 seconds between updates. Pins are limited to the Kauaʻi area.
+At 45 seconds a pin is stale. Within two minutes it disappears, including
+after a lost connection. Only the latest fix is held in server memory.
+The database, chat and offline trip omit coordinates.
+
+The [browser](../site/family-map.js) asks permission on an explicit
+action over HTTPS and pauses while hidden or offline. The [app](../FamilyNest/TripLocations.swift)
+requests When In Use permission and shows a stop control. Only an explicit
+ongoing share enables background updates with the iOS indicator. The
+credential for that share stays in memory; quitting ends updates. There
+is no automatic relaunch. Neither client sends pins to a map provider.
+Treat the map as approximate and use emergency services in an emergency.
+
+### Local family album
+
+The [browser](../site/album.js) and [app](../FamilyNest/AlbumScreen.swift)
+use authenticated POST `/blonien/album` and `/v1/album` respectively.
+Everyone may share. Only the sender and administrator may remove an item.
+Captures and selections remain on the device until explicitly shared.
+Videos may include sound. Web camera options depend on file picker support.
+The native camera limits recordings to 60 seconds. Photos and Files imports
+use the system pickers. The app converts selected photos, including HEIC,
+to JPEG. Playback uses temporary protected files on iOS and revocable
+in-memory URLs in the browser. The offline trip and chat omit album items.
+
+The [album service](album.mjs) requires local FFmpeg with the `fd` input
+protocol and `mjpeg`, `libx264` and `aac` encoders. The Mac uses
+`/opt/homebrew/bin/ffmpeg`. Install FFprobe alongside it for the media
+tests. Check for skipped tests before approving a release. The service
+accepts sequential 512 KiB parts with an item UUID for retries. Stop is
+available before the final part is submitted. Incomplete transfers expire
+after 120 seconds without progress. Input and shared copies are each
+limited to 32 MiB per item. The shared quota including thumbnails is 2 GiB.
+
+Originals use unlinked temporary files. FFmpeg strips supplied metadata
+and creates a JPEG thumbnail plus a JPEG or H.264/AAC MP4. Images and
+audio can still reveal personal information. The host can read shared
+media. Keep `album/` beside `plans.sqlite` outside the web root, with
+directories `0700` and files `0600`. Back up both together with the
+service stopped. At startup the service restores staged copies with
+`family_media` rows and discards unfinished work. Resolve conflicting
+copies from a consistent backup. Removal cannot erase earlier backups.
+
+### Local iPhone trip viewer
+
+The [service candidate](service.mjs) accepts `POST /v1/trip` with `{}`,
+a valid native bearer token and no browser origin. The [snapshot](trip.mjs)
+checks the reserved account and roster digest. It returns the account and
+session expiry, sync time, travel clocks, airports, flights, current plan
+rows and any matching, verified PDF. If the registered PDF is unreadable,
+refresh fails to protect a good saved copy. Chat, check-ins, location,
+album, guide data and credentials are excluded. The deployed service and the [proxy
+allowlist](../publishing/nginx.conf) exclude this endpoint.
+
+In the local [Trip tab](../FamilyNest/TripScreen.swift), **Keep on this
+device** saves the current snapshot. Pull to refresh before losing coverage.
+Refresh leaves the original session deadline in place. The [vault](../FamilyNest/SavedTrip.swift)
+uses AES-GCM with the session token as associated data, a device-only
+Keychain key and a file protected while locked and excluded from backups.
+Removal, sign-out, a new login or a rejected session clears the copy.
+If the service is unreachable, the phone can reopen the saved trip only
+for that login until its 12-hour deadline. Offline devices learn about
+revocations on reconnect. Keep the independent PDFs for longer journeys.
+
+On 2026-12-21, [Swift tests](../README.md#verify-without-a-simulator)
+ran in both travel time zones. With fictional accounts, iPhone and iPad
+simulators exercised opt-in, removal, cold offline launch, failed refresh,
+reconnection, sign-out and revocation. All five sample QR pages decoded on
+each. The iPad used iPhone compatibility mode. An iPhone simulator also
+verified Photos selection, album sharing, a one-time pin, a background
+update received by the test server and removal after Stop. Test actual
+camera and microphone permissions, locked-screen delivery, cellular
+interruptions, battery use and member sign-ins on physical devices before
+distribution. TestFlight, provider settings and public routes are unchanged.
+
+### Local weather and daylight
+
+The candidate checks NWS district forecasts and alerts for North
+(`HIZ029`), East (`HIZ030`), South (`HIZ031`), Southwest (`HIZ003`) and
+Mountains (`HIZ004`). The [weather panel](../site/sky.js) shows issue
+times, rain chances, temperature ranges and up to 14 periods per district.
+The original two-period North summary remains available. Named periods
+without timestamps use approximate 6 am and 6 pm boundaries in Hawaiʻi.
+Discard forecasts aged 18 hours or more.
+
+The four fixed NWS observation stations are Hanalei (`HLIH1`), Līhuʻe
+Airport (`PHLI`), Lāwaʻi (`044HI`) and Barking Sands (`PHBK`). A sky
+report less than 90 minutes old takes priority at its station. Temperatures
+are checked separately. A temperature alone leaves the district forecast
+sky in place. Earlier precipitation totals cannot establish present rain.
+Clouds and rain elsewhere illustrate the district forecast, including
+possible showers over the period. Check radar and warnings for local hazards.
+
+The [clouds](../site/clouds.js) use a small volume per visible bank, with
+directional lighting, shadows projected onto relief and three layers of
+rain. Shape, height and movement are illustrative. The Weather switch
+starts on, persists within the current map and leaves the weather panel
+accessible when off. Dawn, day, dusk and night use current solar elevation
+at the island center, independent of trip dates and saved forecast times.
 
 ### Island guide
 
@@ -270,14 +440,51 @@ via [Geofabrik](https://download.geofabrik.de/north-america/us/hawaii.html).
 
 Where the guide assigns water cells, the reader requests one island-wide
 grid for the current UTC hour from [PacIOOS SWAN](https://www.pacioos.hawaii.edu/waves/model-kauai/).
-It checks the hour, coordinates, units and ranges and returns only the
-configured cells. The model time is the forecast's valid hour. The model
+It checks the hour, coordinates, units and ranges. The deployed service
+returns the configured cells. The candidate retains those full-precision
+values and adds the optional `seaV1` field for the [height and period
+charts](../site/wave-chart.js). It is a 150 × 122 grid at 0.005° spacing,
+north first, with three big-endian unsigned 16-bit values per cell:
+centimeters, tenths of a second and degrees from. A zero period means
+no sample. The model time is the forecast's valid hour. The model
 runs daily and resolves roughly 500 m. Pins may share a cell. Keep the
 cell offset visible when zooming. The [wave display](../site/waves.js)
 converts significant height to feet, uses peak period for the optional
 illustration and reverses the source bearing for travel arrows. These
 estimates cannot establish exact breaking surf, currents or safe entry.
 The separate NWS layers show observed beach faces and shore forecasts.
+
+The [local ocean layer](../site/ocean.js) blends up to 12 coastal wave
+trains, with the grid modulating their strength in WebGL. A selected break
+uses its own cell. Peak period sets the cadence at 1× and 4×. Direction,
+period and significant height are model values; spacing, foam, sets and
+breaking locations are illustrations. Beach reports have their own time
+and station and do not drive motion. WebGL 2 falls back to Canvas 2D.
+Reduced motion starts paused. The [zoom controls](../site/map-zoom.js)
+support two fingers, a trackpad or buttons. The map key describes the
+current terrain exaggeration. Depth contours are omitted.
+
+For the optional `terrain.seafloor` layer, use Smith, Johnson and the
+University of Hawaiʻi Mapping Research Group's [50 m Main Hawaiian Islands
+Multibeam Bathymetry Synthesis, version 21](https://www.pacioos.hawaii.edu/metadata/hmrg_bathy_50m_mhi.html),
+distributed by PacIOOS. The [generator](../terrain/seafloor.py) expects
+the [Kauaʻi NetCDF subset](https://pae-paha.pacioos.hawaii.edu/erddap/griddap/hmrg_bathy_50m_mhi.nc?z%5B(21.60):1:(22.50)%5D%5B(-160.05):1:(-159.05)%5D)
+in a private working directory. The December 21 input SHA-256 was
+`90c073062dcba8e38c6ec5d77efbbf6597771496989bf3c9c96f7411fb977ab1`.
+From `experiments/family-nest`, with `WORK` pointing to that directory:
+
+```sh
+umask 077
+uv run --no-project --with numpy --with scipy --with pillow \
+  python terrain/seafloor.py "${WORK:?}/hmrg.nc" "$WORK/seafloor.json"
+```
+
+This writes a new JSON object containing the map bounds and a 2,001 ×
+1,801 WebP with shaded slopes and transparent survey gaps. Keep the
+source, output and standalone guide outside `site/` and version control.
+Test with a disposable terrain payload. The renderer also accepts the
+existing grid alone. Any live settings or service change requires separate
+[release approval](../publishing/README.md#local-surf-map-preview).
 
 The [relief renderer](../site/terrain.js) uses [USGS 3DEP](https://www.usgs.gov/3d-elevation-program)
 elevation and hillshade. Its deflate payload has two row-delta byte

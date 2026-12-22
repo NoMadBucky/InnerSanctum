@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>FAMILY_GOOGLE_CLIENT_ID</key>
+	<string>$(FAMILY_GOOGLE_CLIENT_ID)</string>
+	<key>FAMILY_IDENTITY_ORIGIN</key>
+	<string>$(FAMILY_IDENTITY_ORIGIN)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Send an approximate pin to your family on Kauaʻi. If you start a sharing session, it can continue with your screen locked for up to one hour.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo or record a video to review before sharing it with your family.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record sound with a video you choose to share with your family.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+</dict>
+</plist>

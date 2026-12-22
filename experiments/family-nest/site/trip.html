@@ -8,8 +8,8 @@
   <title>Private trip · Family Nest</title>
   <link rel="icon" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon.png">
-  <link rel="stylesheet" href="/trip.css?v=coast4">
-  <script type="module" src="/trip.js?v=coast4"></script>
+  <link rel="stylesheet" href="/trip.css?v=swell1">
+  <script type="module" src="/trip.js?v=swell1"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,11 +18,30 @@
     <symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1m0-15a3.5 3.5 0 0 1 0 6.5M18 15q4 0 4 5"/></symbol>
     <symbol id="print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H2V9h20v8h-4M6 14h12v7H6zM6 11.5h1"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></symbol>
-    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5m0-11v6h-6"/></symbol>
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5m0-11v6h-6"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 15h2m4 0h4"/></symbol>
+    <symbol id="map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
+    <symbol id="split" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M13 4v16m3-11h3m-3 4h3M3 16l4-6 3 4 3-3"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
+    <symbol id="bubble" viewBox="0 0 24 24"><path d="M5 18a4 4 0 0 1-2-3.5V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-6l-6 4zM8 9h8m-8 4h5"/></symbol>
+    <symbol id="react" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 1-9-8m-4 7v1m6-1v1m-6 3a4 4 0 0 0 7 0m4-12v6m-3-3h6"/></symbol>
   </svg>
   <header>
     <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="40" height="40">Family Nest</a>
-    <div id="account" hidden><span id="identity"></span><button id="logout">Sign out</button></div>
+    <nav id="sections" aria-label="Trip sections" hidden>
+      <a href="#itinerary"><svg aria-hidden="true"><use href="#calendar"/></svg>Itinerary</a>
+      <a href="#day-map" id="day-map-link" hidden><svg aria-hidden="true"><use href="#split"/></svg>Day &amp; map</a>
+      <a href="#bookings"><svg aria-hidden="true"><use href="#book"/></svg>Bookings</a>
+      <a href="#guide" id="guide-link" aria-label="Island guide"><svg aria-hidden="true"><use href="#map"/></svg>Guide</a>
+      <a href="#chat" id="chat-link"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat<span id="unread" hidden></span></a>
+      <a href="#family-panel"><svg aria-hidden="true"><use href="#group"/></svg>Family</a>
+    </nav>
+    <div id="account" hidden>
+      <span id="identity"></span>
+      <span id="sharing" hidden><button id="share-stop" aria-label="Stop sharing my location">Stop location</button><span id="share-state"></span></span>
+      <button id="logout">Sign out</button>
+    </div>
   </header>
 
   <main id="gate">
@@ -30,7 +49,7 @@
     <div class="welcome">
       <div class="eyebrow"><svg aria-hidden="true"><use href="#lock"/></svg> By invitation</div>
       <h1>Our family trip</h1>
-      <p>Sign in with your invited Google account to see the itinerary and check in with family.</p>
+      <p>Sign in with your invited Google account to plan the trip, chat and check in with family.</p>
       <button id="login" disabled>
         <!-- Google mark, © 2016 Google Inc., from the Family Nest sign-in button. -->
         <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -46,64 +65,152 @@
     </div>
   </main>
 
-  <main id="trip" hidden>
+  <main id="trip" data-view="itinerary" hidden>
     <section class="hero" aria-label="Trip overview">
       <div class="eyebrow" id="family"></div>
       <h1 id="destination"></h1>
       <div id="dates"></div>
       <div id="home"></div>
     </section>
-    <nav aria-label="On this page">
-      <a href="#itinerary">Itinerary</a><a href="#bookings">Bookings</a>
-      <a href="#guide" id="guide-link">Island guide</a><a href="#family-panel">Family</a>
-    </nav>
     <p id="alert" role="alert"></p>
+    <p id="connection" role="status" class="warning" hidden></p>
+    <button id="check-prompt" hidden></button>
+    <section id="overview" aria-label="Upcoming travel">
+      <button id="next" hidden>
+        <span><span id="next-when" class="eyebrow"></span><strong id="next-title"></strong></span>
+        <svg aria-hidden="true"><use href="#arrow"/></svg>
+      </button>
+      <div id="local-time"></div>
+    </section>
     <div class="columns">
-      <div class="main-column">
-      <section id="itinerary">
+      <section id="itinerary" tabindex="-1" aria-labelledby="itinerary-title">
         <div class="bar">
-          <h2>Itinerary</h2>
+          <h2 id="itinerary-title">Itinerary</h2>
+          <button id="today" hidden>Today</button>
           <button id="all" aria-pressed="false">All days</button>
-          <button id="add" class="primary" hidden>＋ Add plan</button>
+          <button id="add" class="primary">＋ Add plan</button>
         </div>
         <div id="days" role="group" aria-label="Choose a day"></div>
         <div id="agenda"></div>
       </section>
-      <section id="guide" hidden>
+      <section id="guide" tabindex="-1" aria-labelledby="guide-title" hidden>
         <div class="bar">
           <h2 id="guide-title"></h2>
-          <button id="conditions-refresh" aria-label="Refresh conditions"><svg aria-hidden="true"><use href="#refresh"/></svg></button>
+          <button id="conditions-refresh" aria-label="Refresh conditions"><svg aria-hidden="true"><use href="#refresh-icon"/></svg></button>
         </div>
         <div id="resources"></div>
       </section>
-      </div>
-      <aside>
-        <section id="bookings" class="panel">
-          <h2><svg aria-hidden="true"><use href="#book"/></svg>Reservations</h2>
-          <div id="reservations"></div>
-          <button id="add-booking" hidden>＋ Add reservation</button>
-        </section>
-        <section id="family-panel" class="panel">
+      <section id="day-map" tabindex="-1" aria-labelledby="schedule-title">
+        <div class="schedule-head">
           <div class="bar">
-            <h2><svg aria-hidden="true"><use href="#group"/></svg>Family</h2>
-            <button id="refresh" aria-label="Refresh trip"><svg aria-hidden="true"><use href="#refresh"/></svg></button>
+            <h2 class="eyebrow" id="schedule-title">Schedule</h2>
+            <button id="schedule-today">Today</button>
           </div>
-          <div id="members"></div>
-          <button id="check" class="primary">Check in</button>
-          <p id="updated"></p>
+          <div class="schedule-date">
+            <button id="previous-day" aria-label="Previous day"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <select id="schedule-date" aria-label="Schedule day"></select>
+            <button id="next-day" aria-label="Next day"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <small id="schedule-zone"></small>
+        </div>
+        <div id="timeline" role="region" tabindex="0" aria-label="Daily schedule"></div>
+        <div class="schedule-foot"><button id="schedule-ideas">Island ideas</button><button id="schedule-add" class="primary">＋ Add plan</button></div>
+      </section>
+      <section id="bookings" class="panel" tabindex="-1" aria-labelledby="booking-title">
+        <div class="bar">
+          <h2 id="booking-title"><svg aria-hidden="true"><use href="#book"/></svg>Bookings</h2>
+          <button id="expand" aria-expanded="false" aria-controls="reservations">Open all</button>
+        </div>
+        <div id="passes" hidden>
+          <button id="save-passes"><svg aria-hidden="true"><use href="#download"/></svg>Save passes · PDF</button>
+          <p id="pass-title"></p>
+          <small id="pass-status" role="status"></small>
+        </div>
+        <div id="reservations"></div>
+        <button id="add-booking">＋ Add reservation</button>
+        <div class="print-trip">
+          <button id="pdf"><svg aria-hidden="true"><use href="#print"/></svg>Print or save itinerary</button>
+          <small>For offline use, save the itinerary<span id="separate-passes" hidden> and passes separately</span> on this device before leaving. Copies contain private details and stay on the device after sign-out.</small>
+        </div>
+      </section>
+      <section id="chat" class="panel" tabindex="-1" aria-labelledby="chat-title">
+        <div class="bar">
+          <h2 id="chat-title"><svg aria-hidden="true"><use href="#bubble"/></svg>Trip chat</h2>
+          <button class="album-open" aria-haspopup="dialog" hidden>Album</button>
+          <button id="chat-refresh" aria-label="Refresh chat"><svg aria-hidden="true"><use href="#refresh-icon"/></svg></button>
+        </div>
+        <small class="chat-caption"><svg aria-hidden="true"><use href="#lock"/></svg>Trip members only · Stored on the family server</small>
+        <div id="history" tabindex="0" aria-label="Chat history" role="region">
+          <button id="earlier" hidden>↑ Earlier messages</button>
+          <div id="messages" role="log" aria-label="Trip messages" aria-relevant="additions"></div>
+          <p id="chat-empty">Loading messages…</p>
+        </div>
+        <div id="chat-jump" hidden>
+          <button id="newer" hidden>Newer messages</button>
+          <button id="latest">Latest ↓</button>
+        </div>
+        <p id="chat-error" class="error" role="alert"></p>
+        <form id="composer" autocomplete="off">
+          <div id="replying" hidden>
+            <span></span>
+            <button type="button" id="cancel-reply">Cancel reply</button>
+          </div>
+          <div class="compose-row">
+            <textarea aria-label="Message the family" id="draft" rows="2" maxlength="2000" required placeholder="Message the family…"></textarea>
+            <button id="send" class="primary">Send</button>
+          </div>
+        </form>
+      </section>
+      <section id="family-panel" class="panel" tabindex="-1" aria-labelledby="members-title">
+        <div class="bar">
+          <h2 id="members-title"><svg aria-hidden="true"><use href="#group"/></svg>Family</h2>
+          <button class="album-open" aria-haspopup="dialog" hidden>Family album</button>
+          <button id="refresh" aria-label="Refresh trip"><svg aria-hidden="true"><use href="#refresh-icon"/></svg></button>
+        </div>
+        <section id="family-locations" hidden aria-labelledby="location-title">
+          <div id="check-round">
+            <strong id="request-title">Family check-in</strong>
+            <p class="caption" id="request-info"></p>
+            <button id="request-check">Request check-in</button>
+            <div id="check-answers" hidden>
+              <button id="answer-ok" class="primary">I’m okay</button>
+              <button id="answer-text">Write a check-in</button>
+              <button id="answer-pin">Send one pin</button>
+              <small>Text replaces your check-in. A one-time pin shows your approximate position for up to two minutes. Neither starts ongoing sharing.</small>
+            </div>
+            <button id="end-check" hidden>Close request</button>
+            <p id="check-result" role="status"></p>
+          </div>
+          <div class="bar"><h3 id="location-title">Family map</h3><button id="all-pins" hidden>Whole island</button></div>
+          <div id="pin-map"></div>
+          <p class="caption" id="pin-status"></p>
+          <div id="family-pins"></div>
+          <p class="caption">Share your approximate location around Kauaʻi with everyone on this trip for up to an hour. This replaces your sharing on other devices. Updates pause when the tab is hidden or offline and resume on return. The family server keeps only the latest pin in memory for up to two minutes.</p>
+          <button id="share-location" class="primary">Share my location for 1 hour</button>
+          <button id="stop-location" hidden>Stop sharing</button>
+          <button id="clear-pin" hidden>Remove my pin &amp; stop sharing</button>
+          <p role="status" id="location-status"></p>
+          <small>Refreshes about every 20 seconds. Don’t rely on this for emergencies. Map data © OpenStreetMap contributors.</small>
         </section>
-      </aside>
+        <p class="caption">Optional check-ins expire in one or four hours. They never turn on location sharing.</p>
+        <div id="members"></div>
+        <button id="check" class="primary">Check in</button>
+        <p id="updated"></p>
+      </section>
     </div>
-    <footer>
-      <button id="pdf"><svg aria-hidden="true"><use href="#print"/></svg>Print or save as PDF</button>
-      <span>Includes all days, names and confirmation numbers. Keep your copy private.</span>
-    </footer>
     <div id="paper"></div>
   </main>
 
+  <dialog id="ideas" aria-labelledby="idea-heading">
+    <div class="bar"><h2 id="idea-heading">Island ideas</h2><button class="cancel">Done</button></div>
+    <label id="ideas-day" for="idea-area"></label>
+    <select id="idea-area" aria-label="Explore a coast"></select>
+    <div id="suggestions" aria-live="polite"></div>
+  </dialog>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="plan" autocomplete="off">
       <h2 id="editor-title">Add plan</h2>
+      <p class="caption">Everyone on the trip can edit this entry. Changes here won’t change your booking with the provider.</p>
       <label>Title<input required name="title" maxlength="100" placeholder="What’s happening?"></label>
       <label>Type
         <select name="kind">
@@ -117,8 +224,10 @@
       </div>
       <label>Place or address<input name="place" maxlength="200"></label>
       <label id="code-field">Confirmation number<input name="confirmation" maxlength="80" spellcheck="false"></label>
+      <p id="pass-warning" class="warning" hidden>Changing the reservation type, date or confirmation will disconnect the saved passes.</p>
       <label>Notes<textarea name="notes" rows="3" maxlength="1500"></textarea></label>
       <p class="error" role="alert"></p>
+      <button type="button" id="reload-entry" hidden>Load latest entry</button>
       <div class="actions">
         <button type="button" id="delete" hidden>Delete</button>
         <button type="button" class="cancel">Cancel</button>
@@ -129,7 +238,7 @@
   <dialog id="status" aria-labelledby="status-title">
     <form id="checkin" autocomplete="off">
       <h2 id="status-title">Check in</h2>
-      <p>Everyone on the trip can see your update. Your location stays off.</p>
+      <p>Everyone on the trip can see your update. Check-ins never turn on location sharing.</p>
       <label>What are you up to?<textarea name="message" rows="2" maxlength="120" required placeholder="At the beach until 4"></textarea></label>
       <label>Share for<select name="hours"><option value="1">1 hour</option><option value="4">4 hours</option></select></label>
       <p class="error" role="alert"></p>

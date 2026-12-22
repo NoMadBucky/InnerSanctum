@@ -111,6 +111,7 @@ export function openDirectory(path) {
       return account ? { ...account, token } : null
     },
     session: (token, now) => find.get(digest(token), now),
+    sessionActive: (hash, now) => Boolean(find.get(hash, now)),
     signOut: token => forget.run(digest(token)),
     // Local operator only, after confirming the person's public DID. The
     // app cannot nominate or replace an identity, including during recovery.

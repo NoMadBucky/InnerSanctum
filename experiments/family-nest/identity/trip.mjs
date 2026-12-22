@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { conditionsReader, waveCells } from './conditions.mjs'
+import { tripChat } from './chat.mjs'
+import { familyLocations } from './locations.mjs'
+import { familyAlbum } from './album.mjs'
 import { checkPrivate, people } from './directory.mjs'
 import { body, googleProof } from './service.mjs'
 
@@ -37,6 +40,27 @@ async function exchange(params) {
 function privateJSON(path) {
   checkPrivate(path, false)
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('Invalid private trip file') }
+}
+
+// One reviewed, receipt-free PDF. Never take a filename from the browser
+// or include the file in the periodically refreshed session response.
+function passDownload(folder, book, db) {
+  if (!book || !Number.isSafeInteger(book.planId) || !book.confirmation ||
+      !validDay(book.day) || !/^[a-f0-9]{64}$/.test(book.sha256)) return
+  const path = join(folder, 'passes.pdf')
+  const match = db.prepare(`SELECT id FROM plan WHERE id=? AND kind='Reservation' AND day=? AND confirmation=?`)
+  const registered = () => match.get(book.planId, book.day, book.confirmation)?.id
+  function read() {
+    try {
+      checkPrivate(path, false)
+      if (statSync(path).size > 8 * 1024 * 1024) return
+      const bytes = readFileSync(path)
+      if (bytes.toString('ascii', 0, 5) === '%PDF-' &&
+          createHash('sha256').update(bytes).digest('hex') === book.sha256) return bytes
+    } catch { /* A missing attachment should not disable the itinerary. */ }
+  }
+  const available = Boolean(read())
+  return { registered, attached: () => available ? registered() : undefined, read }
 }
 
 function validDay(value) {
@@ -123,7 +147,7 @@ function savePlan(db, input, first, last) {
 
 export function openTrip(folder, directory, iosClient, options = {}) {
   checkPrivate(folder, true)
-  const { rosterDigest, trip, terrain, initialPlans = [] } = privateJSON(join(folder, 'trip.json'))
+  const { rosterDigest, trip, terrain, passBook, initialPlans = [] } = privateJSON(join(folder, 'trip.json'))
   if (!directory.matchesRoster(rosterDigest)) throw new Error('Trip reservations do not match this directory')
   const through = lastTravelDay(trip)
   const { web } = privateJSON(join(folder, 'web-client.json'))
@@ -132,11 +156,42 @@ export function openTrip(folder, directory, iosClient, options = {}) {
     throw new Error('Set up a separate Google web client with the exact trip callback')
   }
   const db = openPlans(join(folder, 'plans.sqlite'), initialPlans, trip.start, through)
+  const passes = passDownload(folder, passBook, db)
+  const itinerary = db.prepare('SELECT * FROM plan ORDER BY day,time,id')
+  const chat = tripChat(db)
   const clock = options.clock ?? Date.now
   const now = () => Math.floor(clock() / 1000)
   const attempts = new Map()
   const sessions = new Map()
   const conditions = conditionsReader(options.weather, clock, waveCells(trip.guide))
+
+  const locations = familyLocations(db, chat, now)
+  const album = familyAlbum(folder, db, now)
+  async function nativeAlbum(token, req, res, reply) {
+    const profile = token && directory.session(token, now())
+    if (!profile) return reply(401)
+    const key = createHash('sha256').update(token).digest('hex')
+    const valid = () => directory.sessionActive(key, now()) && directory.matchesRoster(rosterDigest) &&
+      directory.webMember(profile.account) === profile.person
+    if (!valid()) return reply(401)
+    const input = await body(req, 720 * 1024)
+    if (!input) return reply(400)
+    const me = profile.person
+    return album.handle(input, { key, me, valid, admin: role(me) === 'admin' }, res, reply)
+  }
+  function nativeLocations(token, input, reply) {
+    const profile = token && directory.session(token, now())
+    if (!profile || !directory.matchesRoster(rosterDigest) || directory.webMember(profile.account) !== profile.person) {
+      return reply(401)
+    }
+    if (input.action === 'chart' && exact(input, ['action'])) {
+      const map = trip.guide?.map
+      return reply(200, { outline: map?.outline || '', roads: map?.driving?.roads.slice(0, map.driving.primary) || [] })
+    }
+    const hash = createHash('sha256').update(token).digest('hex')
+    const valid = () => directory.sessionActive(hash, now()) && directory.matchesRoster(rosterDigest)
+    return locations.handle(input, { key: hash, me: profile.person, expires: profile.expires, valid }, reply)
+  }
 
   function login(res, reply) {
     for (const [id, item] of attempts) if (item.expires <= now()) attempts.delete(id)
@@ -172,7 +227,7 @@ export function openTrip(folder, directory, iosClient, options = {}) {
         if (account) {
           const session = random()
           for (const [key, old] of sessions) if (old.account === account) sessions.delete(key)
-          sessions.set(digest(session), { account, expires: now() + lifetime })
+          sessions.set(digest(session), { account, viewId: random(), expires: now() + lifetime })
           cookies.push(cookie(sessionName, session, lifetime))
           location = '/blonien'
         }
@@ -185,21 +240,47 @@ export function openTrip(folder, directory, iosClient, options = {}) {
   async function handle(req, res, reply) {
     if (req.method === 'GET' && req.url.startsWith('/blonien/callback?')) return callback(req, res)
     if (req.method !== 'POST' || req.headers.origin !== origin) return reply(403)
-    const input = await body(req)
-    if (!input) return reply(400)
-    const route = req.url
-    if (route === '/blonien/login' && exact(input, [])) return login(res, reply)
     const key = digest(readCookie(req, sessionName))
+    const session = sessions.get(key)
+    const current = () => session && sessions.get(key) === session && session.expires > now() &&
+      directory.matchesRoster(rosterDigest) && directory.webMember(session.account)
+    const route = req.url
+    const media = route === '/blonien/album'
+    if (media && !current()) return reply(401)
+    const input = await body(req, media ? 720 * 1024 : undefined)
+    if (!input) return reply(400)
+    // Cookies are shared across tabs. A view ID detects a replacement
+    // login before applying a stale tab's action, including logout. It is
+    // independent of the secret cookie and never grants access by itself.
+    if (Object.hasOwn(input, 'viewId')) {
+      if (input.viewId !== session?.viewId) return reply(401)
+      delete input.viewId
+    }
+    if (route === '/blonien/login' && exact(input, [])) return login(res, reply)
     if (route === '/blonien/logout' && exact(input, [])) {
       sessions.delete(key)
       res.setHeader('Set-Cookie', cookie(sessionName, '', 0))
       return reply(200)
     }
-    const session = sessions.get(key)
-    const current = () => session && sessions.get(key) === session && session.expires > now() &&
-      directory.matchesRoster(rosterDigest) && directory.webMember(session.account)
     const me = current()
     if (!me) return reply(401)
+    if (media) return album.handle(input, { key, me, valid: current, admin: role(me) === 'admin' }, res, reply)
+    if (route === '/blonien/locations') {
+      return locations.handle(input, { key, me, expires: session.expires, valid: current }, reply)
+    }
+    if (route === '/blonien/chat') return chat.handle(input, me, now(), reply)
+    if (route === '/blonien/passes') {
+      if (!exact(input, ['id']) || !Number.isSafeInteger(input.id)) return reply(400)
+      if (passes?.attached() !== input.id) return reply(404)
+      const pdf = passes.read()
+      if (!pdf) return reply(404)
+      res.writeHead(200, {
+        'content-type': 'application/pdf', 'content-length': pdf.length,
+        'content-disposition': 'attachment; filename="trip-passes.pdf"',
+        'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
+      })
+      return res.end(pdf)
+    }
     // Send the elevation grid once, separate from the minute-by-minute check-ins.
     if (route === '/blonien/terrain' && exact(input, []) && trip.guide?.map?.relief && terrain) {
       return reply(200, terrain)
@@ -213,13 +294,16 @@ export function openTrip(folder, directory, iosClient, options = {}) {
       if (!exact(input, ['message', 'hours']) || typeof message !== 'string' ||
           message.length > 120 || ![1, 4].includes(hours)) return reply(400)
       if (!message.trim()) db.prepare('DELETE FROM checkin WHERE person=?').run(me)
-      else db.prepare('INSERT OR REPLACE INTO checkin VALUES(?,?,?,?)').run(me, message.trim(), now(), now() + hours * 3600)
+      else {
+        db.prepare('INSERT OR REPLACE INTO checkin VALUES(?,?,?,?)').run(me, message.trim(), now(), now() + hours * 3600)
+        locations.acknowledge(me)
+      }
     } else if (route === '/blonien/save' || route === '/blonien/delete') {
-      if (role(me) !== 'admin') return reply(403)
       if (route === '/blonien/save') {
         const status = savePlan(db, input, trip.start, through)
         if (status !== 200) return reply(status)
       } else {
+        if (role(me) !== 'admin') return reply(403)
         if (!exact(input, ['id', 'version']) || !Number.isSafeInteger(input.id) ||
             !Number.isSafeInteger(input.version)) return reply(400)
         if (!db.prepare('DELETE FROM plan WHERE id=? AND version=?').run(input.id, input.version).changes) return reply(409)
@@ -231,9 +315,24 @@ export function openTrip(folder, directory, iosClient, options = {}) {
     const members = people.map(person => ({
       person, role: role(person), checkIn: checkins.find(item => item.person === person),
     }))
-    const plans = db.prepare('SELECT * FROM plan ORDER BY day,time,id').all()
-    reply(200, { trip, through, me, members, plans, now: now(), expires: session.expires })
+    const plans = itinerary.all()
+    reply(200, { trip, through, me, members, plans, viewId: session.viewId, locationSharing: true, album: true, passPlanId: passes?.attached(),
+      checkRequest: locations.request(), unread: chat.count(me), now: now(), expires: session.expires })
   }
 
-  return { handle, close: () => db.close() }
+  // Read-only native preview. Use the authenticated native account, never
+  // a browser cookie. Exclude chat, status, location, album and terrain.
+  function snapshot(profile) {
+    if (!directory.matchesRoster(rosterDigest) || directory.webMember(profile.account) !== profile.person) return
+    const { destination, region, zone, dayZones, start, flights, airports } = trip
+    const id = passes?.registered()
+    const pdf = id && passes.read()
+    // A failed ticket read must not overwrite a good offline copy.
+    if (id && !pdf) throw new Error('Pass unavailable')
+    return { account: profile.account, expires: profile.expires, syncedAt: now(),
+      destination, region, zone, dayZones, start, through, flights, airports, plans: itinerary.all(),
+      passes: pdf ? { id, pdf: pdf.toString('base64') } : undefined }
+  }
+
+  return { handle, snapshot, nativeLocations, nativeAlbum, close() { album.close(); locations.close(); sessions.clear(); db.close() } }
 }
