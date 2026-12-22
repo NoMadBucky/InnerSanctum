@@ -70,23 +70,31 @@ export function observedSky(reading, now) {
 // The feed is a sequence of named periods, without start/end timestamps.
 // Do not present a previous evening's "Tonight" as this evening's, or
 // turn a future period into a current forecast during a coverage gap.
-export function districtPeriod(forecast, now) {
+export function districtPeriod(forecast, now, { next = false } = {}) {
   const issued = Date.parse(forecast?.issued)
   if (!(now >= issued && now - issued < 18 * 3600000)) return
   const local = ms => new Date(ms - 10 * 3600000)
-  const hour = local(now).getUTCHours()
+  // NWS sometimes publishes the next half-day several hours early. Look
+  // it up for the outlook only, keeping the freshness check on real time.
+  const target = local(now)
+  if (next) {
+    const h = target.getUTCHours()
+    target.setUTCHours(h < 6 ? 6 : h < 18 ? 18 : 30, 0, 0, 0)
+  }
+  const hour = target.getUTCHours()
   const night = hour < 6 || hour >= 18
-  const day = ms => Math.floor(local(ms).getTime() / 86400000)
-  const weekday = local(now - (hour < 6 ? 86400000 : 0)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+  const day = Math.floor(+target / 86400000)
+  const issuedDay = Math.floor(+local(issued) / 86400000)
+  const weekday = new Date(+target - (hour < 6 ? 86400000 : 0)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
   if (!Array.isArray(forecast.periods)) return
   const index = forecast.periods.slice(0, 3).findIndex(({ name }, i) => {
     if (typeof name !== 'string') return false
     if (name === weekday + (night ? ' Night' : '')) return true
     if (/^(rest of )?tonight$|^overnight$/i.test(name)) {
       const overnight = i === 0 && local(issued).getUTCHours() < 6
-      return night && day(now) - Number(hour < 6) === day(issued) - Number(overnight)
+      return night && day - Number(hour < 6) === issuedDay - Number(overnight)
     }
-    if (day(now) !== day(issued)) return false
+    if (day !== issuedDay) return false
     if (/^(early )?this morning$/i.test(name)) return hour < 12
     if (/^this afternoon$/i.test(name)) return hour >= 12 && !night
     return !night && /^(rest of )?today$/i.test(name)
@@ -171,7 +179,9 @@ export function islandSky(stage, scene, el, svg, stopTour) {
     })
     const current = districts.map(([id, name, anchor, code, station, position]) => {
       const observed = code && observedSky(readings?.[code], now)
-      return { id, name, station, code, observed, point: observed?.sky ? position : anchor, forecast: districtPeriod(source?.[id], now) }
+      const forecast = districtPeriod(source?.[id], now)
+      const outlook = forecast || districtPeriod(source?.[id], now, { next: true })
+      return { id, name, station, code, observed, point: observed?.sky ? position : anchor, forecast, outlook }
     })
     const selected = current.find(x => x.name === coast) || current[0]
     const { forecast: f, observed } = selected
@@ -181,7 +191,8 @@ export function islandSky(stage, scene, el, svg, stopTour) {
       [selected.station, observed.degrees, observed.text, `Observed ${stamp(observed.at)}`].filter(Boolean).join(' · ') :
       observed?.degrees ? `${selected.station} ${observed.degrees} · ${selected.name} forecast: ${rain || f.temperature || f.name}` :
       f ? [saved ? 'Saved forecast' : 'Forecast', selected.name, f.temperature, rain].filter(Boolean).join(' · ') :
-      current.some(d => d.forecast || d.observed) ? 'Other districts →' : 'No current forecast'
+      selected.outlook ? `${saved ? 'Saved outlook' : 'Next forecast'} · ${selected.name} · ${selected.outlook.name}` :
+      current.some(d => d.outlook || d.observed) ? 'Other districts →' : 'No current forecast'
     control.replaceChildren(skyIcon(svg, observed?.sky || f, night), el('span', '', el('strong', '', label), el('small', '', summary)))
     control.title = `Island weather · ${label} · ${summary}`
     control.setAttribute('aria-label', control.title)
@@ -190,19 +201,19 @@ export function islandSky(stage, scene, el, svg, stopTour) {
     list.replaceChildren(el('strong', '', `${label} · ${saved ? 'Saved forecasts' : 'Island conditions'}`))
     const previous = markers
     markers = []
-    for (const { id, name, point, code, station, observed, forecast } of current) {
+    for (const { id, name, point, code, station, observed, forecast, outlook } of current) {
       const heading = el('h3', '', name)
       const row = el('section', '', heading)
       list.append(row)
       if (observed) row.append(el('p', 'sky-observation',
         el('strong', '', [station, observed.degrees, observed.text].filter(Boolean).join(' · ')),
         el('small', '', `NWS · ${stationNames[code]} (${code}) · Observed ${stamp(observed.at)}`)))
-      if (forecast) {
-        const { name: period, rain, temperature, issued, detailedForecast } = forecast
-        row.append(el('strong', '', ['Forecast', period, temperature, rain && `${rain} rain`].filter(Boolean).join(' · ')),
+      if (outlook) {
+        const { name: period, rain, temperature, issued, detailedForecast } = outlook
+        row.append(el('strong', '', [forecast ? 'Forecast' : 'Next forecast', period, temperature, rain && `${rain} rain`].filter(Boolean).join(' · ')),
           el('p', '', detailedForecast), el('small', '', `NWS · Issued ${stamp(issued)}`))
       } else row.append(el('p', '', 'No current forecast.'))
-      const later = forecast ? source[id].periods.slice(forecast.index + 1, 14) : []
+      const later = outlook ? source[id].periods.slice(outlook.index + 1, 14) : []
       if (later.length) {
         const more = el('details', '', el('summary', '', `Outlook for ${name}`),
           ...later.map(p => el('p', '', el('strong', '', `${p.name}. `), p.detailedForecast)))

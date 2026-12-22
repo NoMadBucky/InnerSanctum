@@ -8,12 +8,13 @@ and documents, location, and the proposed `blonien.lounge.fyi` route.
 
 ## Private trip planner
 
-The [family planner](https://familynest.lounge.fyi/blonien) uses the four
-reserved accounts. Sign in with the invited Google account. The
-[December 21 web release](publishing/README.md#shared-planning-and-travel-days)
-includes travel days, editable plans and bookings, the island guide, trip
-chat and optional check-ins. Flight tickets are read-only. Updating a
-reservation here does not change it with the provider.
+Open the [family planner](https://familynest.lounge.fyi/blonien) in a
+browser and sign in with the invited Google account. All four members can
+add and edit plans and bookings. Only the administrator can delete them.
+Flight tickets are read-only. Updating a reservation here does not change
+it with the provider. The [December 21 release](publishing/README.md#surf-map-and-family-sharing)
+added the interactive island guide, check-in requests, optional location
+sharing and the family album.
 
 Before losing service, open **Bookings** and save the itinerary and passes
 as separate PDFs. Open both offline and check all pass pages. These private
@@ -21,17 +22,19 @@ downloads remain on the device after sign-out. Editing and chat need a
 connection to the Mac. The [chat service](identity/README.md#shared-trip-planning)
 stores messages on the host, independently of the simulator's Signal lab.
 
-### Local trip preview
+### Island guide and family sharing
 
-The following features are in the December 21 checkout. The live planner
-still uses the [days2 release](publishing/README.md#shared-planning-and-travel-days).
-
-* The [surf map preview](publishing/README.md#local-surf-map-preview) adds
-  pinch and pan, moving swell, shaded seafloor and a full-screen tour. Tap
-  **Height** or **Period**, then tap colored water for the modeled values.
-  **Weather** shows or hides clouds, rain and temperatures. Tap the clock
-  for station reports, district forecasts and outlooks. Lighting always
-  follows the current time on Kauaʻi.
+* In **Guide**, pinch to zoom, drag to rotate and tap the compass for
+  north-up. **Swell tour** opens a full-screen view with a **Seafloor
+  only** option. Choose **Height** or **Period**, then tap colored water
+  for modeled values. The moving waves illustrate the model. Check local
+  warnings and lifeguard advice before entering the water.
+* **Weather** shows or hides clouds, rain and temperatures. Tap the clock
+  for station observations, district forecasts and outlooks. If a bulletin
+  starts with a future period, the panel labels it **Next forecast**.
+  Lighting follows the current time on Kauaʻi.
+* **Roads** shows mileage, estimated drive times and where each drive
+  ends. **Nearby** lists stops around the driving origin.
 * **Day & map** pairs the whole island with the selected day's schedule
   on landscape tablets and desktops. Changing dates preserves the camera.
   **Island ideas** uses the day and selected coast to suggest short stops.
@@ -42,18 +45,25 @@ still uses the [days2 release](publishing/README.md#shared-planning-and-travel-d
   **Kauaʻi Stories** (four chapters on surfing, history, farming and
   navigation). Finds and scores last until reload. Both games work offline
   in the standalone surf preview.
-* In [Family](identity/README.md#local-family-check-ins-and-location),
+* In [Family](identity/README.md#family-check-ins-and-location),
   request a check-in from everyone or reply by text or one approximate
-  pin. Continuous sharing is off by default. Start or stop your own
-  session on the web or in the app. The browser pauses while hidden.
-  Requests appear on return while still active. There are no push alerts.
-* The [family album](identity/README.md#local-family-album) opens from
-  Chat or Family on the web and from Album in Nest Preview. Take or select
-  a photo or short video, review it, then choose **Share with family**.
-  Sharing media and locations requires a connection.
-* A [read-only Trip tab](identity/README.md#local-iphone-trip-viewer) in
-  Nest Preview can save an encrypted copy until the current login expires.
-  The 12-hour session can end during a travel day. Keep the PDFs available.
+  pin. Location sharing is off by default. On Kauaʻi you can share for up
+  to one hour and stop at any time. The browser pauses while hidden or
+  offline. Pins disappear within two minutes of the last update. Open the
+  planner to see active requests; there are no push alerts.
+* Choose **Album** in **Chat** or **Family album** in **Family**. Take or
+  select a photo or short video, review it, then choose **Share with
+  family**. The sender and administrator can remove a [shared item](identity/README.md#family-album).
+  Sharing media or locations requires a connection.
+
+### iPhone design preview
+
+The [native APIs](publishing/README.md#private-trip-route) are live.
+The Trip, Family and Album tabs are still in local development. TestFlight
+distribution is on hold during design work. Use the website for the trip.
+The [read-only Trip tab](identity/README.md#local-iphone-trip-viewer) can
+save an encrypted copy until the current login expires. A 12-hour session
+can end during a travel day. Keep the separate PDFs available.
 
 ## Nest Preview on TestFlight
 
@@ -78,8 +88,8 @@ Keychain accessible, and Docker and the [tunnel](publishing/README.md)
 running. The preview has its own Keychain and installs alongside the
 original Family Nest 0.2 (3). Switching from the old private server address
 requires one new Google sign-in. The practice tabs belong to the main app.
-Build 6 is the calendar pilot. Trip, Family and Album need a separate
-release review, an approved service and a new build number before distribution.
+Build 6 remains the calendar pilot. Trip, Family and Album need physical
+device checks, a new build number and separate distribution approval.
 
 ## Google sign-in and account recovery
 

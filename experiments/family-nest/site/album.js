@@ -1,4 +1,4 @@
-import { el } from './atlas.js?v=swell1'
+import { el } from './atlas.js?v=swell1a'
 
 // Keep photos, thumbnails and video local to the open dialog. No public
 // URLs or browser storage. Only Share sends bytes, including for captures.

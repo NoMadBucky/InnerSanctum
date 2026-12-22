@@ -1,4 +1,4 @@
-# Family Nest public story
+# Family Nest publishing
 
 <https://familynest.lounge.fyi/> introduces the iPhone app. Scroll, use
 the arrow keys or choose **Autoplay**. Sound is opt-in. The
@@ -6,6 +6,10 @@ the arrow keys or choose **Autoplay**. Sound is opt-in. The
 to the reunion. Refreshing, even there, returns to the first spring.
 Reduced motion shows still seasons, and the HTML story is readable
 without JavaScript.
+
+For the private planner and native APIs, see the [December 21 release](#surf-map-and-family-sharing),
+[current routes](#private-trip-route) and [rollback to days2](#rollback-to-days2).
+The iPhone trip features remain on hold for TestFlight.
 
 ## First publication
 
@@ -113,8 +117,8 @@ docker compose exec -T waitlist node -e '
   console.log(db.prepare("SELECT count(*) AS signups FROM signup").get().signups)'
 ```
 
-The [web proxy](nginx.conf) also forwards five exact HTTPS POST paths
-to the [Mac service](../identity/README.md#shared-calendar-reader) via
+At this release the [web proxy](nginx.conf) forwarded five exact HTTPS
+POST paths to the [Mac service](../identity/README.md#shared-calendar-reader) via
 `host.docker.internal:4782`. The same tunnel terminates HTTPS at
 Cloudflare. Rate limits, body limits, no-store responses and rejection
 of browser origins apply to the app API. The simulator bridge and
@@ -316,12 +320,88 @@ account bindings and ticket files. Restart identity and repeat the
 [trip checks](#private-trip-route). `initialPlans` seeds an empty store
 once. Never rerun a historical migration to refresh an existing trip.
 
-## Local surf map preview
+## Surf map and family sharing
 
-`swell1` is a **local candidate** based on `days2`. The
-[feature guide](../README.md#local-trip-preview) covers the interactive
-map, selected-day schedule, discoveries, games, suggested stops and
-family features. The last recorded live release is [days2](#shared-planning-and-travel-days).
+On 2026-12-21 `swell1` replaced [days2](#shared-planning-and-travel-days)
+at [the private planner](https://familynest.lounge.fyi/blonien). The
+[feature guide](../README.md#island-guide-and-family-sharing) covers the
+map, weather, Day & map, discoveries, games, suggested stops, check-in
+requests, optional location sharing and album. The release also enabled
+native POST `/v1/trip`, `/v1/locations` and `/v1/album`. The installed
+apps, TestFlight, provider settings, tunnel and waitlist stayed unchanged.
+
+* `swell1` used `3de3242` for the site, proxy and identity modules.
+  `familynest-site-site:initial-swell1` retained that first image:
+  `sha256:25c2c811fd8e909b6ae89fc4bd8a19b56ed3ea8793c4348d2e77a66623f7c8b0`.
+* `swell1a` used the same revision with a working-tree change to `sky.js`
+  and its import URLs. It kept the next forecast visible when NWS issued
+  an evening bulletin before 6 pm HST. Only `site` was recreated for this
+  correction. Final image:
+  `sha256:09beec44a5e9736cb2b0705ea9395c0b36702f036a8534d0570b5d61ac375691`.
+  Public digest (90 files, including `./` in each path):
+  `a8edc64afb9455c0e05e48252ef80c5093114a4ccd0be67f4f722cf3606a0637`.
+* `familynest-site-site:before-swell1` and `:previous` held `days2` at
+  release. Confirm image IDs before using mutable tags.
+
+The Mac identity LaunchAgent restarted once, clearing browser sessions.
+The service updated `trip.mjs`, `directory.mjs`, `service.mjs` and
+`conditions.mjs`, and added `locations.mjs` and `album.mjs`. Only
+`terrain.seafloor` changed in the private settings. Startup added
+`family_request`, `family_answer` and `family_media` to `plans.sqlite`.
+Existing plan, check-in, chat and account rows, including native sessions,
+matched the stopped backups after verification. The job, OAuth credentials,
+pass file, calendar reader, chat module and server entry point were unchanged.
+
+### Release checks
+
+Loopback and public HTTPS each passed 116 page and asset requests (including
+24 versioned URLs), four audio ranges and 35 excluded GET paths. Signed-out
+reads returned 401 with `{}` and `private, no-store`. The browser-origin
+checks, sign-in challenge, malformed callback and signed-out calendar check
+passed. Cloudflare inserted a Web Analytics script on browser navigation.
+Chromium and WebKit enforced the same-origin script policy and blocked it.
+
+Read-only checks using the invited administrator's Google login covered
+the ten days, both travel clocks, bookings, protected PDF digest, Day & map,
+WebGL waves, WebAssembly relief, seafloor, tour exit, weather switch,
+height chart, Roads, Nearby, Family and album controls. The updated panel
+showed all five upcoming district forecasts alongside four station reports.
+At that check four tide stations returned predictions and there were no
+fresh beach observations. The shore forecast and all 32 modeled cells
+were available. Sharing stayed off. Sign-out cleared the page and a new
+session read returned 401. No live test messages, pins or uploads were sent.
+
+Native sign-in and writes used fictional accounts in an isolated rehearsal.
+It covered a `days2` upgrade, session and cookie separation, request limits,
+snapshot and pass reads, a one-time pin, photo and video conversion and
+cross-client access. The prior service reopened the upgraded database.
+After re-upgrade the edits, chat, request, media and native login survived;
+the memory-only pin was gone.
+
+### Rollback to days2
+
+The owner-only `Family Nest/rollback-20261221-swell1/` directory holds
+the prior and installed modules and settings, LaunchAgent plist, both
+stopped databases, `release.json`, `activated.json`, `outlook.json` and
+`outlook-active.json`. There was no album directory before this release.
+
+1. For an approved reversal, check the saved records against the running
+   versions. Stop `fyi.lounge.familynest.identity` and make a fresh,
+   owner-only backup of the current service, settings, databases and any
+   `album/` together. Confirm database integrity. Stop on unexpected changes.
+2. Restore the four replaced modules from their original filenames, remove
+   only the two added service modules and remove only the reviewed
+   `terrain.seafloor` object. Verify the unchanged job settings. Preserve
+   later configuration edits, the pass file, all database rows and tables,
+   account bindings and private media. Never overwrite newer data with the
+   stopped copies or replay `initialPlans`.
+3. Restart identity and restore the [days2 image](#shared-planning-and-travel-days)
+   using the [site rollback procedure](#rollback) with `before-swell1` in
+   place of `previous`. Recreate only `site`. Repeat the site, calendar
+   and administrator checks. Confirm the three new native paths and both
+   new browser paths return 404 for POST and the earlier trip still works.
+
+### Standalone guide
 
 The standalone `Kauai-Surf-Preview.html` in the owner-only
 `Family Nest Draft/` directory uses the general Princeville driving origin.
@@ -349,7 +429,7 @@ The saved [model grid](../identity/README.md#island-guide) contains 13,246
 water samples. All 32 distinct guide cells for the 34 breaks matched the
 smaller query. Colored charts use the available grid; the moving overview
 blends representative coastal trains and a close-up uses the selected cell.
-Individual crests, foam and sets are illustrations. [Weather](../identity/README.md#local-weather-and-daylight)
+Individual crests, foam and sets are illustrations. [Weather](../identity/README.md#weather-and-daylight)
 uses independent station and district timestamps. The switch hides the
 weather overlay while leaving present-day lighting and forecasts available.
 
@@ -370,8 +450,8 @@ connecting it to the Mac service:
 
 ```sh
 docker build --quiet --build-context webconfig=./publishing \
-  --file publishing/Dockerfile --tag nest-trip-local:swell1 ./site
-docker run --rm --network=none --read-only --tmpfs /tmp nest-trip-local:swell1 -t
+  --file publishing/Dockerfile --tag nest-trip-local:check ./site
+docker run --rm --network=none --read-only --tmpfs /tmp nest-trip-local:check -t
 ```
 
 The local image passed `nginx -t` and matched all 90 static files.
@@ -379,32 +459,14 @@ These checks say nothing about the running service or public route.
 
 ### Approval boundaries
 
-**Do not deploy this entire checkout for a map-only or story-only update.**
-The [proxy](nginx.conf) and [identity service](../identity/README.md#optional-private-web-trip)
-also contain new routes, permissions, schema changes and media processing.
 Each live operation needs approval of its exact target, action, checks and
-rollback. Build and verify only the approved subset.
+rollback. Build and verify only the approved subset. For a site-only
+change, compare the image, [proxy](nginx.conf) and import URLs with the
+running release. Leave the Mac service, private settings and native routes
+unchanged. App distribution, provider changes and push delivery need
+separate approval. TestFlight is on hold during iPhone design work.
 
-1. **Map and planner:** an isolated web release for `/blonien` would
-   need the reviewed site files, the existing `days2` routes and the
-   updated `conditions.mjs` for full-grid waves, station observations
-   and district forecasts. Separately review adding `terrain.seafloor`
-   to the private settings. A map-only release needs no new tables,
-   upload permission, location permission or native routes.
-2. **Family sharing:** review [locations](../identity/README.md#local-family-check-ins-and-location)
-   and the [album](../identity/README.md#local-family-album) separately.
-   The candidate adds `family_request`, `family_answer` and `family_media`,
-   private `album/` storage, FFmpeg and browser POST routes
-   `/blonien/locations` and `/blonien/album`. Only the trip shell allows
-   same-origin geolocation and blob images and video. Only album routes
-   accept 720 KiB JSON requests. Preserve the original limits elsewhere.
-3. **Native:** the local proxy also allows `/v1/locations` and `/v1/album`.
-   It still excludes `/v1/trip`. A web release must preserve the deployed
-   native allowlist unless the precise expansion is approved. The offline
-   viewer requires a separately reviewed `/v1/trip` route and service.
-   App distribution, provider changes and push delivery are separate work.
-
-Before an approved change, preserve the running site image, service
+Before an approved service change, preserve the running site image, service
 modules, job settings and private trip configuration. With identity
 stopped, back up account and plan databases and any album together,
 owner-only. A restart clears web sessions. Recreate only `site` in
@@ -418,11 +480,8 @@ listings and logout. Verify all unapproved routes stay excluded. Check
 signed-out rejection and `private, no-store` for approved APIs. Rehearse
 schema, permission, expiry, media and rollback tests with disposable data.
 
-For rollback restore the saved image, service and job settings. Revert
-only the approved terrain change in the private settings. Keep later
-edits, chat, account bindings, added tables and private album files.
 Restore databases and album from backup only with separate approval and
-reconciliation of later writes. Restart identity and repeat verification.
+reconciliation of later writes.
 
 ## Preview and artwork
 
@@ -485,23 +544,34 @@ The favicon comes from the Parent Birds app icon. The social image
 
 ## Private trip route
 
-The deployed `days2` `/blonien` page serves a generic sign-in screen and local
-scripts, styles and artwork. Its [identity service](../identity/README.md#optional-private-web-trip)
-requires the exact registered family and a separate Google web client.
-The page has no public trip data, calendar token or location tracking.
-The proxy permits one GET callback and exact same-origin JSON POST routes
-for `login`, `session`, `conditions`, `terrain`, `save`, `delete`, `check-in`,
-`chat`, `passes` and `logout`. Chat has a separate request limit so four
-browsers behind one address can poll without exhausting the login and
-calendar allowance. Only the trip shell allows WebAssembly compilation for the
-[island guide](../identity/README.md#island-guide). Its browser requests
-stay on the same origin until someone follows a link. Keep the browser
-cookies out of the native routes. Disable edge
-caching and request/response logging for these paths, including callback
-queries, cookies and authorization headers.
+The `/blonien` page serves a generic sign-in screen and local scripts,
+styles and artwork. The [identity service](../identity/README.md#optional-private-web-trip)
+requires the exact registered family and separate Google clients for web
+and iOS. Keep trip data, calendar credentials, passes and media outside the
+web image. Disable edge caching and request/response logging for private
+routes, including callback queries, cookies and authorization headers.
+
+* **Web:** the [proxy](nginx.conf) permits one GET callback and exact
+  same-origin JSON POST routes under `/blonien/` for `login`, `session`,
+  `conditions`, `terrain`, `save`, `delete`, `check-in`, `chat`, `passes`,
+  `locations`, `album` and `logout`. Only the planner page allows
+  WebAssembly compilation, same-origin geolocation and blob images and
+  video. Camera and microphone privileges stay disabled. Browser captures
+  use the device file picker. [Location sharing](../identity/README.md#family-check-ins-and-location)
+  requires explicit consent.
+* **Native:** the original five sign-in and calendar routes remain.
+  `/v1/trip`, `/v1/locations` and `/v1/album` accept exact JSON POSTs
+  with a native bearer token. The proxy rejects a browser origin or any
+  cookie on those three paths before stripping headers. The service
+  checks the native login independently of the browser session.
+* **Limits:** chat and location polling share a separate rate limit from
+  login and calendar. Only the two [album routes](../identity/README.md#family-album)
+  accept up to 720 KiB per request for a 512 KiB part. Other trip JSON
+  requests are limited to 16 KiB. Keep FFmpeg available to the Mac service
+  and `album/` beside `plans.sqlite` in private storage.
 
 The following scope describes initial activation. For later releases
-review the [release history](#shared-planning-and-travel-days) and
+review the [release history](#surf-map-and-family-sharing) and
 [approval boundaries](#approval-boundaries) before proposing an update.
 
 1. **Target and change:** the `fyi.lounge.familynest.identity` LaunchAgent
@@ -566,9 +636,9 @@ docker image tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q waitl
 ```
 
 For a story-only release, first verify the build context and proxy match
-the approved release outside the story files. The current checkout also
-contains [unreleased trip changes](#approval-boundaries). From an isolated
-approved tree, build and recreate just the web service:
+the approved release outside the story files. Follow the [approval
+boundaries](#approval-boundaries). From an isolated approved tree, build
+and recreate just the web service:
 
 ```sh
 docker compose --profile public build site

@@ -4,7 +4,7 @@ import { oceanLayer } from './ocean.js?v=swell1'
 import { mapZoom, zoomAt } from './map-zoom.js?v=swell1'
 import { fieldNotes } from './wildlife.js?v=swell1'
 import { chartKeys, waveField } from './wave-chart.js?v=swell1'
-import { islandSky } from './sky.js?v=swell1'
+import { islandSky } from './sky.js?v=swell1a'
 
 export function el(tag, cls, ...children) {
   const item = document.createElement(tag)

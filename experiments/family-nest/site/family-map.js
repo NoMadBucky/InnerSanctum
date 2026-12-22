@@ -1,4 +1,4 @@
-import { el, svg } from './atlas.js?v=swell1'
+import { el, svg } from './atlas.js?v=swell1a'
 
 // Round on this device, before constructing a request. Allow for up to
 // ~80 m of rounding in addition to the browser's reported uncertainty.

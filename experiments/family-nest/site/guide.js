@@ -1,4 +1,4 @@
-import { el, svg, island, options } from './atlas.js?v=swell1'
+import { el, svg, island, options } from './atlas.js?v=swell1a'
 import { games } from './games.js?v=swell1'
 import { beachWave, dateAt, feet, modelWave, recent, stamp, waveMotion, zone } from './waves.js?v=1'
 export { el }

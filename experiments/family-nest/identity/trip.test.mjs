@@ -726,6 +726,26 @@ test('Kauaʻi lighting follows the current instant; district forecasts honor loc
   assert.ok(forecastSummary('Occasional showers.').wet)
 })
 
+test('early NWS updates leave the next outlook readable without painting it as current weather', () => {
+  const at = hhmm => Date.parse(`2026-12-21T${hhmm}:00-10:00`)
+  const report = { issued: '2026-12-21T14:59:00-10:00', periods: [
+    { name: 'Tonight', detailedForecast: 'Partly cloudy. Lows 58 to 70. Chance of rain 20 percent.' },
+    { name: 'Tuesday', detailedForecast: 'Mostly sunny. Highs around 80.' },
+  ] }
+  const next = { next: true }
+  assert.equal(districtPeriod(report, at('15:10')), undefined)
+  assert.equal(districtPeriod(report, at('15:10'), next).rain, '20%')
+  assert.equal(districtPeriod(report, at('18:00')).name, 'Tonight')
+  assert.equal(districtPeriod(report, at('23:59'), next).name, 'Tuesday')
+  assert.equal(districtPeriod(report, at('14:58'), next), undefined)
+  assert.equal(districtPeriod(report, at('14:59') + 18 * 3600000, next), undefined)
+  const morning = { issued: '2026-12-21T03:30:00-10:00', periods: [
+    { name: 'Today', detailedForecast: 'Showers.' }, ...report.periods,
+  ] }
+  assert.equal(districtPeriod(morning, at('04:00')), undefined)
+  assert.equal(districtPeriod(morning, at('04:00'), next).name, 'Today')
+})
+
 test('volumetric clouds rotate with the island and relight without changing their silhouette', () => {
   const sun = { east: 1, south: .5 }
   const cloud = cloudVolume(29, sun, false)

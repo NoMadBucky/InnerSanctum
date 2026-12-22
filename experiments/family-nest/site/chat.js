@@ -1,4 +1,4 @@
-import { el } from './guide.js?v=swell1'
+import { el } from './guide.js?v=swell1a'
 
 const $ = id => document.getElementById(id)
 const symbols = new Map([['👍', 'Thumbs up'], ['❤️', 'Heart'], ['😂', 'Laugh'], ['✅', 'Done']])

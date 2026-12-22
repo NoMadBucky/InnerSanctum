@@ -1,10 +1,10 @@
-import { el, guideView, paperGuide, reservation, placeCard } from './guide.js?v=swell1'
+import { el, guideView, paperGuide, reservation, placeCard } from './guide.js?v=swell1a'
 import { dayEntries, nextEvent, planClock, scheduleEntries, tripDay, islandIdeas } from './itinerary.js?v=swell1'
-import { chatView } from './chat.js?v=swell1'
-import { familyMap } from './family-map.js?v=swell1'
-import { familyAlbumView } from './album.js?v=swell1'
+import { chatView } from './chat.js?v=swell1a'
+import { familyMap } from './family-map.js?v=swell1a'
+import { familyAlbumView } from './album.js?v=swell1a'
 import { games } from './games.js?v=swell1'
-import { svg } from './atlas.js?v=swell1'
+import { svg } from './atlas.js?v=swell1a'
 
 const $ = id => document.getElementById(id)
 const gate = $('gate'), page = $('trip'), editor = $('editor'), status = $('status')
