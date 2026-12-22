@@ -71,8 +71,7 @@ export function identityService(directory, clientID, keys = googleKeys, clock = 
         return profile ? reply(200, profile) : reply(403)
       }
       if (req.url === '/v1/locations' && trip) return trip.nativeLocations(token, input, reply)
-      // Local Nest Preview candidate only. This route is intentionally absent
-      // from the public proxy's allowlist pending a separate native release.
+      // The native snapshot uses the phone session, independent of web login.
       if (req.url === '/v1/trip' && trip) {
         const profile = token && directory.session(token, now())
         if (!profile) return reply(401)
