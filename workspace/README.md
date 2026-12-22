@@ -51,6 +51,24 @@ The alias can appear in browser history. A bookmark still requires sign-in.
 Images load as you browse. Selecting a video or guide loads it on demand.
 Close the preview with **Close** or Escape.
 
+### Blonien Cove and Barry
+
+**Blonien Cove** (`/#project=gallery`) is the site at `bloniencove.com`.
+After passkey verification, open `/#assets=gallery` for the photographs,
+guide images, branding, fonts and lake research tables. **Project files**
+also includes the two font notices. The Mac reads only the reviewed files
+in `GitHub/BlonienCove-passkeys`. The list in [library.py](library.py) applies
+to both discovery and preview. Open a photograph to view the original file
+with its metadata intact. **Copy Mac path** points to the source.
+
+**Barry** (`/#project=barry`) holds the former MatterKeep reader's artwork
+in `Cove/static` and its design notes and reusable code in **Project files**.
+Old `cove` project, file and asset bookmarks open Barry. Research links
+and task filters also show Barry for past reader associations. Browsing
+leaves saved settings and task tags intact. The old reader checkout, its
+former dashboard poster and the older `BlonienCove` checkout are skipped
+to avoid duplicate entries. The public reader address returns HTTP 410.
+
 ### Files and assets on this Mac
 
 - Open **Files** (`/#files`) for names, paths, sizes and modification dates
@@ -469,7 +487,7 @@ before the change. The following example uses a placeholder hostname.
 - [The preview list](previews.mjs) names the posters and handpicked
   highlights available at ordinary sign-in. Musky Theory, Bijou and Subkey
   use their first highlight. Barry has an original notebook illustration.
-  The remaining eight posters reference specific reviewed images in the
+  The remaining seven posters reference specific reviewed images in the
   project folders. The Mac checks the file contents against a fixed digest
   and generates a resized JPEG without the source photo's location or camera
   metadata. If the artwork changes or is unavailable, the project has its

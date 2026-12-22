@@ -201,6 +201,8 @@ function openLibrary(data) {
   const dialog = $('#preview')
   const views = document.querySelectorAll('[data-view]')
   const projects = new Map(data.projects.map(project => [project.alias, project]))
+  const moves = new Map(data.moves)
+  const currentAlias = alias => moves.get(alias) ?? alias
   data.assets = data.projects.flatMap(project => project.assets)
   let view = 'projects'
   const images = new Map()
@@ -451,7 +453,7 @@ function openLibrary(data) {
   const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
   const tasks = data.tasks && bindTasks({ data, projects, request, element, icon, verifyTab, signal: events.signal })
   const desk = bindDesk({
-    initial: data.settings, projects, request, element, icon, render, signal: events.signal,
+    initial: data.settings, projects, currentAlias, request, element, icon, render, signal: events.signal,
     showAreas() {
       input.value = ''
       view = 'areas'
@@ -565,6 +567,10 @@ function openLibrary(data) {
     if (dialog.open) dialog.close()
     if ($('#editor').open) $('#editor').close()
     chat.closePicker()
+    const bookmark = location.hash.match(/^#(project|files|assets)=([a-z0-9-]+)$/)
+    if (bookmark && moves.has(bookmark[2])) {
+      history.replaceState(history.state, '', `#${bookmark[1]}=${currentAlias(bookmark[2])}`)
+    }
     const chatting = location.hash === '#chat'
     const planning = !!tasks && location.hash === '#tasks'
     const params = new URLSearchParams(location.hash.slice(1))

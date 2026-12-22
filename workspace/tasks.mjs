@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { projectMoves } from './catalog.mjs'
 import { privateJSON, savePrivateJSON } from './preferences.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -89,9 +90,11 @@ export function taskService(directory, sources, access) {
     items.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)
       || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
     session.tasks = { token, writable, records: new Map(items.map(item => [item.id, {
-      revision: item.revision, archived: item.archived,
+      revision: item.revision, archived: item.archived, project: item.project,
     }])) }
-    return { status: 200, result: { token, items, unavailable, writable, workProject, order: priorities(directory) } }
+    const visible = items.map(item => projectMoves.has(item.project)
+      ? { ...item, project: projectMoves.get(item.project) } : item)
+    return { status: 200, result: { token, items: visible, unavailable, writable, workProject, order: priorities(directory) } }
   }
 
   return async (input, session, signal) => {
@@ -113,6 +116,9 @@ export function taskService(directory, sources, access) {
           || !input.title.trim() || input.title.length > 500 || Buffer.byteLength(input.text) > 40000
           || input.due.length > 19 || (create && id !== undefined)) return { status: 400 }
       Object.assign(payload, { title: input.title, project, due: input.due, text: input.text, mine: input.mine === true })
+      // Editing a title or due date must preserve the original OKF project
+      // tag. An explicit reassignment to another project still takes effect.
+      if (!create && projectMoves.get(record.project) === project) payload.project = record.project
     }
     if (action === 'delete') {
       if (input.confirm !== id) return { status: 400 }

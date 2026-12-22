@@ -2,13 +2,15 @@
 // identities, and adding a component here grants no file or network access.
 const components = new Map([
   ['landing', [['site', 'Public website', 'The entry point for the MatterKeep workspaces.']]],
-  ['barry', [['desk', 'Personal desk', 'Personal notes and the Notes Save workflow.']]],
+  ['barry', [
+    ['desk', 'Personal desk', 'Personal notes and the Notes Save workflow.'],
+    ['archive', 'Cove archive', 'Artwork, design notes and reference code from the retired reader in Personal/Cove/.'],
+  ]],
   ['bho', [['desk', 'Work desk', 'Work notes and the BHO Notes Save workflow.']]],
   ['litigation', [
     ['demo', 'Litigation demo', 'The demo application in Demo/.'],
     ['site', 'Website', 'The companion site in website/.'],
   ]],
-  ['cove', [['reader', 'Cove reader', 'The read-only workspace inside MatterKeep.']]],
   ['design', [['site', 'Design site', 'Design workspace and signing tools.']]],
   ['gallery', [['site', 'Standalone gallery', 'The Blonien Cove gallery on its own domain.']]],
   ['milestones', [['game', 'Game server', 'The multiplayer WebSocket endpoint for invitations and play.']]],
@@ -74,8 +76,8 @@ const operations = [
     uses: { 'notes-save': 'BHO Notes Source Save was verified through InnerSanctum.' },
   },
   {
-    alias: 'landing', component: 'site', date: '2026-11-06', relation: 'used',
-    evidence: ['Guide/public-site/DEPLOYMENT.md records the completed launcher path cutover for system/com.matterkeep.public; HTTPS apex and chooser returned 200.'],
+    alias: 'landing', component: 'site', date: '2026-12-22', relation: 'used',
+    evidence: ['Guide/public-site/DEPLOYMENT.md records the chooser update on system/com.matterkeep.public; HTTPS apex and chooser returned 200.'],
     uses: { 'public-service': 'The publication record names system/com.matterkeep.public.' },
   },
 ]

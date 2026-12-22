@@ -1,11 +1,14 @@
 const $ = selector => document.querySelector(selector)
 
-export function bindDesk({ initial, projects, request, element, icon, render, showAreas, signal }) {
+export function bindDesk({ initial, projects, currentAlias, request, element, icon, render, showAreas, signal }) {
   let settings = initial
   let editing
   let saving = false
   const editor = $('#editor')
-  const areas = () => settings?.areas ?? []
+  // Apply moves in the view. Only an explicit edit to an area saves its links.
+  const areas = () => (settings?.areas ?? []).map(area => ({
+    ...area, projects: [...new Set(area.projects.map(currentAlias))],
+  }))
   const active = () => areas().filter(area => !area.paused)
   const close = $('#editor .dialog-top button')
   close.onclick = () => editor.close()

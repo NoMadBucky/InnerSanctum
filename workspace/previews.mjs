@@ -60,11 +60,9 @@ const covers = [
     '53b2d0dbc9d948db3a57d6ec61d6ba410a06f04f85168a0136f47f68a8cfd4e9'],
   ['bho', 'Meadows', '../BHO/website/matterkeep-meadows.jpeg',
     '70af5c39d0bc6351172baad19c3ec06d356018c6c11a3627c248536a7c6a26a2'],
-  ['cove', 'Bald eagle', '../MatterKeepCove/cove/static/eagle.png',
-    'f01659fc97f592978c1fbb19f5eb9fb36de38f1b457c25f9ee10da4542470609'],
   ['design', 'Long valley', '../MatterKeep/Guide/design-site/src/matterkeep_design/etched_valley_stills/01-long-valley.png',
     'bffc3fa4bcd5c2392f8d7f805cbfe3fa44cfbd62c1c5b69f1cb880ea0a897066'],
-  ['gallery', 'Sunset rainbow', '../BlonienCove/assets/sunset_rainbow.jpg',
+  ['gallery', 'Sunset rainbow', '../BlonienCove-passkeys/assets/sunset_rainbow.jpg',
     '2493ca402b5e57d4f935270ad993204f8476b1d124ad37a9be1afa83bdf7fc33'],
   ['milestones', 'Hourglass', 'experiments/milestones/Milestones/Assets.xcassets/hourglass-still.imageset/hourglass-still.jpg',
     '7eb16da3e12acd83298c25a84a44a982ee7baa6a0d8bbf5fbfcf31d412515c52'],
@@ -96,8 +94,10 @@ export async function readPreview(id, base = root) {
   if (source) {
     const key = resolve(base, source.path)
     if (!pending.has(key)) {
-      const path = join(basename(base), source.path)
-      pending.set(key, renderPoster(dirname(base), path, source.digest).finally(() => pending.delete(key)))
+      // Use the same GitHub-relative boundary as the verified library walk.
+      const github = dirname(base)
+      const path = join(basename(github), basename(base), source.path)
+      pending.set(key, renderPoster(dirname(github), path, source.digest).finally(() => pending.delete(key)))
     }
     return pending.get(key)
   }

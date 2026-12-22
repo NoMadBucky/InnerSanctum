@@ -49,6 +49,40 @@ IGNORE_SUFFIX = re.compile(
     r"(?:-(?:wal|shm|journal))?$"
 )
 
+# The active gallery checkout contains "passkeys" in its name. Only this
+# exact directory and these reviewed assets may cross that name filter.
+# Never discover new members by extension, Git state, or importing the site.
+GALLERY = "GitHub/BlonienCove-passkeys"
+GALLERY_FILES = {
+    # views.PHOTOS
+    "assets/akbfish.jpg", "assets/beach_fire.jpg", "assets/evans_first_boat.jpg",
+    "assets/free-rider.jpg", "assets/frosted_forest.jpg", "assets/ice_rescue.jpg",
+    "assets/lesser_scaup.jpg", "assets/loonshake.jpg", "assets/loony.jpg",
+    "assets/o-asleep.jpg", "assets/o-awake.jpg", "assets/red_squirrel.jpg",
+    "assets/redneck.jpg", "assets/sunset_fishing.jpg", "assets/sunset_rainbow.jpg",
+    "assets/swashbuckle.jpg",
+    # main.GUIDE_IMAGES and the two signed comparisons (omit the card copies).
+    "guide-images/lake-emerald.svg", "guide-images/two-lakes.webp",
+    "guide-images/sna-lake.webp", "guide-images/sna-iris.webp",
+    "guide-images/sna-meadow.webp", "guide-images/sna-plaque.webp",
+    "guide-images/inat-556791770.webp", "guide-images/inat-556792226.webp",
+    "guide-images/inat-556793645.webp", "guide-images/inat-556793653.webp",
+    "guide-images/inat-556795035.webp", "guide-images/local/comparison-detail.jpg",
+    "guide-images/local/comparison-wide.jpg",
+    # Artwork, fonts and notices from main.PUBLIC, plus RESEARCH_DOWNLOADS.
+    "public/loon.svg", "public/shore.webp", "public/loon.jpg",
+    "public/fonts/newsreader-latin-wght-normal.woff2",
+    "public/fonts/newsreader-latin-wght-italic.woff2",
+    "public/fonts/dm-sans-latin-wght-normal.woff2",
+    "public/fonts/newsreader-OFL.txt", "public/fonts/dm-sans-OFL.txt",
+    "dnr-995200.csv", "glifwc-995200.csv", "plants-995200.csv", "water-995200.csv",
+}
+GALLERY_DIRS = {str(parent) for file in GALLERY_FILES for parent in (Path(GALLERY) / file).parents}
+GALLERY_PATHS = {f"{GALLERY}/{file}" for file in GALLERY_FILES}
+# Barry now holds the reader artwork, including the former poster. The older
+# gallery checkout also contains copies and photos outside the published set.
+RETIRED = {"GitHub/BlonienCove", "GitHub/MatterKeepCove", "GitHub/InnerSanctum/workspace/posters/cove.webp"}
+
 
 def allowed(name):
     key = unicodedata.normalize("NFKC", name).casefold()
@@ -62,6 +96,18 @@ def allowed(name):
 
 def visible(info, device):
     return info.st_dev == device and not (getattr(info, "st_flags", 0) & HIDDEN_OR_DATALESS)
+
+
+def checked_info(parent, name, path, device):
+    if path in RETIRED or (path != GALLERY and not allowed(name)):
+        return None
+    gallery = path == GALLERY or path.startswith(GALLERY + "/")
+    if gallery and path not in GALLERY_DIRS and path not in GALLERY_PATHS:
+        return None
+    info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    if gallery and stat.S_ISDIR(info.st_mode) != (path in GALLERY_DIRS):
+        return None
+    return info if visible(info, device) else None
 
 
 def stamp(info):
@@ -89,11 +135,11 @@ def scan(home, request, device):
 
     def walk(parent, folder, name, depth):
         path = f"{folder}/{name}" if folder else name
-        if not allowed(name):
+        if path == GALLERY and path not in watched:
             return
         try:
-            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
-            if not visible(info, device):
+            info = checked_info(parent, name, path, device)
+            if info is None:
                 return
             if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and depth > 0:
                 rows.append([path, info.st_size, info.st_mtime_ns // 1000000, stamp(info)])
@@ -160,16 +206,15 @@ def office_text(fd):
     return output.strip()
 
 
-def preview(parent, request, device, parts):
+def preview(parent, request, device, parts, folder=""):
     name = parts[0]
-    if not allowed(name):
-        raise ValueError("Excluded")
-    info = os.stat(name, dir_fd=parent, follow_symlinks=False)
-    if not visible(info, device):
+    path = f"{folder}/{name}" if folder else name
+    info = checked_info(parent, name, path, device)
+    if info is None:
         raise ValueError("Unavailable")
     if len(parts) > 1:
         with child(parent, name, info, True) as fd:
-            return preview(fd, request, device, parts[1:])
+            return preview(fd, request, device, parts[1:], path)
     mode = request["mode"]
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError("Not a regular file")

@@ -3,7 +3,7 @@
 This is InnerSanctum's read-only routing registry. Accept an alias or the exact
 host and path in the URL column, with or without `https://` or the final slash.
 Match the whole path: `matterkeep.com` means `landing`, not every MatterKeep
-workspace. `cove` and `gallery` are separate applications. For `milestones`,
+workspace. `gallery` identifies the standalone Blonien Cove site. For `milestones`,
 the hostname identifies the project; the only game endpoint is the exact
 WebSocket URL in its row. Neither `lounge.fyi` nor `lounge.fyi/milestones`
 is a match. Musky Theory uses `musky-theory`. Bijou is a native app;
@@ -11,7 +11,8 @@ use `bijou` by alias only. Subkey has its own site at `subkey.party`.
 
 Checkout paths are relative to the InnerSanctum repository root and describe
 the local layout reviewed on 2026-11-24 (Milestones added 2026-12-17,
-Family Nest added 2026-12-18, Musky Theory, Bijou and Subkey added 2026-12-22).
+Family Nest added 2026-12-18, Musky Theory, Bijou and Subkey added 2026-12-22,
+and the standalone gallery checkout reviewed 2026-12-22).
 A source branch is not a deployed revision. Use the owner repository's root
 and component `AGENTS.md` where present before separately authorized source work.
 
@@ -20,12 +21,11 @@ and component `AGENTS.md` where present before separately authorized source work
 | Alias | URL | Checkout · component · source branch | Operating guidance |
 | --- | --- | --- | --- |
 | `landing` | <https://matterkeep.com/> | `../MatterKeep` · `Guide/public-site/` · `main` | `Guide/public-site/DEPLOYMENT.md`, Current state |
-| `barry` | <https://matterkeep.com/barry/> | `../MatterKeep` · `Personal/` · `main` | [InnerSanctum cutover](create-cutover.md) for writer authority; [archived Notes Save rollout](archive/notes-save-rollout.md) for successor service acceptance |
+| `barry` | <https://matterkeep.com/barry/> | `../MatterKeep` · `Personal/` · `main` | [InnerSanctum cutover](create-cutover.md) for writer authority; [archived Notes Save rollout](archive/notes-save-rollout.md) for successor service acceptance; `Personal/Cove/README.md` for the reader archive |
 | `litigation` | <https://matterkeep.com/litigation/> | `../MatterKeep-Litigation` · `Demo/` and `website/` · `feature/litigation-workspace` | `Demo/docker/README.md`, Current observed owner-review state; `Demo/progress.md` |
 | `bho` | <https://matterkeep.com/bho/> | `../BHO` · `website/` · `main` | `website/README.md` and root `AGENTS.md` for the live desk; [archived Notes Save rollout](archive/notes-save-rollout.md) for Notes Source acceptance and recorded publisher holds |
-| `cove` | <https://matterkeep.com/bloniencove/> | `../MatterKeepCove` · repository root · `main` | `docs/deployment.md`; confirm current reader binding before relying on it |
 | `design` | <https://design.matterkeep.com/> | `../MatterKeep` · `Guide/design-site/` · `main` | `Guide/design-site/README.md` for component operations and release state |
-| `gallery` | <https://bloniencove.com/> | `../BlonienCove` · repository root · `main` | `README.md` and `main.py` identify the gallery; no current operator runbook found |
+| `gallery` | <https://bloniencove.com/> | `../BlonienCove-passkeys` · repository root · `feature/invite-passkeys` | `README.md` for access, photography and release notes; `views.py` and `main.py` define the reviewed files |
 | `milestones` | <https://milestones.lounge.fyi/> · `wss://milestones.lounge.fyi/play` | `.` · `experiments/milestones/` · `main` | [Game server and Cloudflare route](experiments/milestones/Design/Hosting.md) |
 | `family-nest` | <https://familynest.lounge.fyi/> · <https://familynest.lounge.fyi/join> · <https://familynest.lounge.fyi/blonien> | `.` · `experiments/family-nest/` · `main` | [Story, waitlist and Cloudflare route](experiments/family-nest/publishing/README.md) · [Private planner and native APIs](experiments/family-nest/publishing/README.md#private-trip-route) · [Identity and calendar](experiments/family-nest/identity/README.md) |
 | `musky-theory` | <https://muskytheory.com/> | `../MuskyTheory` · website at repository root and `iPhone/` · `main` | `README.md`, Publish through Cloudflare Tunnel; `docs/pilot.md` and `docs/m1-tracker.md` for the app |
@@ -40,18 +40,25 @@ those files or contact the services during a hub lookup.
 
 | Alias | Evidence date | Recorded status and source |
 | --- | --- | --- |
-| `landing` | 2026-11-06 | `Guide/public-site/DEPLOYMENT.md` records the completed launcher path cutover for `system/com.matterkeep.public`; HTTPS apex and chooser returned 200. |
+| `landing` | 2026-12-22 | `Guide/public-site/DEPLOYMENT.md` records the chooser update on `system/com.matterkeep.public`; HTTPS apex and chooser returned 200. BHO and Litigation still resolved. Both former reader names returned “Workspace not found”. |
 | `barry` | 2026-11-24 | The [Notes Save rollout](archive/notes-save-rollout.md) records the Personal Notes-only successor and a verified signed-in Save. InnerSanctum remains the only writer of Personal `OKF/`; the former writer was not restored. |
 | `litigation` | 2026-11-03 | `Demo/progress.md` records a healthy demo container, anonymous HTTPS sign-in, and closed enrollment. Signed-in acceptance was not established by that check. A second linked worktree, `../MatterKeep-Litigation-open-enrollment` (`feature/demo-open-enrollment`), exists; confirm the exact worktree and reviewed revision before planning a release. |
 | `bho` | 2026-11-24 | The [Notes Save rollout](archive/notes-save-rollout.md#bho-notes-source-activation) records a verified BHO Notes Source Save through InnerSanctum. The owner hold remained on and other publishers and Work writing stayed held. Use an isolated worktree for source changes that could trigger the live reloader. |
-| `cove` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel mapping, not current service or reader acceptance. `docs/deployment.md` describes the independent read-only workspace. |
 | `design` | 2026-11-09 | `Guide/design-site/README.md` and `Guide/design-site/docs/signing-c3b-2026-11-09.md` record the running invite-only signing candidate and scoped wallet acceptance. This does not establish deployment of newer editor source. |
-| `gallery` | 2026-10-23 | `../BHO/website/ACCEPTANCE.md` records an operator-reported tunnel route and tailnet reachability on port 4304. This is not a fresh HTTPS check or authenticated gallery acceptance; supervisor and rollback procedure are unconfirmed. |
+| `gallery` | 2026-12-22 | An anonymous HTTPS browser reached `/Login`. The supervised gallery listened on loopback port 4304. `main.py`, `views.py` and `guide.py` matched the installed release. The standalone site was unchanged; signed-in access was not tested. |
 | `milestones` | 2026-12-17 | [Build 12 playtest deployment](experiments/milestones/Design/Hosting.md#playtest-deployment) (`4a3588a`) used the dedicated `milestones-lounge` tunnel to `127.0.0.1:8787` on the development Mac. Two guests verified three-word invitations, Guess Along and automatic handoff over `wss://milestones.lounge.fyi/play` with trusted TLS. The HTTPS root returned 404. Both jobs are session-only. |
 | `family-nest` | 2026-12-21 | The [swell1 release and swell1a outlook fix](experiments/family-nest/publishing/README.md#surf-map-and-family-sharing) passed HTTPS and administrator checks at `/blonien`. The [island guide, check-in requests, location sharing and album](experiments/family-nest/README.md#island-guide-and-family-sharing) and native POST `/v1/trip`, `/v1/locations`, `/v1/album` were deployed. Hosting requires the logged-in development Mac, Docker and `familynest-lounge`. [iPhone trip screens](experiments/family-nest/README.md#iphone-design-preview) remain local; TestFlight distribution is on hold. The [0.2 (6) calendar pilot](experiments/family-nest/identity/README.md#private-iphone-preview) was waiting for review on 2026-12-18; status was not rechecked. |
 | `musky-theory` | 2026-12-17 | `../MuskyTheory/docs/m1-tracker.md` records an offline guest outing and sign-off through AC-07. The iPhone pilot was still in internal testing. The website uses a separately published snapshot, as described in `../MuskyTheory/README.md`. |
 | `bijou` | 2026-12-14 | The [iPhone and Mac movie journal](experiments/barrys-bijou/README.md) gained poster refresh, an updated opening reel, more quiz questions and rewatch dates in source revision `0fe8e72`. Distribution was not verified. |
 | `subkey` | 2026-12-20 | The [Subkey release record](experiments/lounge/party/README.md#winter-cabin-lights-and-musky-playback) reports a winter cabin update and a playback fix on the invite-only site. Sign-in, private-path and sign-out checks passed at release. |
+
+## Retired reader
+
+On 2026-12-22, `matterkeep.com/bloniencove` and its descendants returned
+HTTP 410 without forwarding. The former `cove` alias and URL are retired.
+For preserved artwork and reference code use `barry` → `Personal/Cove/`.
+The original `../MatterKeepCove` checkout remains historical. The public
+site's `Guide/public-site/DEPLOYMENT.md` records the retirement checks.
 
 ## Operating boundary
 

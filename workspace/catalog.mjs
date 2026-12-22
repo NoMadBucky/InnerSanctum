@@ -5,6 +5,10 @@ import { assetsFor, guides, posterFor } from './previews.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const registryPath = 'project-registry.md'
+// Resolve old local references only. These aliases grant no access to a
+// project page, directory, chat source or public destination.
+export const projectMoves = new Map([['cove', 'barry']])
+const names = new Map([['bho', 'BHO'], ['gallery', 'Blonien Cove']])
 const documents = [
   [registryPath, 'Project registry'],
   ['README.md', 'InnerSanctum overview'],
@@ -17,12 +21,11 @@ const descriptions = new Map([
   ['bijou', ['iPhone & Mac · Movie journal', 'Rank the films you’ve seen, record a reaction, or play a round of Name That Film.']],
   ['subkey', ['Web · Invite-only beta', 'Meet in person with a musical knock, share a private lounge with friends, and tune in to five eras of radio.']],
   ['landing', ['Website', 'The public home of MatterKeep and the starting point for its workspaces.']],
-  ['barry', ['Personal workspace', 'The Personal desk for reading and saving notes.']],
+  ['barry', ['Personal workspace', 'Read and save notes, or browse the eagle artwork and design archive from the retired Cove reader.']],
   ['litigation', ['Workspace demo', 'The MatterKeep litigation demo and its accompanying website.']],
   ['bho', ['Work', 'The BHO desk and its work notes.']],
-  ['cove', ['Reader', 'The read-only Blonien Cove workspace within MatterKeep.']],
   ['design', ['Design workspace', 'The MatterKeep design site and signing tools.']],
-  ['gallery', ['Website', 'The standalone Blonien Cove gallery.']],
+  ['gallery', ['Photo gallery', 'Browse the standalone site’s photographs, lake guide illustrations, branding, fonts and research data.']],
   ['milestones', ['Game server', 'The multiplayer service for invitations, Guess Along and handoff between players.']],
   ['family-nest', ['Web & iPhone', 'The Family Nest story, waitlist and private trip planner.']],
 ])
@@ -46,7 +49,7 @@ export function catalog() {
     const urls = [...value.matchAll(/<(https:\/\/[^>\s]+)>/g)].map(match => match[1])
     if (guidance && (urls.length || value === 'Native app')) {
       const [kind, summary] = descriptions.get(alias) ?? ['Project', '']
-      const name = alias === 'bho' ? 'BHO' : alias.replaceAll('-', ' ').replace(/\b\w/g, c => c.toUpperCase())
+      const name = names.get(alias) ?? alias.replaceAll('-', ' ').replace(/\b\w/g, c => c.toUpperCase())
       const socket = value.match(/`(wss:\/\/[^`]+)`/)?.[1]
       const locations = [...guidance.matchAll(/\]\(([^)]+)\)/g)].map(match => match[1])
       projects.set(alias, {
@@ -62,5 +65,5 @@ export function catalog() {
   }
   const items = [...projects.values()]
   files.push(...guides.filter(guide => projects.has(guide.alias)))
-  return { projects: items, files, registryPath, connections: buildConnections(items) }
+  return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items) }
 }

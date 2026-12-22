@@ -57,7 +57,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
-      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save/i)
+      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b/i)
   }
   for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
     ['/sunset.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon']]) {
@@ -155,7 +155,12 @@ test('the HTTP exception requires a separately confirmed Tailscale IP and port a
 test('the catalog keeps distinct projects in a shared checkout and lists only approved documents', () => {
   const { projects, files } = catalog()
   const byAlias = new Map(projects.map(project => [project.alias, project]))
-  assert.equal(byAlias.size, 12)
+  assert.equal(byAlias.size, 11)
+  assert.equal(byAlias.has('cove'), false)
+  assert.equal(byAlias.get('gallery').name, 'Blonien Cove')
+  assert.deepEqual(byAlias.get('gallery').links, ['https://bloniencove.com/'])
+  assert.match(byAlias.get('gallery').source, /BlonienCove-passkeys · repository root · feature\/invite-passkeys/)
+  assert.equal(byAlias.get('gallery').poster.path, '../BlonienCove-passkeys/assets/sunset_rainbow.jpg')
   for (const project of projects) {
     assert.match(project.date, /^\d{4}-\d\d-\d\d$/)
     assert.ok(project.note)
@@ -189,12 +194,13 @@ test('connections preserve project, component and route identities across shared
   assert.equal(new Set(connections.map(item => item.id)).size, connections.length)
   const parts = projects.flatMap(project => project.components.map(part => `${project.alias}:${part.key}`))
   assert.equal(parts.length, 17)
+  assert.ok(parts.includes('barry:archive'))
   assert.equal(new Set(parts).size, parts.length)
   assert.ok(projects.every(project => project.components.length))
   const hosts = connections.filter(item => item.kind === 'host')
   assert.deepEqual(hosts.map(item => item.name), ['matterkeep.com'])
   assert.deepEqual(hosts[0].entries.map(entry => [entry.alias, entry.detail]), [
-    ['landing', '/'], ['barry', '/barry/'], ['litigation', '/litigation/'], ['bho', '/bho/'], ['cove', '/bloniencove/'],
+    ['landing', '/'], ['barry', '/barry/'], ['litigation', '/litigation/'], ['bho', '/bho/'],
   ])
   const checkouts = connections.filter(item => item.kind === 'checkout')
   assert.deepEqual(checkouts.map(item => item.entries.map(entry => entry.alias)), [
@@ -281,7 +287,8 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
   assert.equal(files.totals.litigation.assets, 1)
   assert.equal(files.totals.landing.assets, 1)
   assert.equal(files.totals.design.assets, 1)
-  assert.equal(files.totals.cove.available, false)
+  assert.equal(files.totals.cove, undefined)
+  assert.equal(files.totals.gallery.available, false)
   assert.equal(files.items.find(item => item.name === 'Sibling.png').alias, undefined)
   assert.equal((await library.list({ view: 'assets', kind: 'image', alias: 'bijou' })).count, 1)
   assert.equal((await library.list({ view: 'files', folder: '../Outside' })).count, 0)
@@ -301,6 +308,71 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
   symlinkSync(dirname(privateFile), dirname(note))
   assert.equal(await library.preview(updated.items[0]), null)
 })
+
+test('only reviewed gallery files cross the passkey name filter, with the reader archived under Barry', async t => {
+  const { library, write, home } = sampleMac(t)
+  const root = 'GitHub/BlonienCove-passkeys'
+  const included = ['assets/loony.jpg', 'guide-images/sna-lake.webp', 'guide-images/local/comparison-wide.jpg',
+    'public/loon.svg', 'public/fonts/newsreader-latin-wght-italic.woff2', 'public/fonts/newsreader-OFL.txt', 'water-995200.csv']
+  for (const name of included) write(`${root}/${name}`)
+  for (const name of ['assets/private.jpg', 'assets/brotherly_love.jpg', 'assets/willfrog.jpg', 'assets/eagle-bw.jpg',
+    'assets/loony.jpg.json', 'assets/other/loony.jpg', 'assets/passkey.txt', 'public/other.svg', 'public/site.js',
+    'guide-images/local/comparison-wide-card.jpg', 'guide-images/local/extra.jpg', 'guide-images/unknown.webp',
+    'logs/error.log', 'settings.json', 'main.py', 'data/photos/photo.jpg', 'guestbook/photo.jpg', 'secret.csv',
+    'users.sqlite', '.env', 'passkeys.json', 'OKF/item.md', 'SourceFiles/file.jpg', 'simlake/collection.json']) {
+    write(`${root}/${name}`)
+  }
+  for (const other of ['GitHub/BlonienCove', 'GitHub/Other/BlonienCove-passkeys', 'GitHub/Test-passkeys',
+    'Documents/BlonienCove-passkeys', 'GitHub/BlonienCove-passkeys-copy']) write(`${other}/assets/loony.jpg`)
+  write('GitHub/MatterKeepCove/cove/static/eagle.gif')
+  write('GitHub/InnerSanctum/workspace/posters/cove.webp')
+  write('GitHub/MatterKeep/Personal/Cove/static/eagle.gif')
+  write('GitHub/MatterKeep/Personal/Cove/static/eagle-lake.webp')
+  const outside = write('Outside/Original.jpg')
+  linkSync(outside, join(home, root, 'assets/free-rider.jpg'))
+  symlinkSync(outside, join(home, root, 'assets/ice_rescue.jpg'))
+  const result = await library.list({ view: 'files', alias: 'gallery' })
+  assert.deepEqual(result.items.map(i => i.path).sort(), included.map(name => `${root}/${name}`).sort())
+  assert.equal(result.files, 10 + included.length + 2)
+  assert.deepEqual(result.totals.gallery, { files: 7, assets: 6, available: true })
+  assert.equal(result.totals.barry.assets, 2)
+  assert.equal(await library.list({ view: 'assets', alias: 'cove' }), null)
+  assert.equal((await library.list({ view: 'files', query: 'loony.jpg' })).count, 1)
+  const photos = await library.list({ view: 'assets', alias: 'gallery', folder: 'assets' })
+  assert.deepEqual(photos.items.map(i => i.name), ['loony.jpg'])
+  const record = result.items.find(i => i.kind === 'font')
+  assert.equal((await library.preview(record)).type, 'font/woff2')
+  rmSync(dirname(join(home, record.path)), { recursive: true })
+  symlinkSync(dirname(outside), dirname(join(home, record.path)))
+  assert.equal(await library.preview(record), null)
+  assert.equal((await library.list({ view: 'files', alias: 'gallery', refresh: true })).count, 5)
+})
+
+test('gallery previews return original bytes, resize only thumbnails and recheck the allowlist',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const { home, library, write } = sampleMac(t)
+    const root = 'GitHub/BlonienCove-passkeys/assets/'
+    const bytes = readFileSync(join(import.meta.dirname, '../experiments/milestones/Milestones/Assets.xcassets/hourglass-still.imageset/hourglass-still.jpg'))
+    const source = write(root + 'o-asleep.jpg', bytes)
+    write(root + 'other.jpg', bytes)
+    const [photo] = (await library.list({ view: 'assets', alias: 'gallery' })).items
+    assert.equal(photo.type, 'image/jpeg')
+    assert.deepEqual((await library.preview(photo)).content, bytes)
+    const thumbnail = await library.preview({ id: photo.id, thumbnail: true })
+    assert.equal(thumbnail.type, 'image/png')
+    assert.ok(thumbnail.content.readUInt32BE(16) <= 540)
+    for (const mode of ['raw', 'image']) {
+      const path = root + 'other.jpg'
+      const info = statSync(join(home, path), { bigint: true })
+      const stamp = [info.dev, info.ino, info.size, info.ctimeNs].join(':')
+      const input = JSON.stringify({ home, roots: ['GitHub'], path, mode, page: 1, stamp, limit: bytes.length })
+      assert.throws(() => execFileSync('/usr/bin/python3', ['-IBS', join(import.meta.dirname, 'library.py')], { input }),
+        error => error.status === 1 && !error.stdout.length)
+    }
+    assert.deepEqual(readFileSync(source), bytes)
+    writeFileSync(source, samplePNG)
+    assert.equal(await library.preview(photo), null)
+  })
 
 test('TXT and MD stay previewable documents in Files and never enter gallery results or counts', async t => {
   const { library, write, journal } = sampleMac(t)
@@ -445,8 +517,8 @@ test('only named local assets are readable, with a scoped Subkey guide', async (
 
 test('each project has independent poster art and changing a reviewed source cannot grant new access', async t => {
   const { projects } = catalog()
-  assert.equal(new Set(projects.map(p => p.poster.id)).size, 12)
-  assert.equal(projects.filter(p => p.poster.id.endsWith(':poster')).length, 8)
+  assert.equal(new Set(projects.map(p => p.poster.id)).size, 11)
+  assert.equal(projects.filter(p => p.poster.id.endsWith(':poster')).length, 7)
   assert.equal(projects.find(p => p.alias === 'barry').poster.id, 'barry:illustration')
   for (const { poster, assets } of projects) {
     if (assets.length) assert.equal(poster.id, assets[0].id)
@@ -456,12 +528,12 @@ test('each project has independent poster art and changing a reviewed source can
   }
   const { home, write } = sampleMac(t)
   const base = join(home, 'GitHub/InnerSanctum')
-  const source = write('GitHub/BlonienCove/assets/sunset_rainbow.jpg', samplePNG)
+  const source = write('GitHub/BlonienCove-passkeys/assets/sunset_rainbow.jpg', samplePNG)
   assert.equal(await readPreview('gallery:poster', base), null)
   rmSync(source)
   symlinkSync(join(import.meta.dirname, 'public/touch.png'), source)
   assert.equal(await readPreview('gallery:poster', base), null)
-  for (const id of ['../barry:illustration', 'barry:poster', 'gallery:original', 'unknown:illustration']) {
+  for (const id of ['../barry:illustration', 'barry:poster', 'gallery:original', 'cove:poster', 'cove:illustration', 'unknown:illustration']) {
     assert.equal(await readPreview(id), null)
   }
 })
@@ -617,8 +689,8 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
   assert.equal(await page.locator('#desk').isVisible(), false)
   assert.equal(await page.locator('#file-shortcuts').isVisible(), false)
-  assert.equal(await page.locator('#cards a.tile img').count(), 12)
-  assert.equal(await page.locator('#cards .asset-link').count(), 12)
+  assert.equal(await page.locator('#cards a.tile img').count(), 11)
+  assert.equal(await page.locator('#cards .asset-link').count(), 11)
   assert.equal(await page.locator('#results a').count(), 0)
   await page.locator('#cards a[href="#assets=bijou"]').click()
   await page.getByText(/27 assets · Checked/).waitFor()
@@ -661,6 +733,39 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.locator('#detail img').waitFor()
   assert.equal(await page.locator('#detail img').getAttribute('src'), posterURL)
   assert.equal(await page.locator('#detail code').textContent(), 'workspace/posters/gallery.webp')
+})
+
+test('retired reader bookmarks and area links open Barry while the gallery has its own files', browserOptions, async t => {
+  const { library, write } = sampleMac(t)
+  write('GitHub/MatterKeep/Personal/Cove/static/eagle.png', samplePNG)
+  write('GitHub/BlonienCove-passkeys/public/loon.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"/>')
+  const { page, origin, launcher, click } = await enrolledPage(t, { library })
+  await click('Lock')
+  const directory = dirname(launcher)
+  const area = { name: 'Artwork', projects: ['cove', 'barry'], paused: false, note: '' }
+  const saved = updatePreferences(directory, { action: 'area', revision: 0, area }, new Set(area.projects))
+  assert.equal(saved.status, 200)
+  await page.goto(origin + '/#project=cove')
+  await click('Unlock with passkey')
+  await page.waitForURL(origin + '/#project=barry')
+  await page.getByText('Active areas: Artwork').waitFor()
+  for (const view of ['files', 'assets']) {
+    await page.goto(origin + `/#${view}=cove`)
+    await page.waitForURL(origin + `/#${view}=barry`)
+    await page.locator('#file-items').getByText('eagle.png').waitFor()
+    assert.equal(await page.locator('#file-project').inputValue(), 'barry')
+  }
+  await page.goto(origin + '/#areas')
+  await page.locator('#areas a[href="#project=barry"]').waitFor()
+  assert.equal(await page.locator('#areas a').count(), 1)
+  assert.deepEqual(preferences(directory), saved.settings)
+  await page.goto(origin + '/#projects')
+  await page.locator('#cards a[href="#project=gallery"]').click()
+  await page.getByRole('heading', { name: 'Blonien Cove', exact: true }).waitFor()
+  await page.locator('#project-samples img').waitFor()
+  await page.locator('#project-samples button').click()
+  await page.locator('.local-preview img[alt="loon.svg"]').waitFor()
+  assert.match(await page.locator('#detail code').textContent(), /BlonienCove-passkeys\/public\/loon.svg/)
 })
 
 test('recent originals appear in five vertical rows, newest first, on desktop and mobile', browserOptions, async t => {
@@ -911,6 +1016,34 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   await click('Lock')
   await other.locator('#workspace').waitFor({ state: 'detached' })
   assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
+})
+
+test('retired task tags display under Barry and survive unrelated edits without allowing new reader assignments', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'sanctum-tasks-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const item = { id: 'personal:1234567', title: 'Artwork', project: 'cove', revision: 'b'.repeat(64) }
+  const changes = []
+  const service = taskService(folder, {
+    personal: async input => {
+      if (input.action === 'list') return { items: [item] }
+      changes.push(input)
+      return { saved: item.id }
+    },
+    work: async () => ({ items: [] }),
+  }, { personal: 'write' })
+  const session = { pages: new Set(['barry', 'gallery']) }
+  const run = input => service(input, session, new AbortController().signal)
+  for (const project of ['barry', 'gallery', '']) {
+    const { result: { token, items } } = await run({ action: 'list' })
+    assert.equal(items[0].project, 'barry')
+    assert.equal(item.project, 'cove')
+    const data = { token, source: 'personal', title: 'Still artwork', due: '', text: '', project: 'cove' }
+    assert.equal((await run({ ...data, action: 'create' })).status, 400)
+    const edit = { ...item, ...data, action: 'edit' }
+    assert.equal((await run(edit)).status, 400)
+    assert.equal((await run({ ...edit, project })).status, 200)
+  }
+  assert.deepEqual(changes.map(change => change.project), ['cove', 'gallery', ''])
 })
 
 test('tasks bind revisions and writes to a verified list, preserve missing stores and reject stale priorities', async t => {
@@ -2143,7 +2276,7 @@ test('the HTTPS hostname can enroll and unlock with its own passkey', browserOpt
   // and tearing down the proxy, including the Mac-rendered posters.
   await page.waitForFunction(() => {
     const posters = [...document.querySelectorAll('#cards a.tile img')]
-    return posters.length === 12 && posters.every(image => image.naturalWidth > 0)
+    return posters.length === 11 && posters.every(image => image.naturalWidth > 0)
   })
   const later = Date.now() + idle + 1
   t.mock.method(Date, 'now', () => later)
