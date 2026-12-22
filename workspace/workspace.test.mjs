@@ -11,6 +11,7 @@ import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
+import { buildConnections } from './connections.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 
@@ -46,11 +47,15 @@ test('the locked server exposes only the entry and public assets', async t => {
   const page = await fetch(origin)
   assert.equal(page.headers.get('cache-control'), 'no-store')
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
-    await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js')]) {
-    assert.doesNotMatch(await response.text(), /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b/i)
+    await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
+    await fetch(origin + '/connections.js')]) {
+    assert.equal(response.status, 200)
+    assert.doesNotMatch(await response.text(),
+      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save/i)
   }
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
+    '/connections', '/connections.mjs', '/catalog.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp']) {
     assert.equal((await fetch(origin + path)).status, 404)
@@ -159,6 +164,52 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
   ])
 })
 
+test('connections preserve project, component and route identities across shared locations', () => {
+  const { projects, connections } = catalog()
+  assert.equal(new Set(connections.map(item => item.id)).size, connections.length)
+  const parts = projects.flatMap(project => project.components.map(part => `${project.alias}:${part.key}`))
+  assert.equal(parts.length, 17)
+  assert.equal(new Set(parts).size, parts.length)
+  assert.ok(projects.every(project => project.components.length))
+  const hosts = connections.filter(item => item.kind === 'host')
+  assert.deepEqual(hosts.map(item => item.name), ['matterkeep.com'])
+  assert.deepEqual(hosts[0].entries.map(entry => [entry.alias, entry.detail]), [
+    ['landing', '/'], ['barry', '/barry/'], ['litigation', '/litigation/'], ['bho', '/bho/'], ['cove', '/bloniencove/'],
+  ])
+  const checkouts = connections.filter(item => item.kind === 'checkout')
+  assert.deepEqual(checkouts.map(item => item.entries.map(entry => entry.alias)), [
+    ['landing', 'barry', 'design'], ['milestones', 'family-nest', 'bijou', 'subkey'],
+  ])
+  const operating = connections.filter(item => item.kind === 'operation')
+  assert.equal(operating.length, 6)
+  for (const entry of operating.flatMap(item => item.entries)) {
+    assert.ok(parts.includes(`${entry.alias}:${entry.component}`))
+    assert.equal(entry.date, projects.find(project => project.alias === entry.alias).date)
+    assert.ok(!['bijou', 'subkey', 'litigation'].includes(entry.alias))
+  }
+  const session = operating.find(item => item.id === 'mac-session')
+  assert.deepEqual(session.entries.map(entry => [entry.alias, entry.component, entry.relation]), [
+    ['family-nest', 'web', 'requires'], ['milestones', 'game', 'used'],
+  ])
+  const game = projects.find(project => project.alias === 'milestones')
+  const neighbor = { alias: 'neighbor', source: '', links: ['https://milestones.lounge.fyi/other', 'https://[invalid'] }
+  const [shared] = buildConnections([game, neighbor]).filter(item => item.kind === 'host')
+  assert.deepEqual(shared.entries.map(entry => entry.detail), ['/play', '/other'])
+})
+
+test('changed evidence drops the affected operating links while keeping other uses and shared locations', () => {
+  const { projects } = catalog()
+  const site = projects.find(project => project.alias === 'family-nest')
+  const game = projects.find(project => project.alias === 'milestones')
+  for (const change of [{ date: '2026-12-22' }, { note: site.note.replace('Hosting requires', 'Hosting no longer requires') },
+    { components: [] }, { note: undefined }]) {
+    const records = buildConnections([{ ...site, ...change }, game])
+    assert.deepEqual(records.filter(item => item.kind === 'operation').map(item => item.id), ['mac-session', 'game-tunnel'])
+    assert.deepEqual(records.find(item => item.id === 'mac-session').entries.map(entry => entry.alias), ['milestones'])
+    assert.equal(records.find(item => item.kind === 'checkout').entries.length, 2)
+  }
+})
+
 test('only named local assets are readable, with a scoped Subkey guide', async () => {
   const assets = catalog().projects.flatMap(project => project.assets)
   assert.equal(new Set(assets.map(asset => asset.id)).size, 18)
@@ -241,6 +292,94 @@ async function enrolledPage(t, options = {}) {
   const { grant } = await (await signed).json()
   return { ...setup, page, click, grant }
 }
+
+test('connections link back to the exact component and registry evidence and preserve both searches', browserOptions, async t => {
+  const { page, click, launcher } = await enrolledPage(t)
+  const library = page.getByRole('searchbox', { name: /Search projects/ })
+  await library.fill('Hosted site and planner')
+  assert.equal(await page.locator('#results a').count(), 1)
+  await page.getByRole('link', { name: 'Connections' }).click()
+  await click('Operations')
+  const search = page.getByRole('searchbox', { name: 'Search connections' })
+  const results = page.locator('#connection-results')
+  await search.fill('family DOCKER')
+  assert.deepEqual(await results.locator('h3').allTextContents(), ['Docker'])
+  await results.getByRole('link').click()
+  await results.getByText('2026-12-21').waitFor()
+  assert.match(await page.locator('#connection-intro').textContent(), /availability hasn’t been checked/)
+  await results.getByText('Read registry evidence').click()
+  assert.match(await results.locator('details[open] p').textContent(), /Hosting requires .*Docker/)
+  await click('View registry')
+  await page.locator('#detail pre').waitFor()
+  assert.equal(await page.locator('#detail code').textContent(), 'project-registry.md')
+  await click('Close')
+  await results.getByRole('link', { name: 'Family Nest' }).click()
+  await page.getByRole('heading', { name: 'Family Nest' }).waitFor()
+  const parts = page.locator('#project-parts')
+  assert.deepEqual(await parts.locator('h3').allTextContents(), ['Hosted site and planner', 'Trip API', 'iPhone app'])
+  assert.equal(await parts.locator('small').textContent(), 'Hosting requirements · 2026-12-21')
+  assert.equal(await parts.locator('> div:has(a)').count(), 1)
+  await parts.getByRole('link', { name: 'Mac session' }).click()
+  await results.getByText('2026-12-17').waitFor()
+  assert.deepEqual(await results.locator('strong').allTextContents(), [
+    'Hosted site and planner · Hosting requirements', 'Game server · Recorded use',
+  ])
+  await page.goBack()
+  await page.locator('#project').waitFor()
+  assert.equal(await page.locator('#back').getAttribute('href'), '#connection=docker')
+  await page.locator('#back').click()
+  await page.getByRole('heading', { name: 'Docker' }).waitFor()
+  await page.locator('#connections-back').click()
+  assert.equal(await search.inputValue(), 'family DOCKER')
+  assert.equal(await page.locator('#connection-filters [aria-pressed=true]').textContent(), 'Operations')
+  await click('Shared locations')
+  await results.getByText(/No connections match/).waitFor()
+  await page.locator('#connections-back').click()
+  assert.equal(await library.inputValue(), 'Hosted site and planner')
+  assert.equal(existsSync(join(dirname(launcher), 'preferences.json')), false)
+})
+
+test('phone connections support private bookmarks and shared checkouts without visiting other services', browserOptions, async t => {
+  const { page, origin, click } = await enrolledPage(t)
+  const outbound = []
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === origin) return route.continue()
+    outbound.push(url.origin)
+    return route.abort()
+  })
+  await page.setViewportSize({ width: 320, height: 700 })
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  await page.goto(origin + '/#connections')
+  await click('Components')
+  await page.getByRole('searchbox').fill('Bijou Mac')
+  await page.locator('#connection-results').getByRole('link', { name: /Mac app/ }).click()
+  await page.locator('#project-connections').waitFor()
+  assert.equal(await page.locator('#project-parts a').count(), 0)
+  assert.ok(await fits())
+  await page.locator('#shared-locations a').click()
+  await page.locator('#connection-results article').first().waitFor()
+  const bookmark = page.url()
+  assert.match(bookmark, /#connection=checkout-/)
+  await page.reload()
+  assert.equal(await page.locator('#workspace').count(), 0)
+  assert.doesNotMatch(await page.content(), /bijou|subkey|experiments\//i)
+  await click('Unlock with passkey')
+  const results = page.locator('#connection-results')
+  await results.getByRole('link', { name: 'Subkey' }).waitFor()
+  assert.equal(page.url(), bookmark)
+  assert.equal(await results.locator('article').count(), 4)
+  assert.match(await page.locator('#connection-intro').textContent(), /Shared checkout/)
+  assert.match(await results.textContent(), /experiments\/barrys-bijou\//)
+  assert.ok(await fits())
+  await page.goto(origin + '/#connection=missing')
+  await page.getByText(/missing from the current catalog/).waitFor()
+  assert.ok(await fits())
+  await click('Lock')
+  assert.equal(page.url(), origin + '/')
+  assert.doesNotMatch(await page.content(), /bijou|subkey|experiments\//i)
+  assert.deepEqual(outbound, [])
+})
 
 test('areas, original project links and the NAS shortcut survive a restart; competing edits fail safely', browserOptions, async t => {
   const { page, origin, grant, click, launcher, restart } = await enrolledPage(t)

@@ -1,0 +1,166 @@
+const $ = selector => document.querySelector(selector)
+const kinds = { operation: 'Operations', host: 'Shared host', checkout: 'Shared checkout', component: 'Components' }
+const relations = { requires: 'Hosting requirements', used: 'Recorded use' }
+const shared = item => item.kind === 'host' || item.kind === 'checkout'
+const title = item => item.kind === 'checkout' ? item.name.replace(/^\.\.\//, '') : item.name
+
+export function bindConnections({ data, projects, element, icon, show, projectLink }) {
+  const search = $('#connection-search')
+  const filters = $('#connection-filters')
+  const results = $('#connection-results')
+  const registry = data.files.find(file => file.path === data.registryPath)
+  $('#read-registry').onclick = () => show(registry)
+  let filter = 'all'
+
+  const parts = data.projects.flatMap(project => project.components.map(part => ({
+    ...part, kind: 'component', project,
+  })))
+  const related = project => data.connections.filter(item => item.entries.some(entry => entry.alias === project.alias))
+  const partName = entry => projects.get(entry.alias).components.find(part => part.key === entry.component)?.name
+  const linkTo = item => {
+    const link = element('a')
+    link.href = `#connection=${item.id}`
+    return link
+  }
+  function terms(project) {
+    return [...project.components.flatMap(part => [part.name, part.detail]), ...related(project).map(item => item.name)]
+  }
+
+  function forProject(project) {
+    const links = related(project)
+    const list = $('#project-parts')
+    list.replaceChildren()
+    for (const part of project.components) {
+      const row = element('div')
+      const info = element('div')
+      info.append(element('h3', part.name), element('p', part.detail))
+      row.append(info)
+      const uses = element('div')
+      uses.className = 'connection-links'
+      for (const [relation, label] of Object.entries(relations)) {
+        const items = links.filter(item => item.entries.some(entry =>
+          entry.alias === project.alias && entry.component === part.key && entry.relation === relation))
+        if (!items.length) continue
+        uses.append(element('small', `${label} · ${project.date}`))
+        for (const item of items) {
+          const link = linkTo(item)
+          link.append(item.name, icon('right'))
+          uses.append(link)
+        }
+      }
+      if (uses.childElementCount) row.append(uses)
+      list.append(row)
+    }
+    const locations = $('#shared-locations')
+    locations.replaceChildren()
+    for (const item of links.filter(shared)) {
+      const link = linkTo(item)
+      const others = item.entries.length - 1
+      link.append(element('small', kinds[item.kind]), element('strong', title(item)),
+        element('span', `${others} other project${others === 1 ? '' : 's'}`), icon('right'))
+      locations.append(link)
+    }
+    $('#project-connections').hidden = !list.childElementCount && !locations.childElementCount
+  }
+
+  function matches(item, query) {
+    const words = [item.name, kinds[item.kind]]
+    if (item.project) words.push(item.project.name, item.project.alias, item.detail)
+    else for (const entry of item.entries) {
+      words.push(entry.alias, projects.get(entry.alias).name, partName(entry),
+        relations[entry.relation], entry.detail, entry.date)
+    }
+    const text = words.join(' ').toLowerCase()
+    return query.every(term => text.includes(term))
+  }
+
+  function card(item) {
+    const link = item.project ? projectLink(item.project) : linkTo(item)
+    const top = element('div')
+    const aliases = new Set(item.entries?.map(entry => entry.alias))
+    const label = item.project?.name ?? (shared(item) ? kinds[item.kind]
+      : `${aliases.size} project${aliases.size === 1 ? '' : 's'}`)
+    top.append(element('small', label), icon('right'))
+    const description = item.detail ?? [...aliases].map(alias => projects.get(alias).name).join(' · ')
+    link.append(top, element('h3', title(item)), element('p', description))
+    return link
+  }
+
+  function index() {
+    const query = search.value.trim().toLowerCase().split(/\s+/)
+    results.replaceChildren()
+    const groups = [
+      ['operation', 'Operations', data.connections.filter(item => item.kind === 'operation')],
+      ['shared', 'Shared locations', data.connections.filter(shared)],
+      ['component', 'Components', parts],
+    ]
+    for (const [kind, name, items] of groups) {
+      if (filter !== 'all' && filter !== kind) continue
+      const hits = items.filter(item => matches(item, query))
+      if (!hits.length) continue
+      const heading = element('h2', name)
+      heading.append(element('small', String(hits.length)))
+      const grid = element('div')
+      grid.className = 'connection-grid'
+      grid.append(...hits.map(card))
+      results.append(heading, grid)
+    }
+    if (!results.childElementCount) results.append(element('p', 'No connections match this search and filter.'))
+  }
+  search.oninput = index
+  for (const button of filters.querySelectorAll('button')) {
+    button.onclick = () => {
+      filter = button.dataset.kind
+      for (const option of filters.querySelectorAll('button')) option.setAttribute('aria-pressed', String(option === button))
+      index()
+    }
+  }
+
+  function detail(item) {
+    const isShared = shared(item)
+    const heading = element('h2', isShared ? 'Projects here' : 'Projects and components')
+    results.replaceChildren(heading)
+    for (const entry of item.entries) {
+      const project = projects.get(entry.alias)
+      const row = element('article')
+      const link = projectLink(project)
+      link.append(project.name, icon('right'))
+      const top = element('div')
+      top.className = 'split'
+      top.append(link, element('small', isShared ? 'Registry · Routing' : entry.date))
+      row.append(top)
+      if (isShared) {
+        row.append(element('code', entry.detail))
+      } else {
+        const scope = element('p')
+        scope.append(element('strong', `${partName(entry)} · ${relations[entry.relation]}`), element('br'), entry.detail)
+        const evidence = element('details')
+        evidence.append(element('summary', 'Read registry evidence'), element('p', project.note))
+        row.append(scope, evidence)
+      }
+      results.append(row)
+    }
+  }
+
+  function open(id) {
+    const item = data.connections.find(entry => entry.id === id)
+    const back = $('#connections-back')
+    back.href = item ? '#connections' : '#library'
+    back.replaceChildren(icon('arrow-left'), item ? 'All connections' : 'Library')
+    search.closest('label').hidden = filters.hidden = !!item
+    $('#connections-title').textContent = item ? title(item) : 'Connections'
+    const intro = $('#connection-intro')
+    if (!item) {
+      intro.textContent = id
+        ? 'This connection is missing from the current catalog. Search the available connections below.'
+        : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
+      index()
+    } else {
+      intro.textContent = shared(item)
+        ? `${kinds[item.kind]} · A shared location alone doesn’t establish an operating dependency.`
+        : 'These records describe past observations and requirements. Current availability hasn’t been checked.'
+      detail(item)
+    }
+  }
+  return { terms, forProject, open }
+}

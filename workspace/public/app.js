@@ -1,4 +1,5 @@
 import { bindChat } from './chat.js'
+import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
 
@@ -15,7 +16,10 @@ if (tailnet) {
 
 let enrolled = document.body.dataset.enrolled === 'true'
 let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
-if (location.hash && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) history.replaceState(null, '', '/')
+const connectionHash = /^#(?:connections|connection=[\w-]+)$/
+if (location.hash && !connectionHash.test(location.hash) && !/^#(?:project=[a-z0-9-]+|chat)$/.test(location.hash)) {
+  history.replaceState(null, '', '/')
+}
 
 function showGate() {
   const needsFile = !enrolled && !setup
@@ -358,6 +362,7 @@ function openLibrary(data) {
     files: 'Four repository documents. Personal folders haven’t been indexed.',
   }
   const chat = bindChat({ request, element, signal: events.signal })
+  const connections = bindConnections({ data, projects, element, icon, show, projectLink })
   const desk = bindDesk({
     initial: data.settings, projects, request, element, icon, render, signal: events.signal,
     showAreas() {
@@ -381,6 +386,7 @@ function openLibrary(data) {
           item.source, item.guidance, item.note, item.kind, item.date, item.type]
         if (item.id) terms.push(projects.get(item.alias).name)
         if (item.links) terms.push(...item.links, item.socket, ...item.locations)
+        if (item.components) terms.push(...connections.terms(item))
         for (const asset of item.assets ?? []) terms.push(asset.name, asset.path)
         return terms.join(' ').toLowerCase().includes(filter)
       })
@@ -396,6 +402,7 @@ function openLibrary(data) {
   }
 
   function openProject(project) {
+    connections.forProject(project)
     $('#related-areas').textContent = desk.related(project.alias)
     $('#project-kind').textContent = project.kind
     $('#project-title').textContent = project.name
@@ -438,22 +445,34 @@ function openLibrary(data) {
     $('#asset-list').replaceChildren(...project.assets.map(card))
   }
 
-  function navigate() {
+  function navigate(event) {
     if (dialog.open) dialog.close()
     if ($('#editor').open) $('#editor').close()
     const chatting = location.hash === '#chat'
-    const alias = new URLSearchParams(location.hash.slice(1)).get('project')
-    const project = projects.get(alias)
-    $('#collection').hidden = !!project || chatting
+    const params = new URLSearchParams(location.hash.slice(1))
+    const exploring = connectionHash.test(location.hash)
+    const project = !exploring && projects.get(params.get('project'))
+    $('#collection').hidden = !!project || chatting || exploring
     $('#project').hidden = !project
+    $('#connections').hidden = !exploring
     $('#chat').hidden = !chatting
     $('#open-chat').hidden = chatting
     if (!chatting) chat.leave()
-    if (chatting) {
+    if (exploring) {
+      connections.open(params.get('connection'))
+      $('#connections-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (chatting) {
       chat.open()
       $('#chat-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (project) {
+      // Keep the original return link when Back revisits this history entry.
+      const previous = history.state?.from ?? (event ? new URL(event.oldURL).hash : '')
+      const from = connectionHash.test(previous) ? previous : '#library'
+      if (!history.state) history.replaceState({ from }, '')
+      $('#back').href = from
+      $('#back').replaceChildren(icon('arrow-left'), from === '#library' ? 'Library' : 'Connections')
       openProject(project)
       $('#project-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)

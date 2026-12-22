@@ -29,6 +29,7 @@
     <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/></symbol>
     <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
     <symbol id="reload" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></symbol>
+    <symbol id="nodes" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></symbol>
   </svg>
   <main id="gate">
     <img class="landscape" src="/lake.svg" alt="">
@@ -70,7 +71,10 @@
       <main>
         <section id="collection" aria-label="Library">
           <div class="overview">
-            <h1>Library</h1>
+            <div class="library-title">
+              <h1>Library</h1>
+              <a class="map-link" href="#connections"><svg aria-hidden="true"><use href="#nodes"/></svg>Connections</a>
+            </div>
             <label class="search">
               <svg aria-hidden="true"><use href="#find"/></svg>
               <input type="search" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, assets and files">
@@ -117,6 +121,27 @@
           <div class="grid" id="cards"></div>
           <ul id="results"></ul>
         </section>
+        <section id="connections" aria-labelledby="connections-title" hidden>
+          <div class="split">
+            <a class="back" id="connections-back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+            <button id="read-registry" class="text-button"><svg aria-hidden="true"><use href="#book"/></svg>View registry</button>
+          </div>
+          <div class="overview">
+            <h1 id="connections-title" tabindex="-1">Connections</h1>
+            <label class="search">
+              <svg aria-hidden="true"><use href="#find"/></svg>
+              <input type="search" id="connection-search" autocomplete="off" placeholder="Search connections" aria-label="Search connections">
+            </label>
+          </div>
+          <p class="hint" id="connection-intro"></p>
+          <div id="connection-filters" role="group" aria-label="Filter connections">
+            <button data-kind="all" aria-pressed="true">All</button>
+            <button data-kind="operation" aria-pressed="false">Operations</button>
+            <button data-kind="shared" aria-pressed="false">Shared locations</button>
+            <button data-kind="component" aria-pressed="false">Components</button>
+          </div>
+          <div id="connection-results"></div>
+        </section>
         <article id="project" hidden>
           <a id="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
           <div class="hero">
@@ -132,6 +157,14 @@
           <section id="gallery">
             <h2>Selected assets</h2>
             <div class="grid" id="asset-list"></div>
+          </section>
+          <section id="project-connections" aria-label="Project connections">
+            <div class="split">
+              <h2>Connections</h2>
+              <a class="map-link" href="#connections"><svg aria-hidden="true"><use href="#nodes"/></svg>Browse all</a>
+            </div>
+            <div id="project-parts"></div>
+            <div id="shared-locations"></div>
           </section>
           <section id="record">
             <div>

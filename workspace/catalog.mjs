@@ -1,10 +1,12 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { buildConnections, componentsFor } from './connections.mjs'
 import { assetsFor } from './previews.mjs'
 
 const root = resolve(import.meta.dirname, '..')
+const registryPath = 'project-registry.md'
 const documents = [
-  ['project-registry.md', 'Project registry'],
+  [registryPath, 'Project registry'],
   ['README.md', 'InnerSanctum overview'],
   ['docs/roadmap.md', 'Roadmap'],
   ['docs/operator-guide.md', 'Operator guide'],
@@ -35,7 +37,8 @@ export function catalog() {
     return { path, name, text: readFileSync(absolute, 'utf8') }
   })
   const projects = new Map()
-  for (const line of files[0].text.split(/\r?\n/)) {
+  const registry = files.find(file => file.path === registryPath)
+  for (const line of registry.text.split(/\r?\n/)) {
     const match = line.match(/^\| `([a-z0-9-]+)` \| ([^|]+) \| ([^|]+) \|(?: ([^|]+) \|)?$/)
     if (!match) continue
     const [, alias, value, source, guidance] = match
@@ -48,7 +51,7 @@ export function catalog() {
       projects.set(alias, {
         alias, name, kind, summary, address: urls[0]?.slice(8) ?? value,
         links: socket ? [] : urls, socket, source: plain(source).replace(/^\. · /, 'InnerSanctum · '),
-        guidance: plain(guidance), locations, assets: assetsFor(alias),
+        guidance: plain(guidance), locations, assets: assetsFor(alias), components: componentsFor(alias),
       })
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(value) && projects.has(alias)) {
       const project = projects.get(alias)
@@ -56,5 +59,6 @@ export function catalog() {
       project.note = plain(source)
     }
   }
-  return { projects: [...projects.values()], files }
+  const items = [...projects.values()]
+  return { projects: items, files, registryPath, connections: buildConnections(items) }
 }

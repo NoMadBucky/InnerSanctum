@@ -17,6 +17,7 @@ const page = read('public/index.html').toString()
 const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
+  ['/connections.js', ['text/javascript', read('public/connections.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
   ['/trusted.js', ['text/javascript', read('public/trusted.js')]],

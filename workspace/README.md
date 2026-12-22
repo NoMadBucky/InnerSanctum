@@ -28,7 +28,43 @@ The alias can appear in browser history. A bookmark still requires sign-in.
 Images load as you browse. Selecting a video or guide loads it on demand.
 Close the preview with **Close** or Escape.
 
-## Interests and private connections
+## Explore project connections
+
+Choose **Connections** beside **Library** or bookmark `/#connections`.
+Search by project, component, resource or path. Try **Docker**, open
+**Read registry evidence**, then follow **Family Nest**. Its project page
+shows the requirements for hosting the site separately from the trip API
+and iPhone app. Follow **Mac session** to compare those requirements with
+the Milestones playtest.
+
+- **Operations** distinguishes explicit hosting requirements from recorded
+  use. The dates refer to observations in the [registry](../project-registry.md).
+  Inner Sanctum makes no live availability checks.
+- **Shared locations** groups exact hosts and checkouts. Each project keeps
+  its own routes and folders. Sharing a location implies no dependency.
+- **Components** lists the parts of each project. Choose one to open its
+  project page. Library search also includes component and resource names.
+
+**View registry** opens the same snapshot used for these connections.
+Individual resources and shared locations have bookmarkable links, such as
+`/#connection=docker`. The browser can retain identifiers in history.
+Following a bookmark still requires an unlocked workspace.
+
+### How the catalog works
+
+The design borrows Backstage's [system model](https://backstage.io/docs/features/software-catalog/system-model/)
+and [two-way relations](https://backstage.io/docs/features/software-catalog/well-known-relations/).
+The existing Node app builds both views from the same records at sign-in.
+There is no Backstage installation, separate catalog database or discovery job.
+
+[Connections](connections.mjs) defines components within each registry alias.
+An operating link requires a matching component, evidence date and quoted
+registry sentences. If any change, the link drops out of the next snapshot
+until reviewed. To maintain the list, check the registry entry, update its
+mapping and run the workspace tests. Shared locations come directly from
+the routing table. Adding a connection grants no new access to files or services.
+
+## Interests and private shortcuts
 
 Use **Add area** to save a topic, an optional question or note, and links to
 registered projects. The first four active areas appear on the Projects view.
