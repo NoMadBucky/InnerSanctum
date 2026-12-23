@@ -2,6 +2,7 @@ import { constants } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { renderPoster } from './library.mjs'
+import { samplePreviews } from './photo-samples/catalog.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const types = {
@@ -101,7 +102,7 @@ export async function readPreview(id, base = root) {
     }
     return pending.get(key)
   }
-  const asset = previews.find(item => item.id === id) ?? illustrations.find(item => item.id === id)
+  const asset = previews.find(item => item.id === id) ?? illustrations.find(item => item.id === id) ?? samplePreviews.get(id)
   if (!asset) return null
   const path = resolve(base, asset.path)
   let handle

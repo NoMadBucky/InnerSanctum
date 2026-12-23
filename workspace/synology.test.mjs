@@ -35,7 +35,7 @@ function setup(t, reply, { nas = address, peerFor } = {}) {
   }
   const source = synologySource(dir, { file, transport, peerFor })
   const first = tab()
-  const send = (input, owner = first, signal = owner.controller.signal) => source.request(input, owner, signal)
+  const send = (input, owner = first, signal = owner.controller.signal, station) => source.request(input, owner, signal, station)
   const connect = () => send({ action: 'connect', address: nas })
   return { calls, send, connect, source, first, file, shortcut }
 }
@@ -182,6 +182,146 @@ test('a cancelled sign-in logs out its late DSM session and does not replace ano
   assert.equal((await pending).error, 'changed')
   assert.equal((await send({ action: 'status' }, tab())).connection, '')
   assert.deepEqual(calls.map(c => c.body.method), ['login', 'logout'])
+})
+
+test('Home reads only three thumbnail references and counts; failed automatic logins stay paused until submission', async t => {
+  const { calls, connect, send } = setup(t, ({ method, otp_code }) => {
+    if (method === 'login' && !otp_code) return denied(403)
+    if (method === 'count') return ok({ count: 101 })
+    if (method === 'list') return ok({ list: Array.from({ length: 4 }, (_, id) => ({
+      id, filename: 'private-name', additional: { thumbnail: { cache_key: 'private-key' } },
+    })) })
+  })
+  const auto = { action: 'connect', address, automatic: true }
+  assert.equal((await send(auto)).error, 'otp')
+  assert.equal((await send(auto)).error, 'otp')
+  assert.equal(calls.length, 1)
+  const { connection } = await send({ ...auto, automatic: false, otp: '123456' })
+  const request = { action: 'highlights', connection, space: 'shared', view: 'timeline' }
+  const result = await send(request)
+  assert.equal(result.items.length, 3)
+  assert.equal(result.total, 101)
+  assert.doesNotMatch(JSON.stringify(result), /private-|filename|tags|dimensions/)
+  assert.equal(calls.at(-2).body.additional, '["thumbnail"]')
+  assert.equal(calls.at(-2).body.limit, '3')
+  assert.equal((await send({ ...request, view: 'search' })).error, 'invalid')
+  await send({ action: 'disconnect', connection })
+  assert.equal((await send(auto)).error, 'ended')
+  assert.equal(calls.at(-1).body.method, 'logout')
+  assert.equal((await connect()).error, 'otp')
+})
+
+test('File Station accepts only previously listed children and verifies a single bounded file before transfer', async t => {
+  const root = { name: 'Archive', isdir: true, path: '/Archive' }
+  const child = name => ({ name, path: `${root.path}/${name}`, isdir: false,
+    additional: { time: { mtime: 123 }, size: 3, real_path: 'private-mount', owner: 'private-owner' } })
+  const file = child('Image & print.jpg')
+  const items = [file, { ...child('Big'), additional: { size: 35 * 1024 * 1024, time: { mtime: 12 } } }, child('OKF'), child('.env'),
+    child('..'), child('a/b'), { ...child('other'), path: '/Elsewhere/other' }, { ...child('link'), islink: true }]
+  let current = file, bytes = 'abc', attachment = true
+  const { calls, connect, send, first } = setup(t, ({ api, method }) => {
+    if (method === 'list_share') return ok({ shares: [root], offset: 0, total: 1 })
+    if (method === 'list') return ok({ files: items, offset: 0, total: 51 })
+    if (method === 'getinfo') return ok({ files: [current] })
+    if (api === 'SYNO.FileStation.Download') return attachment ? new Response(bytes, { headers: {
+      'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename=example',
+    } }) : denied(407)
+  })
+  const { connection } = await connect()
+  const ask = (fields, owner = first) => send({ connection, ...fields }, owner, owner.controller.signal, true)
+  const list = { action: 'list' }
+  const { id } = (await ask(list)).items[0]
+  const filter = '*.jpg,*.tif&method=delete'
+  const page = await ask({ ...list, id, filter, folder_path: '/Another', api: 'Delete', method: 'delete' })
+  assert.equal(page.items.length, 2)
+  assert.ok(page.more && page.items[0].downloadable && !page.items[1].downloadable)
+  assert.deepEqual(page.items.map(i => i.renderable), [true, false])
+  assert.doesNotMatch(JSON.stringify(page), /private-|\.env|\/Archive|Elsewhere/)
+  const params = calls.at(-1).body
+  assert.equal(params.folder_path, '"/Archive"')
+  assert.equal(params.pattern, JSON.stringify(filter))
+  assert.equal(params.api, 'SYNO.FileStation.List')
+  assert.equal(params.method, 'list')
+  const download = { action: 'download', id: page.items[0].id, path: '/Another' }
+  const render = { ...download, action: 'render' }
+  const before = calls.length
+  for (const action of ['delete', 'copy', 'rename', 'upload', 'start', 'preview', 'browse']) {
+    assert.equal((await ask({ action, id })).error, 'invalid')
+  }
+  assert.equal((await ask({ ...list, offset: -48 })).error, 'invalid')
+  assert.equal((await ask({ ...list, id, filter: '../' })).error, 'invalid')
+  assert.equal((await ask({ ...list, id: '/Archive' })).error, 'stale')
+  assert.equal((await ask({ ...list, id: download.id })).error, 'invalid')
+  assert.equal((await ask({ ...download, id })).error, 'invalid')
+  assert.equal((await ask({ ...download, id: page.items[1].id })).error, 'large')
+  assert.equal((await ask(download, tab())).error, 'stale')
+  assert.equal((await ask(render, tab())).error, 'stale')
+  assert.equal((await ask({ ...render, id: page.items[1].id })).error, 'large')
+  assert.equal((await ask({ ...render, id })).error, 'invalid')
+  assert.equal((await send({ ...render, connection })).error, 'stale')
+  assert.equal((await send({ ...download, connection })).error, 'stale')
+  assert.equal(calls.length, before)
+  current = { ...file, additional: { size: 3, time: { mtime: 124 } } }
+  assert.equal((await ask(download)).error, 'stale')
+  assert.equal((await ask(render)).error, 'stale')
+  assert.equal(calls.at(-1).body.method, 'getinfo')
+  current = file
+  assert.equal((await ask(download)).content.toString(), 'abc')
+  assert.equal(calls.at(-1).body.path, JSON.stringify([file.path]))
+  assert.equal(calls.at(-1).body.mode, '"download"')
+  bytes = 'changed'
+  assert.equal((await ask(download)).error, 'stale')
+  assert.deepEqual(await ask(render), { error: 'stale' })
+  attachment = false
+  assert.deepEqual(await ask(download), { error: 'permission' })
+  assert.deepEqual(await ask(render), { error: 'permission' })
+  await send({ action: 'disconnect', connection })
+  assert.equal((await ask(download)).error, 'changed')
+})
+
+test('Studio rejects non-images, library internals and concurrent reads; abort discards a late transfer', async t => {
+  const root = { name: 'Trial', isdir: true, path: '/Trial' }
+  const child = (name, parent = root) => ({ name, path: `${parent.path}/${name}`, isdir: false,
+    additional: { size: 3, time: { mtime: 1 } } })
+  const folder = { ...child('Test.photoslibrary'), isdir: true }
+  const photo = child('print.jpg')
+  const pending = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const { send, connect, calls, first } = setup(t, ({ method, folder_path }) => {
+    if (method === 'list_share') return ok({ shares: [root], offset: 0, total: 1 })
+    if (method === 'list') {
+      const files = JSON.parse(folder_path) === folder.path ? [child('thumb.jpg', folder)]
+        : [folder, photo, child('notes.txt'), child('clip.mov'), child('print.xmp'), { ...child('empty.jpg'), additional: { size: 0, time: { mtime: 1 } } }]
+      return ok({ files, total: files.length, offset: 0 })
+    }
+    if (method === 'getinfo') return ok({ files: [photo] })
+    if (method === 'download') {
+      started.resolve()
+      return pending.promise
+    }
+  })
+  const { connection } = await connect()
+  const ask = (action, id, signal) => send({ connection, action, id }, first, signal, true)
+  const share = (await ask('list')).items[0]
+  const [pkg, image, ...excluded] = (await ask('list', share.id)).items
+  excluded.push(...(await ask('list', pkg.id)).items)
+  const initial = calls.length
+  for (const row of excluded) {
+    assert.equal(row.renderable, false)
+    assert.deepEqual(await ask('render', row.id), { error: 'invalid' })
+  }
+  assert.equal(calls.length, initial)
+  const job = new AbortController()
+  const render = ask('render', image.id, job.signal)
+  await started.promise
+  assert.deepEqual(await ask('download', image.id), { error: 'busy' })
+  assert.deepEqual(await ask('render', image.id), { error: 'busy' })
+  job.abort()
+  pending.resolve(new Response('abc', { headers: {
+    'content-type': 'application/octet-stream', 'content-disposition': 'attachment',
+  } }))
+  assert.deepEqual(await render, { error: 'unavailable' })
+  assert.equal(calls.filter(c => c.body.method === 'download').length, 1)
 })
 
 test('DSM failures stay private, session expiry stops reads, and a NAS change cancels outstanding work', async t => {

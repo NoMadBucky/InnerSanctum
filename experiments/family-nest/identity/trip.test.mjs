@@ -660,6 +660,28 @@ test('schedule orders connections by instant, includes untimed entries last and 
   assert.deepEqual(plans.map(p => p.id), [1, 2, 3])
 })
 
+test('an overnight connection follows the airport date and jumps to the correct flight', () => {
+  const legs = [
+    { from: 'AAA', to: 'BBB', departs: '2031-03-02T16:30:00-10:00', arrives: '2031-03-03T01:10:00-06:00' },
+    { from: 'BBB', to: 'CCC', departs: '2031-03-03T02:45:00-06:00', arrives: '2031-03-03T05:00:00-05:00' },
+  ]
+  const visit = { zone: 'Pacific/Honolulu', airports: {
+    AAA: { zone: 'Pacific/Honolulu' }, BBB: { zone: 'America/Chicago' }, CCC: { zone: 'America/New_York' },
+  }, flights: { journeys: [{ legs }] } }
+  const data = { trip: visit, plans: [] }
+  for (const [time, index, airborne] of [['06:30', 0, true], ['07:10', 1, false], ['07:35', 1, false], ['09:00', 1, true]]) {
+    const now = Date.parse(`2031-03-03T${time}Z`)
+    const event = nextEvent(data, now)
+    assert.equal(event.day, '2031-03-03')
+    assert.equal(event.airborne, airborne)
+    assert.equal(event.legIndex, index)
+    assert.equal(event.leg, legs[index])
+    assert.ok(dayEntries(data, event.day, false).some(row => row.key === event.key))
+    if (!airborne) assert.equal(tripDay({ trip: visit, now: now / 1000 }), event.day)
+  }
+  assert.equal(nextEvent(data, Date.parse('2031-03-03T10:00Z')), undefined)
+})
+
 test('check-ins belong to the signed-in member; expiry, clearing and revocation are enforced', async t => {
   const s = await setup(t)
   const a = await s.login('alex'), b = await s.login('barry')

@@ -2,12 +2,62 @@
 
 The workspace is a single-owner dashboard at <http://localhost:8765/>.
 The project library is read-only. After unlocking, the owner can manage
-research areas, browse Synology Photos, connect a read-only Cloudflare
+research areas, browse Synology Photos and File Station, connect a read-only Cloudflare
 inventory and chat with a local model. The app binds only to `127.0.0.1`.
 Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
 Signing in with a passkey or a [remembered browser](#stay-signed-in-on-a-personal-browser)
 opens the entire dashboard. There are no additional dashboard passkey prompts.
+
+## Home and the Palantir
+
+This guide describes the checkout. [Home](../docs/home-design.md) starts
+in **Daily** on desktop and phone, including after a remembered sign-in.
+Choose the globe or press **⌘ K** or **Ctrl K**.
+The Palantir has twelve stationary destinations: Home Hub and eleven
+projects. Use a marble or its name, or type to find sections, places,
+active interests, guides and project briefs. Try `Media assets`, `USB drives`
+or `Logic Pro`.
+Enter opens the first match. Use the arrow keys to choose another result.
+Escape closes the map. The central sunset returns home.
+
+Choose a layout for this tab in the desktop header or the Palantir.
+You can also type the layout name in the Palantir and press Enter from
+any page:
+
+- **Daily** starts with the building, highlighted tasks and, on wide
+  desktops, the calendar. Recent photos and the project shelf follow.
+- **Gallery** leads with the building, photos and project posters. Choosing
+  it switches the project shelf back from Updates to posters.
+- **Agenda** puts tasks and calendar events first.
+
+Your choice stays in this tab as you browse. Reloading or locking and
+unlocking starts in Daily. These views share the same information. On the
+project shelf, swipe or use the arrows to browse. Choose **Updates** for
+the latest dated registry entry per project, newest first. Choose it again
+for posters. **View all projects** opens the full grid.
+
+The centered globe runs on a 30-second loop at sign-in and above the
+library. The sunset represents Inner Sanctum. Twelve smaller scenes orbit
+behind it. The public animation contains no private project files or names.
+Reduce Motion starts with a still image. Select the globe at sign-in or
+use the workspace footer to pause or play the animation.
+
+### Home Hub
+
+Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
+Switch between **Angled** and **Top down**. Choose an upper or lower level
+and adjust **Exterior opacity** to see how the footprint fits the shell.
+The sections are illustrative. **Open SimLake** requires its own sign-in.
+**Home** selects the separate house. It shows **Model pending** and links
+to the plans. Device readings and controls remain [future work](home-assistant.md).
+
+The Mac keeps six reviewed WebPs and an optional `house.json` with `name`
+and `city` in `~/Library/Application Support/Inner Sanctum Artwork/`.
+Keep this directory owner-only (`0700`) and the files private (`0600`).
+The server checks both projections and all three levels at startup.
+Missing, unsafe or changed images leave the study pending. The owner
+can still read the plans. Labels and previews require a signed-in tab.
 
 ## Browse the library
 
@@ -16,27 +66,31 @@ and filters. **Projects** and **Files** share a search box. After sign-in,
 Home lists the five most recently modified originals, newest first.
 Select a row to preview the file, or **View all files** for the full list.
 Search shows up to three matching files as you type. The shortcuts open the
-last seven days, documents, images or the largest files.
+last seven days, documents, images or the largest files. On Home, search two
+or more characters to match the titles, paths and text of the pinned
+workspace documents, including the [integration guides](index.md). Guide
+search uses the signed-in snapshot and stays separate from Mac file search.
 
-The centered globe runs on a 30-second loop at sign-in and above the
-library. The sunset represents Inner Sanctum. Twelve smaller scenes orbit
-behind it, one for each project. The public animation uses illustrations
-and contains no private project files or names. Reduce Motion starts with
-a still image. Select the globe at sign-in or use the workspace footer to
-pause or play the animation.
+Choose **Projects** (`/#projects`) for the poster grid and **Project briefs**.
+Search the briefs by title, goal or status. **Overview** also lists them.
+Each opens a guide with expandable **Sources and metadata**. Briefs create
+no project routes, deadlines or Chat permissions. Start with the
+[Global photos plan](global-photos.md) and [archive register](archive-catalog.md).
+In the Palantir, try `HEIC RAW`, `Photo inventory` or `Lightroom bulk export`.
+The [future development list](index.md#future-development)
+includes Notion, Logseq, Obsidian, mailbox.org, Logic Pro and Home Hub.
 
-Choose **Projects** (`/#projects`) for the poster grid without Home panels.
 Choose a project's poster to see its purpose, source location, guide paths
-and dated registry update. Select the asset count beside the title to open
-the full project gallery directly. A project without gallery assets shows
+and dated registry update. Select the media asset count by the title to open
+the full project gallery directly. A project without media assets shows
 its file count and links to **Project files** instead. A site opens in a
 new tab only when you follow its link.
 Milestones has a game endpoint only. Bijou opens with a native app overview
 and a link to its opening reel. **Library** brings you back to your search.
 
-Drag **Project assets** horizontally with the
-mouse, swipe, scroll with a trackpad or use the arrow buttons. Click a card
-to open its preview. With an asset focused, use the left
+Drag **Media assets** horizontally with the mouse, swipe, scroll with a
+trackpad or use the arrow buttons. Click a card to open its preview.
+With a media asset focused, use the left
 and right arrow keys to move between cards. More items load as you scroll.
 **View all** opens the grid with the project selected and other filters
 cleared. Three pages also have handpicked highlights and a separate guide:
@@ -50,7 +104,8 @@ cleared. Three pages also have handpicked highlights and a separate guide:
 
 Append the fragment to either workspace address to bookmark a project.
 The alias can appear in browser history. A bookmark still requires sign-in.
-Images load as you browse. Selecting a video or guide loads it on demand.
+Images load as you browse. Videos and the three project-specific guides
+load on demand. Pinned workspace documents arrive with the signed-in snapshot.
 Close the preview with **Close** or Escape.
 
 ### Blonien Cove and Barry
@@ -65,21 +120,21 @@ with its metadata intact. **Copy Mac path** points to the source.
 
 **Barry** (`/#project=barry`) holds the former MatterKeep reader's artwork
 in `Cove/static` and its design notes and reusable code in **Project files**.
-Old `cove` project, file and asset bookmarks open Barry. Research links
+Old `cove` project, file and media asset bookmarks open Barry. Research links
 and task filters also show Barry for past reader associations. Browsing
 leaves saved settings and task tags intact. The old reader checkout, its
 former dashboard poster and the older `BlonienCove` checkout are skipped
 to avoid duplicate entries. The public reader address returns HTTP 410.
 
-### Files and assets on this Mac
+### Files and media assets on this Mac
 
 - Open **Files** (`/#files`) for names, paths, sizes and modification dates
   under Desktop, Documents, Downloads, Pictures, Movies, Music and GitHub
   in the Mac owner's home folder. Browse subfolders, choose a project or file
   type, or search by words in the path. **Documents** includes `.txt` and
-  `.md` files. The four workspace guides and three project guides are also
+  `.md` files. The workspace guides and three project guides are also
   available under **Pinned workspace guides**.
-- **Assets** (`/#assets`) collects recognized images, video, audio, fonts,
+- **Media assets** (`/#assets`) collects recognized images, video, audio, fonts,
   design files, 3D models and documents in the reviewed project directories.
   Source code, `.txt` and `.md` stay under Files and are excluded from
   gallery counts and searches. A project link such as `/#assets=bijou`
@@ -220,9 +275,15 @@ Use **Add area** to save a topic, an optional question or note, phrases to
 match in Reading, a review date and links to zero or more registered projects.
 Home shows the first four highlighted active areas. Use the stars and arrows
 in **Areas** to choose and order them independently of task highlights.
+In the Palantir, type `Interest` to see all active areas or search by name.
+Selecting a result opens **Areas** at that entry. Notes and matching phrases
+stay out of the Palantir and the browser address.
 **Areas** searches all topics, including paused ones. Edit, pause, resume or
 remove an area there. Removing an area leaves the projects and originals intact.
-The list starts empty. The two ATProto shortcuts open editable drafts.
+The list starts empty. **ATProto Spaces**, **Atmosphere & ATProto** and
+**Local LLM** shortcuts open separate editable drafts. The Local LLM
+area links to the [integration plan](local-llm.md). Creating an area or
+opening its brief makes no inference request.
 
 Under **Synology NAS**, choose **Set up** and enter the private HTTPS address
 for DSM or File Station. Examples include `https://diskstation.local:5001/`
@@ -243,23 +304,219 @@ Connect Tailscale on the device opening the shortcut first. Tailscale
 encrypts the connection between peers. HTTP provides no browser-level TLS
 verification. Prefer HTTPS when DSM has a trusted certificate.
 
-When the saved address points to the DSM root, **Synology Photos** asks
+When the saved address points to the DSM root, **Open in DSM** on the Photos card asks
 that same server and port to open `?launchApp=SYNO.Foto.AppInstance`. This
 requires the package and a Synology account with access. DSM may prompt for
 sign-in. The link carries no token. **Cloudflare Dashboard** opens
 <https://dash.cloudflare.com/> in a separate tab. Both shortcuts wait for a
 click, omit the referrer and leave authentication to the destination.
 
-**Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
-is a future idea. For now, open the private HTTPS address on an iPhone with
+To use the dashboard on an iPhone, open the private HTTPS address with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
+
+## Gather photos
+
+In this checkout, unlock the dashboard and choose **Photos** on Home,
+search for `Gather photos` in the Palantir or open `/#photos=gather`.
+**Sample** opens the [original album demonstration](#try-the-photos-sample)
+at `/#photos=sample`. The earlier deployment covered that sample. Gather
+and its NAS picker are checkout features. Any rollout, service restart or
+trial with personal media or live NAS data needs separate approval for
+the exact target, action, verification and rollback.
+
+### Try Gather offline
+
+From the repository root with Node.js 22.13+ and the workspace dependencies
+installed, run `node workspace/photo-samples/offline.mjs --gather`. Open
+the printed `Gather-photos.html` path. The [builder](photo-samples/offline.mjs)
+embeds the viewer, examples, fonts and **Guide** in an owner-only file
+(`0600`) in a fresh temporary directory. It needs no running dashboard,
+sign-in or NAS. The offline page blocks network requests.
+
+1. In an empty view choose **Try a collection**. Grand Teton, Glacier and
+   Travel picks contain 15 entries: 14 WebPs and one MP4 or WebM clip.
+   Gather reads the [bundled media](photo-samples/README.md) as files
+   without the sample catalog's fictional dates and camera settings.
+2. Open the mountain bluebird. Mark it as a favorite, choose **Compare**
+   to pin it and select another still on the filmstrip. Close the viewer,
+   filter by **Videos** and play the clip.
+3. Choose **Check for matches → Check files**, then filter by **Matching
+   checksums**. `Mountain bluebird.webp` and `Bird study.webp` have the same
+   bytes. Both remain in the grid.
+4. Choose **Save inventory → Download list**. Reload, choose **Open saved
+   inventory** and select the download. Use **Reconnect files → Reconnect
+   examples** to see the media again. The favorite stays with its own entry.
+
+To try a Canon preview offline, choose **Add source → Choose files**,
+select a disposable, nonpersonal `.CR2` and choose **Add to view**.
+Open a **CR2 · Preview** tile. In **Photo info**, the **Displayed** field
+should read **Embedded camera JPEG**. Try **Compare** with a bundled still.
+The collection includes no RAW files. The separate **Sample** album
+simulates RAW sources.
+
+### Review local files
+
+Use disposable exports for testing. **Choose files** or drop individual
+files. Where supported, **Choose folder** includes subfolders. Review the
+count, size and skipped entries, name the source (up to 80 characters)
+and choose **Add to view**. Use **Add source** to combine selections.
+
+The limit is **500 items per tab** across files, examples, saved records
+and NAS previews. A batch must fit before the picker skips hidden paths,
+protected stores and known application packages. Keep `OKF/`,
+`SourceFiles/` and library packages out of the picker.
+Individual files can arrive without their parent path. For Apple Photos,
+use an exported folder.
+
+Search by name, source, date or camera. Filter by format, **Favorites**,
+**Undated** or **Needs review** and group by date, source or name.
+The [metadata reader](public/photo-metadata.js) checks at most the first
+512 KiB of a still for JPEG, TIFF (including some RAW), PNG or WebP details.
+It skips GPS and leaves missing capture dates undated. Previewing or playing
+a file can read more. Browser support determines image and video playback.
+Gather lists non-RAW stills without previews if the file exceeds 64 MiB
+or its known dimensions exceed 100 megapixels. Sidecars and unknown
+formats also stay listed without previews.
+
+**Local Canon `.CR2` previews** use the camera's embedded JPEG. Gather
+looks for a single JPEG strip identified by the first TIFF directory
+(IFD0) within the first 16 KiB. The strip can be farther into the file.
+The strip can be up to 12 MiB and the JPEG frame up to 40 megapixels.
+Even a `.CR2` over 64 MiB can have a preview. Other local RAW files and
+CR2s without a usable JPEG stay listed under **Needs review**.
+
+Gather uses the JPEG's orientation when available and otherwise uses the
+CR2 orientation. It makes a thumbnail up to 540 pixels on the long edge
+and a copy up to 2,048 pixels for viewing, zoom and comparison.
+The **Dimensions** field and saved inventory use only the dimensions
+reported in the CR2 metadata. Gather leaves missing values blank because
+the embedded JPEG can have different dimensions.
+Gather doesn't decode or validate the RAW sensor data or apply sidecar
+edits. Open the original in a RAW editor to verify resolution and edits.
+
+**Possible pairs** suggests companions by filename stem within one source
+and folder, including names such as `frame.dng` and `frame.dng.xmp`.
+**Check for matches** uses Web Crypto to read every eligible unchecked
+local file across all sources, even when filtered. This includes recognized
+sidecars and RAW files with or without previews. Empty files, unknown formats,
+files over 32 MiB, records without files and NAS previews are skipped.
+Larger videos may still play. Matches require equal sizes and identical
+SHA-256 checksums of the entire files, including all RAW data. A saved
+checksum reports an earlier read. Keep every copy and verify
+[NAS copies and backups](photo-inventory.md) independently.
+
+**Immich formats** counts final filename extensions in the **current
+filtered view** against a [static Immich 4.0.1 list](public/photo-formats.js).
+XMP sidecars and unlisted files count separately from listed media.
+The report runs in the tab, including offline. It contacts no Immich
+server and cannot establish import, decoding, edit or playback support.
+
+### Save and reconnect a private inventory
+
+Gather keeps local selections and favorites in this tab. It never uploads
+local files or sends their names, inventories or searches to the server
+or Chat. Selecting cloud or network files may cause the device to download
+them. Choose **Clear all → Clear view**, lock, reload or close the tab to
+discard the selection. Originals and downloads stay in place.
+
+**Save inventory** downloads all local and example sources, including rows
+outside the current filter. The [version 1 JSON Lines file](public/photo-inventory.js)
+(`Photos-YYYY-MM-DD.jsonl`, up to 8 MiB) is **unencrypted**. It includes
+source labels, names, relative paths, sizes, timestamps, selected capture
+details, favorites and available checksums. It contains no media, file
+handles or NAS sources. Keep it in private, encrypted storage outside Git,
+sync, workspace search roots and the knowledge stores.
+
+Check files before saving if you want to reconnect them. Opening a complete
+list restores records only. Gather rejects overlapping record IDs.
+**Reconnect files** requires Web Crypto and asks you to choose the source
+again. A relative path must be unique in both lists and match exactly,
+including case. Size and a fresh full SHA-256 must match the saved values.
+Gather rebuilds eligible previews from the reselected files and keeps the
+saved details and favorites. Unmatched or unchecked entries stay detached.
+This includes any `.CR2` over 32 MiB, even if you saw its camera JPEG.
+Add those files as a separate source to review them. Nothing is merged,
+deleted or written to originals.
+
+### Add NAS previews
+
+With a DSM root saved, the signed-in checkout offers two choices at the
+start or under **Add source**. Both use the [Mac's DSM session](#dsm-sign-in-on-the-mac)
+and require the corresponding account rights. For a fresh code, reconnect
+in **NAS files** or **Synology Photos** first.
+
+- **Synology Photos → Personal** or **Shared** adds up to 24 timeline
+  items at a time. Use **Add source** again for the next page. These are
+  existing Synology still previews, including for videos. Dates use your
+  device's time zone. Use DSM for originals and playback.
+- **NAS files · Mac Studio** browses [File Station folders](file-station.md#mac-studio-previews-in-gather).
+  Check up to 12 eligible stills on one page, each up to 32 MiB, then
+  choose **Create previews**. This requests a full file read on the Mac
+  for each selection. The tab receives temporary JPEGs and limited capture
+  details. The Mac may use an embedded image even for RAW files. The view
+  holds up to 24 Studio items, including failed renders.
+
+**Displayed** identifies these as **Synology still preview** or
+**Mac Studio · JPEG preview**. Neither verifies a full RAW decode.
+Leaving Gather clears both NAS sources and their favorites. A detected
+access change can also clear them. Local selections survive navigation
+within the unlocked tab. Neither NAS source participates in checksum
+matching, pairing, reconnection or inventory downloads.
+
+## Try the Photos sample
+
+For a standalone copy, run `node workspace/photo-samples/offline.mjs`
+from the repository root with the workspace dependencies in place. Open
+the printed `Photos-offline.html` path in a browser. The file includes
+the sample media, viewer, fonts, credits and **Guide**. It needs no
+sign-in or network, uses a still emblem and has **Reset** in place of
+Home. The builder writes an owner-only file in a new temporary directory.
+Run it again to recreate the sample.
+
+In the checkout, sign in and choose **Sample** beside **Photos** on Home, search
+for `sample library` in the Palantir, or open `/#photos=sample`. The
+[22 photographs and eight-second clip](photo-samples/README.md) are bundled
+with the app. You can try this without a NAS connection. Here is a short
+review sequence:
+
+1. Change the thumbnail size and jump to July 2026. Select **Undated**
+   under Year to find the scan. On a phone, expand **Filters** first.
+2. Clear the filters. Search `Canon bird` and open the bluebird. Inspect
+   its two example source files in **Photo info**. Choose **Compare** to
+   see a sample edit beside the preview. On a narrow phone they stack.
+3. Favorite it, add it to **By the water** and choose **Set cover**.
+   Close the viewer, then open **Albums** to see the new cover.
+4. Choose **Videos** and play the Yellowstone clip. In **Needs review**,
+   find the missing motion companion and the pending backup.
+
+Use the filmstrip, swipe a still or press Left/Right to move. **C** compares,
+**Z** zooms, **F** toggles the favorite and **I** shows details. With the
+zoomed image focused, arrows pan. Escape dismisses a phone info sheet or
+closes the viewer. The viewer follows the selection you opened; the grid
+updates when you close it. Changes stay in this tab until lock or reload.
+
+The original sample's RAW and Apple ProRAW filenames (`.NEF`, `.CR3`,
+`.DNG`) are fictional. All stills use WebP previews, including HEIC and
+Live Photo examples. Camera settings, capture dates, edits and copy
+statuses are illustrative. Video playback uses a local MP4 or WebM. This
+exercise cannot establish native format support, original quality, NAS
+coverage or backup recovery. The proposed [one-album trial](global-photos.md#first-trial-and-rollout)
+requires separate approval.
+
+The catalog arrives with the signed-in snapshot. The sample reads only
+fixed sample IDs through the protected preview endpoint. It never asks
+DSM for an item or saves changes. The sample directory is excluded from
+the Mac file index, recent files and project **Media assets**.
 
 ## Browse Synology Photos
 
-On Home, choose **Browse** beside the external **Synology Photos** link,
-or open `/#photos`. The [reader](synology.mjs) connects from the Mac when
-you open Photos. The same features work after a passkey or remembered
-sign-in. The dashboard has no Photos upload, edit, share or delete actions.
+When the saved DSM root and private credentials match, the [reader](synology.mjs)
+connects from the Mac on visible Home visits, including remembered sign-ins.
+The **Synology Photos** card shows counts when available and up to three
+thumbnails per library, newest capture first. Leaving Home or hiding the
+tab releases the card's images. Select **Personal**, **Shared** or
+**Browse photos**, or open `/#photos` or `/#photos=shared`. The dashboard
+has no Photos upload, edit, share or delete actions.
 
 - Switch between **Personal Space** and **Shared Space**. Browse the
   newest items first, recently added media, folders, people, places,
@@ -274,6 +531,32 @@ sign-in. The dashboard has no Photos upload, edit, share or delete actions.
   See [read tests, API versions and the CRUD reference](synology-photos.md)
   for the features tested with a live library and those tested with fixtures.
 
+The [global photos plan](global-photos.md) describes the proposed
+cross-source library, [viewing tests](global-photos.md#photos-and-video-playback)
+and [album organization](global-photos.md#organize-once). Home's photo counts
+cover the connected Synology spaces only. Use the [inventory procedure](photo-inventory.md)
+to plan verification of originals outside the dashboard.
+
+## Browse NAS files
+
+Select **Browse NAS files** on the card or open `/#nas`. File Station
+lists the DSM account's shared folders on demand. Open a folder, then
+filter its children by name or pattern such as `*.jpg`. The path buttons
+return to a parent folder. Counts include entries excluded by the reader.
+Folders are paged in groups of 48. There is no recursive scan, mount,
+automatic download or NAS connection from the browser itself.
+
+Select an eligible file up to 32 MiB here to read its bytes into browser
+memory. Common raster images and small text files have inline previews.
+For a JPEG rendered on the Mac, see [Gather's Studio previews](#add-nas-previews).
+**Save a copy** writes to the browser's downloads. Locking cannot recall
+those copies. Use DSM
+for larger files and missing metadata. File Station has separate rights
+from Photos. Its [read methods and CRUD guide](file-station.md) explain
+the limits and the checks needed for a separate write-capable application.
+NAS content is excluded from Chat. See the [Lightroom bulk export
+procedure](lightroom.md#bulk-export). Adobe is not connected.
+
 ### DSM sign-in on the Mac
 
 The NAS shortcut must be the exact private DSM
@@ -284,21 +567,23 @@ The reader parses these names with Node's dotenv syntax:
 | Name | Contents |
 | --- | --- |
 | `SYNOLOGY_DSM_URL` | Approved DSM root, matching the saved shortcut |
-| `SYNOLOGY_DSM_ACCOUNT` | DSM account with access to Photos |
+| `SYNOLOGY_DSM_ACCOUNT` | DSM account with only the required Photos and File Station rights |
 | `SYNOLOGY_DSM_PASSWORD` | DSM password |
 | `SYNOLOGY_DSM_DEVICE_ID` | Optional trusted-device ID issued by DSM for Inner Sanctum |
 
 **This file is plain text.** Anyone who obtains it may be able to sign
 in with the account's full privileges, including any write access. Keep it
-out of Git, shared backups, browser assets and shell commands. Never store
+out of Git, shared backups, browser files and shell commands. Never store
 the authenticator setup key, OTP or session token here. The Mac reads only
 the named values for this service and never exports them to child processes.
 The file scanner excludes `.env`. An HTTP connection also requires the Mac
 to see the approved IP online via `/usr/local/bin/tailscale`.
 
-If DSM asks for a fresh code, enter it in the Photos view. The code is
-used once. **End DSM session** drops the connection for all dashboard
-tabs and asks DSM to sign out. Leaving the view clears this tab's search,
+If DSM asks for a fresh code, enter it in Photos or NAS files. The code is
+used once. **End DSM session** drops the shared connection for all dashboard
+tabs and asks DSM to sign out. After this or a failed sign-in, automatic
+login pauses until you connect explicitly or restart the server. Leaving
+the view clears this tab's search,
 previews and results. The Mac attempts logout when the last participating
 dashboard grant closes or locks. It also drops a session if the shortcut
 changes or the credentials file changes on the next request. Revoking
@@ -312,6 +597,9 @@ Home loads these panels as soon as the signed-in tab is visible, including
 after automatic sign-in. No additional passkey check is needed to read them.
 
 - **Google Calendar** shows the next five ongoing or upcoming personal events.
+  **Overlapping times** marks intersecting timed events, including overlaps
+  with a later row outside the five shown. It makes no assumption about
+  attendance. All-day entries and zero-duration reminders do not count.
   Open **Looking ahead** for the full 90 days. **Refresh calendar** checks
   Google again. **Clear events** clears all three views in this tab until
   you load the calendar again, reload the page or sign in again.
@@ -320,8 +608,12 @@ after automatic sign-in. No additional passkey check is needed to read them.
   account shortcuts. Your personalized timeline stays on Bluesky.
 - **Headlines** combines the eight [recovered feeds](#reading-sources),
   newest first. Filter by publisher or page through six headlines at a time.
+  **My interests** appears when an active area matches a title or source.
+  It filters the current selection locally, including all matching areas
+  and excluding paused ones. Short uppercase acronyms match whole words.
   **Hacker News** requests the top 30 in front-page order with discussion
-  links. **Feeds** returns to your publisher selection. Select a headline
+  links and retains original ranks when filtering. **Feeds** returns to
+  your publisher selection. Select a headline
   to open the original in a separate tab, **Open in Reading** to work with
   the selected source, or **Saved & notes** to revisit your research.
 - **Cloudflare** shows the connected account's inventory and checks it every
@@ -442,8 +734,10 @@ dashboard can stay on Node 22.13.
    loopback interface. Leave the initiating tab open and signed in.
 2. After authorization, return and choose **Check connection**. All
    signed-in dashboard devices can now browse with that account. The
-   directory lists Spaces the account controls or has written to. Paste a
-   known `at:space/…` URI for a Space you can read through membership alone.
+   directory lists Spaces the account controls or has written to. Select
+   a pinned Reading Room profile or membership shortcut, or paste a known
+   `at:space/…` URI for a Space you can read through membership alone.
+   These shortcuts do not grant access or preload any private records.
 3. Select a Space and author. **More records** loads the next page.
    Search matches collection names, record keys and JSON in loaded records.
    Open a record for the current JSON and attachment previews. Each request
@@ -579,7 +873,23 @@ at once across the two addresses.
 Use Node.js 22.13 or newer. File browsing uses `/usr/bin/python3` with
 macOS file flags. PDF and additional image previews need `/usr/bin/swift`
 and the macOS SDK. The container view uses `/usr/local/bin/docker` and
-`~/.docker/run/docker.sock`. From the repository root:
+`~/.docker/run/docker.sock`.
+
+Keep the checkout complete. [server.mjs](server.mjs) loads the following
+at startup, even without a configured NAS. Missing files can prevent
+either listener from starting:
+
+- `photo-samples/catalog.mjs`, `file-station.mjs` and `studio-preview.mjs`.
+- The `photo-sample` and `photo-gather` JavaScript and CSS files in
+  `public/`, plus `photo-files.js`, `photo-formats.js`, `photo-inventory.js`
+  and `photo-metadata.js` there.
+
+The [catalog](catalog.mjs) reads the pinned guides at sign-in. Keep
+`photo-samples/` for the protected examples and offline builds. The
+[Studio worker](studio-preview.swift) runs on demand and needs macOS 14.2+,
+Swift, the macOS SDK and a suitable ImageIO decoder.
+
+For an approved manual start on an unused port, from the repository root:
 
 ```sh
 npm --prefix workspace ci --ignore-scripts
@@ -711,8 +1021,10 @@ before the change. The following example uses a placeholder hostname.
   The optional Cloudflare account ID and token use a different Keychain
   item, service `local.innersanctum.workspace.cloudflare`, account `inventory`.
   The server never returns saved secrets to clients.
-- The snapshot includes `project-registry.md`, `README.md`, `docs/roadmap.md`,
-  and `docs/operator-guide.md`. Dates describe recorded observations. The
+- The [snapshot](catalog.mjs) includes `project-registry.md`, `README.md`,
+  `docs/roadmap.md`, `docs/operator-guide.md`, the reviewed
+  [guides and briefs](index.md), the knowledge plan and Subkey storage
+  review. Dates describe recorded observations. The
   catalog makes no live project checks. The file index excludes `OKF/` and
   `SourceFiles/`. The optional task integration reads its own scoped records
   after sign-in. Fonts and browser scripts are served locally.
@@ -724,7 +1036,7 @@ before the change. The following example uses a placeholder hostname.
   and generates a resized JPEG without the source photo's location or camera
   metadata. If the artwork changes or is unavailable, the project has its
   own [illustrated fallback](posters/). These illustrations stay outside
-  the public asset routes. The server accepts fixed identifiers, rejects
+  the public routes. The server accepts fixed identifiers, rejects
   linked files and serves guides as plain text. Neither registry paths nor
   links in guides grant access to other files.
 
@@ -735,10 +1047,25 @@ Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
 disposable state directories, a simulated Keychain, sample calendar events
 and simulated responses from publishers, Hacker News, Studio, Bluesky,
-Synology Photos and Cloudflare. They never read the real DSM credentials
+Synology Photos, File Station and Cloudflare. They never read the real DSM credentials
 or enroll a key on the user's page. The task browser
 integration uses synthetic stores and a disposable BHO registry;
 it requires both local Python environments. Run `uv run --locked pytest`
 from the repository root for the Personal writer tests.
 Run `npm --prefix workspace/spaces test` under the newer Node for the
 SDK and OAuth tests. These use simulated providers and a loopback callback.
+
+The workspace suite includes [picker](photo-files.test.mjs),
+[metadata](photo-metadata.test.mjs), [inventory](photo-inventory.test.mjs)
+and [Immich report](photo-formats.test.mjs) tests. The [offline Gather tests](photo-gather.test.mjs)
+exercise comparison, playback, matching, downloads and reconnection with
+bundled and disposable files. A synthetic CR2 with an embedded JPEG tests
+orientation, display size and preservation of the original metadata.
+The tests check for network requests in Chromium and WebKit.
+Set `CHROMIUM` and `WEBKIT` to compatible local executables
+when needed. A missing browser skips its tests.
+
+The [signed-in browser tests](workspace.test.mjs) use Chromium and simulated
+DSM replies for selection, paging, privacy, cancellation and lock. Studio
+rendering tests require a Mac and use [synthetic images](studio-preview.test.mjs).
+These tests do not transfer a file from a live NAS or decode a camera RAW.

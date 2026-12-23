@@ -20,6 +20,9 @@ experiments/lounge/data/
 experiments/family-nest/identity/node_modules/
 workspace/node_modules/
 workspace/spaces/node_modules/
+/workspace/photo-samples/Photos-offline.html
+/workspace/photo-samples/Gather-photos.html
+/workspace/photo-samples/Canon-comparison.html
 /workspace/.env
 /workspace/.env.*
 /.env

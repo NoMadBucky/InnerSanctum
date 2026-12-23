@@ -22,6 +22,35 @@ downloads remain on the device after sign-out. Editing and chat need a
 connection to the Mac. The [chat service](identity/README.md#shared-trip-planning)
 stores messages on the host, independently of the simulator's Signal lab.
 
+### Travel days and offline copies
+
+The [December 23 website update](publishing/README.md#travel-day-release)
+added the travel controls below. If the planner was already open, finish
+any edits or uploads and reload once while online.
+
+* Tap **Up next** to open the right date and highlight the connecting
+  flight. On an overnight journey, each airport shows its own date and
+  time. **All days** and the printed itinerary include a short summary
+  on the arrival day. Check your airline for delays and gate changes.
+* On a phone, **Trip PDFs** opens **Bookings**. Save the itinerary and
+  any attached passes separately. On iPhone, spread two fingers on the
+  print preview, then choose **Share → Save to Files → On My iPhone**.
+  If the pass download needs a second tap, **Download again** is available
+  for one minute. Open both files in airplane mode. Check every pass page.
+  Keep the airline's boarding passes separately.
+* The open tab shows the last successful update when a refresh fails.
+  **Retry** checks for changes. A closed tab needs a connection to reopen.
+  The itinerary can still advance to the next travel day while offline,
+  until the 12-hour session expires. Replace your downloads after edits.
+* If you stop location sharing while offline, updates stop on this device
+  immediately. Keep the tab open to confirm removal on reconnect. A pin
+  already sent can remain visible for up to two minutes.
+* If an upload loses its final reply, leave the album open and use
+  **Retry sharing**. Selecting the file again starts a new upload and
+  could create a duplicate. **Shared with family** confirms delivery
+  even if the album has trouble reloading. The sender and administrator
+  can still remove an item if its download fails.
+
 ### Island guide and family sharing
 
 * In **Guide**, pinch to zoom, drag to rotate and tap the compass for
@@ -58,12 +87,14 @@ stores messages on the host, independently of the simulator's Signal lab.
 
 ### iPhone design preview
 
-The [native APIs](publishing/README.md#private-trip-route) are live.
-The Trip, Family and Album tabs are still in local development. TestFlight
+The December 21 release included the [native APIs](publishing/README.md#private-trip-route).
+The Trip, Family and Album tabs remain in local development. TestFlight
 distribution is on hold during design work. Use the website for the trip.
 The [read-only Trip tab](identity/README.md#local-iphone-trip-viewer) can
-save an encrypted copy until the current login expires. A 12-hour session
-can end during a travel day. Keep the separate PDFs available.
+save an encrypted copy until the current login expires. It lists departures
+and arrivals under the local dates at each airport. Check both the itinerary
+and QR pass status after refreshing. A 12-hour session can end during a
+travel day. Keep the separate PDFs available.
 
 ## Nest Preview on TestFlight
 

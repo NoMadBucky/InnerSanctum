@@ -47,7 +47,7 @@ function validArea(area) {
 
 // Both passkey origins belong to one owner. Keep these settings separate from
 // credentials, source checkouts and the owner's knowledge stores.
-export function privateJSON(directory, filename, initial = null) {
+export function privateFile(directory, filename) {
   let fd
   try {
     const parent = lstatSync(directory)
@@ -56,14 +56,21 @@ export function privateJSON(directory, filename, initial = null) {
     const info = fstatSync(fd)
     if (!info.isFile() || info.nlink !== 1 || info.uid !== process.getuid()
         || (info.mode & 0o077) || info.size > 2_000_000) return null
-    return JSON.parse(readFileSync(fd, 'utf8'))
+    return readFileSync(fd)
   } catch (error) {
-    if (error.code === 'ENOENT' && fd === undefined) return initial
+    if (error.code === 'ENOENT' && fd === undefined) return undefined
   } finally {
     if (fd !== undefined) closeSync(fd)
   }
   // Keep a damaged or unsafe file intact. The rest of the library still works.
   return null
+}
+
+export function privateJSON(directory, filename, initial = null) {
+  const bytes = privateFile(directory, filename)
+  if (bytes === undefined) return initial
+  if (bytes === null) return null
+  try { return JSON.parse(bytes.toString('utf8')) } catch { return null }
 }
 
 export function savePrivateJSON(directory, filename, settings) {

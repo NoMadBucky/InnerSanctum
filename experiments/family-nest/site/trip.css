@@ -100,6 +100,8 @@ h3 { font-size: 1.52rem; }
 #notice { margin-bottom: 0; }
 .hero { padding: clamp(22px, 2.2vw, 32px); border-radius: 24px; background-size: 69% 100%; overflow: hidden; }
 .hero h1 { font-size: clamp(3.5rem, 5.8vw, 5rem); line-height: 1.03; margin: 6px 0 10px; font-weight: 600; }
+.destination-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#offline-link { display: none; }
 #dates { font-weight: 700; font-size: clamp(1rem, 1.6vw, 1.25rem); }
 #home { color: #345c53; font-size: .9rem; margin-top: 3px; }
 #sections { display: flex; gap: clamp(5px, 1vw, 16px); }
@@ -143,6 +145,7 @@ h3 { font-size: 1.52rem; }
 #trip[data-view=itinerary] .columns { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); align-items: start; gap: clamp(22px, 3vw, 40px); }
 #trip[data-view=bookings] #bookings, #family-panel { max-width: 700px; margin-inline: auto; }
 #trip:not([data-view=itinerary]) :is(#overview, #itinerary),
+#trip:not([data-view=itinerary], [data-view=bookings]) #pass-missing,
 #trip:not([data-view=guide], [data-view=day-map]) #guide,
 #trip:not([data-view=day-map]) #day-map,
 #trip:not([data-view=chat]) #chat,
@@ -152,6 +155,9 @@ h3 { font-size: 1.52rem; }
   #trip:not([data-view=itinerary]) .hero { display: none; }
 }
 #alert:empty { display: none; }
+#connection { display: flex; align-items: center; gap: 12px; margin-block: 10px; }
+#connection-status { flex: 1; }
+#retry-trip { min-width: 52px; }
 #guide .bar { margin-bottom: 9px; }
 #guide .guide-body { padding-top: 14px; }
 #conditions-refresh { width: 44px; }
@@ -839,6 +845,9 @@ dialog.panorama[open] {
 .flight-details summary { padding-top: 12px; color: var(--green); font-size: .92rem; font-weight: 700; min-height: 44px; }
 .flight-details:not([open]) .open-label, .flight-details[open] .closed-label { display: none; }
 .leg { display: grid; grid-template-columns: 1fr 26% 1fr; align-items: center; gap: 5%; padding: 6px 0; }
+.legs .leg:focus { background: #e3f3eb; border-radius: 9px; box-shadow: 0 0 0 6px #e3f3eb; }
+.overnight { padding: 10px 14px; background: #e3f3eb; border-radius: 12px; font-size: .91rem; line-height: 1.65; break-inside: avoid; }
+.overnight + .caption { margin-bottom: 9px; }
 .airport { display: flex; flex-direction: column; }
 .airport:last-child { text-align: right; }
 .airport strong { font-size: 1.48rem; font-weight: 800; letter-spacing: .02em; }
@@ -856,12 +865,21 @@ dialog.panorama[open] {
 .connection.tight span, .note { color: #95431c; background: #fff0d3; }
 .note { width: fit-content; margin: 12px auto 0; }
 #bookings h2 { font-size: 1.52rem; }
-#passes { margin-top: 12px; padding: 12px 16px 15px; border-radius: 16px; background: #e3f3eb; }
-#passes p { margin: 5px 0; font-size: .94rem; font-weight: 700; }
-#passes small, .print-trip small { display: block; }
-#save-passes { background: var(--green); color: white; border-radius: 12px; padding: 6px 14px; }
-#save-passes:hover { background: var(--ink); }
-.print-trip { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.travel-copies { margin-top: 12px; padding: 16px; border-radius: 16px; background: #e3f3eb; overflow-wrap: anywhere; }
+.travel-copies h3 { font-family: inherit; }
+.travel-copies small { display: block; font-size: .81rem; color: #385e54; }
+#pdf, #save-passes { width: 100%; margin: 10px 0 5px; padding: 6px 12px; border-radius: 12px; }
+#pdf { color: white; background: var(--green); }
+#pdf:hover { background: var(--ink); }
+#save-passes { color: var(--green); background: var(--white); border: 1px solid #94c1ac; }
+#save-passes:enabled:hover { border-color: var(--green); }
+#save-passes:disabled { cursor: default; }
+#pass-retry { text-decoration: underline; text-underline-offset: .22em; }
+#pass-title { margin: 0; color: #385e54; font-size: .84rem; font-weight: 700; }
+#pass-status:not(:empty), #no-passes { margin-top: 6px; }
+.offline-help { margin-top: 12px; border-top: 1px solid #bddacb; font-size: .88rem; }
+.offline-help summary { padding-block: 12px; min-height: 44px; font-weight: 750; }
+.offline-help p { margin: 0 0 12px; }
 #reservations { margin: 14px 0 0; }
 .booking { border-top: 1px solid var(--line); padding: 0 0 3px; overflow-wrap: anywhere; }
 .booking summary { list-style: none; padding: 16px 22px 13px 0; position: relative; color: var(--ink); }
@@ -1253,6 +1271,8 @@ select {
   #chat { height: max(360px, 100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: 0; }
   .hero { background-position: right bottom; background-size: 80% 100%; }
   .hero::before { background: linear-gradient(90deg, #d7eee2 28%, transparent 62%); }
+  #offline-link { display: inline-flex; gap: 6px; color: #064e44; border-radius: 24px; background: #fffef9ef; padding: 0 13px; font-size: .84rem; }
+  #offline-link:hover { background: white; }
 }
 @media (max-width: 620px) {
   .brand { font-size: 1.22rem; gap: 7px; }
@@ -1535,8 +1555,10 @@ select {
   @page { margin: 12mm; }
   :root { background: white; font-size: 10pt; }
   body { width: 100%; max-width: none; }
-  header, #gate, .columns, #overview, dialog, .booking summary::after, body button, .entry-actions, #alert, #connection { display: none !important; }
+  header, #gate, .columns, #overview, dialog, .booking summary::after, body button, .entry-actions, #alert, #trip > .warning { display: none !important; }
   #trip:not([hidden]) #paper { display: block !important; }
+  .paper-stamp { display: block; margin-bottom: 6px; }
+  .overnight { padding: 4px 8px; line-height: 1.35; }
   body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .hero { padding: 11px 14px; border-radius: 12px; margin-bottom: 6px; background-size: 62% 100%; background-position: right bottom; }
   .hero::before, .hero::after { display: none; }

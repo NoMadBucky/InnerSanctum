@@ -1,6 +1,7 @@
 const $ = selector => document.querySelector(selector)
+const topicName = name => name.toLowerCase().replace(/\s+/g, '')
 
-export function bindDesk({ initial, suggestions, projects, currentAlias, request, element, icon, render, showAreas, read, signal }) {
+export function bindDesk({ initial, suggestions, projects, currentAlias, request, element, icon, render, showAreas, read, guides, show, signal }) {
   let settings = initial
   let editing
   let saving = false
@@ -11,6 +12,7 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
   }))
   const active = () => areas().filter(area => !area.paused)
   const highlighted = () => active().filter(area => area.highlight !== false)
+  const hasPhotos = () => !!settings?.nas && new URL(settings.nas).pathname === '/'
   const close = $('#editor .dialog-top button')
   close.onclick = () => editor.close()
   editor.oncancel = event => { if (saving) event.preventDefault() }
@@ -125,7 +127,6 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
     name.textContent = 'Synology NAS'
     $('#edit-nas').textContent = nas ? 'Edit' : 'Set up'
     const photos = $('#nas-photos')
-    $('#photos-row').hidden = true
     photos.removeAttribute('href')
     if (nas) {
       const link = element('a', 'Synology NAS')
@@ -140,7 +141,6 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
       // origin and let DSM handle sign-in; never copy a session token.
       if (link.pathname === '/') {
         photos.href = new URL('?launchApp=SYNO.Foto.AppInstance', link.href).href
-        $('#photos-row').hidden = false
       }
     }
     const highlights = $('#highlights')
@@ -154,25 +154,22 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
       highlights.append(element('p', settings ? hint : 'Settings unavailable'))
     }
     if (settings) {
-      for (const [name, terms] of suggestions) {
-        if (areas().some(area => area.name.toLowerCase() === name.toLowerCase())) continue
+      for (const [name, terms, note] of suggestions) {
+        if (areas().some(area => topicName(area.name) === topicName(name))) continue
         const add = element('button', `+ ${name}`)
-        add.onclick = () => edit({ name, terms, projects: [] })
+        add.onclick = () => edit({ name, terms, note, projects: [] })
         choices.append(add)
       }
     }
     for (const area of current.slice(0, 4)) {
       const chip = element('button', area.name)
       chip.title = area.note
-      chip.onclick = () => {
-        showAreas()
-        document.getElementById(`area-${area.id}`).focus()
-      }
+      chip.onclick = () => showAreas(area.id)
       highlights.append(chip)
     }
     if (current.length > 4) {
       const more = element('button', `+${current.length - 4} more`)
-      more.onclick = showAreas
+      more.onclick = () => showAreas()
       highlights.append(more)
     }
   }
@@ -186,6 +183,13 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
     if (area.note) info.append(element('p', area.note))
     if (area.revisit) info.append(element('small', `Revisit ${area.revisit}`))
     const links = element('div')
+    const guide = guides.get(area.name.toLowerCase())
+    if (guide) {
+      const button = element('button', 'Integration plan')
+      button.className = 'text-button'
+      button.onclick = () => show(guide)
+      links.append(button)
+    }
     for (const alias of area.projects) {
       const project = projects.get(alias)
       if (!project) continue
@@ -228,13 +232,14 @@ export function bindDesk({ initial, suggestions, projects, currentAlias, request
   }
 
   return {
-    areas, highlighted, edit, showAreas,
+    areas, highlighted, edit, showAreas, hasPhotos,
     related(alias) {
       const names = active().filter(area => area.projects.includes(alias)).map(area => area.name)
       return names.length ? `Active areas: ${names.join(' · ')}` : ''
     },
     render(view, filter, projectsOnly) {
       $('#desk').hidden = view !== 'projects' || !!filter || projectsOnly
+      $('#photos-row').hidden = $('#desk').hidden || !hasPhotos()
       $('#areas').hidden = view !== 'areas'
       if (!$('#desk').hidden) overview()
       const matches = areas().filter(area => [area.name, area.note, area.terms,

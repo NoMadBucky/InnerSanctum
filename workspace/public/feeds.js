@@ -15,8 +15,9 @@ function appointment(event) {
   const end = timed ? day(new Date(event.end)) : day(new Date(Date.parse(`${event.end}T00:00:00`) - 1))
   const time = timed ? clock(new Date(event.start)) : 'All day'
   const range = end > start ? ` · Through ${label(end)}` : ''
-  const finish = timed && event.end !== event.start ? ` · Ends ${clock(new Date(event.end))}` : ''
-  return { title: event.title, start, time, detail: range + finish,
+  const finish = timed && event.end !== event.start ? clock(new Date(event.end)) : ''
+  const detail = range + (finish ? ` · Ends ${finish}` : '')
+  return { title: event.title, start, time, detail,
     instant: timed ? Date.parse(event.start) : 0, until: Date.parse(timed ? event.end : `${event.end}T00:00:00`) }
 }
 
@@ -42,21 +43,35 @@ export function bindFeeds({ data, request, element, signal, datesChanged, headli
     if (!events || home.hidden || document.hidden) return
     const now = new Date()
     const today = day(now)
-    const next = events.filter(item => item.until > now).slice(0, 5)
-    if (!next.length) {
+    const remaining = events.filter(item => item.until > now)
+    if (!remaining.length) {
       list.append(element('li', 'No upcoming events in the loaded calendar.'))
       return
     }
-    for (const item of next) {
+    for (const item of remaining.slice(0, 5)) {
       const entry = element('li')
       const date = item.start === today ? 'Today' : label(item.start)
-      entry.append(element('strong', item.title), element('small', `${date} · ${item.time}${item.detail}`))
+      // A reminder with no duration or an all-day entry does not block out
+      // the day. Include timed events just beyond the five-row cutoff.
+      const overlap = item.instant && item.instant < item.until && remaining.some(other =>
+        other !== item && other.instant && other.instant < other.until &&
+        item.instant < other.until && item.until > other.instant)
+      const when = element('small', date + item.detail)
+      if (overlap) {
+        entry.className = 'overlap'
+        when.append(element('span', ' · Overlapping times'))
+      }
+      const text = element('div')
+      text.append(element('strong', item.title), when)
+      const start = element('time', item.time)
+      start.dateTime = item.instant ? new Date(item.instant).toISOString() : item.start
+      entry.append(start, text)
       list.append(entry)
     }
-    // Advance the list when an event ends or the day changes without
-    // contacting Google again.
+    // A shorter event below the cutoff can end a visible overlap first.
+    // Recheck the loaded calendar locally at the next end or midnight.
     const midnight = new Date(now).setHours(24, 0, 0, 0)
-    nextUpdate = setTimeout(upcoming, Math.min(midnight, ...next.map(item => item.until)) - now)
+    nextUpdate = setTimeout(upcoming, Math.min(midnight, ...remaining.map(item => item.until)) - now)
   }
   clear.onclick = () => {
     events = undefined
@@ -156,7 +171,8 @@ export function bindFeeds({ data, request, element, signal, datesChanged, headli
     show(onHome, dates = false) {
       showingDates = dates
       home.hidden = !onHome || !(data.bluesky || data.calendar || data.reading)
-      const parent = dates ? $('#calendar-controls') : home
+      $('#home-calendar').hidden = !onHome || !data.calendar
+      const parent = dates ? $('#calendar-controls') : $('#home-calendar')
       if (calendar.parentNode !== parent) parent.prepend(calendar)
       list.hidden = ahead.hidden = dates
       if (dates) list.replaceChildren()

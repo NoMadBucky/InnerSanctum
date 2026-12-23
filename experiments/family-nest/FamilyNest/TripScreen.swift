@@ -8,6 +8,7 @@ struct TripScreen: View {
     let signOut: () -> Void
     @State private var trip: SavedTrip?
     @State private var saved = false
+    @State private var passesRemoved = false
     @State private var loading = false
     @State private var problem: String?
 
@@ -29,7 +30,7 @@ struct TripScreen: View {
                     .disabled(loading)
                 } footer: {
                     Text(saved ? "Pull down to update before leaving coverage. Refreshing won’t extend the session. Signing out removes this copy."
-                         : "Save plans, booking details and passes until this session ends. Anyone using your unlocked device could see them.")
+                         : "Save this copy until the session ends. Anyone using your unlocked device could see it.")
                 }
             }
             if loading { ProgressView("Updating trip…") }
@@ -54,6 +55,12 @@ struct TripScreen: View {
             await refresh()
         }
         .refreshable { await refresh() }
+        .alert("QR passes removed", isPresented: $passesRemoved) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saved ? "The updated itinerary was saved without QR passes. Check your booking before going offline."
+                 : "The updated itinerary no longer includes QR passes. Check your booking before going offline.")
+        }
     }
 
     private func token() throws -> Data {
@@ -71,14 +78,18 @@ struct TripScreen: View {
             // Sign-out or a new login may have finished while the request ran.
             guard !Task.isCancelled, try token() == login else { return }
             if saved { try TripVault.device(identity).save(current, token: login) }
+            passesRemoved = current.removesPasses(from: trip)
             trip = current
             problem = nil
         } catch FamilyIdentity.Failure.expired, FamilyIdentity.Failure.denied, SavedTrip.Failure.expired {
             if !Task.isCancelled { signOut() }
         } catch {
-            if !Task.isCancelled {
-                problem = trip == nil ? "Trip unavailable. Check your connection and try again."
-                    : "Couldn’t refresh. Showing your last update."
+            guard !Task.isCancelled else { return }
+            if let trip {
+                problem = trip.passes == nil ? "Couldn’t refresh. Showing the previous itinerary without QR passes."
+                    : "Couldn’t refresh. Showing the previous itinerary and QR passes."
+            } else {
+                problem = "Trip unavailable. Check your connection and try again."
             }
         }
     }
@@ -112,8 +123,14 @@ private struct TripStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(saved ? "Saved on this device" : "Online only", systemImage: saved ? "checkmark.circle.fill" : "network")
+            Label(saved ? "Itinerary saved on this device" : "Itinerary online only",
+                  systemImage: saved ? "checkmark.circle.fill" : "network")
                 .font(.headline).foregroundStyle(Color.nest)
+            if trip.passes != nil {
+                Text(saved ? "QR passes saved on this device" : "QR passes online only")
+            } else {
+                Text("No QR passes included")
+            }
             Text("Last sync: \(stamp(trip.syncedAt))")
             Text(saved ? "Offline until \(stamp(trip.expires))" : "Session ends \(stamp(trip.expires))")
         }
@@ -149,7 +166,7 @@ private struct TripRows: View {
                 ForEach(Array(day.entries.enumerated()), id: \.offset) { _, entry in
                     switch entry {
                     case .plan(let plan): planRow(plan)
-                    case .journey(let journey): flightRow(journey)
+                    case .flight(let event): flightRow(event)
                     }
                 }
             }
@@ -180,26 +197,17 @@ private struct TripRows: View {
         .padding(.vertical, 5)
     }
 
-    private func flightRow(_ journey: SavedTrip.Flights.Journey) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(journey.label, systemImage: "airplane").font(.headline)
-            Text("Local airport times").font(.caption).foregroundStyle(.secondary)
-            ForEach(journey.legs, id: \.departs) { leg in
-                Text(verbatim: "\(leg.flight) · \(leg.from) → \(leg.to)").font(.subheadline.bold()).foregroundStyle(Color.nest)
-                Text(verbatim: airport(leg.from, leg.departs))
-                Text(verbatim: airport(leg.to, leg.arrives))
-                if let note = leg.note { Text(verbatim: note).font(.subheadline) }
-            }
+    private func flightRow(_ event: SavedTrip.FlightEvent) -> some View {
+        let leg = event.leg
+        let style = Date.FormatStyle(timeZone: event.zone).month().day().hour().minute().timeZone()
+        return VStack(alignment: .leading, spacing: 8) {
+            Label("\(event.journey) · \(event.isArrival ? "Arrival" : "Departure")",
+                  systemImage: event.isArrival ? "airplane.arrival" : "airplane.departure").font(.headline)
+            Text(verbatim: "\(leg.flight) · \(leg.from) → \(leg.to)").font(.subheadline.bold()).foregroundStyle(Color.nest)
+            Text(verbatim: "\(event.city) local time · \(event.time.formatted(style))")
+            if let note = leg.note { Text(verbatim: note).font(.subheadline) }
         }
         .padding(.vertical, 5)
-    }
-
-    private func airport(_ code: String, _ instant: String) -> String {
-        guard let airport = trip.airports[code], let zone = TimeZone(identifier: airport.zone),
-              let date = try? Date(instant, strategy: .iso8601) else { return "\(code) · \(instant)" }
-        var style = Date.FormatStyle().month().day().hour().minute().timeZone()
-        style.timeZone = zone
-        return airport.city + " · " + date.formatted(style)
     }
 }
 

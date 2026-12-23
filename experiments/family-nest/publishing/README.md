@@ -7,8 +7,9 @@ to the reunion. Refreshing, even there, returns to the first spring.
 Reduced motion shows still seasons, and the HTML story is readable
 without JavaScript.
 
-For the private planner and native APIs, see the [December 21 release](#surf-map-and-family-sharing),
-[current routes](#private-trip-route) and [rollback to days2](#rollback-to-days2).
+For the private planner, see the [December 23 website release](#travel-day-release)
+and [rollback to swell1a](#rollback-to-swell1a). The [December 21 service release](#surf-map-and-family-sharing)
+enabled the [native trip APIs](#private-trip-route).
 The iPhone trip features remain on hold for TestFlight.
 
 ## First publication
@@ -457,6 +458,110 @@ docker run --rm --network=none --read-only --tmpfs /tmp nest-trip-local:check -t
 The local image passed `nginx -t` and matched all 90 static files.
 These checks say nothing about the running service or public route.
 
+## Travel day release
+
+On 2026-12-23 at 10:45 CST, `travel1` replaced [swell1a](#surf-map-and-family-sharing)
+at [the private planner](https://familynest.lounge.fyi/blonien). The
+[travel guide](../README.md#travel-days-and-offline-copies) covers overnight
+connections, separate itinerary and pass PDFs, offline status, stopping
+location sharing and retrying interrupted album uploads.
+
+Only `site` in `familynest-site` was recreated. The build used a snapshot
+of the working tree based on `437cf6c`. Six files changed: `trip.html`,
+`trip.css`, `trip.js`, `itinerary.js`, `family-map.js` and `album.js`.
+The stylesheet and four scripts use `?v=travel1`. The other 84 files,
+nginx configuration and Compose settings matched the running release.
+The isolated image passed `nginx -t` before activation.
+
+* Site `familynest-site-site:travel1`:
+  `sha256:bbedb0701271616046dd8784ed4d64fda35e0cc3e614524b31c7227e7310088a`.
+* Static digest (SHA-256 of the 90 checksum lines in path order, including `./`):
+  `de7f2b152a7c894719143a851b2883b59ebf52252b49995679f1337f0b353b9f`.
+* The 20 other containers, including the tunnel and waitlist, kept their
+  IDs. Identity, the dashboard and Unsloth kept their process IDs. No
+  account, trip data, provider, app or TestFlight changes were made.
+
+### Publication checks
+
+Before and after replacement, loopback and public HTTPS each matched
+118 page and asset URLs, including 26 versioned URLs. Four audio ranges
+returned the expected bytes and 35 excluded GET paths returned 404.
+Seven browser and five native signed-out reads returned 401 with `{}`
+and `private, no-store`. Four origin checks returned 403 and the empty
+callback returned 400. The planner retained its private cache policy.
+
+Desktop Chromium and WebKit at phone and tablet sizes loaded all five
+`travel1` resources. Both showed the invited-account sign-in screen and
+kept trip details empty. WebKit blocked the Cloudflare analytics script
+under the existing same-origin script policy. In Chromium the public
+story opened at the first spring, the reunion linked to `/join` and
+the return link went back to the reunion. No signup was submitted.
+Signed-in travel and sharing checks used fictional accounts locally.
+
+### Rollback to swell1a
+
+At publication `familynest-site-site:before-travel1` and `:previous` both
+held `sha256:09beec44a5e9736cb2b0705ea9395c0b36702f036a8534d0570b5d61ac375691`.
+For an approved reversal, verify that the running image still matches
+`travel1` and the saved image matches this ID. Stop on any discrepancy.
+From `experiments/family-nest/publishing/`, restore only the site:
+
+```sh
+docker image tag familynest-site-site:before-travel1 familynest-site-site:latest
+docker compose --profile public up -d --no-build --no-deps --pull never --wait site
+```
+
+Compare the running files with the [swell1a digest](#surf-map-and-family-sharing)
+and repeat the [publication checks](#publication-checks) against its
+original asset URLs. Leave identity, private storage, the tunnel and
+waitlist running. No database or service rollback is needed.
+
+### Travel day checks
+
+From `experiments/family-nest/`, use Node 22.13 or newer, FFmpeg and
+FFprobe, the installed `identity/` dependencies and the repository's
+`workspace/` development dependencies. Set `CHROMIUM` to a local Chromium
+executable and `WEBKIT` to a Playwright WebKit launcher. All browser
+requests are intercepted. The fixtures use fictional trips and positions.
+
+```sh
+npm --prefix identity test
+node --test Tests/FamilyMap.mjs
+WEBKIT="" CHROMIUM="${CHROMIUM:?}" node --test Tests/TripBrowser.mjs Tests/AlbumBrowser.mjs
+WEBKIT="${WEBKIT:?}" node --test Tests/TripBrowser.mjs Tests/AlbumBrowser.mjs
+```
+
+The [browser tests](../Tests/TripBrowser.mjs) cover the overnight transfer,
+separate downloads, a detached pass file, failed refresh, unsaved edits,
+offline Stop, reconnect and expiry. The [location tests](../Tests/FamilyMap.mjs)
+use the location handler and an in-memory database. Check that quick
+resumes and stale fixes never send a duplicate timestamp. When offline,
+Stop ends local updates immediately. Keep the tab open to retry removal
+of that specific share on reconnect. The last pin can remain visible
+for up to two minutes. A later share on another device must survive.
+
+The [album tests](../Tests/AlbumBrowser.mjs) cover interrupted downloads,
+confirmed removal, failed removal replies, upload cancellation, uncertain
+delivery, retrying the same upload ID, returning to older items and
+discarding previews. Check that a retry after a lost final reply produces
+one shared copy and that a failed list refresh preserves the confirmation.
+
+On December 23, 47 service tests, 14 location tests and 15 browser tests
+per engine passed. A separate rehearsal used two members and an
+administrator with fictional accounts and a disposable service on
+loopback. Both browsers downloaded the five-page sample twice from one
+fetch. The saved bytes matched, and the [QR check](../identity/README.md#local-iphone-trip-viewer)
+decoded every page. The rehearsal also covered detaching passes, a
+text-only check-in, offline Stop, an upload with a lost final reply,
+administrator removal after a failed download and sign-out. The itinerary
+and Bookings fit 32 widths from 320 to 1920 pixels in each browser.
+
+Before relying on a phone for travel, verify sign-in with the invited
+account, both saved PDFs in airplane mode, leg dates and times, and each
+pass page. Real camera, permission, network and QR checks require devices.
+Keep any live sharing tests and the [native preview](../identity/README.md#local-iphone-trip-viewer)
+separate from publishing the website.
+
 ### Approval boundaries
 
 Each live operation needs approval of its exact target, action, checks and
@@ -571,7 +676,8 @@ routes, including callback queries, cookies and authorization headers.
   and `album/` beside `plans.sqlite` in private storage.
 
 The following scope describes initial activation. For later releases
-review the [release history](#surf-map-and-family-sharing) and
+review the [website release](#travel-day-release),
+[service release](#surf-map-and-family-sharing) and
 [approval boundaries](#approval-boundaries) before proposing an update.
 
 1. **Target and change:** the `fyi.lounge.familynest.identity` LaunchAgent

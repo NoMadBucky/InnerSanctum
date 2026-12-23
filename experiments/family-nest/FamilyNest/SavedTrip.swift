@@ -79,32 +79,52 @@ struct SavedTrip: Codable, Sendable {
         dayZones?[day] ?? DayZone(label: region ?? destination, zone: zone)
     }
 
-    // Sort flights by the plan clock on the day of departure. Keep the
-    // original local airport times for display, including overnight arrivals.
+    func removesPasses(from previous: SavedTrip?) -> Bool {
+        previous?.passes != nil && passes == nil
+    }
+
+    struct FlightEvent {
+        let journey: String
+        let leg: Flights.Journey.Leg
+        let isArrival: Bool
+        let city: String
+        let zone: TimeZone
+        let time: Date
+    }
     enum Entry {
         case plan(Plan)
-        case journey(Flights.Journey)
+        case flight(FlightEvent)
     }
     struct Day: Identifiable {
         let id: String
         let entries: [Entry]
     }
     var days: [Day] {
+        // Group each takeoff and landing by its airport's date. Compare
+        // instants within a day, since plans may use a different clock.
         let local = DateFormatter()
         local.locale = Locale(identifier: "en_US_POSIX")
         local.dateFormat = "yyyy-MM-dd'T'HH:mm"
-        var items: [(day: String, key: String, entry: Entry)] = plans.map {
-            ($0.day, $0.day + "T" + ($0.time.isEmpty ? "24:00" : $0.time), .plan($0))
+        var items: [(day: String, time: Date, entry: Entry)] = plans.map { plan in
+            local.timeZone = TimeZone(identifier: clock(on: plan.day).zone)
+            let time = plan.time.isEmpty ? nil : local.date(from: "\(plan.day)T\(plan.time)")
+            return (plan.day, time ?? .distantFuture, .plan(plan))
         }
         for journey in flights.journeys {
-            guard let start = journey.legs.first?.departs, let date = try? Date(start, strategy: .iso8601) else { continue }
-            let day = String(start.prefix(10))
-            local.timeZone = TimeZone(identifier: clock(on: day).zone)
-            items.append((day, local.string(from: date), .journey(journey)))
+            for leg in journey.legs {
+                for (code, instant, arrival) in [(leg.from, leg.departs, false), (leg.to, leg.arrives, true)] {
+                    guard let airport = airports[code], let zone = TimeZone(identifier: airport.zone),
+                          let time = try? Date(instant, strategy: .iso8601) else { continue }
+                    let day = time.ISO8601Format(.init(timeZone: zone).year().month().day())
+                    let event = FlightEvent(journey: journey.label, leg: leg, isArrival: arrival,
+                                            city: airport.city, zone: zone, time: time)
+                    items.append((day, time, .flight(event)))
+                }
+            }
         }
         let groups = Dictionary(grouping: items, by: \.day)
         return groups.keys.sorted().map { key in
-            Day(id: key, entries: (groups[key] ?? []).sorted { $0.key < $1.key }.map(\.entry))
+            Day(id: key, entries: (groups[key] ?? []).sorted { $0.time < $1.time }.map(\.entry))
         }
     }
 }

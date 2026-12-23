@@ -13,14 +13,23 @@ function localMinute(instant, zone) {
   return `${year}-${month}-${day}T${hour}:${minute}`
 }
 
+// Follow the current leg's departure airport until landing, then the
+// connecting airport through the layover and onward flight.
+export function travelAirport(trip, instant) {
+  for (const { legs } of trip.flights.journeys) {
+    if (instant < Date.parse(legs[0].departs)) break
+    const leg = legs.find(l => instant < Date.parse(l.arrives))
+    if (leg) return leg.from
+  }
+}
+
 export function tripDay({ trip, now }) {
   const journeys = trip.flights.journeys
   const first = journeys[0].legs[0], last = journeys.at(-1).legs.at(-1)
-  // Follow the departure city until takeoff and the home city after landing.
   const instant = now * 1000
-  const zone = instant < Date.parse(first.departs) ? trip.airports[first.from].zone :
-    instant >= Date.parse(last.arrives) ? trip.airports[last.to].zone : trip.zone
-  return localMinute(instant, zone).slice(0, 10)
+  const airport = instant < Date.parse(first.departs) ? first.from :
+    instant >= Date.parse(last.arrives) ? last.to : travelAirport(trip, instant)
+  return localMinute(instant, airport ? trip.airports[airport].zone : trip.zone).slice(0, 10)
 }
 
 // Convert local wall time to an instant without using the device's time zone.
@@ -59,10 +68,11 @@ export function scheduleEntries({ trip, plans }, day) {
     plan, at: plan.time ? planInstant(plan, zone) : Infinity,
   }))
   for (const { legs } of trip.flights.journeys) {
+    const start = legs[0].departs.slice(0, 10)
     for (const leg of legs) {
       for (const arrival of [false, true]) {
         const instant = arrival ? leg.arrives : leg.departs
-        if (instant.startsWith(day)) entries.push({ leg, arrival, at: Date.parse(instant) })
+        if (instant.startsWith(day)) entries.push({ leg, arrival, start, at: Date.parse(instant) })
       }
     }
   }
@@ -147,14 +157,14 @@ export function nextEvent({ trip, plans }, now) {
     if (at >= current && (!next || at < next.at)) next = { at, day: plan.day, key: `plan-${plan.id}`, plan }
   }
   for (const [index, journey] of trip.flights.journeys.entries()) {
-    for (const leg of journey.legs) {
-      if (Date.parse(leg.arrives) < now) continue
+    for (const [legIndex, leg] of journey.legs.entries()) {
+      if (Date.parse(leg.arrives) <= now) continue
       const airborne = Date.parse(leg.departs) < now
       const instant = airborne ? leg.arrives : leg.departs
       const at = Date.parse(instant)
       if (airborne || !next || at <= next.at) {
         const zone = trip.airports[airborne ? leg.to : leg.from].zone
-        next = { at, day: journey.legs[0].departs.slice(0, 10), key: `journey-${index}`, leg, airborne, instant, zone }
+        next = { at, day: instant.slice(0, 10), key: `journey-${index}`, leg, legIndex, airborne, instant, zone }
       }
       return next
     }

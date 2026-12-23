@@ -21,6 +21,7 @@ import { containerSource } from './containers.mjs'
 import { upcoming } from './events.mjs'
 import { createLibrary } from './library.mjs'
 import { planning } from './planning.mjs'
+import { photoSample, samplePreviews } from './photo-samples/catalog.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 import { feeds, parseFeed, readingSource } from './reading.mjs'
@@ -68,11 +69,16 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
     await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
+    await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/nas.js'),
+    await fetch(origin + '/photo-sample.css'), await fetch(origin + '/photo-sample.js'),
+    await fetch(origin + '/photo-gather.css'), await fetch(origin + '/photo-gather.js'),
+    await fetch(origin + '/photo-formats.js'),
+    await fetch(origin + '/photo-files.js'), await fetch(origin + '/photo-inventory.js'), await fetch(origin + '/photo-metadata.js'),
     await fetch(origin + '/feeds.js'), await fetch(origin + '/photos.js'), await fetch(origin + '/photos.css'),
     await fetch(origin + '/spaces.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
-      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com/i)
+      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com|house\.json|place:(?:yard|water)|\.webp\?place|sunbeams|gibbon-river|Tetons/i)
   }
   for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
     ['/sunset.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon']]) {
@@ -85,8 +91,16 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
+    '/house.json', '/angle-outer.webp', '/plan-lower.webp', '/home-assistant.md', '/media-archive.md',
+    '/global-photos.md', '/photo-inventory.md', '/lightroom.md', '/studio-preview.mjs', '/studio-preview.swift', '/Gather-photos.html',
+    '/photo-samples/catalog.mjs', '/photo-samples/offline.mjs', '/Photos-offline.html',
+    '/photo-samples/Gather-photos.html', '/photo-samples/Canon-comparison.html',
+    '/photo-samples/sunbeams.webp', '/photo-samples/gibbon-river.mp4',
+    '/workspace/photo-samples/gibbon-river.webm', '/preview?id=sample:sunbeams',
+    '/archive-catalog.md', '/archive-register.csv', '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
+    '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
-    '/bluesky', '/bluesky.mjs', '/calendar.mjs', '/.env', '/workspace/.env', '/photos', '/synology.mjs',
+    '/bluesky', '/bluesky.mjs', '/calendar.mjs', '/.env', '/workspace/.env', '/photos', '/nas', '/synology.mjs', '/file-station.mjs',
     '/spaces', '/spaces/worker.mjs', '/spaces/provider.mjs', '/spaces.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
@@ -94,7 +108,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/photos', '/spaces', '/containers', '/library', '/library/preview',
+    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -206,6 +220,12 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
   assert.match(byAlias.get('subkey').source, /experiments\/lounge\/party/)
   assert.deepEqual(files.map(file => file.path), [
     'project-registry.md', 'README.md', 'docs/roadmap.md', 'docs/operator-guide.md',
+    'docs/knowledge.md', 'workspace/synology-photos.md', 'workspace/file-station.md', 'workspace/atproto-spaces.md',
+    'workspace/global-photos.md', 'workspace/photo-inventory.md', 'workspace/lightroom.md',
+    'workspace/media-archive.md', 'workspace/archive-catalog.md',
+    'workspace/knowledge-sources.md', 'workspace/mailbox.md', 'workspace/logic-pro.md',
+    'workspace/local-llm.md', 'workspace/home-assistant.md',
+    'docs/3d-home.md', 'docs/home-design.md', 'docs/subkey-storage.md',
     '../MuskyTheory/docs/pilot.md', 'experiments/barrys-bijou/README.md', 'experiments/lounge/README.md',
   ])
 })
@@ -259,7 +279,7 @@ test('changed evidence drops the affected operating links while keeping other us
   }
 })
 
-const samplePNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+const samplePNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64')
 function sampleMac(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-library-')))
   t.after(() => rmSync(home, { recursive: true, force: true }))
@@ -295,9 +315,10 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
     'Login Data', 'Session Storage/file', 'OAuth.json', '~$Draft.docx', 'Signing-key.txt']) {
     write(`Desktop/${name}`)
   }
-  for (const name of ['OKF', 'SourceFiles', 'okf-before-migration', '.git', 'node_modules']) {
+  for (const name of ['OKF', 'SourceFiles', 'okf-before-migration', '.git', 'node_modules', 'workspace/photo-samples']) {
     write(`GitHub/InnerSanctum/${name}/Sample.md`)
   }
+  write('GitHub/InnerSanctum/workspace/photo-samples/sunbeams.webp')
   linkSync(privateFile, join(home, 'Desktop', 'Linked.md'))
   symlinkSync(privateFile, join(home, 'Documents', 'Linked.md'))
   symlinkSync(dirname(privateFile), join(home, 'Desktop', 'Linked'))
@@ -581,11 +602,84 @@ test('a missing checkout, linked directory or linked file cannot redirect an app
   assert.equal(await readPreview('bijou:guide', base), null)
 })
 
+test('sample photos: complete local preview set with distinct resources and valid album covers', async () => {
+  const { items, albums, cover } = photoSample
+  const ids = new Set(items.map(item => item.id))
+  assert.equal(ids.size, items.length)
+  assert.ok(ids.has(cover))
+  const expected = new Map()
+  for (const { id, credit, video } of items) {
+    assert.ok(credit)
+    expected.set(`sample:${id}:thumb`, 'image/webp')
+    if (video) {
+      expected.set(`sample:${id}:mp4`, 'video/mp4')
+      expected.set(`sample:${id}:webm`, 'video/webm')
+      expected.set(`sample:${id}:poster`, 'image/webp')
+    } else expected.set(`sample:${id}`, 'image/webp')
+  }
+  assert.equal(samplePreviews.size, expected.size)
+  for (const [id, type] of expected) {
+    const preview = await readPreview(id)
+    assert.equal(preview?.type, type, id)
+    const { content } = preview
+    if (type === 'image/webp') assert.equal(content.toString('ascii', 8, 12), 'WEBP')
+    if (type === 'video/mp4') assert.equal(content.toString('ascii', 4, 8), 'ftyp')
+    if (type === 'video/webm') assert.equal(content.readUInt32BE(), 0x1a45dfa3)
+    assert.ok(content.length < (id.endsWith(':thumb') ? 100_000 : 2_000_000))
+  }
+  for (const album of albums) {
+    assert.ok(album.ids.includes(album.cover))
+    assert.ok(album.ids.every(id => ids.has(id)))
+    assert.equal(new Set(album.ids).size, album.ids.length)
+  }
+  for (const id of ['sample:../sunbeams', 'sample:sunbeams.webp', 'sample:gibbon-river:mov', 'sample:catalog']) {
+    assert.equal(await readPreview(id), null)
+  }
+})
+
 const executablePath = process.env.CHROMIUM || chromium.executablePath()
 const browserOptions = {
   skip: !existsSync(executablePath) && 'Set CHROMIUM to a local Chrome or Chromium executable',
   timeout: 30_000,
 }
+
+test('sample photos: standalone build opens offline with only bundled resources and resets on reload', browserOptions, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-offline-'))
+  t.after(() => rmSync(directory, { force: true, recursive: true }))
+  const file = execFileSync(process.execPath, [join(import.meta.dirname, 'photo-samples/offline.mjs')], {
+    cwd: directory, env: { TMPDIR: directory }, encoding: 'utf8',
+  }).trim()
+  assert.equal(dirname(dirname(file)), directory)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  const html = readFileSync(file, 'utf8')
+  assert.match(html, /connect-src 'none'/)
+  assert.doesNotMatch(html, /@@|SimpleWebAuthnBrowser|\/Users\/|file:\/\/|\/auth\/|\/connections|project-registry\.md/)
+  const browser = await chromium.launch({ executablePath })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ offline: true })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', entry => { if (entry.type() === 'error') errors.push(entry.text()) })
+  page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()) })
+  await page.goto(pathToFileURL(file).href)
+  await page.waitForFunction(() => [...document.querySelectorAll('.sample-tiles img')].filter(img => img.naturalWidth).length === 23)
+  await page.getByRole('button', { name: 'Guide' }).click()
+  await page.getByRole('button', { name: 'Close guide' }).click()
+  await page.locator('#sample-search').fill('Canon bird')
+  await page.locator('#sample-grid button').click()
+  await page.locator('#sample-frame img[alt="Mountain bluebird"]').waitFor()
+  await page.getByRole('checkbox', { name: 'By the water' }).check()
+  await page.getByRole('button', { name: 'Set cover · By the water' }).click()
+  await page.keyboard.press('Escape')
+  const water = page.locator('#sample-albums').getByText('By the water')
+  assert.match(await water.innerText(), /8/)
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  await page.locator('#sample-search').waitFor()
+  assert.match(await water.innerText(), /7/)
+  assert.equal(await page.locator('#sample-grid button').count(), 23)
+  assert.deepEqual(errors, [])
+})
 
 async function withAuthenticator(t) {
   const browser = await chromium.launch({ executablePath })
@@ -606,7 +700,7 @@ async function addAuthenticator(page) {
   })
 }
 
-async function enrolledPage(t, options = {}) {
+async function enrolledPage(t, options = {}, prepare) {
   const setup = await fixture(t, options)
   const { origin, launcher } = setup
   const page = await withAuthenticator(t)
@@ -614,6 +708,7 @@ async function enrolledPage(t, options = {}) {
   page.on('pageerror', error => errors.push(error.message))
   t.after(() => assert.deepEqual(errors, []))
   const click = name => page.getByRole('button', { name, exact: true }).click()
+  await prepare?.(page, origin)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
   await page.waitForURL(origin + '/')
   await click('Create passkey')
@@ -625,6 +720,682 @@ async function enrolledPage(t, options = {}) {
   return { ...setup, page, click, grant }
 }
 
+// Keep the real passkey exchange. Substitute only browser fixtures, before
+// Home requests any posters, without changing the server's artwork pins.
+function homePage(t, options, customize) {
+  return enrolledPage(t, options, async (page, origin) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route(/^https?:/, async route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === '/preview' && route.request().postDataJSON().id?.startsWith('sample:')) return route.continue()
+      if (['/preview', '/sanctum.webp'].includes(url.pathname)) {
+        return route.fulfill({ contentType: 'image/png', body: samplePNG })
+      }
+      if (customize && url.pathname === '/auth/finish') {
+        const response = await route.fetch()
+        const json = await response.json()
+        if (json.grant) customize(json)
+        return route.fulfill({ response, json })
+      }
+      return route.continue()
+    })
+  })
+}
+
+function homeOrder(page) {
+  return page.locator('#daybook > :visible, #home-library > :visible, #home-planning:visible, #project-shelf:visible')
+    .evaluateAll(nodes => nodes.map(node => node.id))
+}
+
+test('Home: Daily reflows at 1340px and Gallery and Agenda reorder the same sources', browserOptions, async t => {
+  const task = { id: 'personal:1234567', title: 'First priority', status: 'Pending' }
+  const tasks = () => ({ status: 200, result: { items: [task], order: { ids: [task.id] }, unavailable: [], writable: [] } })
+  const calendar = () => ({ events: [] })
+  const { page, click } = await homePage(t, { tasks, calendar }, data => { data.settings.nas = 'https://fixture.local/' })
+  await page.locator('#home-tasks').getByText(task.title).waitFor()
+  const daily = ['hub', 'home-tasks', 'home-planning', 'photos-row', 'home-calendar', 'project-shelf']
+  assert.deepEqual(await homeOrder(page), daily)
+  const calendarLink = page.locator('#calendar-ahead')
+  await calendarLink.focus()
+  await page.setViewportSize({ width: 1340, height: 840 })
+  await page.locator('#daybook #calendar-panel').waitFor()
+  assert.ok(await calendarLink.evaluate(link => link === document.activeElement))
+  assert.ok(await page.locator('#daybook').evaluate(row => {
+    const [hub, tasks, calendar] = [...row.children].map(node => node.getBoundingClientRect())
+    return hub.right <= tasks.left && tasks.right <= calendar.left && calendar.right <= innerWidth
+  }))
+  for (const [layout, order] of [
+    ['Gallery', ['hub', 'photos-row', 'project-shelf', 'home-planning', 'home-tasks', 'home-calendar']],
+    ['Agenda', ['home-tasks', 'home-calendar', 'home-planning', 'hub', 'photos-row', 'project-shelf']],
+    ['Daily', ['hub', 'home-tasks', 'home-calendar', 'photos-row', 'project-shelf', 'home-planning']],
+  ]) {
+    await page.locator('#palantir').click()
+    await click(layout)
+    assert.deepEqual(await homeOrder(page), order, layout)
+  }
+  const lastPoster = page.locator('#project-shelf a.tile').last()
+  await lastPoster.focus()
+  await page.setViewportSize({ width: 1339, height: 840 })
+  await page.locator('#home-library #calendar-panel').waitFor()
+  assert.deepEqual(await homeOrder(page), daily)
+  assert.ok(await lastPoster.evaluate(tile => {
+    const shelf = tile.closest('#cards').getBoundingClientRect()
+    const poster = tile.getBoundingClientRect()
+    return tile === document.activeElement && poster.left >= shelf.left && poster.right <= shelf.right
+  }))
+  await click('Show Gallery layout')
+  assert.equal(await page.locator('#collection').getAttribute('data-layout'), 'gallery')
+  assert.ok(await page.locator('#sample-spot').isHidden())
+  await page.locator('#photos-row [href="#photos=sample"]').click()
+  await page.locator('#sample-title:focus').waitFor()
+  assert.ok(await page.locator('#quick-layout').isHidden())
+  await page.locator('.sample-home').click()
+  await page.locator('#quick-layout [aria-pressed=true]').filter({ hasText: 'Gallery' }).waitFor()
+})
+
+test('Home: header and Palantir select the same layout and Gallery returns to posters', browserOptions, async t => {
+  let reads = 0
+  const calendar = () => { reads++; return { events: [] } }
+  const { page, click, origin } = await homePage(t, { calendar })
+  const active = async name => {
+    await page.locator('#hub').waitFor()
+    assert.equal(page.url(), origin + '/')
+    assert.equal(await page.locator('#collection').getAttribute('data-layout'), name.toLowerCase())
+    for (const group of ['#quick-layout', '.layout-picker']) {
+      const selected = page.locator(`${group} button[aria-pressed=true]`)
+      assert.equal((await selected.textContent()).trim(), name)
+    }
+  }
+  const choose = async name => {
+    await page.keyboard.press('Control+k')
+    const jump = page.locator('#jump')
+    await jump.fill(name.toLowerCase())
+    assert.equal(await page.locator('#jump-list button').first().textContent(), `${name} layout`)
+    await jump.press('Enter')
+    await active(name)
+  }
+  await active('Daily')
+  await click('Updates')
+  await page.locator('#project-updates').waitFor()
+  await click('Show Gallery layout')
+  await active('Gallery')
+  await page.locator('#project-shelf #cards').waitFor()
+  assert.equal(await page.locator('#show-updates').getAttribute('aria-pressed'), 'false')
+  await choose('Agenda')
+  assert.equal((await homeOrder(page))[0], 'home-calendar')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await active('Agenda')
+  assert.equal(reads, 1)
+  await page.locator('#open-sample').click()
+  await page.locator('#sample-title').waitFor()
+  await choose('Gallery')
+  assert.ok(await page.locator('#photo-sample').isHidden())
+  await page.locator('[data-view=projects]').click()
+  const brief = page.locator('#project-briefs button').filter({ hasText: 'Designing Home' })
+  assert.match(await brief.innerText(), /Home starts in Daily[\s\S]+Approved/)
+  await choose('Daily')
+})
+
+test('Home: Daily starts each signed-in tab, including remembered visits and fresh unlocks', browserOptions, async t => {
+  const { page, click, origin } = await homePage(t)
+  await click('Show Gallery layout')
+  await click('Lock')
+  await page.setViewportSize({ width: 1024, height: 500 })
+  await page.locator('#remember').check()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  assert.ok(await page.evaluate(() => scrollY > 0))
+  await click('Unlock with passkey')
+  const selected = (tab, name) => tab.locator('#quick-layout [aria-pressed=true]').filter({ hasText: name }).waitFor()
+  await selected(page, 'Daily')
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await click('Show Agenda layout')
+  const second = await page.context().newPage()
+  await second.goto(origin)
+  await selected(second, 'Daily')
+  await selected(page, 'Agenda')
+  await second.close()
+  await page.reload()
+  await selected(page, 'Daily')
+  assert.match(await page.locator('#sign-in-policy').textContent(), /until you lock/)
+})
+
+test('Home: phone layouts keep plans and posters usable without providers or artwork', browserOptions, async t => {
+  const { page, click } = await homePage(t)
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const [layout, order] of [
+    ['Gallery', ['hub', 'sample-spot', 'project-shelf', 'home-planning']],
+    ['Agenda', ['home-planning', 'hub', 'sample-spot', 'project-shelf']],
+    ['Daily', ['hub', 'home-planning', 'sample-spot', 'project-shelf']],
+  ]) {
+    await page.locator('#palantir').click()
+    assert.ok(await page.locator('#compass').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth))
+    await click(layout)
+    assert.deepEqual(await homeOrder(page), order, layout)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await page.locator('#palantir').click()
+  await page.locator('#orbit').getByRole('button', { name: 'Home Hub' }).click()
+  await page.locator('#place-briefs button').first().waitFor()
+  assert.match(await page.locator('#study-kind').textContent(), /Model pending/)
+  assert.equal(await page.locator('#place :is(.projection, .place-view, .level-picker, #xray):visible').count(), 0)
+})
+
+test('Home: Palantir mirrors all twelve destinations, restores focus and returns home from a project', browserOptions, async t => {
+  const { page, click, origin } = await homePage(t)
+  const search = page.getByRole('searchbox', { name: /Search projects/ })
+  await search.press('Control+k')
+  await page.locator('#jump:focus').waitFor()
+  const names = ['Home Hub', ...await page.locator('#cards a.tile strong').allTextContents()]
+  assert.equal(new Set(names).size, 12)
+  assert.deepEqual(await page.locator('#orbit .marble').evaluateAll(nodes => nodes.map(node => node.ariaLabel)), names)
+  assert.deepEqual(await page.locator('#jump-list button:visible').allTextContents(), names)
+  await page.keyboard.press('Escape')
+  await search.and(page.locator(':focus')).waitFor()
+  await page.keyboard.press('Meta+k')
+  await page.keyboard.type('bijou')
+  await page.keyboard.press('Enter')
+  await page.locator('#project-title').waitFor()
+  assert.equal(page.url(), origin + '/#project=bijou')
+  await page.getByRole('button', { name: /Palantir/ }).click()
+  await click('Return home')
+  await page.locator('#hub').waitFor()
+  assert.equal(page.url(), origin + '/')
+})
+
+test('Home: Palantir opens Media assets and searchable briefs without creating project routes', browserOptions, async t => {
+  const { page, origin, click } = await homePage(t)
+  await page.setViewportSize({ width: 320, height: 720 })
+  async function jump(query) {
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill(query)
+    await page.locator('#jump').press('Enter')
+  }
+  await jump('media assets')
+  await page.waitForURL(origin + '/#assets')
+  await page.getByRole('heading', { name: 'Media assets' }).waitFor()
+  assert.ok(await page.getByRole('searchbox', { name: 'Search media assets' }).isVisible())
+  await jump('USB drives')
+  await page.locator('#detail pre').getByText(/USB-001/).waitFor()
+  assert.match(await page.locator('#detail pre').textContent(), /^# Cataloging drives/)
+  const metadata = page.locator('#detail details div')
+  assert.ok(await metadata.isHidden())
+  await page.getByText('Sources and metadata', { exact: true }).click()
+  assert.match(await metadata.innerText(), /type: Playbook/)
+  assert.equal(page.url(), origin + '/#assets')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-view=projects]').click()
+  const search = page.getByRole('searchbox', { name: /Search projects/ })
+  const matches = page.locator('#project-briefs button:visible')
+  for (const [query, file] of [
+    ['Obsidian Logseq', 'knowledge-sources'], ['mailbox.org credentials', 'mailbox'],
+    ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
+  ]) {
+    await search.fill(query)
+    assert.equal(await matches.count(), 1)
+    assert.match(await matches.textContent(), /Future/)
+    assert.equal(await page.locator('#cards a, #results li').count(), 0)
+    await matches.click()
+    assert.equal(await page.locator('#detail code').textContent(), `workspace/${file}.md`)
+    assert.equal(page.url(), origin + '/#projects')
+    await page.keyboard.press('Escape')
+  }
+  await search.clear()
+  assert.equal(await page.locator('#cards a.tile').count(), 11)
+  assert.ok(await page.locator('#cards').evaluate(cards =>
+    cards.getBoundingClientRect().bottom <= document.querySelector('#project-briefs').getBoundingClientRect().top))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await jump('overview')
+  await page.locator('#plan-briefs').getByText('Logic Pro projects and recordings').waitFor()
+  assert.equal(await page.locator('#plan-briefs button').count(), await page.locator('#project-briefs button').count())
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /USB-001|Obsidian|mailbox\.org|Logic Pro/)
+})
+
+test('Home: the global photos plan and its guides open without a connected library', browserOptions, async t => {
+  const { page, origin, click } = await homePage(t)
+  assert.ok(await page.locator('#photos-row').isHidden())
+  await page.locator('[data-view=projects]').click()
+  const first = page.locator('#project-briefs button').first()
+  assert.match(await first.innerText(), /Global photos plan[\s\S]*Active/)
+  await first.click()
+  assert.match(await page.locator('#detail pre').innerText(), /## Organize once/)
+  await page.keyboard.press('Escape')
+  for (const [search, file, section] of [
+    ['HEIC RAW', 'global-photos', 'Photos and video playback'],
+    ['LightCraft Canon', 'global-photos', 'Canon RAW editor trial'],
+    ['Photo inventory', 'photo-inventory', 'Portable records'],
+    ['Lightroom bulk export', 'lightroom', 'Bulk export'],
+  ]) {
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill(search)
+    await page.locator('#jump').press('Enter')
+    assert.equal(await page.locator('#detail code').innerText(), `workspace/${file}.md`)
+    assert.ok((await page.locator('#detail pre').innerText()).includes(`## ${section}`))
+    await page.keyboard.press('Escape')
+    assert.equal(page.url(), origin + '/#projects')
+  }
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records/)
+})
+
+test('sample photos: signed-in catalog, local search, format and date filters, review and grid sizes', browserOptions, async t => {
+  const { page, origin, grant, click } = await homePage(t)
+  const reads = []
+  page.on('request', req => {
+    if (req.method() === 'POST') reads.push([new URL(req.url()).pathname, req.postDataJSON().id])
+  })
+  const preview = { grant, id: 'sample:bluebird' }
+  assert.equal((await post(origin, '/preview', { ...preview, grant: 'unknown' })).status, 403)
+  assert.equal((await post(origin, '/preview', preview, 'https://other.example')).status, 403)
+  const response = await post(origin, '/preview', preview)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.equal(response.headers.get('content-type'), 'image/webp')
+  assert.equal((await post(origin, '/preview', { grant, id: 'sample:bluebird:original' })).status, 404)
+  await page.locator('#sample-spot').click()
+  await page.waitForURL(origin + '/#photos=sample')
+  const tiles = page.locator('.sample-tiles button')
+  const first = tiles.first()
+  await page.waitForFunction(() => [...document.querySelectorAll('.sample-tiles img')].filter(img => img.naturalWidth).length === 23)
+  assert.deepEqual(await page.locator('#sample-grid h2').allTextContents(), ['September 2026', 'July 2026', 'January 2025', 'Undated'])
+  assert.equal(await tiles.count(), 23)
+  assert.ok(await page.locator('#photo-library').isHidden())
+  assert.equal(reads.some(([url, id]) => url === '/preview' && id.startsWith('sample:') && !id.endsWith(':thumb')), false)
+  const width = (await first.boundingBox()).width
+  await click('Larger thumbnails')
+  assert.ok((await first.boundingBox()).width > width)
+  await click('Smaller thumbnails')
+  assert.equal((await first.boundingBox()).width, width)
+  await page.locator('#sample-year').selectOption('2026')
+  await page.locator('#sample-month').selectOption('09')
+  await page.locator('#sample-format').selectOption('RAW + JPEG')
+  assert.equal(await tiles.count(), 2)
+  await page.locator('#sample-search').fill('canon bird')
+  assert.equal(await tiles.count(), 1)
+  assert.match(await first.getAttribute('aria-label'), /Mountain bluebird/)
+  await page.locator('#sample-search').fill('September canon bird')
+  assert.equal(await tiles.count(), 1)
+  await page.locator('#sample-search').fill('not in this collection')
+  await page.locator('#sample-grid').getByText(/No matches/).waitFor()
+  await click('Clear filters')
+  await page.locator('#sample-search').fill('July backup pending')
+  assert.equal(await tiles.count(), 1)
+  assert.match(await first.getAttribute('aria-label'), /Clements Mountain/)
+  await click('Clear filters')
+  await page.locator('#sample-year').selectOption('undated')
+  assert.ok(await page.locator('#sample-month').isDisabled())
+  assert.equal(await tiles.count(), 1)
+  assert.match(await first.getAttribute('aria-label'), /TIFF/)
+  await page.locator('#sample-views').getByText('Needs review').click()
+  assert.equal(await tiles.count(), 5)
+  await page.locator('#sample-storage').selectOption('NAS verified')
+  assert.equal(await tiles.count(), 1)
+  assert.match(await first.innerText(), /Backup: Pending/)
+  await page.locator('#sample-storage').selectOption('NAS incomplete')
+  assert.equal(await tiles.count(), 4)
+  await page.locator('#sample-format').selectOption('Live Photo')
+  await first.click()
+  await page.locator('#sample-info').getByText('WebP · Still only').waitFor()
+  assert.match(await page.locator('#sample-info').innerText(), /Motion missing/)
+  await page.keyboard.press('Escape')
+  assert.ok(!reads.some(([path]) => ['/photos', '/nas', '/preferences', '/library', '/chat'].includes(path)))
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Mountain bluebird|Eagle Mountain|IMG_8106/)
+  assert.equal((await post(origin, '/preview', preview)).status, 403)
+})
+
+test('sample photos: comparison, zoom, keyboard and filmstrip, album membership and favorite reset', browserOptions, async t => {
+  const { page, origin, click } = await homePage(t)
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('sample library')
+  await page.locator('#jump').press('Enter')
+  await page.waitForURL(origin + '/#photos=sample')
+  const grid = page.locator('#sample-grid')
+  const views = page.locator('#sample-views')
+  const frame = page.locator('#sample-frame')
+  const info = page.locator('#sample-info')
+  const strip = page.locator('#sample-strip')
+  const keys = key => page.keyboard.press(key)
+  await grid.getByRole('button', { name: /Last light/ }).click()
+  await frame.locator('img').first().waitFor()
+  assert.ok(await page.locator('#viewer-prev').isDisabled())
+  assert.match(await info.innerText(), /Nikon Z 8/)
+  assert.match(await info.innerText(), /Source files and copy status are simulated/)
+  assert.match(await info.innerText(), /This sample displays a WebP preview/)
+  await keys('c')
+  assert.equal(await frame.locator('img:visible').count(), 2)
+  assert.match(await frame.locator('img').last().evaluate(img => getComputedStyle(img).filter), /grayscale/)
+  await keys('z')
+  assert.equal(await frame.locator('img:visible').count(), 1)
+  const left = await frame.evaluate(node => node.scrollLeft)
+  await keys('ArrowRight')
+  await page.waitForFunction(x => document.querySelector('#sample-frame').scrollLeft > x, left)
+  await keys('z')
+  await keys('ArrowRight')
+  await frame.locator('img[alt="Mountain bluebird"]').waitFor()
+  assert.ok(await strip.locator('[aria-current]:focus').isVisible())
+  assert.equal(await strip.locator('[tabindex="0"]').count(), 1)
+  assert.match(await info.innerText(), /IMG_8101\.CR3 · IMG_8101\.JPG/)
+  await keys('f')
+  await info.getByRole('checkbox', { name: 'By the water' }).check()
+  await info.getByRole('button', { name: /Set cover · By the water/ }).click()
+  await keys('ArrowRight')
+  await frame.locator('img[alt="Autumn on the range"]').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'sample-info')
+  await strip.getByLabel('Mountain bluebird').click()
+  await keys('Escape')
+  await grid.locator('button:focus').waitFor()
+  assert.match(await grid.locator('button:focus').getAttribute('aria-label'), /Mountain bluebird.*Favorite/)
+  await views.getByText('Albums').click()
+  const water = grid.getByRole('button', { name: /By the water/ })
+  assert.match(await water.innerText(), /8 items/)
+  const cover = await water.locator('img').getAttribute('src')
+  await water.click()
+  const bird = grid.getByRole('button', { name: /Mountain bluebird/ })
+  assert.equal(await bird.locator('img').getAttribute('src'), cover)
+  await bird.click()
+  await info.getByRole('checkbox', { name: 'By the water' }).uncheck()
+  await keys('Escape')
+  assert.equal(await bird.count(), 0)
+  await views.getByText('Favorites').click()
+  assert.equal(await bird.count(), 1)
+  await page.reload()
+  await click('Unlock with passkey')
+  await views.getByText('Favorites').click()
+  assert.equal(await bird.count(), 0)
+  await views.getByText('Albums').click()
+  assert.match(await water.innerText(), /7 items/)
+})
+
+test('sample photos: video plays, releases its blob on navigation and closes on remote lock', browserOptions, async t => {
+  const { page } = await homePage(t)
+  await page.locator('#open-sample').click()
+  const clip = page.locator('#sample-grid').getByRole('button', { name: /Gibbon River/ })
+  async function play() {
+    await clip.click()
+    const video = await page.waitForSelector('#sample-frame video')
+    assert.ok(await video.evaluate(v => v.controls && v.playsInline && v.paused && v.src.startsWith('blob:')))
+    await video.evaluate(v => v.play())
+    await page.waitForFunction(() => document.querySelector('#sample-frame video').currentTime > 0)
+    assert.match(await page.locator('#sample-info').innerText(), /MP4 · H\.264|WebM · VP9/)
+    assert.ok(await page.locator('#sample-compare').isHidden())
+    return video
+  }
+  const video = await play()
+  const url = await video.evaluate(v => v.src)
+  await page.locator('#viewer-next').click()
+  await page.locator('#sample-frame img').first().waitFor()
+  assert.ok(await video.evaluate(v => v.paused && !v.hasAttribute('src')))
+  assert.ok(await page.evaluate(url => fetch(url).then(() => false, () => true), url))
+  await page.keyboard.press('Escape')
+  const again = await play()
+  await page.evaluate(() => new BroadcastChannel('inner-sanctum-lock').postMessage('all'))
+  await page.locator('#gate').waitFor()
+  assert.ok(await again.evaluate(v => v.paused && !v.hasAttribute('src')))
+  assert.equal(await page.locator('#sample-viewer').count(), 0)
+})
+
+test('sample photos: WebM playback and seeking work when the MP4 is unavailable', browserOptions, async t => {
+  const { page } = await homePage(t)
+  await page.route('**/preview', route => route.request().postDataJSON().id === 'sample:gibbon-river:mp4'
+    ? route.fulfill({ status: 404 }) : route.fallback())
+  await page.locator('#open-sample').click()
+  await page.locator('#sample-views').getByText('Videos').click()
+  await page.locator('#sample-grid button').click()
+  await page.locator('#sample-info').getByText('WebM · VP9').waitFor()
+  const video = page.locator('#sample-frame video')
+  assert.ok(await video.evaluate(v => v.paused && v.duration >= 8 && v.videoWidth === 1280))
+  await video.evaluate(v => { v.currentTime = 6; return v.play() })
+  await page.waitForFunction(() => document.querySelector('#sample-frame video').currentTime > 6.1)
+  await page.keyboard.press('Escape')
+  assert.equal(await video.count(), 0)
+})
+
+test('sample photos: failed decodes stay visible as exceptions and a clip retains its poster', browserOptions, async t => {
+  const { page } = await homePage(t)
+  await page.route('**/preview', route => {
+    const { id } = route.request().postDataJSON()
+    if (id === 'sample:bluebird') return route.fulfill({ contentType: 'image/webp', body: 'invalid' })
+    if (/^sample:gibbon-river:(mp4|webm)$/.test(id)) return route.fulfill({ status: 404 })
+    return route.fallback()
+  })
+  await page.locator('#open-sample').click()
+  await page.locator('#sample-grid').getByRole('button', { name: /Mountain bluebird/ }).click()
+  const frame = page.locator('#sample-frame')
+  await frame.getByText('Preview unavailable.').waitFor()
+  assert.ok(await page.locator('#sample-compare').isDisabled())
+  await page.locator('#sample-strip').getByLabel('Along the Gibbon River').click()
+  await frame.getByText(/could not play/).waitFor()
+  await frame.locator('img').waitFor()
+  assert.match(await page.locator('#sample-info').innerText(), /Still frame only/)
+  await page.keyboard.press('ArrowLeft')
+  await frame.locator('img[alt="Jackson Lake at dusk"]').waitFor()
+  assert.ok(await page.locator('#sample-zoom').isEnabled())
+  await page.goBack()
+  await page.locator('#open-sample').waitFor()
+  assert.equal(await frame.locator('img').count(), 0)
+})
+
+test('sample photos: narrow screens keep the grid, filters, viewer and info sheet usable', browserOptions, async t => {
+  const { page, click } = await homePage(t)
+  await page.locator('#open-sample').click()
+  const grid = page.locator('#sample-grid')
+  for (const width of [320, 390, 520, 521, 760, 761, 1049, 1050, 1340, 1920]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.ok(await grid.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await page.evaluate(() => {
+      const rect = name => document.querySelector(name).getBoundingClientRect()
+      const globe = rect('#palantir')
+      return Math.abs(globe.left + globe.width / 2 - innerWidth / 2) < 1 &&
+        rect('#go-home').right <= globe.left && rect('.session-actions').left >= globe.right &&
+        (innerWidth > 760 || rect('.sample-tiles').top < 450)
+    }), `Photo header at ${width}px`)
+  }
+  await page.setViewportSize({ width: 320, height: 650 })
+  await page.locator('#sample-refine').click()
+  await page.locator('#sample-format').selectOption('RAW + JPEG')
+  await page.locator('#sample-storage').selectOption('Backup unverified')
+  assert.ok(await page.locator('#sample-tools').evaluate(node => node.scrollWidth <= node.clientWidth))
+  assert.equal(await grid.locator('button').count(), 1)
+  await click('Clear filters')
+  await page.locator('#sample-refine').click()
+  await grid.locator('button').first().click()
+  await page.locator('#sample-frame img').first().waitFor()
+  await click('Compare')
+  const figures = await page.locator('#sample-frame figure').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()))
+  assert.ok(figures[0].bottom <= figures[1].top && figures[1].bottom < 650)
+  await click('Photo info')
+  await page.locator('#sample-info:focus').waitFor()
+  assert.ok(await page.locator('#sample-strip').evaluate(node => node.inert))
+  await page.keyboard.press('Escape')
+  await page.locator('#sample-details:focus').waitFor()
+  assert.ok(await page.locator('#sample-viewer').isVisible())
+  await page.locator('#sample-frame').evaluate(frame => {
+    for (const [type, x] of [['touchstart', 220], ['touchend', 60]]) {
+      const point = new Touch({ identifier: 1, target: frame, clientX: x, clientY: 200 })
+      frame.dispatchEvent(new TouchEvent(type, { touches: type === 'touchstart' ? [point] : [], changedTouches: [point] }))
+    }
+  })
+  await page.locator('#sample-frame img[alt="Mountain bluebird"]').waitFor()
+  await click('Close viewer')
+  assert.ok(await grid.locator('button:focus').isVisible())
+})
+
+test('Home: Palantir finds interests beyond the first four by current name and focuses the selected area', browserOptions, async t => {
+  const { page, origin, click, launcher } = await homePage(t)
+  await click('Lock')
+  const names = ['Coastal geology', 'Drawing', 'Orchards', 'Drums', 'Film history']
+  for (const [revision, name] of names.entries()) {
+    const area = { name, terms: 'unlisted keyword', note: 'private observation', projects: [], paused: false, highlight: true }
+    assert.equal(updatePreferences(dirname(launcher), { action: 'area', revision, area }, new Set()).status, 200)
+  }
+  await click('Unlock with passkey')
+  await page.locator('#highlights').getByText('+1 more').waitFor()
+  assert.doesNotMatch(await page.locator('#highlights').innerText(), /Coastal/)
+  await page.locator('[data-view=projects]').click()
+  await page.getByRole('searchbox', { name: /Search projects/ }).fill('unrelated filter')
+  await page.keyboard.press('Control+k')
+  const jump = page.locator('#jump')
+  const results = page.locator('#jump-list button')
+  for (const query of ['unlisted keyword', 'private observation']) {
+    await jump.fill(query)
+    assert.equal(await results.count(), 0)
+  }
+  await jump.fill('interest')
+  assert.deepEqual(await results.allTextContents(), names.toReversed().map(name => `Interest · ${name}`))
+  await jump.fill('GEOLOGY coastal')
+  await jump.press('ArrowDown')
+  assert.equal(await page.locator('#jump-list :focus').textContent(), 'Interest · Coastal geology')
+  await page.keyboard.press('Enter')
+  const selected = page.locator('#active-areas article:focus')
+  await selected.getByText('Coastal geology').waitFor()
+  assert.equal(page.url(), origin + '/#areas')
+  assert.equal(await page.getByRole('searchbox', { name: 'Search areas' }).inputValue(), '')
+  await selected.getByText('Edit', { exact: true }).click()
+  await page.locator('#area-name').fill('Coastal landforms')
+  await click('Save area')
+  const area = page.locator('#active-areas article').filter({ hasText: 'Coastal landforms' })
+  await area.waitFor()
+  await page.locator('#go-home').click()
+  await page.locator('#cards a[href="#project=bijou"]').click()
+  await page.locator('#project-title').waitFor()
+  await page.keyboard.press('Control+k')
+  await jump.fill('coastal')
+  assert.deepEqual(await results.allTextContents(), ['Interest · Coastal landforms'])
+  await jump.press('Enter')
+  await selected.getByText('Coastal landforms').waitFor()
+  await area.getByText('Pause', { exact: true }).click()
+  await page.locator('#paused-areas').getByText('Coastal landforms').waitFor()
+  await page.keyboard.press('Control+k')
+  await jump.fill('coastal')
+  assert.equal(await results.count(), 0)
+  await page.keyboard.press('Escape')
+  // The native close event clears the search after the dialog becomes hidden.
+  await page.waitForFunction(() => !document.querySelector('#compass').open && !document.querySelector('#jump').value)
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Coastal landforms|private observation|unlisted keyword/)
+})
+
+test('Home: Local LLM is an optional independent area with a guide and no automatic inference', browserOptions, async t => {
+  const { page, click, launcher } = await homePage(t)
+  const calls = []
+  page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/chat')) calls.push(request.url()) })
+  const directory = dirname(launcher)
+  await click('+ Local LLM')
+  assert.equal(preferences(directory).areas.length, 0)
+  assert.match(await page.locator('#area-terms').inputValue(), /Unsloth/)
+  await click('Save area')
+  await click('Local LLM')
+  const [area] = preferences(directory).areas
+  assert.deepEqual(area.projects, [])
+  assert.equal(area.revisit, '')
+  assert.ok(area.highlight && !area.paused)
+  await click('Integration plan')
+  assert.equal(await page.locator('#detail code').textContent(), 'workspace/local-llm.md')
+  assert.match(await page.locator('#detail pre').textContent(), /inference-only/)
+  await page.keyboard.press('Escape')
+  await page.locator('#go-home').click()
+  assert.equal(await page.getByRole('button', { name: '+ Local LLM' }).count(), 0)
+  assert.deepEqual(calls, [])
+})
+
+test('Home: the shelf pages both ways and shows dated registry updates newest first', browserOptions, async t => {
+  const { page, click } = await homePage(t)
+  await page.locator('#previous-posters:disabled').waitFor()
+  await click('Next projects')
+  await page.locator('#previous-posters:enabled').waitFor()
+  assert.ok(await page.locator('#cards').evaluate(row => row.scrollLeft > row.firstElementChild.clientWidth))
+  await click('Previous projects')
+  await page.locator('#previous-posters:disabled').waitFor()
+  // Daily and Gallery use the same shelf width here. Reparenting can
+  // reset the scroll position without triggering a resize or scroll event.
+  const shelf = page.locator('#cards')
+  await shelf.evaluate(row => { row.scrollLeft = row.scrollWidth })
+  await page.locator('#next-posters:disabled').waitFor()
+  await click('Show Gallery layout')
+  const atStart = await shelf.evaluate(row => row.scrollLeft < 1)
+  assert.equal(await page.locator('#previous-posters').isDisabled(), atStart)
+  await click(atStart ? 'Next projects' : 'Previous projects')
+  await page.locator('#next-posters:enabled').waitFor()
+  await click('Updates')
+  assert.ok(await page.locator('#cards').isHidden())
+  const projects = catalog().projects.sort((a, b) => b.date.localeCompare(a.date))
+  const links = page.locator('#project-updates a')
+  const updates = await links.evaluateAll(nodes => nodes.map(link =>
+    [link.hash, link.querySelector('time').dateTime, link.querySelector('span').textContent]))
+  assert.deepEqual(updates, projects.map(item => [`#project=${item.alias}`, item.date, item.note]))
+  await links.first().click()
+  await page.locator('#project-title').waitFor()
+  assert.equal(await page.locator('#note').textContent(), projects[0].note)
+})
+
+test('Home: unreviewed renders stay unavailable and the private house label disappears on lock', browserOptions, async t => {
+  const artworkDirectory = mkdtempSync(join(tmpdir(), 'sanctum-places-'))
+  t.after(() => rmSync(artworkDirectory, { recursive: true, force: true }))
+  const label = { name: 'Test House', city: 'Paper Town' }
+  const file = join(artworkDirectory, 'house.json')
+  writeFileSync(file, JSON.stringify(label), { mode: 0o600 })
+  for (const projection of ['angle', 'plan']) for (const level of ['outer', 'upper', 'lower']) {
+    writeFileSync(join(artworkDirectory, `${projection}-${level}.webp`), samplePNG, { mode: 0o600 })
+  }
+  const { page, origin, grant, click, restart } = await homePage(t, { artworkDirectory })
+  assert.doesNotMatch(await (await fetch(origin)).text(), /Test House|Paper Town/)
+  assert.equal((await post(origin, '/preview', { grant, id: 'place:angle-outer' })).status, 404)
+  await page.getByRole('button', { name: /^View plans for/ }).click()
+  assert.match(await page.locator('#study-kind').textContent(), /Model pending/)
+  await page.locator('#place [data-place=house]').click()
+  assert.equal(await page.locator('#place-title').textContent(), label.name)
+  assert.equal(await page.locator('#study-kind').textContent(), `${label.city} · Model pending`)
+  assert.equal(await page.locator('#visit-place').getAttribute('href'), null)
+  assert.equal((await post(origin, '/lock', { grant })).status, 204)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.locator('#workspace').waitFor({ state: 'detached' })
+  assert.doesNotMatch(await page.content(), /Test House|Paper Town/)
+  linkSync(file, join(artworkDirectory, 'linked.json'))
+  await restart()
+  await click('Unlock with passkey')
+  await page.locator('#hub [data-place=house]').click()
+  assert.equal(await page.locator('.place-name').textContent(), 'Home')
+  assert.doesNotMatch(await page.content(), /Test House|Paper Town/)
+})
+
+test('Home: cutaways blend the matching exterior and clear both layers when switching places', browserOptions, async t => {
+  const views = projection => Object.fromEntries(['outer', 'upper', 'lower'].map(level =>
+    [level, { id: `fixture:${projection}-${level}`, type: 'image/png' }]))
+  const { page, click } = await homePage(t, {}, data => {
+    data.places.cabin.views = { angle: views('angle'), plan: views('plan') }
+  })
+  const painted = (selector, asset) => page.locator(`${selector}[data-asset="fixture:${asset}"][src]`)
+    .evaluate(async img => { await img.decode(); return img.src })
+  const exterior = await painted('#expand-place img', 'angle-outer')
+  await page.locator('#expand-place').click()
+  assert.equal(await painted('#structure', 'angle-outer'), exterior)
+  assert.ok(await page.locator('#xray').isHidden())
+  await click('Upper level')
+  await painted('#structure', 'angle-upper')
+  assert.equal(await painted('#outline', 'angle-outer'), exterior)
+  await page.locator('#shell-opacity').press('End')
+  assert.equal(await page.locator('#outline').evaluate(img => getComputedStyle(img).opacity), '1')
+  await click('Top down')
+  await painted('#structure', 'plan-upper')
+  assert.notEqual(await painted('#outline', 'plan-outer'), exterior)
+  await click('Lower level')
+  await painted('#structure', 'plan-lower')
+  await click('Angled')
+  await painted('#structure', 'angle-lower')
+  await page.locator('#place [data-place=house]').click()
+  assert.equal(await page.locator('#structure[src], #outline[src], #expand-place img[src]').count(), 0)
+  assert.ok(await page.locator('#xray').isHidden())
+  await click('Close place')
+  await click('Lock')
+  assert.equal(await page.evaluate(async url => {
+    const img = new Image()
+    img.src = url
+    return img.decode().then(() => true, () => false)
+  }, exterior), false)
+})
+
 test('all containers are searchable, grouped and refreshable independently of registry evidence', browserOptions, async t => {
   let called = 0
   const containers = async () => {
@@ -635,8 +1406,15 @@ test('all containers are searchable, grouped and refreshable independently of re
     ] }
   }
   const { page, click, origin, grant } = await enrolledPage(t, { containers })
+  const shortcut = page.locator('#open-containers')
+  await shortcut.focus()
+  for (const [width, parent] of [[540, '.overview'], [541, 'nav']]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.locator(`${parent} #open-containers`).waitFor()
+    assert.ok(await shortcut.evaluate(link => link === document.activeElement))
+  }
   assert.equal(called, 0)
-  await page.locator('#open-containers').click()
+  await shortcut.press('Enter')
   await page.getByText(/2 of 2 containers/).waitFor()
   assert.equal(await page.locator('.container-entry').count(), 2)
   assert.equal(await page.locator('#inventory h3').count(), 2)
@@ -657,7 +1435,7 @@ test('all containers are searchable, grouped and refreshable independently of re
   assert.doesNotMatch(await page.content(), /demo-web|example-db/)
 })
 
-test('Files and Assets browse folders, filter, page and open project originals in a narrow tab', browserOptions, async t => {
+test('Files and Media assets browse folders, filter, page and open project originals in a narrow tab', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
   for (let i = 0; i < 26; i++) write(`${journal}/Design/Study ${i}.csv`)
   const { page, click, origin, grant } = await enrolledPage(t, { library })
@@ -680,8 +1458,11 @@ test('Files and Assets browse folders, filter, page and open project originals i
   await page.locator('#file-items button').click()
   await page.waitForFunction(() => document.querySelector('.local-preview img')?.naturalWidth === 1)
   await page.locator('.preview-tools a').click()
-  await page.locator('#project-assets').click()
-  await page.getByText(/27 assets · Checked/).waitFor()
+  await page.getByRole('link', { name: /^All media assets/ }).click()
+  await page.getByText(/27 media assets · Checked/).waitFor()
+  await page.getByRole('heading', { name: 'Media assets' }).waitFor()
+  assert.equal(page.url(), origin + '/#assets=bijou')
+  assert.ok(await page.getByRole('searchbox', { name: 'Search media assets' }).isVisible())
   assert.equal(await page.locator('#file-project').inputValue(), 'bijou')
   assert.equal(await page.locator('#file-items button').count(), 24)
   assert.ok(await fits())
@@ -707,7 +1488,7 @@ test('project posters link to complete galleries; the embedded sample and counts
   write(`${journal}/Budget.csv`)
   write('GitHub/MatterKeep/Personal/Index.md', 'Notebook')
   const { page, click } = await enrolledPage(t, { library })
-  await page.getByText('27 assets', { exact: true }).waitFor()
+  await page.getByText('27 media assets', { exact: true }).waitFor()
   await page.locator('[data-view=projects]').click()
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
   assert.equal(await page.locator('#desk').isVisible(), false)
@@ -716,9 +1497,9 @@ test('project posters link to complete galleries; the embedded sample and counts
   assert.equal(await page.locator('#cards .asset-link').count(), 11)
   assert.equal(await page.locator('#results a').count(), 0)
   await page.locator('#cards a[href="#assets=bijou"]').click()
-  await page.getByText(/27 assets · Checked/).waitFor()
+  await page.getByText(/27 media assets · Checked/).waitFor()
   await page.getByLabel('File type').selectOption('document')
-  await page.getByText(/1 asset · Checked/).waitFor()
+  await page.getByText(/1 media asset · Checked/).waitFor()
   await page.locator('#file-project-link').click()
   await page.locator('#project-samples img').first().waitFor()
   assert.equal(await page.locator('#project-samples button').count(), 24)
@@ -728,7 +1509,7 @@ test('project posters link to complete galleries; the embedded sample and counts
   await page.locator('.local-preview img').waitFor()
   await click('Close')
   await page.locator('#browse-assets').click()
-  await page.getByText(/27 assets · Checked/).waitFor()
+  await page.getByText(/27 media assets · Checked/).waitFor()
   assert.equal(await page.getByLabel('File type').inputValue(), '')
   await page.locator('#go-home').click()
   assert.equal(await page.locator('#cards a[href="#files=barry"]').textContent(), '1 file')
@@ -819,7 +1600,7 @@ test('recent originals appear in five vertical rows, newest first, on desktop an
   assert.match(await page.locator('#file-items button').first().textContent(), /Latest 5/)
 })
 
-test('dragging a project asset follows the mouse, preserves ordinary clicks and releases capture', browserOptions, async t => {
+test('dragging a media asset follows the mouse, preserves ordinary clicks and releases capture', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
   for (let i = 0; i < 30; i++) write(`${journal}/Data/Table ${i}.csv`)
   const { page } = await enrolledPage(t, { library })
@@ -848,7 +1629,7 @@ test('dragging a project asset follows the mouse, preserves ordinary clicks and 
   assert.ok(await strip.evaluate(el => !el.classList.contains('dragging')))
 })
 
-test('project assets scroll both ways across pages, with keyboard support and bounded retention', browserOptions, async t => {
+test('media assets scroll both ways across pages, with keyboard support and bounded retention', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
   for (let i = 0; i < 98; i++) write(`${journal}/Data/Table ${i}.csv`)
   const { page, click } = await enrolledPage(t, { library })
@@ -860,9 +1641,9 @@ test('project assets scroll both ways across pages, with keyboard support and bo
   assert.ok(await strip.evaluate(el => el.scrollWidth > el.clientWidth))
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.ok(await page.locator('#sample-prev').isDisabled())
-  await click('Next project assets')
+  await click('Next media assets')
   await page.waitForFunction(() => document.querySelector('#project-samples').scrollLeft > 0)
-  await click('Previous project assets')
+  await click('Previous media assets')
   await page.waitForFunction(() => document.querySelector('#project-samples').scrollLeft < 1)
   await page.locator('#sample-next').press('Tab')
   assert.ok(await strip.locator('button').first().evaluate(el => document.activeElement === el))
@@ -889,7 +1670,7 @@ test('project assets scroll both ways across pages, with keyboard support and bo
   await strip.locator('img').first().waitFor()
   assert.doesNotMatch(await strip.textContent(), /Manual\.md/)
   await page.locator('#browse-assets').click()
-  await page.getByText(/99 assets · Checked/).waitFor()
+  await page.getByText(/99 media assets · Checked/).waitFor()
   assert.equal(await strip.locator('button').count(), 0)
 })
 
@@ -1280,6 +2061,46 @@ test('calendar reads share only in-flight work and cancel when the last tab lock
   await assert.rejects(again, { name: 'AbortError' })
 })
 
+test('Home: overlapping times include events past the cutoff and ignore all-day, adjacent and zero-length entries',
+  browserOptions, async t => {
+    const now = Date.now()
+    const when = minutes => new Date(now + 60_000 * minutes).toISOString()
+    const allDay = { title: 'Holiday', start: when(-1440).slice(0, 10), end: when(2880).slice(0, 10) }
+    const events = [['Ended', -30, -1], ['Morning', -5, 30], ['Reminder', 10, 10],
+      ['Adjacent', 30, 60], ['First team', 90, 120], ['Second team', 105, 135]]
+      .map(([title, start, end]) => ({ title, start: when(start), end: when(end) }))
+    const { page } = await homePage(t, { calendar: () => ({ events: [allDay, ...events] }) })
+    const list = page.locator('#calendar-list')
+    await list.getByText('First team').waitFor()
+    assert.deepEqual(await list.locator('strong').allTextContents(), ['Holiday', 'Morning', 'Reminder', 'Adjacent', 'First team'])
+    assert.deepEqual(await list.locator('.overlap strong').allTextContents(), ['First team'])
+    assert.match(await list.textContent(), /Overlapping times/)
+    assert.doesNotMatch(await list.textContent(), /conflict/i)
+    await page.locator('#calendar-ahead').click()
+    await page.locator('#date-rows').getByText('Second team').waitFor()
+  })
+
+test('Home: Agenda clears an overlap when an event outside the displayed five ends', browserOptions, async t => {
+  const now = Date.parse('2026-12-23T15:00:00Z')
+  const when = minutes => new Date(now + 60_000 * minutes).toISOString()
+  const events = [
+    ...Array.from({ length: 4 }, (_, i) => ({ title: `Day ${i}`, start: '2026-12-22', end: '2026-12-25' })),
+    { title: 'Workshop', start: when(-5), end: when(60) },
+    { title: 'Brief call', start: when(2), end: when(7) },
+  ]
+  let reads = 0
+  const calendar = () => { reads++; return { events } }
+  const { page, click } = await enrolledPage(t, { calendar }, page => page.clock.install({ time: now }))
+  await click('Show Agenda layout')
+  const list = page.locator('#calendar-list')
+  await list.locator('.overlap').getByText('Workshop').waitFor()
+  assert.doesNotMatch(await list.textContent(), /Brief call/)
+  await page.clock.fastForward(8 * 60_000)
+  assert.match(await list.textContent(), /Workshop/)
+  assert.doesNotMatch(await list.textContent(), /Overlapping times/)
+  assert.equal(reads, 1)
+})
+
 test('Home feeds open on remembered sign-in without extra prompts or contacting third parties from the browser',
   browserOptions, async t => {
     let calendarReads = 0, postReads = 0, fail = false
@@ -1410,12 +2231,12 @@ test('Home feeds wait for a visible view, recover independently and advance the 
       headlines.push(action)
       return reader(action, session)
     }
-    const { page, click } = await enrolledPage(t, { calendar, bluesky, reading })
+    // Use the same clock for both visits, including the very first calendar load.
+    const { page, click } = await enrolledPage(t, { calendar, bluesky, reading }, page => page.clock.install({ time: now }))
     await page.getByText('Brief meeting').waitFor()
     await page.getByText(/Bluesky Discover unavailable/).waitFor()
     await page.locator('#headline-list li').waitFor()
     await click('Lock')
-    await page.clock.install({ time: now })
     const visibility = hidden => page.evaluate(hidden => {
       Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
       document.dispatchEvent(new Event('visibilitychange'))
@@ -1443,6 +2264,63 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     assert.equal(reads, 2)
     assert.deepEqual(actions, ['list', 'list', 'refresh'])
     assert.deepEqual(headlines, ['home', 'list', 'home'])
+  })
+
+test('Home: interest matches follow edits and pauses locally and retain the original Hacker News ranks',
+  browserOptions, async t => {
+    const requests = []
+    const reading = readingSource(async url => {
+      requests.push(url)
+      if (url.endsWith('/topstories.json')) return Response.json([8, 6, 4, 2])
+      if (url.includes('/item/')) {
+        const id = Number(url.match(/(\d+)\.json/)[1])
+        if (id === 8) throw new Error('unavailable')
+        return Response.json({ id, time: 1000 + id, title: id === 2 ? 'OKF news' : 'Bookfair',
+          url: id === 2 ? 'https://example.org/okf' : 'https://example.org/repeated' })
+      }
+      const i = feeds.findIndex(([, link]) => url === link)
+      const title = ['Bookfair', 'OKF and DID archives', 'A field recording'][i] ?? 'Other'
+      return new Response(`<rss><channel><item><title>${title}</title><link>https://example.org/deeplinks/${i}</link>
+        <pubDate>2026-12-1${i}T12:00:00Z</pubDate></item></channel></rss>`)
+    })
+    const { page, click } = await homePage(t, { reading })
+    const filter = page.locator('#headline-interests')
+    const titles = page.locator('#headline-list li > a')
+    await titles.first().waitFor()
+    assert.ok(await filter.isHidden())
+    for (const [name, terms] of [['OKF', ''], ['Identity', 'DID']]) {
+      await click('Add area')
+      await page.locator('#area-name').fill(name)
+      await page.locator('#area-terms').fill(terms)
+      await click('Save area')
+      await page.locator('#highlights').getByText(name).waitFor()
+    }
+    await click('My interests · 1')
+    assert.deepEqual(await titles.allTextContents(), ['OKF and DID archives'])
+    assert.equal(await page.locator('#headline-list .matched').textContent(), 'Identity · OKF')
+    await click('Identity')
+    const row = page.locator('#active-areas article').filter({ hasText: 'Identity' })
+    await row.getByRole('button', { name: 'Edit' }).click()
+    await page.locator('#area-terms').fill('field recording')
+    await click('Save area')
+    await page.locator('#editor').waitFor({ state: 'hidden' })
+    await page.locator('#go-home').click()
+    assert.deepEqual(await titles.allTextContents(), ['A field recording', 'OKF and DID archives'])
+    await click('Identity')
+    await row.getByRole('button', { name: 'Pause' }).click()
+    await page.locator('#paused-areas article').waitFor()
+    await page.locator('#go-home').click()
+    assert.deepEqual(await titles.allTextContents(), ['OKF and DID archives'])
+    await page.locator('#headline-publisher').selectOption(feeds[0][0])
+    assert.ok(await filter.isHidden())
+    assert.deepEqual(await titles.allTextContents(), ['Bookfair'])
+    assert.deepEqual(requests, feeds.map(([, url]) => url))
+    await click('Hacker News')
+    await titles.getByText('OKF news').waitFor()
+    await click('My interests · 1')
+    assert.deepEqual(await titles.allTextContents(), ['OKF news'])
+    assert.match(await page.locator('#headline-list small').textContent(), /^#4 ·/)
+    assert.equal(requests.length, feeds.length + 5)
   })
 
 test('Headlines links the selected publisher, saved notes and ranked Hacker News to Reading after resume',
@@ -1944,7 +2822,7 @@ test('connections link back to the exact component and registry evidence and pre
   await search.fill('family DOCKER')
   assert.deepEqual(await results.locator('h3').allTextContents(), ['Docker'])
   await results.getByRole('link').click()
-  await results.getByText('2026-12-21').waitFor()
+  await results.getByText('2026-12-23').waitFor()
   assert.match(await page.locator('#connection-intro').textContent(), /availability hasn’t been checked/)
   await results.getByText('Read registry evidence').click()
   assert.match(await results.locator('details[open] p').textContent(), /Hosting requires .*Docker/)
@@ -1956,7 +2834,7 @@ test('connections link back to the exact component and registry evidence and pre
   await page.getByRole('heading', { name: 'Family Nest' }).waitFor()
   const parts = page.locator('#project-parts')
   assert.deepEqual(await parts.locator('h3').allTextContents(), ['Hosted site and planner', 'Trip API', 'iPhone app'])
-  assert.equal(await parts.locator('small').textContent(), 'Hosting requirements · 2026-12-21')
+  assert.equal(await parts.locator('small').textContent(), 'Hosting requirements · 2026-12-23')
   assert.equal(await parts.locator('> div:has(a)').count(), 1)
   await parts.getByRole('link', { name: 'Mac session' }).click()
   await results.getByText('2026-12-22').waitFor()
@@ -2056,12 +2934,12 @@ test('areas, original project links and the NAS shortcut survive a restart; comp
   await page.locator('#areas h3').getByText('Film history').waitFor()
   await click('Pause')
   await page.locator('#paused-areas article').waitFor()
-  await page.locator('[data-view=projects]').click()
+  await page.locator('#go-home').click()
   await page.getByText('All areas are paused.').waitFor()
   await page.locator('[data-view=areas]').click()
   await click('Resume')
   await page.locator('#active-areas article').waitFor()
-  await page.locator('[data-view=projects]').click()
+  await page.locator('#go-home').click()
   await click('Set up')
   await page.locator('#nas-url').fill('https://public.example/')
   await click('Save shortcut')
@@ -2087,7 +2965,17 @@ test('areas, original project links and the NAS shortcut survive a restart; comp
   assert.equal(preferences(dirname(launcher)).nas, 'https://nas.local:5001/files')
 })
 
-test('a confirmed NAS link is private, has a Tailscale reminder and never connects automatically', browserOptions, async t => {
+test('Home searches pinned guide bodies and clears the preview on lock', browserOptions, async t => {
+  const { page, click } = await enrolledPage(t)
+  await page.getByRole('searchbox', { name: /Search projects/ }).fill('File Station CopyMove')
+  await page.locator('#guide-matches').getByText('Synology File Station API').click()
+  await page.locator('#detail pre').getByText(/CopyMove\.start/).waitFor()
+  await page.keyboard.press('Escape')
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /CopyMove\.start|file-station\.md/)
+})
+
+test('a confirmed NAS shortcut alone is private, has a Tailscale reminder and never connects automatically', browserOptions, async t => {
   const { origin, launcher, page, click, grant } = await enrolledPage(t)
   assert.equal(await page.locator('#photos-row').isVisible(), false)
   const directory = dirname(launcher)
@@ -2110,7 +2998,7 @@ test('a confirmed NAS link is private, has a Tailscale reminder and never connec
   assert.equal(await link.getAttribute('href'), nas)
   assert.equal(await link.getAttribute('target'), '_blank')
   assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
-  for (const [name, href] of [['Synology Photos', nas + '?launchApp=SYNO.Foto.AppInstance'],
+  for (const [name, href] of [['Open in DSM', nas + '?launchApp=SYNO.Foto.AppInstance'],
     ['Cloudflare Dashboard', 'https://dash.cloudflare.com/']]) {
     const shortcut = page.getByRole('link', { name, exact: true })
     assert.equal(await shortcut.getAttribute('href'), href)
@@ -2185,7 +3073,7 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
     await click('Lock')
     await page.locator('#remember').check()
     await click('Unlock with passkey')
-    await page.locator('#browse-photos').waitFor()
+    await page.locator('#home-libraries img').first().waitFor()
     const outgoing = [], auth = []
     await page.route('**/*', route => {
       const request = route.request()
@@ -2202,7 +3090,30 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
     assert.doesNotMatch(JSON.stringify(resumed), /hidden-device|hidden-password|hidden-user/)
     const link = page.getByRole('link', { name: 'Browse photos' })
     await link.waitFor()
-    assert.deepEqual(calls, [])
+    await page.waitForFunction(() => [...document.querySelectorAll('#home-libraries img')]
+      .filter(img => img.naturalWidth === 2).length === 6)
+    assert.deepEqual(await page.locator('#home-libraries small').allTextContents(), ['26 items', '26 items'])
+    assert.ok(calls.filter(p => p.method === 'list').every(p => p.limit === '3' && p.additional === '["thumbnail"]'))
+    assert.doesNotMatch(await page.content(), /picture 0\.jpg|hidden-cache|hidden-session/)
+    const thumbnails = () => page.locator('#home-libraries img:visible').evaluateAll(images => images.map(img => img.src))
+    const recent = await thumbnails()
+    const loaded = calls.length
+    assert.equal(recent.length, 6)
+    for (const layout of ['Gallery', 'Agenda', 'Daily']) {
+      await click(`Show ${layout} layout`)
+      assert.deepEqual(await thumbnails(), recent)
+      assert.ok(await page.locator('#sample-spot').isHidden())
+    }
+    for (const width of [1440, 1250, 800, 390, 320]) {
+      await page.setViewportSize({ width, height: 700 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    assert.deepEqual(await thumbnails(), recent)
+    assert.equal(calls.length, loaded)
+    await page.locator('[data-library=shared]').click()
+    await page.getByText('Shared picture 0.jpg').waitFor()
+    assert.equal(await page.locator('#home-libraries img').count(), 0)
+    await page.locator('#go-home').click()
     await link.click()
     await page.getByText('1–24 of 26 items').waitFor()
     assert.equal(calls[0].device_id, 'hidden-device')
@@ -2250,6 +3161,12 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
     await page.getByText(/DSM session ended/).waitFor()
     assert.doesNotMatch(await page.content(), /Found picture|Inside picture|needle &amp; haystack|Family album/)
     assert.equal(calls.at(-1).method, 'logout')
+    const ended = calls.length
+    await page.locator('#go-home').click()
+    await page.locator('#home-photo-status').getByText(/DSM session ended/).waitFor()
+    await link.click()
+    await page.getByText(/DSM session ended/).waitFor()
+    assert.equal(calls.length, ended)
     otp = true
     await click('Connect to Photos')
     await page.getByLabel('DSM verification code').fill('765432')
@@ -2264,6 +3181,314 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
     await locked
     assert.equal((await photos({ action: 'status' })).status, 403)
     assert.doesNotMatch(await page.content(), /picture 0\.jpg|photos\.local|Example camera/)
+  })
+
+// Exercise the complete grant → DSM adapter → signed-in tab flow with a
+// disposable DSM root. Watch every outgoing request for local selection data.
+async function gatheredPage(t, reply) {
+  const nas = 'https://gather.local/'
+  const calls = [], requests = []
+  const ok = data => Response.json({ success: true, data })
+  const dsm = async (_, { body, signal }) => {
+    const params = Object.fromEntries(body)
+    calls.push(params)
+    if (params.method === 'login') return ok({ sid: 'hidden-session' })
+    if (params.method === 'logout') return ok({})
+    return reply(params, ok, signal) ?? ok({ list: [], count: 0 })
+  }
+  const setup = await homePage(t, { dsm })
+  const { page, launcher, click, grant, origin } = setup
+  writeFileSync(join(dirname(launcher), '.env'), `SYNOLOGY_DSM_URL=${nas}\nSYNOLOGY_DSM_ACCOUNT=x\nSYNOLOGY_DSM_PASSWORD=y\n`, { mode: 0o600 })
+  assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas, revision: 0 })).status, 200)
+  await click('Lock')
+  const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await click('Unlock with passkey')
+  const current = await (await signed).json()
+  await page.locator('#home-libraries').waitFor()
+  await page.locator('#open-gather').click()
+  await page.waitForURL(origin + '/#photos=gather')
+  await page.locator('#gather-spaces').waitFor()
+  await page.evaluate(() => {
+    window.revoked = []
+    const revoke = URL.revokeObjectURL
+    URL.revokeObjectURL = url => { window.revoked.push(url); revoke(url) }
+  })
+  page.on('request', req => {
+    if (/^https?:/.test(req.url())) requests.push([req.url(), req.postData()])
+  })
+  t.after(() => {
+    assert.ok(requests.every(([url]) => new URL(url).origin === origin))
+    assert.doesNotMatch(JSON.stringify(requests), /private-local|private-query|hidden-session|hidden-cache|fixture-secret|private-roll/)
+  })
+  const tiles = page.locator('#gather-grid button')
+  async function local() {
+    await page.setInputFiles('#gather-files', { name: 'private-local.png', mimeType: 'image/png', buffer: samplePNG })
+    await page.getByLabel('Source name').fill('private-roll')
+    await click('Add to view')
+    await tiles.getByText('private-local.png').waitFor()
+  }
+  return { ...setup, grant: current.grant, calls, requests, tiles, local }
+}
+
+test('Gather combines a private local file with paged Synology previews and drops NAS data on denial or navigation',
+  browserOptions, async t => {
+    let jpeg, deny = false
+    const { page, click, tiles, local, calls, origin } = await gatheredPage(t, (params, ok) => {
+      const { api, method, size } = params
+      if (method === 'count') return ok({ count: 25 })
+      if (api.endsWith('.Thumbnail')) {
+        if (deny && size === '"xl"') return Response.json({ success: false, error: { code: 105 } })
+        return new Response(jpeg)
+      }
+      if (method !== 'list' || params.limit === '3') return
+      const shared = api.startsWith('SYNO.FotoTeam')
+      const offset = Number(params.offset)
+      return ok({ list: Array.from({ length: shared ? 1 : 25 - offset }, (_, i) => ({
+        id: i + offset, filename: shared ? 'Private clip.mov' : `NAS picture ${i + offset}.jpg`,
+        type: shared ? 'video' : 'photo', additional: { thumbnail: { cache_key: 'hidden-cache' }, tag: [{ name: 'Private tag' }] },
+      })) })
+    })
+    jpeg = Buffer.from(await page.evaluate(() => document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]), 'base64')
+    await local()
+    await page.locator('#gather-query').fill('private-query')
+    assert.equal(await tiles.count(), 0)
+    await click('Reset filters')
+    await click('Add source')
+    await click('Personal')
+    await tiles.getByText('NAS picture 23.jpg').waitFor()
+    assert.equal(await tiles.count(), 25)
+    await click('Add source')
+    await click('Personal · Next page')
+    await tiles.getByText('NAS picture 24.jpg').waitFor()
+    await click('Add source')
+    assert.ok(await page.getByRole('button', { name: 'Personal · Loaded' }).isDisabled())
+    await click('Shared')
+    await tiles.getByText('Private clip.mov').waitFor()
+    assert.equal(await tiles.count(), 27)
+    assert.ok(calls.some(p => p.offset === '24' && p.limit === '25'))
+    assert.ok(!calls.some(p => p.api.startsWith('SYNO.FileStation')))
+    await page.locator('#gather-view').selectOption('video')
+    await tiles.click()
+    await page.locator('#sample-frame img').waitFor()
+    assert.equal(await page.locator('#sample-frame video').count(), 0)
+    assert.match(await page.locator('#sample-info').innerText(), /Synology still preview[\s\S]*Private tag/)
+    await click('Close viewer')
+    await click('Reset filters')
+    await click('Save inventory')
+    const downloaded = page.waitForEvent('download')
+    await click('Download list')
+    const text = readFileSync(await (await downloaded).path(), 'utf8')
+    assert.match(text, /private-local\.png/)
+    assert.doesNotMatch(text, /NAS picture|Private clip|Private tag|synology|hidden-|gather\.local/)
+    const urls = await tiles.locator('img').evaluateAll(images => images.map(img => img.src))
+    deny = true
+    await tiles.getByText('NAS picture 0.jpg').click()
+    await page.locator('#gather-message').getByText(/access changed/).waitFor()
+    assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), urls))
+    assert.equal(await tiles.count(), 1)
+    assert.doesNotMatch(await page.content(), /NAS picture|Private clip|Private tag/)
+    await click('Add source')
+    await click('Shared')
+    await tiles.getByText('Private clip.mov').waitFor()
+    await page.locator('#gather-sample').click()
+    await page.waitForURL(origin + '/#photos=sample')
+    await page.locator('#sample-grid button').first().waitFor()
+    assert.doesNotMatch(await page.content(), /Private clip/)
+    await page.goBack()
+    await tiles.first().waitFor()
+    assert.equal(await tiles.count(), 1)
+    await tiles.click()
+    await page.locator('#sample-frame img[alt="private-local.png"]').waitFor()
+    const preview = await page.locator('#sample-frame img').getAttribute('src')
+    await page.evaluate(() => document.querySelector('#relock').click())
+    await page.locator('#gate').waitFor()
+    assert.ok(await page.evaluate(url => window.revoked.includes(url), preview))
+    assert.doesNotMatch(await page.content(), /private-local|private-roll|Private clip|NAS picture/)
+  })
+
+test('Gather Studio renders explicitly checked NAS files, reports failures and keeps originals out of the tab',
+  { ...browserOptions, skip: browserOptions.skip || process.platform !== 'darwin', timeout: 60000 }, async t => {
+    const root = { name: 'Test share', isdir: true, path: '/Test share' }
+    const row = (name, size) => ({ name, isdir: false, path: `${root.path}/${name}`, additional: { size, time: { mtime: 12 } } })
+    const valid = row('Fixture image.png', samplePNG.length)
+    const invalid = row('Unreadable.jpg', 3)
+    const rows = [valid, invalid, row('Large.dng', 33 * 1024 * 1024), row('Clip.mp4', 10), row('Edit.xmp', 16),
+      row(`${'Panorama'.repeat(24)}.CR2`, 20 * 1024 * 1024)]
+    const { page, click, tiles, calls, requests } = await gatheredPage(t, (params, ok) => {
+      const { method, api, offset } = params
+      if (!api.startsWith('SYNO.FileStation')) return
+      if (method === 'list_share') return ok({ shares: [root], offset: 0, total: 1 })
+      if (method === 'list') return ok({ files: offset === '0' ? rows : [row('Last image.jpg', 1)], offset: Number(offset), total: 49 })
+      const file = rows.find(f => f.path === JSON.parse(params.path)[0])
+      if (method === 'getinfo') return ok({ files: [file] })
+      if (method === 'download') return new Response(file === valid ? samplePNG : 'bad', { headers: {
+        'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=fixture-secret',
+      } })
+    })
+    page.setDefaultTimeout(25000)
+    const downloads = () => calls.filter(c => c.method === 'download')
+    await page.setViewportSize({ width: 320, height: 680 })
+    await click('NAS files · Mac Studio')
+    await click('Test share')
+    await click('Next')
+    await page.getByLabel(/Last image/).waitFor()
+    await click('Previous')
+    await page.getByLabel(/Fixture image/).waitFor()
+    assert.ok(await page.locator('#gather-dialog').evaluate(d => d.scrollWidth <= d.clientWidth))
+    assert.ok(await page.getByRole('button', { name: 'Create previews' }).isDisabled())
+    assert.equal(await page.locator('.gather-folders input:disabled').count(), 3)
+    await page.getByLabel(/Fixture image/).check()
+    await page.getByLabel(/Unreadable/).check()
+    for (const [width, height] of [[320, 680], [360, 740], [375, 667], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height })
+      assert.ok(await page.locator('#gather-dialog').evaluate(d => {
+        const list = d.querySelector('.gather-folders')
+        return d.scrollWidth <= d.clientWidth && list.scrollWidth <= list.clientWidth &&
+          d.querySelector('.gather-actions').getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom
+      }), `Studio actions visible at ${width} × ${height}`)
+    }
+    await page.setViewportSize({ width: 320, height: 680 })
+    assert.equal(downloads().length, 0)
+    const response = page.waitForResponse(res => res.url().endsWith('/nas') && res.request().postDataJSON().action === 'render')
+    await click('Create previews')
+    const res = await response
+    assert.equal(res.headers()['cache-control'], 'no-store')
+    const json = await res.json()
+    assert.deepEqual(Object.keys(json).sort(), ['jpeg', 'meta'])
+    assert.equal(Buffer.from(json.jpeg, 'base64').subarray(0, 3).toString('hex'), 'ffd8ff')
+    assert.doesNotMatch(JSON.stringify(json), /fixture-secret|Test share|hidden-session|iVBORw0KGgo/)
+    await tiles.getByText('Fixture image.png').waitFor()
+    assert.equal(await tiles.count(), 2)
+    assert.equal(await tiles.locator('img').count(), 1)
+    assert.match(await tiles.last().innerText(), /could not render/)
+    assert.ok(await page.locator('#gather-save').isDisabled())
+    assert.ok(await page.locator('#gather-check').isDisabled())
+    assert.deepEqual(downloads().map(p => JSON.parse(p.path)), [[valid.path], [invalid.path]])
+    assert.ok(requests.every(([, body]) => !/Test share|Fixture image|action":"download/.test(body)))
+    await tiles.first().click()
+    await page.locator('#sample-frame img').waitFor()
+    await click('Photo info')
+    assert.match(await page.locator('#sample-info').innerText(), /Mac Studio · JPEG preview/)
+    await click('Close viewer')
+    await page.locator('#gather-sources button[title^="Remove"]').first().waitFor()
+    await page.locator('#gather-sources button').filter({ hasText: 'Studio · Test share' }).click()
+    await page.locator('#gather-home').click()
+    assert.doesNotMatch(await page.content(), /Fixture image|Unreadable\.jpg|Test share/)
+    await page.locator('#open-gather').click()
+    await page.locator('#gather-start').waitFor()
+    assert.equal(await tiles.count(), 0)
+  })
+
+test('Gather cancels incomplete NAS pages, rejects stale settings and never dereferences imported fields',
+  browserOptions, async t => {
+    const started = Promise.withResolvers(), canceled = Promise.withResolvers()
+    let hold = true
+    const { page, click, calls, local, tiles, origin, grant } = await gatheredPage(t, (params, ok, signal) => {
+      if (params.method !== 'list' || params.limit === '3') return
+      const result = ok({ list: [{ id: 1, filename: 'Late still.jpg' }] })
+      if (!hold) return result
+      started.resolve()
+      return new Promise(resolve => signal.addEventListener('abort', () => {
+        resolve(result)
+        canceled.resolve()
+      }, { once: true }))
+    })
+    await local()
+    await click('Add source')
+    await click('Personal')
+    await started.promise
+    await page.locator('#gather-body button').click()
+    await canceled.promise
+    assert.equal(await tiles.count(), 1)
+    hold = false
+    await click('Add source')
+    await click('Personal')
+    await tiles.getByText('Late still.jpg').waitFor()
+    assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas: 'https://different.local/', revision: 1 })).status, 200)
+    await click('Add source')
+    await click('Shared')
+    await page.locator('#gather-message').getByText(/access changed/).waitFor()
+    assert.equal(await tiles.count(), 1)
+    const before = calls.length
+    await click('Save inventory')
+    const downloaded = page.waitForEvent('download')
+    await click('Download list')
+    const text = readFileSync(await (await downloaded).path(), 'utf8')
+    const rows = text.trim().split('\n').map(JSON.parse)
+    Object.assign(rows.at(-1), { read: 'file:///fixture-secret', url: 'https://fixture-secret.invalid/', blob: 'file:///fixture-secret', dsmId: 7 })
+    await click('Clear all')
+    await click('Clear view')
+    await page.setInputFiles('#gather-ledger', { name: 'fixture.jsonl', mimeType: 'text/plain',
+      buffer: Buffer.from(rows.map(row => JSON.stringify(row)).join('\n')) })
+    await tiles.click()
+    assert.match(await page.locator('#sample-frame').innerText(), /No media attached/)
+    assert.doesNotMatch(await page.content(), /fixture-secret/)
+    assert.equal(calls.length, before)
+    await click('Close viewer')
+    await click('Lock')
+    await page.locator('#gate').waitFor()
+    assert.equal((await post(origin, '/nas', { grant, action: 'render' })).status, 403)
+  })
+
+test('File Station uses explicit selections, handles folder filters and discards file bytes on leave',
+  browserOptions, async t => {
+    const nas = 'https://files.local/'
+    const calls = []
+    const file = Buffer.from('<img src=x> A private text preview')
+    const share = { isdir: true, name: 'Private test share', path: '/Private test share' }
+    const item = { isdir: false, name: 'Sample.txt', path: `${share.path}/Sample.txt`,
+      additional: { size: file.length, time: { mtime: 1800000000 } } }
+    const dsm = async (_, { body }) => {
+      const { api, method, pattern } = Object.fromEntries(body)
+      const ok = data => Response.json({ success: true, data })
+      if (method === 'login') return ok({ sid: 'session-private' })
+      if (method === 'logout') return ok({})
+      if (!api.startsWith('SYNO.FileStation')) return ok({ list: [], count: 0 })
+      calls.push(method)
+      if (method === 'list_share') return ok({ shares: [share], offset: 0, total: 1 })
+      if (method === 'list' && pattern === '"nothing"') return ok({ files: [], total: 0, offset: 0 })
+      if (method === 'list' || method === 'getinfo') return ok({ files: [item], total: 1, offset: 0 })
+      if (method === 'download') return new Response(file, { headers: {
+        'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=private-name',
+      } })
+    }
+    const { page, launcher, click, grant, origin } = await enrolledPage(t, { dsm })
+    writeFileSync(join(dirname(launcher), '.env'), `SYNOLOGY_DSM_URL=${nas}\nSYNOLOGY_DSM_ACCOUNT=x\nSYNOLOGY_DSM_PASSWORD=y\n`, { mode: 0o600 })
+    assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas, revision: 0 })).status, 200)
+    await click('Lock')
+    await click('Unlock with passkey')
+    await page.locator('#home-libraries').waitFor()
+    assert.deepEqual(calls, [])
+    await page.locator('#browse-nas').click()
+    const folder = page.locator('#nas-rows').getByText(share.name, { exact: true })
+    await folder.click()
+    await page.locator('#nas-rows').getByText('Sample.txt').waitFor()
+    await page.getByLabel('Filter this folder').fill('nothing')
+    await page.locator('#nas-search button').first().click()
+    await page.getByText('No matches in this folder.').waitFor()
+    await page.locator('#nas-search button[type=reset]').click()
+    await page.locator('#nas-rows').getByText('Sample.txt').waitFor()
+    assert.deepEqual(calls, ['list_share', 'list', 'list', 'list'])
+    for (const width of [1200, 320]) {
+      await page.setViewportSize({ width, height: 680 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await page.locator('#nas-rows').getByText(item.name, { exact: true }).click()
+    await page.locator('#nas-content pre').waitFor()
+    assert.equal(await page.locator('#nas-content pre').textContent(), file.toString())
+    assert.equal(await page.locator('#nas-content img').count(), 0)
+    assert.equal(await page.locator('#nas-content a').getAttribute('download'), 'Sample.txt')
+    assert.deepEqual(calls.slice(-2), ['getinfo', 'download'])
+    assert.equal(page.url(), origin + '/#nas')
+    assert.doesNotMatch(await page.content(), /session-private|private-name|\/Private test share\//)
+    await page.keyboard.press('Escape')
+    await click('Shared folders')
+    await folder.waitFor()
+    await page.locator('#go-home').click()
+    await page.locator('#home-libraries').waitFor()
+    assert.doesNotMatch(await page.content(), /Private test share|Sample\.txt|private text preview/)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /files\.local/)
   })
 
 const spaceOwner = 'did:plc:abcdefghijklmnopqrstuvwx'
@@ -2367,6 +3592,10 @@ test('Spaces browses other writers, handles unlisted invitations, searches recor
     assert.equal(page.url(), origin + '/#account')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await click('All Spaces')
+    await click('Reading Room · Membership')
+    await page.locator('#space-name').getByText(/org\.atgrp\.members\/self/).waitFor()
+    assert.ok(calls.some(r => r.action === 'writers' && r.space.endsWith('/org.atgrp.members/self')))
+    await click('All Spaces')
     const invitation = sampleSpace.replace('/weekend', '/invitation')
     await page.getByLabel(/Open by Space URI/).fill(invitation)
     await click('Open Space')
@@ -2374,7 +3603,7 @@ test('Spaces browses other writers, handles unlisted invitations, searches recor
     assert.ok(calls.some(r => r.action === 'writers' && r.space === invitation))
     await page.locator('#go-home').click()
     await page.locator('#collection').waitFor()
-    assert.doesNotMatch(await page.content(), /Trip note|Private attachment|test\.example\.room|provider\.example\.test/)
+    assert.doesNotMatch(await page.content(), /Trip note|Private attachment|test\.example\.room|provider\.example\.test|Reading Room · Membership/)
     await page.locator('#plan-nav a[href="#account"]').click()
     await page.locator('#spaces-directory button').waitFor()
     page.once('dialog', d => d.accept())
@@ -3094,19 +4323,20 @@ test('private project links, artwork, a film, guides and search work on a phone'
   assert.equal(await page.locator('#links a').getAttribute('href'), 'https://muskytheory.com/')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.locator('#back').click()
-  await page.getByRole('button', { name: /^Assets/ }).click()
+  await page.getByRole('button', { name: /^Media assets/ }).click()
   await page.getByRole('searchbox').fill('First meeting guide')
+  await page.getByText('No media assets match your search.').waitFor()
   assert.equal(await page.locator('#cards button').count(), 0)
   await page.getByRole('button', { name: /^Files/ }).click()
   await page.locator('#results button').filter({ hasText: 'First meeting guide' }).click()
   await page.locator('#detail pre').waitFor()
   assert.doesNotMatch(await page.locator('#detail pre').textContent(), /Barry’s Lounge/)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: /^Assets/ }).click()
+  await page.getByRole('button', { name: /^Media assets/ }).click()
   await page.getByRole('searchbox').fill('disco.webp')
   assert.equal(await page.locator('#cards button').count(), 1)
   await page.locator('#cards button').click()
-  await page.waitForFunction(() => document.querySelector('dialog img')?.naturalWidth === 1920)
+  await page.waitForFunction(() => document.querySelector('#detail img')?.naturalWidth === 1920)
   await page.keyboard.press('Escape')
   const locked = page.waitForResponse(response => response.url() === origin + '/lock')
   await click('Lock')

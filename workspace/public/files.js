@@ -1,5 +1,6 @@
 const $ = selector => document.querySelector(selector)
 const count = value => value.toLocaleString()
+const itemCount = (view, n) => `${count(n)} ${view === 'assets' ? 'media asset' : 'file'}${n === 1 ? '' : 's'}`
 const date = value => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 function size(bytes) {
   const unit = Math.min(4, Math.floor(Math.log2(Math.max(1, bytes)) / 10))
@@ -46,7 +47,6 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   const warning = $('#file-warning')
   const refresh = $('#refresh-files')
   const pinned = $('#pinned-guides')
-  const searchLabel = input.getAttribute('aria-label')
   const highlights = $('#file-matches')
   const recent = $('#recent-files')
   const samples = $('#project-samples')
@@ -108,8 +108,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     const alias = link.dataset.assets
     const total = snapshot?.totals[alias]
     const key = total?.available && !total.assets ? 'files' : 'assets'
-    const n = total?.[key]
-    const label = total?.available ? `${count(n)} ${n === 1 ? key.slice(0, -1) : key}` : 'Browse assets'
+    const label = total?.available ? itemCount(key, total[key]) : 'Browse media assets'
     link.href = `#${key}=${alias}`
     link.replaceChildren(label, icon('right'))
   }
@@ -128,7 +127,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       link.onclick = () => { activeRoute = undefined }
       const total = snapshot?.totals[item.alias]?.[key]
       link.hidden = key === 'assets' && total === 0 && snapshot.totals[item.alias].available
-      link.replaceChildren(icon(key === 'files' ? 'folder' : 'nodes'), key === 'files' ? 'Project files' : 'All project assets')
+      link.replaceChildren(icon(key === 'files' ? 'folder' : 'nodes'), key === 'files' ? 'Project files' : 'All media assets')
       if (total !== undefined) link.append(element('span', count(total)))
     }
   }
@@ -264,7 +263,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         if (result.checked !== first.checked || result.page !== page) throw new Error()
         add(result, prepend)
       } catch {
-        if (!active.aborted) warning.textContent = 'Couldn’t load more assets. Open View all to refresh the gallery.'
+        if (!active.aborted) warning.textContent = 'Couldn’t load more media assets. Open View all to refresh the gallery.'
       } finally {
         loading = false
         if (!active.aborted) updateStrip()
@@ -538,7 +537,6 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     snapshot = result
     page = result.page
     const gallery = view === 'assets'
-    const noun = gallery ? 'assets' : 'files'
     badges(result.files, result.assets)
     project.replaceChildren(new Option(gallery ? 'All projects' : 'All locations', ''))
     for (const p of projects.values()) {
@@ -566,8 +564,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     browse.replaceChildren(new Option(folder ? 'Subfolders' : 'Browse folders', ''),
       ...result.folders.map(([name, n]) => new Option(`${name} · ${count(n)}`, name)))
     browse.hidden = !result.folders.length
-    const units = result.count === 1 ? noun.slice(0, -1) : noun
-    summary.textContent = `${count(result.count)} ${units} · Checked ${new Date(result.checked).toLocaleString()}`
+    summary.textContent = `${itemCount(view, result.count)} · Checked ${new Date(result.checked).toLocaleString()}`
     working.hidden = !result.working && !hideWorking.checked
     working.querySelector('span').textContent = `(${count(result.working)})`
     const unavailable = result.roots.filter(root => !root.available || root.errors).map(root => root.name)
@@ -713,11 +710,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   function render(next) {
     const query = input.value.trim()
     const projectsOnly = location.hash === '#projects'
-    $('.library-title h1').textContent = projectsOnly ? 'Projects' : ({ files: 'Files', assets: 'Assets' })[next] ?? 'Library'
     $('#file-shortcuts').hidden = next !== 'projects' || !!query || projectsOnly
     if (!['assets', 'files'].includes(next)) {
-      input.placeholder = 'Search the library'
-      input.setAttribute('aria-label', searchLabel)
       leave()
       badges(snapshot?.files, snapshot?.assets)
       if (next === 'projects' && query) findFiles(query)
@@ -729,8 +723,6 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     view = next
     panel.hidden = false
     const gallery = view === 'assets'
-    input.placeholder = gallery ? 'Search project assets' : 'Search file names and paths'
-    input.setAttribute('aria-label', input.placeholder)
     $('#scope').textContent = gallery ? 'Browse project media, fonts, design files and documents. Find .txt and .md under Files.'
       : 'Browse originals on this Mac. Select a file to preview it or copy its Finder path.'
     pinned.hidden = gallery

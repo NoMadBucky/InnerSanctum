@@ -14,17 +14,29 @@ function stories(groups, mode) {
   return records
 }
 
-function bindHeadlines({ element, external, load, open }) {
+// Keep both views local and literal. A short acronym should not match
+// the middle of a word. Only plain letters can enter the expression.
+const phrasesFor = area => [area.name, ...(area.terms ?? '').split(',')]
+  .map(term => term.trim()).filter(Boolean).map(term => ({
+    term, lower: term.toLowerCase(), acronym: /^[A-Z]{2,4}$/.test(term) ? new RegExp(`\\b${term}\\b`, 'i') : null,
+  }))
+const searchText = story => `${story.source} ${story.title}`.toLowerCase()
+const matches = (text, phrases) => phrases.find(({ lower, acronym }) =>
+  acronym ? acronym.test(text) : text.includes(lower))?.term
+
+function bindHeadlines({ element, external, load, open, desk }) {
   const status = $('#headline-status')
   const publisher = $('#headline-publisher')
   const refresh = $('#headline-refresh')
   const feeds = $('#headline-feeds')
   const hacker = $('#headline-hn')
+  const interests = $('#headline-interests')
   const list = $('#headline-list')
   const back = $('#headline-prev')
   const next = $('#headline-next')
   const size = 6
   let groups, hn = false, offset = 0, started = false, error = ''
+  let areas = [], filtered = false
   const selection = () => hn ? 'hn' : publisher.value
   function draw() {
     feeds.setAttribute('aria-pressed', String(!hn))
@@ -32,14 +44,24 @@ function bindHeadlines({ element, external, load, open }) {
     publisher.hidden = hn
     const mode = selection()
     const selected = sources(groups ?? [], mode)
-    const items = [...stories(selected, mode).values()]
+    const ranked = [...stories(selected, mode).values()].map(story => {
+      const text = searchText(story)
+      const topics = areas.filter(area => matches(text, area.phrases)).map(area => area.name)
+      return { story, topics }
+    })
+    const related = ranked.filter(item => item.topics.length)
+    if (!related.length) filtered = false
+    interests.hidden = !related.length
+    interests.textContent = `My interests · ${related.length}`
+    interests.setAttribute('aria-pressed', String(filtered))
+    const items = filtered ? related : ranked
     if (offset >= items.length) offset = 0
-    list.replaceChildren(...items.slice(offset, offset + size).map((story, index) => {
+    list.replaceChildren(...items.slice(offset, offset + size).map(({ story, topics }) => {
       const row = element('li')
       const date = new Date(story.published).toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
       })
-      const label = hn ? `#${offset + index + 1}` : story.source
+      const label = hn && story.rank ? `#${story.rank}` : story.source
       const meta = element('small', `${label} · ${date}`)
       if (story.discussion) {
         const count = story.comments
@@ -48,6 +70,11 @@ function bindHeadlines({ element, external, load, open }) {
       const title = external(story.title, story.url)
       title.dir = 'auto'
       row.append(meta, title)
+      if (topics.length) {
+        const topic = element('span', topics.join(' · '))
+        topic.className = 'matched'
+        row.append(topic)
+      }
       return row
     }))
     $('#headline-pages').hidden = items.length <= size
@@ -68,6 +95,7 @@ function bindHeadlines({ element, external, load, open }) {
   back.onclick = () => { offset -= size; draw() }
   next.onclick = () => { offset += size; draw() }
   publisher.onchange = () => { offset = 0; draw() }
+  interests.onclick = () => { filtered = !filtered; offset = 0; draw() }
   feeds.onclick = () => { hn = false; offset = 0; draw() }
   hacker.onclick = () => {
     if (hn) return
@@ -81,7 +109,13 @@ function bindHeadlines({ element, external, load, open }) {
   $('#headline-saved').onclick = () => open('saved')
   return {
     start() {
-      if (started) return
+      const active = desk.areas().filter(area => !area.paused).map(area => ({ name: area.name, phrases: phrasesFor(area) }))
+      const changed = JSON.stringify(active) !== JSON.stringify(areas)
+      areas = active
+      if (started) {
+        if (changed) { offset = 0; draw() }
+        return
+      }
       started = true
       $('#headlines-panel').hidden = false
       load('home')
@@ -125,7 +159,7 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     return link
   }
   $('#account-links').replaceChildren(...blueskyLinks.map(account))
-  const home = bindHeadlines({ element, external, load, open(mode) {
+  const home = bindHeadlines({ element, external, load, desk, open(mode) {
     topic = ''
     limit = 30
     source.value = mode
@@ -220,13 +254,12 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     if (mode === 'all' || mode === 'saved') {
       for (const [url, item] of bookmarks) if (!records.has(url)) records.set(url, item)
     }
-    const phrases = area ? [area.name, ...(area.terms ?? '').split(',')].map(term => term.trim()).filter(Boolean) : []
+    const phrases = area ? phrasesFor(area) : []
     const rows = []
     let count = 0
     for (const story of records.values()) {
       const bookmark = bookmarks.get(story.url)
-      const search = `${story.source} ${story.title}`.toLowerCase()
-      const phrase = phrases.find(term => search.includes(term.toLowerCase()))
+      const phrase = matches(searchText(story), phrases)
       if (area && !phrase && !bookmark?.areas.includes(area.id)) continue
       if (++count <= limit) rows.push(storyCard(story, bookmark, area, phrase))
     }

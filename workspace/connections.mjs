@@ -45,7 +45,7 @@ const resources = new Map([
 ])
 const operations = [
   {
-    alias: 'family-nest', component: 'web', date: '2026-12-21', relation: 'requires',
+    alias: 'family-nest', component: 'web', date: '2026-12-23', relation: 'requires',
     evidence: ['Hosting requires the logged-in development Mac, Docker and familynest-lounge.'],
     uses: {
       docker: 'The registry lists Docker as a requirement for hosting the site.',

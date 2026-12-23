@@ -1,14 +1,21 @@
 import { el, svg } from './atlas.js?v=swell1a'
 
+const maxAge = 15000
+
 // Round on this device, before constructing a request. Allow for up to
 // ~80 m of rounding in addition to the browser's reported uncertainty.
-export function familyFix({ coords, timestamp }, now) {
-  const { latitude, longitude, accuracy } = coords
+function roundedFix(position, now) {
+  const { latitude, longitude, accuracy } = position?.coords || {}
+  const timestamp = position?.timestamp
   if (![latitude, longitude, accuracy, timestamp].every(Number.isFinite) ||
-      accuracy < 0 || accuracy > 4920 || timestamp < now - 15000 || timestamp > now + 1000) return
+      accuracy < 0 || accuracy > 4920 || timestamp > now + 1000) return
   if (latitude < 21.84 || latitude > 22.26 || longitude < -159.82 || longitude > -159.27) return
   return { lat: +latitude.toFixed(3), lon: +longitude.toFixed(3),
     accuracy: Math.ceil((accuracy + 80) / 100) * 100 }
+}
+
+export function familyFix(position, now) {
+  if (position?.timestamp >= now - maxAge) return roundedFix(position, now)
 }
 
 function familyChart(map) {
@@ -69,11 +76,18 @@ export function familyMap(data, post, expired, checkins) {
   const { chart, draw } = familyChart(data.trip.guide.map)
   const start = $('share-location'), stop = $('stop-location'), banner = $('sharing')
   const message = $('location-status'), list = $('family-pins'), reset = $('all-pins')
+  // The header's Stop button also works outside the Family panel.
+  const stopNotice = el('p', 'warning')
+  stopNotice.setAttribute('role', 'status')
+  stopNotice.hidden = true
+  $('check-prompt').before(stopNotice)
   const names = data.members.map(m => m.person)
   const allowed = window.isSecureContext && Boolean(navigator.geolocation)
-  let active, visible = false, disposed = false, reading, selected, lastRead = 0, missed = false
+  let active, stopping, visible = false, disposed = false, reading, selected, lastRead = 0, missed = false
   let pins = [], clockOffset = data.now * 1000 - Date.now(), round, sending, once, sharingUntil
   const seconds = () => Math.floor((Date.now() + clockOffset) / 1000)
+  const viewEnd = Date.now() + (data.expires - data.now) * 1000
+  const live = () => !disposed && Date.now() < viewEnd
   $('family-locations').hidden = false
   $('pin-map').append(chart)
   start.disabled = !allowed
@@ -97,7 +111,7 @@ export function familyMap(data, post, expired, checkins) {
     $('request-check').hidden = Boolean(round && (waiting.length || now - round.sent < 60))
     $('end-check').hidden = round?.person !== data.me
     $('check-answers').hidden = !reply
-    $('answer-pin').hidden = !allowed || Boolean(active) || sharingUntil > now || pins.some(p => p.person === data.me && !p.once)
+    $('answer-pin').hidden = !allowed || Boolean(active || stopping) || sharingUntil > now || pins.some(p => p.person === data.me && !p.once)
     if (once && (once.id !== round?.id || !reply || $('answer-pin').hidden)) cancelOnce()
   }
   function cancelOnce() {
@@ -146,7 +160,7 @@ export function familyMap(data, post, expired, checkins) {
   $('end-check').onclick = () => change({ action: 'close', id: round.id })
   $('clear-pin').onclick = () => change({ action: 'clear', as: data.me })
   $('answer-pin').onclick = () => {
-    if (once || sending || !round || !visible || active) return
+    if (once || sending || !round || !visible || active || stopping || !live()) return
     const pending = once = { id: round.id }
     const info = $('check-result')
     info.textContent = 'Finding a one-time pin…'
@@ -157,7 +171,7 @@ export function familyMap(data, post, expired, checkins) {
     }
     try {
       navigator.geolocation.getCurrentPosition(position => {
-        if (once !== pending) return
+        if (once !== pending || !live()) return
         const fix = familyFix(position, Date.now())
         if (!fix || document.hidden || !navigator.onLine) return failed()
         change({ action: 'once', id: pending.id, as: data.me, ...fix, at: Math.floor((position.timestamp + clockOffset) / 1000) })
@@ -171,7 +185,7 @@ export function familyMap(data, post, expired, checkins) {
     pins = pins.filter(p => p.expires > now)
     if (!pins.some(p => p.person === selected)) selected = undefined
     reset.hidden = !selected
-    $('clear-pin').hidden = Boolean(active) || !(sharingUntil > now || pins.some(p => p.person === data.me))
+    $('clear-pin').hidden = Boolean(active || stopping) || !(sharingUntil > now || pins.some(p => p.person === data.me))
     update(round, now)
     const old = missed || !navigator.onLine
     for (const pin of pins) pin.stale = old || now - pin.at >= 45
@@ -195,7 +209,7 @@ export function familyMap(data, post, expired, checkins) {
   }
   reset.onclick = () => { selected = undefined; paint() }
   async function read() {
-    if (sending || reading || !visible || disposed || document.hidden || !navigator.onLine) return
+    if (sending || reading || !visible || !live() || document.hidden || !navigator.onLine) return
     const request = reading = {}
     const before = Date.now()
     try {
@@ -212,53 +226,93 @@ export function familyMap(data, post, expired, checkins) {
     reading = undefined
     paint()
   }
-  function revoke(token) {
-    return post('locations', { action: 'stop', token }).then(r => r.ok || r.status === 409).catch(() => false)
+  function finishStop(text) {
+    stopping = undefined
+    start.disabled = !allowed
+    status(text)
+    if (visible) paint()
   }
-  function end(text = 'Location sharing off.') {
+  // Only retry this view's grant. An account-wide clear could stop a
+  // newer share on another device.
+  async function retryStop() {
+    const share = stopping
+    if (!share) return
+    if (!live() || seconds() >= share.until) return finishStop('Location sharing expired.')
+    if (!share.token || share.revoking || !navigator.onLine || Date.now() < share.retryAt) return
+    share.revoking = true
+    share.retryAt = Date.now() + 15000
+    try {
+      const r = await post('locations', { action: 'stop', token: share.token })
+      if (stopping !== share || !live()) return
+      if (r.status === 401) return expired()
+      if (!r.ok && r.status !== 409) return
+      reading = undefined
+      // A poll during the outage may have restored the old pin. A 409
+      // could instead mean the displayed pin belongs to another device.
+      if (r.ok) {
+        sharingUntil = undefined
+        pins = pins.filter(p => p.person !== data.me)
+      }
+      finishStop(r.ok ? share.reason : 'This device’s share is no longer active.')
+      read()
+    } catch { /* Keep the warning and retry on the next interval or reconnect. */ }
+    finally { share.revoking = false }
+  }
+  function end(text = 'Sharing stopped on this device.') {
     const old = active
+    if (!old) return
     active = undefined
     sharingUntil = undefined
     banner.hidden = stop.hidden = true
     start.hidden = false
     reading = undefined
     pins = pins.filter(p => p.person !== data.me)
-    message.textContent = text
-    if (visible) paint()
-    if (old?.token) {
-      message.textContent += ' Removing pin…'
-      revoke(old.token).then(ok => {
-        if (disposed || active) return
-        message.textContent = text + (ok ? '' : ' Your last pin may remain for up to two minutes.')
-        read()
-      })
+    if (old.token || old.starting) {
+      stopping = old
+      old.reason = text
+      start.disabled = true
+      text += ' Pin removal unconfirmed. Retrying when connected. Your last pin may remain for up to two minutes.'
     }
+    status(text)
+    if (visible) paint()
+    retryStop()
   }
   function status(text) {
     message.textContent = text
     $('share-state').textContent = text
+    stopNotice.textContent = stopping ? text : ''
+    stopNotice.hidden = visible || !stopping
   }
   async function publish(share, position) {
     const now = Date.now()
     if (active !== share || document.hidden || !navigator.onLine || now >= share.end) return
-    const fix = familyFix(position, now)
-    if (!fix) return end('Sharing stopped. A recent position in the Kauaʻi area is required.')
+    const fix = roundedFix(position, now)
+    if (!fix) return end('Sharing stopped. A valid position in the Kauaʻi area is required.')
+    const waiting = 'Waiting for a fresh location · Retrying'
+    if (position.timestamp < now - maxAge) return status(waiting)
     try {
       if (!share.token) {
+        share.starting = true
         const result = await post('locations', { action: 'start', as: data.me })
-        if (active !== share && !result.ok) return
+        if (!live()) return
         if (result.status === 401 || result.status === 409) return expired()
         if (!result.ok) throw Error()
         const started = await result.json()
-        if (active !== share) return revoke(started.token)
+        if (!live()) return
         share.token = started.token
+        share.until = started.until
         share.end = Math.min(share.end, now + (started.until - started.now) * 1000)
         share.offset = started.now * 1000 - Date.now()
+        if (active !== share) return retryStop()
       }
       if (document.hidden || !navigator.onLine || Date.now() >= share.end) return
       const at = Math.floor((position.timestamp + share.offset) / 1000)
+      // A delayed grant can age the fix. A quick resume can yield another
+      // sample in the same second, even if the last reply was lost.
+      if (position.timestamp < Date.now() - maxAge || at <= share.lastAt) return status(waiting)
+      share.lastAt = at
       const response = await post('locations', { action: 'update', token: share.token, ...fix, at })
-      if (active !== share) return
+      if (active !== share || !live()) return
       if (response.status === 401) return expired()
       if ([400, 409].includes(response.status)) return end('Sharing ended. Start again for a fresh pin.')
       if (!response.ok) throw Error()
@@ -267,7 +321,8 @@ export function familyMap(data, post, expired, checkins) {
       read()
     } catch {
       if (active === share) status('No connection · Retrying')
-    }
+      else if (stopping === share && !share.token) finishStop('Stopped on this device. Start unconfirmed. No pin was sent.')
+    } finally { share.starting = false }
   }
   function locate(share) {
     share.next = Date.now() + 20000
@@ -286,7 +341,8 @@ export function familyMap(data, post, expired, checkins) {
   }
   function tick() {
     if (active && Date.now() >= active.end) end('Location sharing expired.')
-    if (document.hidden || disposed) return
+    else if (stopping) retryStop()
+    if (document.hidden || !live()) return
     if (active) {
       if (!navigator.onLine) status('Offline · Sharing paused')
       else if (!active.busy && Date.now() >= active.next) locate(active)
@@ -303,15 +359,16 @@ export function familyMap(data, post, expired, checkins) {
     }
     lastRead = 0
     if (active) active.next = 0
+    if (stopping && navigator.onLine && !document.hidden) stopping.retryAt = 0
     tick()
   }
   start.onclick = () => {
-    if (active || !allowed || document.hidden || once || sending) return
+    if (active || stopping || !live() || !allowed || document.hidden || once || sending) return
     if (!navigator.onLine) {
       message.textContent = 'Reconnect to start sharing.'
       return
     }
-    active = { end: Math.min(Date.now() + 3600000, Date.now() + (data.expires - data.now) * 1000) }
+    active = { end: Math.min(Date.now() + 3600000, viewEnd) }
     banner.hidden = stop.hidden = false
     start.hidden = true
     status('Finding your location…')
@@ -327,6 +384,7 @@ export function familyMap(data, post, expired, checkins) {
     update,
     show(open) {
       visible = open
+      stopNotice.hidden = visible || !stopping
       if (open) { lastRead = 0; tick() }
       else {
         reading = selected = once = undefined
@@ -338,9 +396,11 @@ export function familyMap(data, post, expired, checkins) {
     },
     stop() { cancelOnce(); if (active) end() },
     destroy() {
-      disposed = true
       visible = false
       end()
+      disposed = true
+      stopping = reading = once = undefined
+      stopNotice.remove()
       clearInterval(interval)
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('online', resume)
@@ -348,7 +408,6 @@ export function familyMap(data, post, expired, checkins) {
       $('family-locations').hidden = true
       $('check-prompt').hidden = true
       $('check-prompt').textContent = ''
-      once = undefined
       for (const node of [start, stop, reset, $('share-stop'), $('clear-pin'), ...$('check-round').querySelectorAll('button')]) node.onclick = null
       for (const id of ['request-title', 'request-info', 'check-result']) $(id).textContent = ''
       for (const node of [list, message, $('pin-map'), $('pin-status'), $('share-state')]) node.replaceChildren()

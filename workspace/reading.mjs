@@ -20,6 +20,8 @@ const firebase = 'https://hacker-news.firebaseio.com/v0/'
 export const suggestions = [
   ['ATProto Spaces', 'ATProto Spaces, AT Protocol Spaces, Atmospheric Groups, permissioned data'],
   ['Atmosphere & ATProto', 'Atmosphere, ATProto, AT Protocol, Bluesky, Leaflet'],
+  ['Local LLM', 'local LLM, local inference, local language model, on-device AI, Unsloth, llama.cpp, MLX, GGUF, quantization, Apple silicon',
+    'Inner Sanctum: use local Unsloth only. Next: verify streaming, Stop and lock with a dedicated inference-only key and synthetic text. Then evaluate answers against reviewed project summaries and excerpts, measure responsiveness and review proposed actions before saving. Plan: workspace/local-llm.md.'],
 ]
 
 export async function download(get, url, signal, limit) {
@@ -90,12 +92,12 @@ async function topStories(get, signal) {
   if (!ids.length || !ids.every(id => Number.isSafeInteger(id) && id > 0)) throw new Error()
   const items = []
   for (let i = 0; i < ids.length; i += 6) {
-    const group = await Promise.allSettled(ids.slice(i, i + 6).map(async id => {
+    const group = await Promise.allSettled(ids.slice(i, i + 6).map(async (id, offset) => {
       const story = await json(`item/${id}`)
       const title = line(story.title)
       if (!title || story.dead || story.deleted || story.id !== id || !Number.isSafeInteger(story.time)) throw new Error()
       const discussion = `https://news.ycombinator.com/item?id=${id}`
-      return { source: hn, title, url: webLink(story.url) ?? discussion, discussion, published: story.time * 1000,
+      return { source: hn, rank: i + offset + 1, title, url: webLink(story.url) ?? discussion, discussion, published: story.time * 1000,
         comments: Number.isSafeInteger(story.descendants) ? story.descendants : 0 }
     }))
     for (const item of group) if (item.status === 'fulfilled') items.push(item.value)

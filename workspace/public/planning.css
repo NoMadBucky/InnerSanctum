@@ -75,6 +75,8 @@
 #spaces-panel input { padding: .6rem .75rem; font-size: 1rem }
 #spaces-panel label input { display: block; margin-top: .3rem }
 #spaces-authorize { width: fit-content; margin-top: 1rem }
+#space-bookmarks { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem }
+#space-bookmarks button { background: #fffdf7 }
 #spaces-directory, #space-records { display: grid; gap: .55rem; margin-top: .75rem }
 #spaces-directory button, #space-records > div {
   background: #fffdf8; border-radius: .7rem; text-align: left; padding: .85rem 1rem; display: block;

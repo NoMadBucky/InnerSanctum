@@ -1,0 +1,240 @@
+/* The empty sheet doubles as a source chooser. */
+#workspace:has(#photo-gather:not([hidden])) { max-width: 110rem; padding-inline: max(3vw, 1.25rem) }
+#workspace:has(#photo-gather:not([hidden])) header .emblem { width: 6.4rem }
+#photo-gather { padding-top: 1.45rem }
+#photo-gather h1 { outline: none; overflow-wrap: anywhere; text-wrap: balance }
+#photo-gather :disabled { cursor: default; opacity: .55 }
+.gather-links, .gather-links a, .gather-actions, .gather-heading, .gather-section, #gather-tools {
+  display: flex; align-items: center; gap: .5rem;
+}
+.gather-links { font-size: .9rem; gap: 1.5rem; color: var(--muted); min-height: 2.5rem }
+.gather-links:not(:has(> :not([hidden]))) { display: none }
+.gather-links a, .gather-links button { min-height: 2.6rem }
+#gather-home { margin-right: auto }
+.gather-links :hover, #gather-records button:enabled:hover, #gather-clear:hover { color: var(--brass) }
+#gather-start {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr); align-items: center;
+  gap: 6%; max-width: 88rem; margin: clamp(2rem, 5vh, 4.4rem) auto 3rem;
+}
+#gather-start .eyebrow { margin-bottom: 1.1rem; gap: .55rem }
+#gather-start .eyebrow::before { display: none }
+#gather-title { font-size: clamp(3rem, 5.85vw, 6rem); letter-spacing: -.063em }
+#gather-start > div > p {
+  max-width: 31rem; font-size: clamp(1.05rem, 1.35vw, 1.26rem); line-height: 1.48;
+  margin: .8rem 0 1.75rem; color: var(--muted); text-wrap: pretty;
+}
+.gather-actions { gap: .65rem; flex-wrap: wrap }
+.gather-actions button {
+  border: 1px solid #afbeb2; border-radius: .76rem; padding: .76rem 1.24rem;
+  min-height: 3.2rem; font-size: .98rem; gap: .5rem; white-space: nowrap;
+}
+.gather-actions button.primary { border-color: var(--ink) }
+.gather-actions button:not(.primary):enabled:hover { background: #e5ece3 }
+#gather-options small, #gather-privacy { display: block; font-size: .84rem; line-height: 1.5; text-wrap: pretty }
+#gather-options { max-width: 29rem }
+#gather-import { color: var(--brass); margin-block: .6rem .35rem; gap: .55rem }
+#gather-spaces { border-block: 1px solid var(--line); margin-top: 1.3rem; padding-block: 1rem }
+#gather-spaces small { margin: .2rem 0 .7rem }
+#gather-spaces button { min-height: 2.65rem; padding: .4rem 1rem; font-size: .92rem; border-radius: 2rem }
+#gather-examples { display: grid; text-align: left; gap: 0; grid-template-columns: 1fr; border-radius: 1rem }
+#gather-mosaic {
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.25fr 1fr; gap: .55rem;
+  border-radius: 1.25rem; overflow: hidden; aspect-ratio: 1.25; background: #e5e9e0;
+}
+#gather-mosaic img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover }
+#gather-mosaic img:first-child { grid-column: 1/-1 }
+#gather-mosaic + span {
+  display: flex; align-items: center; gap: .6rem; margin: 1.1rem 0 .18rem;
+  font: 475 clamp(1.6rem, 2.35vw, 2.25rem)/1.08 var(--serif); letter-spacing: -.04em;
+}
+#gather-examples svg { width: .76em; height: .76em; color: var(--brass) }
+#gather-examples small { font-weight: 430; font-size: .87rem }
+#gather-examples:hover { color: var(--brass) }
+#gather-dialog { width: min(94vw, 31rem); overscroll-behavior: contain }
+#gather-dialog .dialog-top { position: sticky; top: 0; z-index: 1; background: var(--paper) }
+#gather-body { padding: 1.45rem 1.6rem 1.65rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; overflow-wrap: anywhere }
+#gather-body p { font-size: .98rem }
+#gather-body progress { width: 100%; accent-color: var(--ink) }
+#gather-body label { font-size: .9rem; font-weight: 540 }
+#gather-body input { margin-top: .32rem; font-size: 1rem }
+#gather-body > button { justify-self: start; text-align: left; color: var(--brass); min-height: 2.65rem }
+.gather-formats section { border-top: 1px solid var(--line); padding-block: .8rem }
+.gather-formats :is(.sidecar, .outside) strong { color: var(--brass) }
+.gather-formats small { display: block; margin: .18rem 0 .4rem; font-size: .8rem; font-weight: 550; letter-spacing: .03em }
+#gather-body .gather-formats p { font-size: .91rem }
+/* Shrink the scrollable list first so the selection and actions stay visible. */
+#gather-dialog[open]:has(.gather-folders), #gather-body:has(.gather-folders) { display: flex; flex-direction: column }
+#gather-body:has(.gather-folders) { min-height: 0; gap: .65rem }
+#gather-body:has(.gather-folders) > :not(.gather-folders) { flex: none }
+.gather-folders { min-height: 6rem; max-height: 36svh; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line) }
+.gather-pages, .gather-folders label, .gather-folders button {
+  display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.85rem; text-align: left;
+  padding-inline: .35rem; justify-content: start; font-size: .92rem;
+}
+.gather-pages { flex-wrap: wrap; justify-content: space-between; color: var(--brass); gap: .35rem }
+.gather-pages button { min-height: 2.6rem }
+.gather-folders button:enabled:hover, .gather-folders label:has(:enabled):hover { background: #edf0e9 }
+.gather-folders label:has(:checked) { background: #e3ebdf }
+.gather-folders :focus-visible { outline-offset: -2px }
+.gather-folders svg { flex: none }
+.gather-folders label { cursor: pointer }
+.gather-folders label:has(:disabled) { font-weight: 400; color: var(--muted); cursor: default }
+#gather-body .gather-folders input { margin: 0 }
+.gather-folders label span { flex: 1; min-width: 0 }
+.gather-folders label small { max-width: 42%; text-align: right; font-weight: 430 }
+
+/* A consistent location for each batch, even when two have the same name. */
+#gather-library {
+  display: grid; grid-template-columns: clamp(13.5rem, 18vw, 17.5rem) minmax(0, 1fr); align-items: start;
+  gap: clamp(1.4rem, 2.6vw, 3rem); margin-top: 1.2rem;
+}
+#gather-library aside {
+  position: sticky; top: .8rem; border-right: 1px solid var(--line); padding-right: 1.12rem;
+  max-height: calc(100dvh - 1.6rem); overflow: auto; scrollbar-width: thin;
+}
+.gather-section { justify-content: space-between; margin: 0 .25rem .5rem }
+.gather-section h2 { font-size: 1.85rem }
+#gather-clear, #gather-reset { font-size: .84rem; min-height: 2.65rem; color: var(--brass) }
+#gather-sources { display: grid; grid-template-columns: minmax(0, 1fr); gap: .28rem; margin-bottom: .85rem }
+#gather-sources > div { display: flex; align-items: center; border-radius: .7rem }
+#gather-sources button { min-width: 0; border-radius: .6rem; font-size: .88rem; padding: .55rem }
+#gather-sources button:first-child { flex: 1; text-align: left; min-height: 3.06rem }
+#gather-sources button > span:first-child {
+  display: grid; place-items: center; width: 2.24rem; height: 2.24rem; border-radius: .45rem;
+  flex: none; overflow: hidden; background: #6776531a;
+}
+#gather-sources :focus-visible, #gather-records :focus-visible { outline-offset: -2px }
+#gather-sources button > span + span {
+  flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.4;
+}
+#gather-sources small { display: block; font-weight: 440; font-size: .77rem }
+#gather-sources img { width: 100%; height: 100%; min-height: 0; object-fit: cover }
+#gather-sources > div:is(:hover, :focus-within) { background: #e4ebe0 }
+#gather-sources > div:has([aria-current]) { background: var(--ink); color: white }
+#gather-sources > div:has([aria-current]) small { color: #cbded7 }
+#gather-sources [aria-current] svg { color: #ffe1a3 }
+#gather-sources button + button { padding: .7rem .42rem; font-size: .75rem; opacity: .74 }
+#gather-sources button + button:hover { opacity: 1; background: #9e865c3d }
+#gather-records { border-block: 1px solid var(--line); padding-block: .45rem; margin-bottom: .8rem }
+#gather-records button { min-height: 2.7rem; font-size: .9rem; justify-content: start; padding-inline: .35rem }
+#gather-privacy { margin: .45rem .3rem; font-size: .81rem }
+.gather-heading { justify-content: space-between; gap: .6rem; margin-bottom: 1rem }
+.gather-heading h1 { font-size: clamp(2.55rem, 4vw, 4rem) }
+.gather-heading small { display: block; margin-top: .12rem; font-size: .92rem }
+#gather-more { flex: none; border-radius: 2rem; gap: .35rem }
+#gather-tools { border-block: 1px solid #ced4c8; flex-wrap: wrap; padding-block: .55rem }
+#gather-tools .search { flex: 1 1 13rem; margin-right: auto }
+#gather-query { padding-block: .55rem; border-radius: 2rem; font-size: .95rem }
+#gather-tools select, #gather-density {
+  border: 1px solid transparent; background-color: transparent; border-radius: .5rem;
+  min-height: 2.6rem; font-weight: 540; font-size: .89rem; padding-inline: .25rem; cursor: pointer;
+}
+@supports (field-sizing: content) { #gather-tools select { field-sizing: content } }
+#gather-tools :is(select, button):hover, #gather-density[aria-pressed=true],
+#gather-tools select:not(#gather-sort):has(option:checked:not([value=""])) { background: #e3ebdf }
+#gather-density { width: 2.6rem }
+#gather-note:empty, #gather-message:empty { display: none }
+#gather-message, #gather-note { margin-top: .8rem; font-size: .89rem; color: var(--brass) }
+#photo-gather:has(#gather-library:not([hidden])) { display: flex; flex-direction: column }
+#gather-library { order: 1 }
+#gather-message { background: #e8edde; padding: .7rem 1rem; border-radius: .6rem; color: var(--ink) }
+#gather-grid h2 {
+  display: flex; align-items: center; gap: 1rem; font-size: clamp(1.55rem, 1.95vw, 2.2rem);
+  margin: 1.65rem 0 .8rem; overflow-wrap: anywhere; letter-spacing: -.03em;
+}
+#gather-grid h2::after { content: ''; flex: 1; height: 1px; background: var(--line) }
+#gather-grid { --thumb: clamp(10.5rem, 13.4vw, 14.75rem) }
+#gather-grid.compact { --thumb: 8rem }
+#gather-grid > *:first-child { margin-top: 1.3rem }
+#gather-grid > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--thumb)), 1fr)); gap: 1rem .78rem }
+#gather-grid button { min-width: 0; display: block; text-align: left; border-radius: .64rem }
+#gather-grid button > span {
+  display: grid; place-items: center; position: relative; overflow: hidden; aspect-ratio: 1.27; border-radius: inherit;
+  color: #668279; background: linear-gradient(135deg, #e7ece2, #cddcd2);
+}
+#gather-grid img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0 }
+#gather-grid span > svg:first-child { width: 2.2rem; height: 2.2rem }
+#gather-grid span > small + svg {
+  position: absolute; top: .65rem; right: .65rem; color: #ffe5b5; fill: currentColor; filter: drop-shadow(0 1px 3px #0008);
+}
+#gather-grid span :is(small, em) {
+  display: flex; align-items: center; gap: .28rem; position: absolute; bottom: .55rem; left: .6rem;
+  font: 580 .7rem/1.25 'DM Sans', sans-serif; background: #092221bf; color: white; border-radius: .32rem; padding: .24rem .45rem;
+}
+#gather-grid span em { top: .55rem; right: 2.4rem; bottom: auto; width: fit-content; max-width: calc(100% - 2.95rem); color: #ffe0a7 }
+#gather-grid :is(strong, button > small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#gather-grid strong { font-size: .91rem; font-weight: 570; margin-top: .4rem }
+#gather-grid button > small { font-size: .79rem; font-weight: 460 }
+#gather-grid button:hover strong { color: var(--brass) }
+#gather-grid.compact > div { gap: .45rem }
+#gather-grid.compact button > span { aspect-ratio: 1 }
+#gather-grid.compact :is(strong, button > small), #gather-grid.compact span em { display: none }
+#sample-info .gather-related { display: block; padding-bottom: .85rem; text-align: left; color: #ffe0a7; overflow-wrap: anywhere }
+#sample-frame figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#sample-strip button > svg:only-child { background: none }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#gather-grid, #gather-examples) img { transition: transform .45s cubic-bezier(.22,.65,.25,1) }
+  :is(#gather-grid button, #gather-examples):hover img { transform: scale(1.035) }
+}
+@media (max-width: 1049px) {
+  #gather-library { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; margin-top: .6rem }
+  #gather-library aside { position: static; padding: 0; max-height: none; overflow: visible; border: 0 }
+  #gather-sources { display: flex; overflow-x: auto; scrollbar-width: thin; padding-bottom: .3rem; margin-bottom: .25rem }
+  #gather-sources > div { flex: none; max-width: min(14rem, 90vw); background: #e9ede5 }
+  #gather-sources button { padding-block: .28rem }
+  #gather-records { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .4rem; padding-block: 0; margin: 0 }
+  #gather-privacy { margin-bottom: 0 }
+  #gather-start { gap: 4%; margin-top: 1rem }
+  #gather-mosaic { aspect-ratio: .92 }
+  .gather-actions button { padding-inline: .85rem; font-size: .94rem }
+}
+@media (max-width: 760px) {
+  #workspace:has(#photo-gather:not([hidden])) { padding-inline: 4vw }
+  #workspace:has(#photo-gather:not([hidden])) header { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .7rem }
+  #workspace:has(#photo-gather:not([hidden])) header .emblem { width: clamp(3.6rem, 16vw, 4.5rem); grid-area: 1 / 2 }
+  #workspace:has(#photo-gather:not([hidden])) .session-actions { grid-area: 1 / 3 }
+  #workspace:has(#photo-gather:not([hidden])) #go-home { white-space: normal; text-align: left; font-size: clamp(1.45rem, 6vw, 2rem) }
+  #workspace:has(#photo-gather:not([hidden])) #palantir span { font-size: .73rem; padding: .15rem .55rem }
+  #photo-gather { padding-top: .55rem }
+  #gather-start { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; margin: 1rem auto 0; max-width: 32rem }
+  .gather-links { gap: .72rem; font-size: .82rem; flex-wrap: wrap }
+  .gather-links a, .gather-links button { gap: .16rem }
+  .gather-links a svg { display: none }
+  #gather-title { font-size: clamp(2.75rem, 11.5vw, 4rem) }
+  #gather-start .eyebrow { margin-bottom: .8rem; font-size: .66rem }
+  #gather-start > div > p { font-size: 1rem; margin: .4rem 0 1rem }
+  #gather-mosaic { aspect-ratio: 1.65; gap: .32rem; border-radius: .78rem }
+  #gather-options { max-width: none }
+  #gather-options .gather-actions button { flex: auto; width: auto; font-size: .88rem; padding-inline: .55rem; gap: .25rem }
+  #gather-body { padding: 1rem }
+  #gather-dialog:has(.gather-folders) .dialog-top { padding-block: .65rem }
+  #gather-dialog:has(.gather-folders) h2 { font-size: 1.4rem }
+  #gather-body:has(.gather-folders) { gap: .42rem; padding-block: .8rem }
+  #gather-body:has(.gather-folders) p { font-size: .9rem }
+  #gather-spaces { margin-top: .7rem; padding-block: .65rem }
+  #gather-records button { font-size: .8rem; gap: .28rem; padding-inline: 0 }
+  #gather-privacy { font-size: .77rem; margin-inline: 0 }
+  .gather-heading { margin-bottom: .6rem }
+  .gather-heading h1 { font-size: 2.22rem }
+  .gather-heading small { font-size: .82rem }
+  #gather-more { padding: .52rem .78rem; font-size: .85rem }
+  #gather-tools { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) 2.5rem; gap: .32rem }
+  #gather-tools .search { grid-column: 1/4; width: 100% }
+  #gather-reset { grid-column: 1/-1; width: 100% }
+  #gather-query { font-size: 1rem }
+  #gather-tools select { font-size: .83rem; width: 100%; padding-inline: 0; text-overflow: ellipsis }
+  #gather-sort { grid-column: 3/-1 }
+  #gather-density { width: 2.5rem; grid-area: 1/4 }
+  #gather-grid { --thumb: min(35vw, 11rem) }
+  #gather-grid.compact { --thumb: min(27vw, 7rem) }
+  #gather-grid > div { gap: .75rem .42rem }
+  #gather-grid span :is(small, em) { font-size: .63rem; padding: .2rem .3rem; left: .34rem }
+  #gather-grid strong { font-size: .8rem }
+  #gather-grid h2 { margin: 1rem 0 .65rem }
+}
+@media (max-width: 520px) {
+  #workspace:has(#photo-gather:not([hidden])) #today, #workspace:has(#photo-gather:not([hidden])) :is(#open-chat, #relock) svg { display: none }
+  #workspace:has(#photo-gather:not([hidden])) :is(#open-chat, #relock) { padding-inline: clamp(.38rem, 4vw - .42rem, .85rem); min-height: 2.75rem }
+  .gather-section h2 { font-size: 1.55rem }
+  #gather-library { margin-top: 0 }
+}

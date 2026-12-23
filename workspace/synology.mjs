@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { parseEnv, promisify } from 'node:util'
+import { downloadLimit, fileStation } from './file-station.mjs'
 import { preferences } from './preferences.mjs'
 
 const auth = 'SYNO.API.Auth'
@@ -106,6 +107,11 @@ function client(address, transport, peerFor) {
       method: 'POST', redirect: 'error', credentials: 'omit', body, headers,
       signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     })
+    if (api === 'SYNO.FileStation.Download' && response.ok
+        && /^application\/octet-stream(?:;|$)/i.test(response.headers.get('content-type'))
+        && /^attachment(?:;|$)/i.test(response.headers.get('content-disposition'))) {
+      return { type: 'application/octet-stream', content: await receive(response, downloadLimit) }
+    }
     const image = api.endsWith('.Thumbnail')
     const bytes = await receive(response, (image ? 24 : 4) * 1024 * 1024)
     if (image && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
@@ -116,10 +122,10 @@ function client(address, transport, peerFor) {
       const code = result?.error?.code
       if (method === 'login') throw new Failure([403, 404].includes(code) ? 'otp' : 'login')
       if ([106, 107, 119].includes(code)) throw new Failure('expired')
-      if (code === 105) throw new Failure('permission')
+      if (code === 105 || (api.startsWith('SYNO.FileStation.') && [403, 407].includes(code))) throw new Failure('permission')
       throw new Failure('unsupported')
     }
-    if (image) throw new Failure('unavailable')
+    if (image || api === 'SYNO.FileStation.Download') throw new Failure('unavailable')
     return result.data
   }
 
@@ -140,9 +146,11 @@ function client(address, transport, peerFor) {
     if (sid) await call(auth, 'logout', 6, { session }, AbortSignal.timeout(6000))
   }
 
-  async function read(input, tab, signal) {
-    const { action, view, space, id, offset = 0 } = input
+  const files = fileStation(call)
+  async function read(input, tab, signal, station) {
     const job = AbortSignal.any([closed.signal, signal])
+    if (station) return files(input, tab, job)
+    const { action, view, space, id, offset = 0 } = input
     // Keep provider identifiers, share keys and thumbnail cache keys on the
     // Mac. A reconnect or a new tab starts with its own set of references.
     if (!refs.has(tab)) refs.set(tab, new Map())
@@ -168,7 +176,9 @@ function client(address, transport, peerFor) {
         { id: [ref.item], passphrase: ref.passphrase }, job)
       return { fields: exifFields(data?.list?.find(item => item.id === ref.item)?.exif) }
     }
-    if (action !== 'browse' || !views.has(view) || !['personal', 'shared'].includes(space)
+    const home = action === 'highlights'
+    if ((home ? view !== 'timeline' || ref || offset !== 0 : action !== 'browse')
+        || !views.has(view) || !['personal', 'shared'].includes(space)
         || !numeric(offset) || (ref && (ref.view !== view || ref.space !== space))
         || (space === 'shared' && ['albums', 'invited'].includes(view))) return invalid
     const ns = space === 'personal' ? 'SYNO.Foto.' : 'SYNO.FotoTeam.'
@@ -197,7 +207,7 @@ function client(address, transport, peerFor) {
       }
       if (!ref) return { collections, items: [], more, pageSize }
     }
-    const params = { ...page, additional }
+    const params = home ? { offset: 0, limit: 3, additional: ['thumbnail'] } : { ...page, additional }
     let data, total
     if (view === 'search') {
       const keyword = text(input.query)
@@ -218,9 +228,10 @@ function client(address, transport, peerFor) {
         }
       }
     }
-    const items = rows(data).filter(row => numeric(row.id)).map(row => {
+    const items = rows(data).slice(0, params.limit).filter(row => numeric(row.id)).map(row => {
       const { thumbnail, resolution, tag, address } = row.additional ?? {}
       const id = remember({ ns, item: row.id, thumbnail, passphrase: ref?.filter.passphrase })
+      if (home) return { id, preview: !!thumbnail }
       return {
         id, name: text(row.filename) || 'Untitled', kind: text(row.type), preview: !!thumbnail,
         time: numeric(row.time) ? row.time : undefined, bytes: numeric(row.filesize) ? row.filesize : undefined,
@@ -247,7 +258,7 @@ function exifFields(exif) {
 // A single owner connects a DSM account for both dashboard listeners. Only
 // the DSM session lives in memory. A dashboard grant is checked on every read.
 export function synologySource(directory, { file, transport = fetch, peerFor = onlinePeer }) {
-  let current, connecting = false
+  let current, connecting = false, paused
   const tabs = new Set()
   function attach(tab) {
     if (!current || tabs.has(tab)) return
@@ -272,12 +283,12 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
     tabs.clear()
     return old?.logout()
   }
-  async function run(input, tab, signal) {
+  async function run(input, tab, signal, station) {
     signal.throwIfAborted()
     const { address, credentials } = configuration()
     const status = () => {
       attach(tab)
-      return { address, configured: !!credentials, connection: current?.key ?? '' }
+      return { address, configured: !!credentials, connection: current?.key ?? '', paused }
     }
     const { action } = input
     if (action === 'status') return status()
@@ -285,6 +296,7 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
     if (action === 'connect') {
       if (connecting || current) return { error: 'busy' }
       if (input.address !== address) return { error: 'changed' }
+      if (input.automatic && paused) return { error: paused }
       if (input.otp !== undefined && (typeof input.otp !== 'string' || input.otp.length > 32)) return invalid
       connecting = true
       const next = client(address, transport, peerFor)
@@ -296,18 +308,24 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
         }
         next.version = credentials.version
         current = next
+        paused = undefined
         return status()
+      } catch (error) {
+        // Do not replay a failed login on every Home visit or tab resume.
+        paused = error instanceof Failure ? error.message : 'unavailable'
+        throw error
       } finally { connecting = false }
     }
     if (!current || input.connection !== current.key) return { error: 'changed' }
     if (action === 'disconnect') {
+      paused = 'ended'
       try { await retire() } catch { return { error: 'logout' } }
       return status()
     }
     attach(tab)
     const active = current
     try {
-      const response = await active.read(input, tab, signal)
+      const response = await active.read(input, tab, signal, station)
       configuration()
       return active === current ? response : { error: 'changed' }
     } catch (error) {
@@ -316,11 +334,9 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
       throw error
     }
   }
-  return {
-    changed() { configuration() },
-    async request(input, tab, signal) {
-      try { return await run(input, tab, signal) }
-      catch (error) { return { error: error instanceof Failure ? error.message : 'unavailable' } }
-    },
+  async function request(input, tab, signal, station = false) {
+    try { return await run(input, tab, signal, station) }
+    catch (error) { return { error: error instanceof Failure ? error.message : 'unavailable' } }
   }
+  return { changed() { configuration() }, request }
 }

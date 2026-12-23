@@ -3,6 +3,9 @@ import { bindCloudflare } from './cloudflare.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindFiles } from './files.js'
+import { bindHome } from './home.js'
+import { bindPhotoSample, bindPhotoViewer } from './photo-sample.js'
+import { bindPhotoGather } from './photo-gather.js'
 import { bindPhotos } from './photos.js'
 import { bindPlanning } from './planning.js'
 import { bindTasks } from './tasks.js'
@@ -67,7 +70,7 @@ const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos)$/.test(location.hash)) {
+    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos(?:=(?:shared|sample|gather))?|nas)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -200,7 +203,8 @@ function openLibrary(data) {
   document.body.append($('#library').content.cloneNode(true))
   placeEmblem()
   $('#cloud-dashboard').href = 'https://dash.cloudflare.com/'
-  const input = $('#collection input[type=search]')
+  const input = $('.library-tools input[type=search]')
+  const libraryLabel = input.getAttribute('aria-label')
   const dialog = $('#preview')
   const views = document.querySelectorAll('[data-view]')
   const projects = new Map(data.projects.map(project => [project.alias, project]))
@@ -344,7 +348,21 @@ function openLibrary(data) {
     }
     detail.replaceChildren()
   }
-  dialog.onclose = clearPreview
+  dialog.onclose = () => { if (!dialog.open) clearPreview() }
+
+  function showGuide(text) {
+    // Keep the plain-text source available without making readers scroll
+    // past a long list of references before they reach the first paragraph.
+    const header = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(text)
+    if (header) {
+      const metadata = element('details')
+      metadata.append(element('summary', 'Sources and metadata'), element('div', header[0]))
+      detail.append(metadata)
+    }
+    const body = element('pre', header ? text.slice(header[0].length).trimStart() : text)
+    if (header) body.className = 'guide-body'
+    detail.append(body)
+  }
 
   async function show(item) {
     clearPreview()
@@ -355,7 +373,7 @@ function openLibrary(data) {
     dialog.showModal()
     detail.scrollTop = 0
     if (item.local) return files.preview(item, detail, signal)
-    if (item.text !== undefined) return detail.append(element('pre', item.text))
+    if (item.text !== undefined) return showGuide(item.text)
     const status = element('p', 'Loading preview…')
     status.role = 'status'
     detail.append(status)
@@ -428,7 +446,7 @@ function openLibrary(data) {
   }
 
   const scope = {
-    projects: 'Open a poster for project details, or select the count beside its title to browse assets or files.',
+    projects: 'Open a poster for project details, or select the count beside its title to browse media assets or files.',
     areas: 'Interests and research you’ve added. Pause an area to put it aside.',
     assets: 'Selected artwork and videos from the original project folders.',
     files: 'Pinned workspace and project guides. Personal folders haven’t been indexed.',
@@ -440,26 +458,35 @@ function openLibrary(data) {
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
   const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal })
   const photos = data.photos && bindPhotos({ request, element, icon, signal: events.signal })
+  const controls = { element, icon, signal: events.signal }
+  const sharedPhotos = { ...controls, sample: data.photoSample, request, image, viewer: bindPhotoViewer(controls) }
+  const sample = bindPhotoSample(sharedPhotos)
+  const gather = bindPhotoGather({ ...sharedPhotos, synology: photos?.gather })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal })
+  const briefs = data.briefs.map(brief => ({
+    ...brief, guide: data.files.find(file => file.path === brief.path),
+  })).filter(item => item.guide)
+  function openLibrary(key) {
+    const hash = `#${key}`
+    if (location.hash !== hash) history.pushState(null, '', hash)
+    navigate()
+  }
   const desk = bindDesk({
+    guides: new Map(briefs.filter(b => b.interest).map(b => [b.interest.toLowerCase(), b.guide])), show,
     initial: data.settings, suggestions: data.suggestions, projects, currentAlias, request, element, icon, signal: events.signal,
     render() {
       if ($('#planner').hidden) render()
       else planner.draw()
     },
     read(id) { planner.read(id) },
-    showAreas() {
+    showAreas(id) {
       input.value = ''
-      view = 'areas'
-      if (!$('#planner').hidden) {
-        location.hash = '#areas'
-        return
-      }
-      if (files && location.hash !== '#areas') history.pushState(null, '', '#areas')
-      render()
+      openLibrary('areas')
+      if (id) document.getElementById(`area-${id}`)?.focus()
     },
   })
   const planner = bindPlanning({ data, projects, desk, tasks, request, element, signal: events.signal })
+  const landing = bindHome({ data, briefs, desk, element, icon, image, show, signal: events.signal })
   function render() {
     const filter = input.value.trim().toLowerCase()
     const list = $('#results')
@@ -468,11 +495,41 @@ function openLibrary(data) {
     cards.replaceChildren()
     $('#scope').textContent = scope[view]
     if (files) files.render(view)
-    const projectsOnly = files && location.hash === '#projects'
+    const projectsOnly = location.hash === '#projects'
+    $('#collection').classList.toggle('at-home', view === 'projects' && !projectsOnly)
+    if (view === 'projects' && !projectsOnly) $('#home-link').setAttribute('aria-current', 'page')
+    else $('#home-link').removeAttribute('aria-current')
+    const hint = {
+      projects: projectsOnly ? 'Search projects and briefs' : '',
+      areas: 'Search areas',
+      assets: 'Search media assets',
+      files: files ? 'Search file names and paths' : 'Search guides',
+    }[view]
+    input.placeholder = hint || 'Search library'
+    input.setAttribute('aria-label', hint || libraryLabel)
+    $('.library-title h1').textContent = projectsOnly ? 'Projects' : ({ files: 'Files', assets: 'Media assets', areas: 'Areas' })[view] ?? 'Library'
+    const guides = $('#guide-matches')
+    guides.replaceChildren()
+    if (view === 'projects' && !projectsOnly && filter.length >= 2) {
+      const terms = filter.split(/\s+/)
+      for (const guide of data.files) {
+        if (!guide.text) continue
+        const content = `${guide.name} ${guide.path} ${guide.text}`.toLowerCase()
+        if (!terms.every(term => content.includes(term))) continue
+        const match = element('button', guide.name)
+        match.prepend(icon('book'))
+        match.onclick = () => show(guide)
+        guides.append(match)
+      }
+    }
+    guides.hidden = !guides.childElementCount
     const areas = desk.render(view, filter, projectsOnly)
-    planner.home(!$('#collection').hidden && !$('#desk').hidden)
-    if (tasks) tasks.home(!$('#collection').hidden && !$('#desk').hidden)
-    if (cloud) cloud.show(!$('#collection').hidden && !$('#desk').hidden)
+    const home = !$('#collection').hidden && !$('#desk').hidden
+    landing.render(home, projectsOnly, filter)
+    planner.home(home)
+    if (tasks) tasks.home(home)
+    if (cloud) cloud.show(home)
+    if (photos) photos.home(home && !$('#photos-row').hidden)
     for (const tab of views) {
       const key = tab.dataset.view
       if (files && (key === 'files' || key === 'assets')) {
@@ -493,7 +550,7 @@ function openLibrary(data) {
         return terms.join(' ').toLowerCase().includes(filter)
       })
       tab.querySelector('span').textContent = matches.length
-      const selected = key === view && (key !== 'projects' || !files || projectsOnly)
+      const selected = key === view && (key !== 'projects' || projectsOnly)
       tab.setAttribute('aria-pressed', String(selected))
       if (key !== view || view === 'areas') continue
       for (const item of matches) {
@@ -501,7 +558,11 @@ function openLibrary(data) {
         else if (view === 'assets') cards.append(card(item))
         else list.append(row(item))
       }
-      if (!matches.length) list.append(element('li', `No ${view} match your search.`))
+      if (view === 'projects' && !matches.length) $('#scope').textContent = ''
+      if (!matches.length && guides.hidden && $('#project-briefs').hidden) {
+        const label = view === 'assets' ? 'media assets' : view
+        list.append(element('li', `No ${label} match your search.`))
+      }
     }
   }
 
@@ -564,6 +625,7 @@ function openLibrary(data) {
   }
 
   function navigate(event) {
+    landing.close()
     if (dialog.open) dialog.close()
     if ($('#editor').open) $('#editor').close()
     chat.closePicker()
@@ -573,15 +635,22 @@ function openLibrary(data) {
     }
     const chatting = location.hash === '#chat'
     const taskBoard = !!tasks && location.hash === '#tasks'
-    const browsingPhotos = !!photos && location.hash === '#photos'
+    const synology = !!photos && ['#photos', '#photos=shared', '#nas'].includes(location.hash)
+    const sampling = location.hash === '#photos=sample'
+    const gathering = location.hash === '#photos=gather'
     const planning = location.hash.match(plannerHash)?.[1]
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || taskBoard || !!planning || browsingPhotos
+    $('#collection').hidden = !!project || chatting || exploring || taskBoard || !!planning || synology || sampling || gathering
+    sample.show(sampling)
+    gather.show(gathering, desk.hasPhotos())
     if (tasks) tasks.show(taskBoard)
-    if (photos) photos.show(browsingPhotos)
+    if (photos) {
+      if ($('#collection').hidden) photos.home(false)
+      photos.show(synology ? location.hash : '')
+    }
     if ($('#collection').hidden) planner.home(false)
     planner.show(planning, project)
     $('#project').hidden = !project
@@ -591,7 +660,13 @@ function openLibrary(data) {
     if (!chatting) chat.leave()
     if (files && $('#collection').hidden) files.leave()
     if (cloud && $('#collection').hidden) cloud.show(false)
-    if (browsingPhotos) {
+    if (gathering) {
+      gather.focus()
+      window.scrollTo(0, 0)
+    } else if (sampling) {
+      $('#sample-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (synology) {
       $('#photos-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (planning) {
@@ -619,18 +694,20 @@ function openLibrary(data) {
       $('#project-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else {
-      if (files && section) {
+      if (section) {
         view = section[1]
-        files.enter(view, projects.has(section[2]) ? section[2] : '')
-      } else if (!location.hash && files) {
+        if (files) files.enter(view, projects.has(section[2]) ? section[2] : '')
+      } else if (!location.hash) {
         view = 'projects'
       }
       render()
-      if (files && section) window.scrollTo(0, 0)
-      else input.focus({ preventScroll: true })
+      if (!section) $('.library-title h1').focus({ preventScroll: true })
+      // Don't carry the passkey screen's scroll offset into Home. Leave
+      // browser history navigation free to restore its own position.
+      if (section || !event) window.scrollTo(0, 0)
     }
   }
-  $('#go-home').onclick = event => {
+  $('#go-home').onclick = $('#home-link').onclick = event => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return
     event.preventDefault()
     if (location.hash) history.pushState(null, '', '/')
@@ -642,19 +719,8 @@ function openLibrary(data) {
     if (cloud) cloud.reset()
     connections.reset()
     navigate()
-    $('.library-title h1').focus({ preventScroll: true })
-    window.scrollTo(0, 0)
   }
-  for (const tab of views) {
-    tab.onclick = () => {
-      const next = tab.dataset.view
-      if (files && location.hash !== `#${next}`) location.hash = `#${next}`
-      else {
-        view = next
-        render()
-      }
-    }
-  }
+  for (const tab of views) tab.onclick = () => openLibrary(tab.dataset.view)
   input.oninput = render
   window.addEventListener('hashchange', navigate, { signal: events.signal })
   navigate()

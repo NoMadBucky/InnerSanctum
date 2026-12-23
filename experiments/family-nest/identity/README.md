@@ -217,9 +217,12 @@ added chat, protected passes and day-specific clocks. On December 21,
 [`swell1`](../publishing/README.md#surf-map-and-family-sharing) enabled
 the [native snapshot](#local-iphone-trip-viewer), [location sharing](#family-check-ins-and-location),
 [family album](#family-album) and expanded conditions reader. The `swell1a`
-outlook update changed only the website. Starting this service against a
-trip creates additional tables and can run album recovery. Use a disposable
-trip for testing. See the [release boundaries](../publishing/README.md#approval-boundaries)
+outlook update and [December 23 travel update](../publishing/README.md#travel-day-release)
+changed only the website. The identity service kept running during `travel1`.
+
+Starting this service against a trip creates additional tables and can run
+album recovery. Use a disposable trip for testing. See the
+[release boundaries](../publishing/README.md#approval-boundaries)
 before proposing any live update.
 
 An unset `FAMILY_TRIP_DIR` or invalid trip configuration disables both
@@ -397,6 +400,21 @@ Removal, sign-out, a new login or a rejected session clears the copy.
 If the service is unreachable, the phone can reopen the saved trip only
 for that login until its 12-hour deadline. Offline devices learn about
 revocations on reconnect. Keep the independent PDFs for longer journeys.
+
+The local Trip tab groups each flight's departure and arrival by the
+airport's calendar date and sorts them alongside plans by instant. An
+overnight connection has its own day even without a plan. Trip status
+distinguishes a saved itinerary from saved QR passes. When a successful
+refresh no longer includes previously attached passes, the app flags
+their removal and updates any saved copy without them. A failed refresh
+leaves the previous snapshot in place.
+
+On 2026-12-23 the [saved trip test](../Tests/SavedTripTests.swift) reopened
+the encrypted copy and decoded five distinct fictional QR codes in order.
+It rendered each PDF page at 390 and 600 pixels wide on macOS, with runs
+in both Honolulu and Chicago time zones. The preview sources compiled
+unsigned for arm64 iOS 18. Verify the actual display, locked-device
+protection and scanning with a physical phone before relying on the app.
 
 On 2026-12-21, [Swift tests](../README.md#verify-without-a-simulator)
 ran in both travel time zones. With fictional accounts, iPhone and iPad

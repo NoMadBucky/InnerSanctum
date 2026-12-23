@@ -14,8 +14,9 @@ import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
-import { preferences, updatePreferences } from './preferences.mjs'
+import { preferences, privateFile, privateJSON, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
+import { photoSample } from './photo-samples/catalog.mjs'
 import { readingSource, suggestions } from './reading.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
@@ -27,6 +28,16 @@ const page = read('public/index.html').toString()
 const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
+  ['/home.js', ['text/javascript', read('public/home.js')]],
+  ['/home.css', ['text/css', read('public/home.css')]],
+  ['/photo-sample.js', ['text/javascript', read('public/photo-sample.js')]],
+  ['/photo-sample.css', ['text/css', read('public/photo-sample.css')]],
+  ['/photo-gather.css', ['text/css', read('public/photo-gather.css')]],
+  ['/photo-gather.js', ['text/javascript', read('public/photo-gather.js')]],
+  ['/photo-files.js', ['text/javascript', read('public/photo-files.js')]],
+  ['/photo-formats.js', ['text/javascript', read('public/photo-formats.js')]],
+  ['/photo-inventory.js', ['text/javascript', read('public/photo-inventory.js')]],
+  ['/photo-metadata.js', ['text/javascript', read('public/photo-metadata.js')]],
   ['/connections.js', ['text/javascript', read('public/connections.js')]],
   ['/files.js', ['text/javascript', read('public/files.js')]],
   ['/tasks.js', ['text/javascript', read('public/tasks.js')]],
@@ -38,6 +49,7 @@ const assets = new Map([
   ['/reading.js', ['text/javascript', read('public/reading.js')]],
   ['/planning.css', ['text/css', read('public/planning.css')]],
   ['/photos.js', ['text/javascript', read('public/photos.js')]],
+  ['/nas.js', ['text/javascript', read('public/nas.js')]],
   ['/photos.css', ['text/css', read('public/photos.css')]],
   ['/spaces.js', ['text/javascript', read('public/spaces.js')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
@@ -69,7 +81,7 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/cloudflare', '/photos', '/spaces', '/library', '/library/preview',
+  '/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks',
   '/planning', '/reading', '/bluesky', '/calendar', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
@@ -95,7 +107,46 @@ function renew(grants, token) {
   session.timer = setTimeout(() => revoke(grants, token), idle).unref()
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers,
+// Only a complete, aligned set of reviewed renders can be blended. The
+// building, private labels and source files stay outside public assets.
+const studyPins = {
+  angle: {
+    outer: '96d48c01aca99f48cef914f504864bee70f3a1964f15c950d512e1403815ca57',
+    upper: '8e0e9b9e1d3c27cbaa7f6a93a9a42ae50859a29b90604e27c9751e30d3dd63d3',
+    lower: '3659b70a0056276c841c024898480932773f182886ec2c42b9b3689e8a7253e7',
+  },
+  plan: {
+    outer: '0deaa3d86149bf2505ee5eddd196814c22ae4356b9481ffeb5f2dd9df7fbf703',
+    upper: 'd57b9c4049c4628439a3410281463ce08c90a2a36bb91fdf56c9dc42049b6e83',
+    lower: 'b518c28e552a70165518644dd0e168136daa20733fe039ec4fe2bf780999f32f',
+  },
+}
+function placeArtwork(directory) {
+  const images = new Map()
+  const house = {}
+  if (!directory) return { images, house }
+  const label = privateJSON(directory, 'house.json')
+  if (typeof label?.name === 'string' && label.name.trim() && label.name.length <= 80
+      && typeof label.city === 'string' && label.city.length <= 60) {
+    house.name = label.name.trim()
+    house.city = label.city.trim()
+  }
+  const views = {}
+  for (const [projection, levels] of Object.entries(studyPins)) {
+    views[projection] = {}
+    for (const [level, digest] of Object.entries(levels)) {
+      const name = `${projection}-${level}`
+      const content = privateFile(directory, `${name}.webp`)
+      if (!content || previewDigest(content) !== digest) return { images: new Map(), house }
+      const id = `place:${name}`, type = 'image/webp'
+      images.set(id, { type, content })
+      views[projection][level] = { id, type }
+    }
+  }
+  return { images, house, views }
+}
+
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers,
   cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
@@ -142,7 +193,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/cloudflare', '/photos', '/spaces', '/tasks', '/planning', '/reading',
+    if (['/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading',
       '/bluesky', '/calendar', '/library', '/library/preview'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
@@ -167,7 +218,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           result = await calendar?.(job)
         } else if (url === '/containers') result = await containers()
         else if (url === '/cloudflare') result = await cloudflare?.(input, job)
-        else if (url === '/photos') result = await photos?.request(input, session, job)
+        else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
         else if (url === '/spaces') result = await spaces?.(input, session, job)
         else if (url === '/library') result = await library?.list(input)
         else result = await library?.preview(input, job)
@@ -177,7 +228,10 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       }
       check()
       if (!result) return response.writeHead(404).end()
-      if (url === '/photos') {
+      if (url === '/nas' && result.type === 'application/octet-stream') {
+        return response.writeHead(200, { 'Content-Type': result.type, 'Content-Disposition': 'attachment' }).end(result.content)
+      }
+      if (url === '/photos' || url === '/nas') {
         if (result.type === 'image/jpeg') return response.writeHead(200, { 'Content-Type': result.type }).end(result.content)
         if (result.error === 'invalid') return response.writeHead(400).end()
       }
@@ -218,7 +272,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     }
     if (url === '/active') renew(grants, grant)
     if (url !== '/preview') return response.writeHead(204).end()
-    const asset = await readPreview(id)
+    const asset = artwork.images.get(id) ?? await readPreview(id)
     if (session.controller.signal.aborted || session.expires <= Date.now()) throw new Denied()
     if (!asset) return response.writeHead(404).end()
     return response.writeHead(200, { 'Content-Type': asset.type }).end(asset.content)
@@ -237,6 +291,9 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   }
   // The snapshot is returned once. Each origin has its own bounded grant map.
   const snapshot = catalog()
+  snapshot.photoSample = photoSample
+  Object.assign(snapshot.places.house, artwork.house)
+  snapshot.places.cabin.views = artwork.views
   if (containers) {
     // The engine inventory remains accessible even when there are no
     // currently supported registry claims about individual projects.
@@ -271,7 +328,7 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare, photos, spaces,
+export async function start(directory, port = 8765, { tailnet, redirectTo, artworkDirectory, chat = localChat, containers, cloudflare, photos, spaces,
   library, tasks, reading = readingSource(), bluesky, calendar } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
@@ -287,7 +344,8 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, chat 
     // the trusted origin or credential directory from a request header.
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
-    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers,
+    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory,
+      artwork: placeArtwork(artworkDirectory), chat, containers,
       cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }
     listeners.add(workspace)
     server.once('close', () => {
@@ -317,7 +375,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (flag && (flag !== '--tailscale' || !name || process.argv.length !== 4)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
-  const sources = { library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
+  const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
+    library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
     photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),
     tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource() }
   if (name) {

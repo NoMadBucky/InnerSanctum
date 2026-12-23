@@ -19,9 +19,17 @@ the visual prototype.
 ## Start here
 
 * [Local workspace](workspace/README.md): Search Mac files and projects,
-  browse their assets, check local containers and choose sources for local
+  browse their media assets, check local containers and choose sources for local
   chat. Unlock with a passkey on this Mac or over private Tailscale HTTPS.
 * [Project index](index.md): Map of the repository and its historical records.
+* [Keeping and finding knowledge](docs/knowledge.md): Filing rules, search
+  and the [integration guide directory](workspace/index.md).
+* [Global photos plan](workspace/global-photos.md): Browse and organize photos
+  and videos across sources, [verify Synology copies](workspace/photo-inventory.md)
+  and plan a [Lightroom bulk export](workspace/lightroom.md).
+  [Try the sample library](workspace/README.md#try-the-photos-sample) in the checkout.
+* [Archive catalog](workspace/archive-catalog.md): Account for old drives,
+  offline collections, backups and physical originals.
 * [Operator guide](docs/operator-guide.md): Existing concept and journal
   commands, previews, receipts, recovery, and migration references.
 * [Agent guide](AGENTS.md): Repository rules and verification commands.

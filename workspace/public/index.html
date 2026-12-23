@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/planning.css">
   <link rel="stylesheet" href="/photos.css">
+  <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/photo-sample.css">
+  <link rel="stylesheet" href="/photo-gather.css">
   <script defer src="/passkeys.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -38,6 +41,19 @@
     <symbol id="nodes" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></symbol>
     <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></symbol>
     <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="levels" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="floor" viewBox="0 0 24 24"><path d="M3 3h18v13h-6v5H3zm12 13h-3m-2-8V3m0 8v5H3"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 1 2.3 8.7L23 12l-8.7 2.3L12 23l-2.3-8.7L1 12l8.7-2.3Z"/></symbol>
+    <symbol id="squares" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.6 12.4C-1.7 6.4 6.7-.9 12 5.8c5.3-6.7 13.7.6 8.4 6.6Z"/></symbol>
+    <symbol id="albums" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M5 5h14M8 2h8"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10v.5"/></symbol>
+    <symbol id="filters" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+    <symbol id="compare" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="4" width="8" height="16" rx="1.5"/></symbol>
+    <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
   <main id="gate">
     <button class="emblem" type="button" data-motion aria-label="Play emblem animation">
@@ -72,18 +88,40 @@
   <template id="library">
     <div id="workspace">
       <header>
+        <svg class="sky" aria-hidden="true" viewBox="-600 -110 1200 220" preserveAspectRatio="xMidYMid slice">
+          <g id="meridian">
+            <ellipse rx="256" ry="112" transform="rotate(16)"/>
+            <ellipse rx="356" ry="75" transform="rotate(-12)"/>
+            <path d="M-600 73Q-275 -158 0 0T600 -73"/>
+          </g>
+          <use href="#meridian" transform="scale(-1 1)"/>
+          <circle r="118" stroke-dasharray="1 7.238" stroke-width="5"/>
+          <circle r="109"/><circle r="99"/>
+          <g class="stars">
+            <path d="m-157 -43 2 8 7 2-7 2-2 8-2-8-7-2 7-2Zm320 70 2 9 8 2-8 2-2 9-2-9-8-2 8-2Z"/>
+            <circle cx="-255" cy="2" r="3"/><circle cx="257" cy="-4" r="3"/>
+            <circle cx="-201" cy="50" r="2"/><circle cx="192" cy="-61" r="2"/>
+            <circle cx="-133" cy="31" r="1.5"/><circle cx="137" cy="-46" r="1.5"/>
+          </g>
+        </svg>
         <div class="brand">
           <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">Inner Sanctum</a>
-          <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
+          <time id="today"></time>
         </div>
-        <span class="emblem" aria-hidden="true"><img src="/sanctum.webp" alt="" width="1120" height="1120"></span>
+        <button class="emblem" id="palantir" aria-label="Explore with Palantir" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k">
+          <img src="/sanctum.webp" alt="" width="1120" height="1120">
+          <span>Explore <kbd>⌘ K</kbd></span>
+        </button>
         <div class="session-actions">
+          <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
           <a id="open-chat" href="#chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat</a>
           <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
+          <div id="quick-layout" role="group" aria-label="Home layout" hidden></div>
         </div>
       </header>
       <main>
-        <section id="collection" aria-label="Library">
+        <section id="collection" aria-label="Library" data-layout="daily">
+          <div class="library-tools">
           <div class="overview">
             <div class="library-title">
               <h1 tabindex="-1">Library</h1>
@@ -91,17 +129,50 @@
             </div>
             <label class="search">
               <svg aria-hidden="true"><use href="#find"/></svg>
-              <input type="search" maxlength="512" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, assets and files">
+              <input type="search" maxlength="512" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, media assets, files and guides">
             </label>
           </div>
           <nav aria-label="Library">
+            <a id="home-link" href="/" aria-label="Home"><svg aria-hidden="true"><use href="#home"/></svg></a>
             <button data-view="projects" aria-pressed="true">Projects <span></span></button>
+            <div class="photo-shortcuts">
+              <a id="open-gather" href="#photos=gather" aria-label="Gather photos">Photos</a>
+              <a id="open-sample" href="#photos=sample" aria-label="Photos · Sample library"><small>Sample</small></a>
+            </div>
             <button data-view="files" aria-pressed="false">Files <span></span></button>
-            <button data-view="assets" aria-pressed="false">Assets <span></span></button>
+            <button data-view="assets" aria-pressed="false">Media assets <span></span></button>
             <a id="open-tasks" href="#tasks" hidden>Tasks <span></span></a>
             <button data-view="areas" aria-pressed="false">Areas <span></span></button>
-            <a id="open-containers" aria-label="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
+              <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
+          </div>
+          <div id="daybook" hidden>
+            <section id="hub" aria-label="Home Hub">
+              <div class="place-bar">
+                <div>
+                  <h2>Home Hub</h2>
+                  <span class="place-name"></span>
+                </div>
+                <div class="place-picker" role="group" aria-label="Choose a place">
+                  <button data-place="cabin">Cabin</button><button data-place="house">Home</button>
+                </div>
+              </div>
+              <button id="expand-place" aria-haspopup="dialog">
+                <img alt="">
+                <span class="place-foot">
+                  <span class="place-note"></span>
+                  <span id="inspect-place">Explore<svg aria-hidden="true"><use href="#expand"/></svg></span>
+                </span>
+              </button>
+            </section>
+            <section id="home-tasks" hidden aria-label="Highlighted tasks">
+              <div class="split">
+                <h2><svg aria-hidden="true"><use href="#star"/></svg>Highlighted tasks</h2>
+                <a class="text-button" href="#tasks">All tasks<svg aria-hidden="true"><use href="#right"/></svg></a>
+              </div>
+              <ol tabindex="0" aria-label="Tasks in priority order"></ol>
+            </section>
+          </div>
           <div id="home-planning" hidden>
             <div id="plan-nav" role="navigation" aria-label="Planning">
               <a href="#overview">Overview</a>
@@ -111,12 +182,46 @@
               <a href="#account">Account &amp; Spaces</a>
             </div>
           </div>
-          <section id="home-tasks" hidden aria-label="Highlighted tasks">
+          <div id="home-library">
+          <section id="photos-row" aria-labelledby="home-photos-title" hidden>
             <div class="split">
-              <h2>Highlighted tasks</h2>
-              <a class="text-button" href="#tasks">All tasks<svg aria-hidden="true"><use href="#right"/></svg></a>
+              <h2 id="home-photos-title"><svg aria-hidden="true"><use href="#photos"/></svg>Synology Photos</h2>
+              <a class="text-button" id="nas-photos" target="_blank" rel="noopener noreferrer">Open in DSM<svg aria-hidden="true"><use href="#out"/></svg></a>
+              <a class="map-link" id="browse-photos" href="#photos" hidden>Browse photos<svg aria-hidden="true"><use href="#right"/></svg></a>
             </div>
-            <ol></ol>
+            <p class="hint" role="status" id="home-photo-status"></p>
+            <div id="home-libraries" hidden>
+              <a href="#photos" data-library="personal">
+                <span>Personal <small></small><svg aria-hidden="true"><use href="#right"/></svg></span>
+                <span class="photo-strip"></span>
+              </a>
+              <a href="#photos=shared" data-library="shared">
+                <span>Shared <small></small><svg aria-hidden="true"><use href="#right"/></svg></span>
+                <span class="photo-strip"></span>
+              </a>
+            </div>
+            <div class="photo-links">
+              <a class="text-button" id="browse-nas" href="#nas" hidden><svg aria-hidden="true"><use href="#folder"/></svg>Browse NAS files<svg aria-hidden="true"><use href="#right"/></svg></a>
+              <a class="text-button" href="#photos=gather"><svg aria-hidden="true"><use href="#plus"/></svg>Gather photos</a>
+              <a class="text-button" href="#photos=sample"><svg aria-hidden="true"><use href="#albums"/></svg>Explore sample library<svg aria-hidden="true"><use href="#right"/></svg></a>
+            </div>
+          </section>
+          <a id="sample-spot" href="#photos=sample" hidden>
+            <img alt="">
+            <span>Sample library</span>
+            <strong>Explore Photos <svg aria-hidden="true"><use href="#out"/></svg></strong>
+          </a>
+          <div id="home-calendar" hidden></div>
+          </div>
+          <section id="project-shelf" aria-label="Project posters" hidden>
+            <div class="split">
+              <h2>Project shelf</h2>
+              <button id="show-updates" class="text-button" aria-pressed="false" aria-controls="project-updates">Updates</button>
+              <button id="all-projects" class="text-button">View all projects<svg aria-hidden="true"><use href="#right"/></svg></button>
+              <button id="previous-posters" aria-label="Previous projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+              <button id="next-posters" aria-label="Next projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+            </div>
+            <div id="project-updates" aria-label="Dated project updates" role="region" hidden></div>
           </section>
           <section id="file-shortcuts" hidden aria-label="Files on this Mac">
             <a href="#files"><svg aria-hidden="true"><use href="#folder"/></svg>Files on this Mac</a>
@@ -129,14 +234,15 @@
             <div id="recent-files" hidden></div>
           </section>
           <section id="file-matches" aria-label="Matching files" hidden></section>
+          <section id="guide-matches" aria-label="Matching guides" hidden></section>
           <div id="home-feeds" hidden>
             <section id="calendar-panel" aria-labelledby="calendar-heading" hidden>
               <div class="split">
-                <h2 id="calendar-heading">Google Calendar</h2>
+                <h2 id="calendar-heading"><svg aria-hidden="true"><use href="#calendar"/></svg>Google Calendar</h2>
                 <button class="text-button" id="load-calendar">Load calendar</button>
               </div>
               <p id="calendar-status" class="hint" role="status"></p>
-              <ul id="calendar-list" aria-label="Upcoming personal events"></ul>
+              <ul id="calendar-list" aria-label="Upcoming personal events" tabindex="0"></ul>
               <div class="split">
                 <a class="map-link" id="calendar-ahead" href="#ahead">Looking ahead<svg aria-hidden="true"><use href="#right"/></svg></a>
                 <button class="text-button" id="clear-calendar" hidden>Clear events</button>
@@ -158,6 +264,7 @@
                   <button id="headline-feeds" aria-pressed="true">Feeds</button>
                   <button id="headline-hn" aria-pressed="false">Hacker News</button>
                 </div>
+                <button id="headline-interests" aria-pressed="false" hidden></button>
                 <select id="headline-publisher" aria-label="Filter by publisher">
                   <option value="feeds">All publishers</option>
                 </select>
@@ -193,19 +300,9 @@
                 <strong id="nas-name">Synology NAS</strong>
                 <button class="text-button" id="edit-nas">Set up</button>
               </div>
-              <div id="photos-row" hidden>
-                <svg aria-hidden="true"><use href="#photos"/></svg>
-                <a id="nas-photos" target="_blank" rel="noopener noreferrer">Synology Photos<svg aria-hidden="true"><use href="#out"/></svg></a>
-                <a class="text-button" id="browse-photos" href="#photos" aria-label="Browse photos" hidden>Browse</a>
-              </div>
               <div>
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 0 1-.4-9A7 7 0 0 1 19 10a4 4 0 1 1 0 8Z"/></svg>
                 <a id="cloud-dashboard" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard<svg aria-hidden="true"><use href="#out"/></svg></a>
-              </div>
-              <div>
-                <svg aria-hidden="true"><use href="#home"/></svg>
-                <strong>Home Hub</strong>
-                <small>Planned</small>
               </div>
             </div>
           </section>
@@ -286,7 +383,157 @@
           </section>
           <div class="grid" id="cards"></div>
           <ul id="results"></ul>
+          <div class="briefs" id="project-briefs" hidden></div>
         </section>
+        <section id="photo-gather" aria-label="Gather photos" hidden>
+          <div class="gather-links">
+            <button id="gather-home"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Home</button>
+            <a id="gather-nas" href="#photos" hidden>Synology Photos<svg aria-hidden="true"><use href="#right"/></svg></a>
+            <a id="gather-sample" href="#photos=sample" hidden>Sample library<svg aria-hidden="true"><use href="#right"/></svg></a>
+          </div>
+          <div id="gather-start">
+            <div>
+              <div class="eyebrow"><svg aria-hidden="true"><use href="#lock"/></svg>Private · This tab only</div>
+              <h1 id="gather-title" tabindex="-1">Gather photos</h1>
+              <p>Bring photos and videos from different places into one view. Your originals stay where they are.</p>
+              <div id="gather-entry">
+                <div id="gather-options">
+                  <div class="gather-actions">
+                    <button class="primary" id="gather-add"><svg aria-hidden="true"><use href="#plus"/></svg>Choose files</button>
+                    <button id="gather-folder"><svg aria-hidden="true"><use href="#folder"/></svg>Choose folder</button>
+                  </div>
+                  <input id="gather-files" type="file" multiple hidden>
+                  <input id="gather-directory" type="file" webkitdirectory multiple hidden>
+                  <input id="gather-ledger" type="file" accept=".jsonl" hidden>
+                  <div id="gather-spaces" hidden>
+                    <button class="map-link" id="gather-studio"><svg aria-hidden="true"><use href="#folder"/></svg>NAS files · Mac Studio</button>
+                    <small>Choose photos by folder. The Studio reads the files and sends previews to this tab.</small>
+                    <strong>Synology Photos</strong>
+                    <small>Use existing previews, 24 at a time. All NAS previews clear when you leave this view.</small>
+                    <div class="gather-actions">
+                      <button value="personal">Personal</button>
+                      <button value="shared">Shared</button>
+                    </div>
+                  </div>
+                  <button class="text-button" id="gather-import"><svg aria-hidden="true"><use href="#book"/></svg>Open saved inventory</button>
+                  <small id="gather-limit">Drop files here or choose up to 500. Cloud files may download to this device. Use an exported folder for Apple Photos.</small>
+                </div>
+              </div>
+            </div>
+            <button id="gather-examples">
+              <span id="gather-mosaic" aria-hidden="true"></span>
+              <span>Try a collection <svg aria-hidden="true"><use href="#right"/></svg></span>
+              <small>Public-domain photos and a short film · No personal files needed</small>
+            </button>
+          </div>
+          <div id="gather-library" hidden>
+            <aside>
+              <div class="gather-section"><h2>Sources</h2><button id="gather-clear">Clear all</button></div>
+              <div id="gather-sources" role="group" aria-label="Sources"></div>
+              <div id="gather-records">
+                <button id="gather-check"><svg aria-hidden="true"><use href="#compare"/></svg>Check for matches</button>
+                <button id="gather-reconnect" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Reconnect files</button>
+                <button id="gather-save"><svg aria-hidden="true"><use href="#book"/></svg>Save inventory</button>
+                <button id="gather-compatibility"><svg aria-hidden="true"><use href="#levels"/></svg>Immich formats</button>
+              </div>
+              <small id="gather-privacy">Local selections last until you lock or reload. No uploads or changes to originals.</small>
+            </aside>
+            <div class="gather-main">
+              <div class="gather-heading">
+                <div><h1 id="gather-heading" tabindex="-1">All sources</h1><small id="gather-count" role="status"></small></div>
+                <button class="primary compact" id="gather-more"><svg aria-hidden="true"><use href="#plus"/></svg>Add source</button>
+              </div>
+              <div id="gather-tools">
+                <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                  <input id="gather-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search gathered files" placeholder="Name, date, source, camera">
+                </label>
+                <select id="gather-view" aria-label="Show files">
+                  <option value="">All files</option><option value="photo">Photos</option><option value="video">Videos</option>
+                  <option value="favorite">Favorites</option><option value="related">Possible pairs</option>
+                  <option value="identical">Matching checksums</option><option value="review">Needs review</option>
+                  <option value="undated">Undated</option>
+                </select>
+                <select id="gather-format" aria-label="File format"></select>
+                <select id="gather-sort" aria-label="Group by">
+                  <option value="date">By date</option><option value="source">By source</option><option value="name">By name</option>
+                </select>
+                <button id="gather-density" aria-label="Compact grid" title="Compact grid" aria-pressed="false"><svg aria-hidden="true"><use href="#squares"/></svg></button>
+                <button id="gather-reset" hidden>Reset filters</button>
+              </div>
+              <p id="gather-note"></p>
+              <div id="gather-grid"></div>
+            </div>
+          </div>
+          <p id="gather-message" role="status"></p>
+          <dialog id="gather-dialog" aria-labelledby="gather-action">
+            <div class="dialog-top">
+              <h2 id="gather-action"></h2>
+              <button aria-label="Close dialog"><svg aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+            <div id="gather-body"></div>
+          </dialog>
+        </section>
+        <section id="photo-sample" aria-label="Photos · Sample library" hidden>
+          <aside class="sample-rail">
+            <div class="sample-brand">
+              <button class="sample-home"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Home</button>
+              <div>Photos <small>Sample library</small></div>
+            </div>
+            <div id="sample-views" role="group" aria-label="Photo collections"></div>
+            <div id="sample-albums" role="group" aria-label="Sample albums"></div>
+            <p>Stills use WebP previews. Camera and RAW labels are examples. Changes last until you lock or reload.</p>
+          </aside>
+          <div class="sample-collection">
+            <div class="sample-lead">
+              <div>
+                <button id="all-albums" hidden><svg aria-hidden="true"><use href="#arrow-left"/></svg>Albums</button>
+                <h1 id="sample-title" tabindex="-1"></h1>
+                <small id="sample-tally" role="status"></small>
+              </div>
+              <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                <input id="sample-search" type="search" autocomplete="off" maxlength="120" aria-label="Search sample photos" placeholder="Photos, places, cameras">
+              </label>
+            </div>
+            <div id="sample-tools">
+              <button id="sample-refine" aria-controls="sample-filters" aria-expanded="false">
+                <svg aria-hidden="true"><use href="#filters"/></svg>Filters <span></span><svg aria-hidden="true"><use href="#down"/></svg>
+              </button>
+              <div id="sample-filters">
+                <select id="sample-year" aria-label="Year"></select>
+                <select id="sample-month" aria-label="Month"></select>
+                <select id="sample-format" aria-label="Source format"></select>
+                <select id="sample-storage" aria-label="Copy status"></select>
+              </div>
+              <button id="reset-sample" aria-label="Clear filters" hidden>Clear<span>filters</span></button>
+              <div id="sample-density">
+                <button aria-label="Smaller thumbnails"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v14H5zm0 4.67h14m-14 4.66h14M9.67 5v14m4.66-14v14"/></svg></button>
+                <input type="range" min="1" max="5" value="3" aria-label="Thumbnail size">
+                <button aria-label="Larger thumbnails"><svg aria-hidden="true"><use href="#squares"/></svg></button>
+              </div>
+            </div>
+            <div id="sample-grid"></div>
+          </div>
+        </section>
+          <dialog id="sample-viewer" aria-labelledby="sample-caption">
+            <div class="viewer-top">
+              <button id="sample-close" aria-label="Close viewer" title="Close (Esc)"><svg aria-hidden="true"><use href="#close"/></svg></button>
+              <div aria-live="polite">
+                <h2 id="sample-caption"></h2>
+                <small id="sample-position"></small>
+              </div>
+              <button id="sample-compare" aria-label="Compare" aria-keyshortcuts="c" title="Compare with edit (C)"><svg aria-hidden="true"><use href="#compare"/></svg><span>Compare</span></button>
+              <button id="sample-zoom" aria-label="Zoom" aria-keyshortcuts="z" title="Zoom (Z)"><svg aria-hidden="true"><use href="#zoom"/></svg></button>
+              <button id="sample-favorite" aria-label="Favorite" aria-keyshortcuts="f" title="Favorite (F)"><svg aria-hidden="true"><use href="#heart"/></svg></button>
+              <button id="sample-details" aria-label="Photo info" aria-controls="sample-info" aria-keyshortcuts="i" title="Photo info (I)"><svg aria-hidden="true"><use href="#info"/></svg></button>
+            </div>
+            <div class="sample-canvas">
+              <button id="viewer-prev" aria-label="Previous item"><svg aria-hidden="true"><use href="#right"/></svg></button>
+              <div id="sample-frame" role="group" aria-label="Preview. Use arrow keys to pan when zoomed."></div>
+              <button id="viewer-next" aria-label="Next item"><svg aria-hidden="true"><use href="#right"/></svg></button>
+            </div>
+            <div id="sample-strip" role="group" aria-label="Filmstrip"></div>
+            <aside id="sample-info" aria-label="Sample metadata" tabindex="-1" hidden></aside>
+          </dialog>
         <section id="photo-library" aria-labelledby="photos-title" hidden>
           <div class="split">
             <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
@@ -296,7 +543,7 @@
             <h1 id="photos-title" tabindex="-1">Synology Photos</h1>
             <button class="text-button" id="photo-logout" hidden>End DSM session</button>
           </div>
-          <p class="hint">Read-only · Originals stay on the NAS.</p>
+          <p id="dsm-hint" class="hint">Read-only · Originals stay on the NAS.</p>
           <form id="photo-login" hidden>
             <label hidden>DSM verification code
               <input type="password" id="photo-code" autocomplete="one-time-code" inputmode="numeric" maxlength="32" required>
@@ -317,18 +564,34 @@
             <div id="photo-views" role="group" aria-label="Browse by"></div>
             <div id="photo-trail"></div>
           </div>
+          <div id="nas-tools" hidden>
+            <div id="nas-trail" aria-label="Current folder"></div>
+            <form id="nas-search" role="search" hidden>
+              <input type="search" aria-label="Filter this folder" placeholder="Filter this folder, e.g. *.jpg" maxlength="128" autocomplete="off">
+              <button class="map-link">Filter</button>
+              <button type="reset" class="text-button">Clear</button>
+            </form>
+          </div>
           <div class="split" id="photo-summary">
             <p id="photo-status" tabindex="-1" class="hint" role="status"></p>
             <button id="photo-refresh" class="text-button" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
           </div>
           <div id="photo-groups"></div>
           <div id="photo-grid"></div>
+          <div id="nas-rows"></div>
           <div id="photo-pages" hidden>
             <button class="map-link" id="photo-prev">Previous</button>
             <span></span>
             <button class="map-link" id="photo-next">Next</button>
           </div>
         </section>
+        <dialog id="nas-preview" aria-labelledby="nas-title">
+          <div class="dialog-top">
+            <h2 id="nas-title"></h2>
+            <button aria-label="Close file"><svg aria-hidden="true"><use href="#close"/></svg></button>
+          </div>
+          <div id="nas-content"></div>
+        </dialog>
         <section id="planner" aria-labelledby="planner-title" hidden>
           <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
           <div id="planning-navigation"></div>
@@ -350,6 +613,7 @@
             </div>
             <div class="split"><h2>Projects at a glance</h2><small>Select a row to edit your plan.</small></div>
             <div id="plan-rows"></div>
+            <div class="briefs" id="plan-briefs"></div>
           </section>
           <section id="plan-reading" hidden>
             <div id="reading-controls">
@@ -397,6 +661,7 @@
                   </label>
                   <button class="map-link">Open Space</button>
                 </form>
+                <div id="space-bookmarks" hidden></div>
                 <div id="spaces-directory"></div>
                 <button class="text-button" id="spaces-more" hidden>More Spaces</button>
                 <div id="space-content" hidden>
@@ -505,25 +770,25 @@
           </div>
           <div id="project-library" hidden>
             <a class="map-link" id="project-files"><svg aria-hidden="true"><use href="#folder"/></svg>Project files</a>
-            <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All project assets</a>
+            <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All media assets</a>
             <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
           </div>
           <section id="project-plan" hidden></section>
           <section id="project-gallery" aria-labelledby="project-gallery-title" hidden>
             <div class="split">
-              <h2 id="project-gallery-title">Project assets</h2>
+              <h2 id="project-gallery-title">Media assets</h2>
               <a class="text-button" id="browse-assets">View all<svg aria-hidden="true"><use href="#right"/></svg></a>
               <div id="sample-controls" hidden>
-                <button id="sample-prev" aria-label="Previous project assets" aria-controls="project-samples">
+                <button id="sample-prev" aria-label="Previous media assets" aria-controls="project-samples">
                   <svg aria-hidden="true"><use href="#right"/></svg>
                 </button>
-                <button id="sample-next" aria-label="Next project assets" aria-controls="project-samples">
+                <button id="sample-next" aria-label="Next media assets" aria-controls="project-samples">
                   <svg aria-hidden="true"><use href="#right"/></svg>
                 </button>
               </div>
             </div>
             <div id="project-samples" role="group" aria-labelledby="project-gallery-title"
-              aria-description="Use the left and right arrow keys to browse assets."></div>
+              aria-description="Use the left and right arrow keys to browse media assets."></div>
             <p class="warning" id="sample-warning" role="status"></p>
           </section>
           <section id="gallery">
@@ -600,6 +865,65 @@
         <button data-motion class="text-button">Play emblem animation</button>
         <button id="lock-all" class="text-button">Lock all browsers</button>
       </footer>
+      <dialog id="compass" aria-labelledby="compass-title">
+        <div class="dialog-top">
+          <h2 id="compass-title">Palantir</h2>
+          <button aria-label="Close Palantir"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="compass-body">
+          <div id="orbit" role="group" aria-label="Project marbles">
+            <button id="sunset" aria-label="Return home"><img src="/sanctum.webp" alt=""><span>Home</span></button>
+          </div>
+          <div class="destinations">
+            <div class="layout-picker" role="group" aria-label="Home layout for this tab">
+              <button data-layout="daily" title="Start with Home Hub, priorities and the calendar">
+                <svg viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="13" height="10" rx="1"/><path d="M18 2h5m-5 4h5m-5 4h5M1 15h22"/></svg>Daily
+              </button>
+              <button data-layout="gallery" title="Browse photos and project posters">
+                <svg viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="22" height="9" rx="1"/><path d="M1 15h5m4 0h4m4 0h5"/></svg>Gallery
+              </button>
+              <button data-layout="agenda" title="See highlighted tasks and calendar events first">
+                <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 2h8m4 0h8M2 6h8m4 0h8"/><rect x="1" y="10" width="22" height="6" rx="1"/></svg>Agenda
+              </button>
+            </div>
+            <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+              <input id="jump" type="search" aria-label="Find a destination" placeholder="Find a destination" autocomplete="off" maxlength="128">
+            </label>
+            <div id="jump-list"></div>
+            <p role="status"></p>
+          </div>
+        </div>
+      </dialog>
+      <dialog id="place" aria-labelledby="place-title">
+        <div class="dialog-top">
+          <div class="place-picker" role="group" aria-label="Choose a place">
+            <button data-place="cabin">Cabin</button><button data-place="house">Home</button>
+          </div>
+          <div class="projection" role="group" aria-label="Viewing angle" hidden>
+            <button data-projection="angle"><svg aria-hidden="true"><use href="#cube"/></svg>Angled</button>
+            <button data-projection="plan"><svg aria-hidden="true"><use href="#floor"/></svg>Top down</button>
+          </div>
+          <button aria-label="Close place"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="place-study">
+          <div class="place-view">
+            <img id="structure" alt="">
+            <img id="outline" alt="">
+          </div>
+          <div class="place-detail">
+            <h2 id="place-title"></h2>
+            <p id="study-kind"></p>
+            <div class="level-picker" role="group" aria-label="Building level" hidden></div>
+            <div id="xray" hidden>
+              <label for="shell-opacity">Exterior opacity <output for="shell-opacity"></output></label>
+              <input type="range" id="shell-opacity" min="0" max="100" step="1" value="18">
+            </div>
+            <p id="study-note" role="status"></p>
+            <a id="visit-place" class="map-link" target="_blank" rel="noopener noreferrer" hidden>Open SimLake<svg aria-hidden="true"><use href="#out"/></svg></a>
+          </div>
+        </div>
+        <div class="briefs" id="place-briefs"></div>
+      </dialog>
       <dialog id="task-editor" aria-labelledby="task-heading">
         <div class="dialog-top">
           <h2 id="task-heading">Add task</h2>

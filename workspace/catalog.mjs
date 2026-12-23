@@ -14,6 +14,23 @@ const documents = [
   ['README.md', 'InnerSanctum overview'],
   ['docs/roadmap.md', 'Roadmap'],
   ['docs/operator-guide.md', 'Operator guide'],
+  ['docs/knowledge.md', 'Keeping and finding knowledge'],
+  ['workspace/synology-photos.md', 'Synology Photos API'],
+  ['workspace/file-station.md', 'Synology File Station API'],
+  ['workspace/atproto-spaces.md', 'AT Protocol Spaces'],
+  ['workspace/global-photos.md', 'Global photos plan'],
+  ['workspace/photo-inventory.md', 'Photo inventory and Synology copies'],
+  ['workspace/lightroom.md', 'Lightroom bulk export and recovery'],
+  ['workspace/media-archive.md', 'Photo archive recovery, storage and access'],
+  ['workspace/archive-catalog.md', 'Cataloging drives and other archives'],
+  ['workspace/knowledge-sources.md', 'Notion, Logseq and Obsidian'],
+  ['workspace/mailbox.md', 'mailbox.org access'],
+  ['workspace/logic-pro.md', 'Logic Pro projects and recordings'],
+  ['workspace/local-llm.md', 'Local LLM integration for Inner Sanctum'],
+  ['workspace/home-assistant.md', 'Home Assistant'],
+  ['docs/3d-home.md', '3D home model'],
+  ['docs/home-design.md', 'Designing Home'],
+  ['docs/subkey-storage.md', 'Subkey storage review'],
 ]
 
 const descriptions = new Map([
@@ -65,5 +82,36 @@ export function catalog() {
   }
   const items = [...projects.values()]
   files.push(...guides.filter(guide => projects.has(guide.alias)))
-  return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items) }
+  // These are reading and planning destinations only. They never become
+  // registry aliases, file roots, task destinations or Chat sources.
+  const gallery = projects.get('gallery')
+  const places = {
+    cabin: { name: gallery?.name ?? 'Cabin', source: 'SimLake · Exterior study',
+      notes: {
+        outer: 'Select a level to see the footprint beneath the roof. SimLake opens separately with its own sign-in.',
+        upper: 'Upper footprint and deck. The section is illustrative; room divisions are unknown.',
+        lower: 'Lower footprint at the walkout. The section is illustrative; room divisions are unknown.',
+      },
+      visit: gallery?.links.includes('https://bloniencove.com/') ? 'https://bloniencove.com/simlake/#yard' : null },
+    house: { name: 'Home' },
+  }
+  const briefs = [
+    { path: 'workspace/global-photos.md', status: 'Active',
+      goal: 'Find and organize photos, verify NAS copies and test HEIC and video viewing. Compare LightCraft and RAWmakase for Canon RAW.' },
+    { path: 'docs/home-design.md', status: 'Approved',
+      goal: 'Home starts in Daily. Choose Gallery for photos and posters or Agenda for tasks and appointments.' },
+    { path: 'workspace/archive-catalog.md', status: 'Planned',
+      goal: 'Catalog old USB drives, backups and physical collections. Track gaps and verified copies.' },
+    { path: 'workspace/knowledge-sources.md', status: 'Future',
+      goal: 'Find notes, databases, graphs and vaults. Follow links back to the source.' },
+    { path: 'workspace/mailbox.md', status: 'Future',
+      goal: 'Keep credentials in Keychain and check selected email folders without marking mail read.' },
+    { path: 'workspace/logic-pro.md', status: 'Future',
+      goal: 'Find music sessions, preview audio mixes and check for missing media assets.' },
+    { path: 'workspace/local-llm.md', status: 'Future', interest: 'Local LLM',
+      goal: 'Verify local Chat with synthetic text, then check sources, speed and proposed actions.' },
+    { path: 'workspace/home-assistant.md', status: 'Future', place: true, goal: 'Room readings, home network and TV control' },
+    { path: 'docs/3d-home.md', status: 'On hold', place: true, goal: 'A separate model for each place' },
+  ]
+  return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items), places, briefs }
 }

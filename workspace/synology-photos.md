@@ -1,9 +1,29 @@
+---
+type: Reference
+title: Synology Photos API
+description: Media, albums, sharing roles, read tests and candidate write methods.
+tags: [integration, synology, photos, nas, hawaii]
+sources:
+  - resource: /workspace/synology.mjs
+  - resource: /workspace/synology.test.mjs
+  - resource: https://kb.synology.com/DG/DSM_Login_Web_API_Guide/2
+  - resource: https://kb.synology.com/en-global/DSM/help/SynologyPhotos/managing_photos?version=7
+  - resource: https://kb.synology.com/en-global/DSM/help/SynologyPhotos/sharing?version=7
+  - resource: https://kb.synology.com/en-global/DSM/tutorial/How_do_I_continue_my_mobile_backup_tasks_after_upgrading_to_Synology_Photos
+  - resource: https://github.com/zeichensatz/SynologyPhotosAPI/tree/master/API
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+---
+
 # Synology Photos: API findings and reuse
 
 Inner Sanctum reads the library available to the connected DSM account. That
 includes personal media, owned albums, albums shared with the account and
 permitted Shared Space content. Synology enforces the account's permissions.
 The dashboard has no API for changing media, metadata, albums or sharing.
+See the [global photos plan](global-photos.md) for the whole collection,
+including [format and playback tests](global-photos.md#photos-and-video-playback).
+The [archive comparison](media-archive.md) covers NAS originals, direct
+uploads, other organizers and [remote family access](media-archive.md#remote-family-access).
 
 ## Evidence and scope
 
@@ -66,6 +86,12 @@ streaming and original-file downloads were also outside the test. The
 thumbnail and EXIF routes operate on references returned to the current tab.
 These references, share keys and DSM session tokens stay out of URLs.
 
+The Home card uses up to three items from each timeline, ordered by capture
+time. This also works when **Recently added** is empty. Only reference IDs,
+thumbnail availability and counts are needed on Home. The card and its
+automatic sign-in behavior were tested with simulated libraries. See
+[DSM session controls](README.md#dsm-sign-in-on-the-mac).
+
 ### Three ways to see shared material
 
 - **Personal Space** is the connected user's `/home/Photos`. A new DSM
@@ -79,8 +105,18 @@ These references, share keys and DSM session tokens stay out of URLs.
   context for subsequent requests. A Viewer may see a preview without being
   allowed to download the original. Treat sharing passphrases like credentials.
 
-Synology Photos applies its own permissions. File Station access to a path is
-separate. Never use File Station to work around a Photos denial.
+Synology Photos applies its own permissions. [File Station](file-station.md)
+controls access to paths separately. Never use File Station to work around
+a Photos denial. A Photos timeline alone cannot establish that a
+[Lightroom library](lightroom.md) is backed up.
+
+For family viewing, start with a private manual album of selected copies
+and named Viewers. Keep original intake separate. Synology warns that
+[mobile backup](https://kb.synology.com/en-global/DSM/tutorial/How_do_I_continue_my_mobile_backup_tasks_after_upgrading_to_Synology_Photos)
+can save only the edited version. A [Photo Request](https://kb.synology.com/en-global/DSM/help/SynologyPhotos/sharing?version=7)
+accepts anyone with the link, drops original metadata and can convert
+iOS HEIC to JPEG. Check each resource through a separately authorized
+[transfer and restore test](media-archive.md#recovery-and-pilot).
 
 ## Protocol
 
@@ -192,7 +228,9 @@ different rights from its source folder.
 The [Family Nest album contract](../experiments/family-nest/identity/README.md#family-album)
 already has explicit sharing, sender and administrator removal, resumable
 parts, server-side media conversion and recovery. Keep that contract if
-Synology becomes a source or destination.
+Synology becomes a source or destination. The trip stores processed copies;
+see [the Hawaii assessment](media-archive.md#family-nest-and-hawaii) for
+tested limits and a separate route for contributing originals.
 
 - **Browse:** let the owner choose media in a private picker. Show the
   intended audience before sharing a selection. Never give family clients

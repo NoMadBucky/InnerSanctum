@@ -1,8 +1,8 @@
 import { el, guideView, paperGuide, reservation, placeCard } from './guide.js?v=swell1a'
-import { dayEntries, nextEvent, planClock, scheduleEntries, tripDay, islandIdeas } from './itinerary.js?v=swell1'
+import { dayEntries, nextEvent, planClock, scheduleEntries, travelAirport, tripDay, islandIdeas } from './itinerary.js?v=travel1'
 import { chatView } from './chat.js?v=swell1a'
-import { familyMap } from './family-map.js?v=swell1a'
-import { familyAlbumView } from './album.js?v=swell1a'
+import { familyMap } from './family-map.js?v=travel1'
+import { familyAlbumView } from './album.js?v=travel1'
 import { games } from './games.js?v=swell1'
 import { svg } from './atlas.js?v=swell1a'
 
@@ -11,7 +11,7 @@ const gate = $('gate'), page = $('trip'), editor = $('editor'), status = $('stat
 const plan = $('plan').elements, checkin = $('checkin').elements
 const dayLength = 86400_000
 let data, selected, editing, expiry, syncedAt, busy, generation = 0, forecastAt = 0, guide, chat
-let download, downloadUrl, family, play, album
+let download, downloadUrl, family, play, album, currentDay, stale
 
 function button(text, action) {
   const item = el('button', '', text)
@@ -31,10 +31,13 @@ const clock = (date, timeZone) => new Date(date).toLocaleTimeString('en-US',
   { timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 const wallTime = time => new Date(`2000-01-01T${time}Z`).toLocaleTimeString('en-US',
   { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })
-const today = () => {
-  const day = tripDay(data)
-  return day < data.trip.start ? data.trip.start : day > data.through ? data.through : day
-}
+const nowMs = () => data.now * 1000 + Date.now() - syncedAt
+const today = () => currentDay < data.trip.start ? data.trip.start : currentDay > data.through ? data.through : currentDay
+const tripStamp = seconds => new Date(seconds * 1000).toLocaleString('en-US', {
+  timeZone: data.trip.zone, month: 'short', day: 'numeric', year: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+})
+const updated = () => `Updated ${tripStamp(data.now)}`
 const days = () => Array.from({ length: 1 + (Date.parse(data.through) - Date.parse(data.trip.start)) / dayLength },
   (_, i) => new Date(Date.parse(data.trip.start) + i * dayLength).toISOString().slice(0, 10))
 
@@ -43,18 +46,18 @@ function duration(start, end) {
   return [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
 }
 
-function legEnd(code, date, firstDay) {
+function legEnd(code, date, showDate) {
   const airport = data.trip.airports[code]
   const time = clock(date, airport.zone)
   const end = el('div', 'airport', el('strong', '', code), el('span', '', airport.city),
     el('b', '', time.slice(0, time.lastIndexOf(' ')), el('small', '', ` ${time.split(' ').at(-1)}`)))
-  if (!date.startsWith(firstDay)) end.append(el('small', 'next-day', readable(date, { weekday: 'short', month: 'short', day: 'numeric' })))
+  if (showDate) end.append(el('small', 'next-day', readable(date, { weekday: 'short', month: 'short', day: 'numeric' })))
   return end
 }
 
 function journey({ label, legs }, printing) {
   const { departs } = legs[0], { arrives } = legs.at(-1)
-  const start = departs.slice(0, 10)
+  const overnight = !arrives.startsWith(departs.slice(0, 10))
   const card = el('article', 'flight panel')
   const heading = el('div', '',
     el('div', 'flight-head', el('h3', '', label), el('span', '', duration(departs, arrives))),
@@ -62,9 +65,9 @@ function journey({ label, legs }, printing) {
   const details = el('div', 'legs')
   if (printing || legs.length === 1) card.append(heading, details)
   else {
-    const overview = el('div', 'leg', legEnd(legs[0].from, departs, start),
+    const overview = el('div', 'leg', legEnd(legs[0].from, departs, overnight),
       el('div', 'route', `${legs.length - 1} change${legs.length > 2 ? 's' : ''}`, el('span', 'line', '✈')),
-      legEnd(legs.at(-1).to, arrives, start))
+      legEnd(legs.at(-1).to, arrives, overnight))
     const toggle = el('summary', '', el('span', 'closed-label', `See all ${legs.length} flights`),
       el('span', 'open-label', 'Hide flights'))
     card.append(heading, overview, el('details', 'flight-details', toggle, details))
@@ -76,8 +79,12 @@ function journey({ label, legs }, printing) {
       details.append(el('div', tight ? 'connection tight' : 'connection',
         el('span', '', `Change planes in ${data.trip.airports[from].city} · ${gap}`)))
     }
-    details.append(el('div', 'leg', legEnd(from, departs, start),
-      el('div', 'route', flight, el('span', 'line', '✈')), legEnd(to, arrives, start)))
+    const row = el('div', 'leg', legEnd(from, departs, overnight),
+      el('div', 'route', flight, el('span', 'line', '✈')), legEnd(to, arrives, overnight))
+    row.tabIndex = -1
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', `${flight} from ${from} to ${to}`)
+    details.append(row)
     if (note) details.append(el('p', 'note', note))
   })
   return card
@@ -94,7 +101,7 @@ function confirmation(code) {
 
 function flightBooking() {
   const { airline, confirmation: code, passengers, booked } = data.trip.flights
-  return reservation(airline, `Flights · ${passengers.length} travelers`,
+  return reservation(airline, `Flights · ${passengers.length} traveler${passengers.length === 1 ? '' : 's'}`,
     el('p', 'caption', `Confirmation · Booked ${readable(booked, { dateStyle: 'medium' })}`), confirmation(code),
     el('p', 'travellers', ...passengers.map(person => el('span', '', `${person}\n`))), button('View flights', () => {
       navigate('itinerary')
@@ -186,7 +193,7 @@ const hasIdeas = () => data.trip.guide?.map?.name === 'Kauaʻi' && data.trip.gui
 function showIdeas(day, coast) {
   const dialog = $('ideas'), region = $('idea-area'), content = $('suggestions')
   const time = m => wallTime(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
-  const current = { ...data, now: data.now + (Date.now() - syncedAt) / 1000 }
+  const current = { ...data, now: nowMs() / 1000 }
   const { area, areas, trivia, source, note, ideas } = islandIdeas(current, day, coast)
   if (!trivia) return
   $('ideas-day').textContent = `${readable(day, { weekday: 'short', month: 'short', day: 'numeric' })} · ${source}`
@@ -218,7 +225,6 @@ function showIdeas(day, coast) {
 
 function renderDays() {
   const list = $('days')
-  const current = tripDay(data)
   list.replaceChildren()
   const format = { weekday: 'long', month: 'short', day: 'numeric' }
   $('schedule-date').replaceChildren(...days().map(d => new Option(readable(d, format), d)))
@@ -233,26 +239,31 @@ function renderDays() {
     const count = dayEntries(data, day, false).length
     choice.classList.toggle('scheduled', count > 0)
     choice.setAttribute('aria-label', fullDay(day) + (count ? `, ${count} scheduled` : ''))
-    if (day === current) choice.setAttribute('aria-current', 'date')
+    if (day === currentDay) choice.setAttribute('aria-current', 'date')
     list.append(choice)
   }
   showDays(list.hidden)
 }
 
+function revealDay() {
+  const list = $('days')
+  const active = list.querySelector('[aria-pressed=true]')
+  if (!active || !list.clientWidth) return
+  const box = active.getBoundingClientRect(), bounds = list.getBoundingClientRect()
+  if (box.left < bounds.left || box.right > bounds.right) list.scrollLeft += box.left - bounds.left - 28
+}
+new ResizeObserver(revealDay).observe($('days'))
+
 function showDays(all) {
   $('all').textContent = all ? 'By day' : 'All days'
   $('all').setAttribute('aria-pressed', all)
   $('days').hidden = all
-  $('today').hidden = tripDay(data) !== today() || (!all && today() === selected)
+  $('today').hidden = currentDay !== today() || (!all && today() === selected)
   renderClock()
   for (const choice of $('days').children) {
-    const active = choice.dataset.day === selected
-    choice.setAttribute('aria-pressed', active)
-    if (active && !all) {
-      const box = choice.getBoundingClientRect(), list = $('days').getBoundingClientRect()
-      if (box.left < list.left || box.right > list.right) $('days').scrollLeft += box.left - list.left - 28
-    }
+    choice.setAttribute('aria-pressed', choice.dataset.day === selected)
   }
+  revealDay()
   const expanded = new Set(Array.from($('agenda').querySelectorAll('.flight:has(details[open])'), node => node.dataset.key))
   $('agenda').replaceChildren(...agenda(all))
   for (const detail of $('agenda').querySelectorAll('.flight-details')) {
@@ -267,6 +278,19 @@ function agenda(all, printing = false) {
     const title = el('div', 'day-title', fullDay(day))
     if (!printing && !all && hasIdeas()) title.append(button('Island ideas', () => showIdeas(day, guide?.selectedArea())))
     const items = []
+    // All days and print show the complete journey only at departure.
+    // Keep the next morning's airport stops visible on their own date too.
+    if (all) {
+      const stops = scheduleEntries(data, day).filter(row => row.leg && row.start < day)
+      if (stops.length) {
+        const note = el('div', 'overnight', el('strong', '', `Overnight flight from ${readable(stops[0].start)}`))
+        for (const { leg, at, arrival } of stops) {
+          const code = arrival ? leg.to : leg.from
+          note.append(el('div', '', `${clock(at, data.trip.airports[code].zone)} · ${arrival ? 'Arrive' : 'Depart'} ${code} · ${leg.flight}`))
+        }
+        items.push(note)
+      }
+    }
     let previousPlan = false
     for (const entry of dayEntries(data, day, all)) {
       if (entry.start && entry.start !== day) items.push(el('p', 'caption', `Overnight flight from ${readable(entry.start)}`))
@@ -293,15 +317,16 @@ function agenda(all, printing = false) {
 }
 
 function renderClock() {
-  const city = !$('days').hidden && data.trip.dayZones?.[selected]
-  const now = data.now * 1000 + Date.now() - syncedAt
-  $('local-time').replaceChildren(el('small', '', `${city?.label || data.trip.destination} now`),
-    el('strong', '', clock(now, city?.zone || data.trip.zone)))
+  const now = nowMs(), { trip } = data
+  const airport = ($('days').hidden || selected === currentDay) && travelAirport(trip, now)
+  const city = !$('days').hidden && trip.dayZones?.[selected]
+  const label = airport || city?.label || trip.destination
+  const zone = airport ? trip.airports[airport].zone : city?.zone || trip.zone
+  $('local-time').replaceChildren(el('small', '', `${label} now`), el('strong', '', clock(now, zone)))
 }
 
 function renderUpcoming() {
-  const now = data.now * 1000 + Date.now() - syncedAt
-  const event = nextEvent(data, now)
+  const event = nextEvent(data, nowMs())
   renderClock()
   $('next').hidden = !event
   if (!event) return
@@ -313,15 +338,16 @@ function renderUpcoming() {
 }
 
 $('next').onclick = () => {
-  const event = nextEvent(data, data.now * 1000 + Date.now() - syncedAt)
+  const event = nextEvent(data, nowMs())
   if (!event) return renderUpcoming()
   selected = event.day
   showDays(false)
   const card = $('agenda').querySelector(`[data-key="${event.key}"]`)
   const legs = card.querySelector('details')
   if (legs) legs.open = true
-  card.focus({ preventScroll: true })
-  card.scrollIntoView({ block: 'start' })
+  const target = event.leg ? card.querySelectorAll('.legs .leg')[event.legIndex] : card
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: event.leg ? 'center' : 'start' })
 }
 
 function renderMembers() {
@@ -393,16 +419,27 @@ function forecastDue() {
   return Date.now() - forecastAt >= 600_000 || Math.floor(Date.now() / hour) !== Math.floor(forecastAt / hour)
 }
 
-function clearDownload() {
-  download = null
+function revokeDownload() {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl)
   downloadUrl = null
-  $('save-passes').disabled = false
+  $('pass-retry').hidden = true
+  $('pass-retry').removeAttribute('href')
+}
+
+function clearDownload() {
+  download = null
+  revokeDownload()
+  $('save-passes').disabled = !navigator.onLine
   $('pass-status').textContent = ''
 }
 
+$('offline-link').onclick = () => {
+  navigate('bookings')
+  $('pdf').focus({ preventScroll: true })
+}
+
 $('save-passes').onclick = async () => {
-  if (!data?.passPlanId || download) return
+  if (!data?.passPlanId || download || !navigator.onLine) return
   clearDownload()
   const request = download = { id: data.passPlanId }
   $('save-passes').disabled = true
@@ -411,22 +448,25 @@ $('save-passes').onclick = async () => {
     const res = await post('passes', request)
     if (request !== download) return
     if (res.status === 401) return forget('Please sign in again.')
+    if (res.status === 404) {
+      $('pass-status').textContent = 'Passes unavailable. Check the reservation and use your original tickets.'
+      return
+    }
     if (!res.ok || res.headers.get('content-type') !== 'application/pdf') throw new Error()
     const pdf = await res.blob()
     if (request !== download) return
-    const link = document.createElement('a')
+    // Some phone browsers need a second, direct tap after the fetch.
+    const link = $('pass-retry')
     const url = downloadUrl = URL.createObjectURL(pdf)
     link.href = url
-    link.download = 'trip-passes.pdf'
-    document.body.append(link)
+    link.hidden = false
     link.click()
-    link.remove()
-    setTimeout(() => { if (url === downloadUrl) { URL.revokeObjectURL(url); downloadUrl = null } }, 60_000)
-    $('pass-status').textContent = 'Check Downloads or save to Files. Keep the PDF private.'
+    setTimeout(() => { if (url === downloadUrl) revokeDownload() }, 60_000)
+    $('pass-status').textContent = 'Check Downloads or save to Files. Open every pass page offline.'
   } catch {
     if (request === download) $('pass-status').textContent = 'Couldn’t get passes. Try again online or use your original tickets.'
   } finally {
-    if (request === download) { download = null; $('save-passes').disabled = false }
+    if (request === download) { download = null; $('save-passes').disabled = !navigator.onLine }
   }
 }
 
@@ -457,8 +497,8 @@ function renderBookings() {
   expandLabel()
   const ticket = data.plans.find(item => item.id === data.passPlanId)
   $('passes').hidden = $('separate-passes').hidden = !ticket
+  $('no-passes').hidden = !!ticket || !$('pass-missing').hidden
   $('pass-title').textContent = ticket ? `${readable(ticket.day)} · ${ticket.title}` : ''
-  if (ticket && !$('pass-status').textContent) $('pass-status').textContent = 'Save before you lose service. For your group only.'
 }
 
 async function getConditions() {
@@ -491,18 +531,25 @@ function render(next) {
   if (data && data.me !== next.me) forget()
   const first = !data
   const tripChanged = !data || JSON.stringify(data.trip) !== JSON.stringify(next.trip)
-  const dayChanged = data && tripDay(data) !== tripDay(next)
+  const day = tripDay(next)
+  const dayChanged = data && currentDay !== day
   const follow = dayChanged && selected === today()
   const changed = tripChanged || dayChanged || data.passPlanId !== next.passPlanId ||
     JSON.stringify(data.plans) !== JSON.stringify(next.plans)
-  if (data?.passPlanId !== next.passPlanId) clearDownload()
+  if (data?.passPlanId !== next.passPlanId) {
+    $('pass-missing').hidden = !data?.passPlanId || !!next.passPlanId
+    clearDownload()
+  }
   data = next
+  currentDay = day
+  stale = false
   clearTimeout(expiry)
   syncedAt = Date.now()
   expiry = setTimeout(() => forget('Please sign in again.'), (data.expires - data.now) * 1000)
   gate.hidden = true
   page.hidden = $('account').hidden = $('sections').hidden = false
   $('alert').textContent = ''
+  $('copy-updated').textContent = updated()
   renderMembers()
   renderUpcoming()
   connection()
@@ -554,7 +601,7 @@ function forget(message = '') {
   play?.close()
   play = null
   guide?.destroy()
-  data = selected = editing = guide = chat = family = busy = null
+  data = currentDay = selected = editing = guide = chat = family = busy = null
   for (const dialog of [editor, status, $('ideas')]) dialog.close()
   $('idea-area').onchange = null
   for (const form of document.forms) form.reset()
@@ -563,10 +610,12 @@ function forget(message = '') {
   for (const id of ['identity', 'family', 'destination', 'dates', 'home', 'days', 'agenda', 'reservations',
     'timeline', 'schedule-date', 'schedule-title', 'schedule-zone', 'ideas-day', 'idea-area', 'suggestions',
     'members', 'updated', 'paper', 'alert', 'zone', 'guide-title', 'resources', 'next-when', 'next-title',
-    'local-time', 'pass-title', 'connection']) $(id).replaceChildren()
+    'local-time', 'pass-title', 'copy-updated', 'connection-status']) $(id).replaceChildren()
+  $('pass-missing').hidden = $('connection').hidden = true
+  document.querySelector('.offline-help').open = false
   $('days').hidden = false
   $('account').hidden = $('sections').hidden = page.hidden = true
-  gate.hidden = $('login').disabled = false
+  gate.hidden = $('retry-trip').disabled = $('login').disabled = false
   $('notice').textContent = message
 }
 
@@ -582,11 +631,16 @@ function post(route, input) {
 
 function connection() {
   if (!data) return
-  $('connection').hidden = navigator.onLine
-  $('connection').textContent = navigator.onLine ? '' :
-    `Offline · Last trip update ${clock(data.now * 1000, data.trip.zone)}. Keep this tab open. Reconnect to save edits or send messages.`
+  const offline = !navigator.onLine
+  if (offline) stale = true
+  $('save-passes').disabled = offline || !!download
+  $('retry-trip').hidden = offline
+  $('connection').hidden = !stale
+  $('connection-status').textContent = stale ?
+    `${offline ? 'Offline' : 'Unable to refresh'} · ${updated()}. Keep this tab open. Session ends ${tripStamp(data.expires)}.` : ''
 }
 
+$('retry-trip').onclick = () => request('session')
 window.addEventListener('offline', connection)
 window.addEventListener('online', () => {
   connection()
@@ -601,7 +655,7 @@ async function request(route, input = {}) {
   const dialog = document.querySelector('dialog[open]')
   const message = dialog?.querySelector('.error') || (page.hidden ? $('notice') : $('alert'))
   message.textContent = ''
-  $('login').disabled = true
+  $('retry-trip').disabled = $('login').disabled = true
   try {
     const response = await post(route, input)
     if (version !== generation) return
@@ -627,12 +681,17 @@ async function request(route, input = {}) {
     return result
   } catch {
     if (version !== generation) return
+    if (route === 'session' && data) {
+      stale = true
+      connection()
+      if (!dialog) return
+    }
     message.textContent = route === 'logout' ? 'Sign-out failed. Reconnect and try again.' :
       'Couldn’t reach Family Nest. Check your connection and try again.'
   } finally {
     if (version === generation) {
       busy = null
-      $('login').disabled = false
+      $('retry-trip').disabled = $('login').disabled = false
     }
   }
 }
@@ -722,7 +781,12 @@ window.addEventListener('beforeprint', () => {
   if (!data) return
   const tickets = [flightBooking(), ...data.plans.filter(p => booking(p.kind) && !p.day).map(p => planCard(p, true))]
   for (const item of tickets) item.open = true
-  $('paper').replaceChildren(...tickets, ...agenda(true, true))
+  const stamp = ['Private itinerary', updated()]
+  if (stale) stamp.push('Check for changes online.')
+  if (data.passPlanId) stamp.push('Passes are a separate PDF.')
+  else if (!$('pass-missing').hidden) stamp.push('Passes no longer attached. Check your original tickets.')
+  else stamp.push('No pass PDF attached.')
+  $('paper').replaceChildren(el('small', 'paper-stamp', stamp.join(' · ')), ...tickets, ...agenda(true, true))
   if (data.trip.guide) $('paper').append(...paperGuide(data.trip.guide))
 })
 window.addEventListener('afterprint', () => $('paper').replaceChildren())
@@ -730,15 +794,23 @@ window.addEventListener('pagehide', () => forget())
 window.addEventListener('pageshow', event => { if (event.persisted) request('session') })
 function refresh() {
   if (!data) return
-  const now = data.now + Math.floor((Date.now() - syncedAt) / 1000)
+  const now = Math.floor(nowMs() / 1000)
   if (now >= data.expires) return forget('Please sign in again.')
+  // Dates still advance if the phone is offline across midnight or landing.
+  const day = tripDay({ trip: data.trip, now })
+  if (day !== currentDay) {
+    const follow = selected === today()
+    currentDay = day
+    if (follow) selected = today()
+    renderDays()
+  }
   if (data.members.some(m => m.checkIn && m.checkIn.expires <= now)) {
     for (const m of data.members) if (m.checkIn?.expires <= now) delete m.checkIn
     renderMembers()
   }
   if (!document.hidden && ['guide', 'day-map'].includes(page.dataset.view) && forecastDue()) getConditions()
   if (!document.hidden) renderUpcoming()
-  if (!document.hidden && !editor.open && !status.open) request('session')
+  if (!document.hidden && navigator.onLine && !editor.open && !status.open) request('session')
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {

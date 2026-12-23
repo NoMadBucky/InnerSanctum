@@ -1,3 +1,17 @@
+---
+type: Reference
+title: AT Protocol Spaces
+description: Private group discovery, verified records, permissions and CRUD across providers.
+tags: [integration, atproto, spaces, oauth, hawaii]
+sources:
+  - resource: /workspace/spaces/provider.mjs
+  - resource: /workspace/spaces/provider.spec.mjs
+  - resource: https://atproto.com/guides/spaces-data
+  - resource: https://atproto.com/specs/permission
+  - resource: https://atproto.com/guides/space-sync
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-22" }
+---
+
 # AT Protocol Spaces: read access and CRUD reference
 
 This describes the public beta as reviewed on 2026-12-22. Inner Sanctum's
@@ -116,7 +130,19 @@ The [SDK tests](spaces/provider.spec.mjs) use simulated authorization and
 resource servers. They exercise the real OAuth client, a local callback,
 directory discovery, a second writer, removed writers, nested attachments
 and rejection of mismatched bytes. Browser tests use simulated records.
-No live account grant, cross-PDS read or mutation was tested.
+On 2026-12-22 a live, read-only OAuth grant returned an empty account
+directory. Direct URIs on a different host opened both Reading Room
+Spaces: three group-profile records and six membership records. An
+individual record from each was verified. No discussion Space, live
+attachment or mutation was verified. [Subkey](../docs/subkey-storage.md)
+uses a separate membership database.
+
+The [dashboard](spaces.mjs) offers the two pinned Reading Room shortcuts
+after authorization. They still require host approval on each access.
+The native callback is on the server Mac's loopback interface. A browser
+on a different Mac needed a separately approved, one-time transfer in
+memory. Use a browser on the host for normal authorization. No callback
+forwarding, saved tokens or automatic reauthorization are configured.
 
 - [Spaces data and SDK operations](https://atproto.com/guides/spaces-data)
 - [Space permission parameters](https://atproto.com/specs/permission)

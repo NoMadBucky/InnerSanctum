@@ -1,7 +1,42 @@
 # InnerSanctum roadmap
 
-**Proposed, 2026-11-25.** This is a product plan, not a release schedule or
-approval for live work.
+**Proposed.** The workspace priorities below were updated December 23,
+2026. The OKF prototype plan dates from November 25. Scheduling and
+approval for live operations are separate decisions.
+
+## Private workspace priorities
+
+1. **[Global photos plan](../workspace/global-photos.md).** One private
+   library for browsing, organizing, editing and playing photos and videos
+   across sources. The [working sample](../workspace/README.md#try-the-photos-sample)
+   uses public-domain media. With separate approval, compare Synology
+   Photos and Immich on one familiar album, including HEIC, RAW and
+   video on desktop and phone. Test search,
+   album reconstruction, independent recovery and new imports. Use the
+   [inventory and NAS procedure](../workspace/photo-inventory.md) and
+   [Lightroom bulk export](../workspace/lightroom.md#bulk-export) to plan
+   the migration. Include offline and physical sources in the
+   [archive catalog](../workspace/archive-catalog.md).
+2. **[Home layouts](home-design.md) · Design approved December 23.**
+   Daily is the starting layout. Choose Gallery for photos and project
+   posters or Agenda for priorities and appointments. The checkout
+   supports all three through the desktop header and the Palantir.
+   Publishing the dashboard requires separate approval.
+
+### Future development
+
+| Area | First question to answer |
+| --- | --- |
+| [Notion, Logseq and Obsidian](../workspace/knowledge-sources.md) | Can I find a page, block, database row or vault note and follow its links back to the right source? |
+| [mailbox.org](../workspace/mailbox.md) | Can I check selected folders with a dedicated Keychain credential while preserving unread status? |
+| [Logic Pro](../workspace/logic-pro.md) | Can I listen to a mix, locate the session on an offline drive and restore an editable copy? |
+| [Family contributions and sharing](../workspace/media-archive.md#remote-family-access) | Can family members submit originals directly to private NAS storage and browse selected albums securely from elsewhere? |
+| [Local LLM](../workspace/local-llm.md) | Can Unsloth answer accurately from just the sources the owner chose? |
+| [Home Hub](../workspace/home-assistant.md) | Which room readings, network administration and TV controls work locally at each property? [Room modeling](3d-home.md) is on hold. |
+
+The [guide directory](../workspace/index.md) records the proposals.
+New connections, vault or drive scans, exports and device control each
+require separate review.
 
 ## Long-term goal
 

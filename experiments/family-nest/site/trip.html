@@ -8,8 +8,8 @@
   <title>Private trip · Family Nest</title>
   <link rel="icon" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon.png">
-  <link rel="stylesheet" href="/trip.css?v=swell1">
-  <script type="module" src="/trip.js?v=swell1a"></script>
+  <link rel="stylesheet" href="/trip.css?v=travel1">
+  <script type="module" src="/trip.js?v=travel1"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -68,12 +68,19 @@
   <main id="trip" data-view="itinerary" hidden>
     <section class="hero" aria-label="Trip overview">
       <div class="eyebrow" id="family"></div>
-      <h1 id="destination"></h1>
+      <div class="destination-row">
+        <h1 id="destination"></h1>
+        <button id="offline-link"><svg aria-hidden="true"><use href="#download"/></svg>Trip PDFs</button>
+      </div>
       <div id="dates"></div>
       <div id="home"></div>
     </section>
     <p id="alert" role="alert"></p>
-    <p id="connection" role="status" class="warning" hidden></p>
+    <div id="connection" class="warning" hidden>
+      <span id="connection-status" role="status"></span>
+      <button id="retry-trip">Retry</button>
+    </div>
+    <p id="pass-missing" class="warning" role="alert" hidden>Passes are no longer attached. Check the reservation and your original tickets.</p>
     <button id="check-prompt" hidden></button>
     <section id="overview" aria-label="Upcoming travel">
       <button id="next" hidden>
@@ -121,17 +128,27 @@
           <h2 id="booking-title"><svg aria-hidden="true"><use href="#book"/></svg>Bookings</h2>
           <button id="expand" aria-expanded="false" aria-controls="reservations">Open all</button>
         </div>
-        <div id="passes" hidden>
-          <button id="save-passes"><svg aria-hidden="true"><use href="#download"/></svg>Save passes · PDF</button>
-          <p id="pass-title"></p>
-          <small id="pass-status" role="status"></small>
-        </div>
+        <section class="travel-copies" aria-labelledby="copies-title">
+          <h3 class="eyebrow" id="copies-title">Offline copies</h3>
+          <button id="pdf"><svg aria-hidden="true"><use href="#print"/></svg>Print or save itinerary</button>
+          <small id="copy-updated"></small>
+          <div id="passes" hidden>
+            <button id="save-passes"><svg aria-hidden="true"><use href="#download"/></svg>Save passes · PDF</button>
+            <p id="pass-title"></p>
+            <small id="pass-status" role="status"></small>
+            <a id="pass-retry" download="trip-passes.pdf" hidden>Download again</a>
+          </div>
+          <small id="no-passes" hidden>No pass PDF attached. Keep your original tickets handy.</small>
+          <details class="offline-help">
+            <summary>How to save and check PDFs</summary>
+            <p>Choose Print or save itinerary. On iPhone, spread two fingers on the print preview, then choose Share → Save to Files → On My iPhone.</p>
+            <p id="separate-passes" hidden>Save the passes separately. Check Downloads or use Share → Save to Files. Open every pass page.</p>
+            <p>In airplane mode, open the files on your phone. Save fresh copies after changes.</p>
+          </details>
+          <small>These private files stay on your device after sign-out.</small>
+        </section>
         <div id="reservations"></div>
         <button id="add-booking">＋ Add reservation</button>
-        <div class="print-trip">
-          <button id="pdf"><svg aria-hidden="true"><use href="#print"/></svg>Print or save itinerary</button>
-          <small>For offline use, save the itinerary<span id="separate-passes" hidden> and passes separately</span> on this device before leaving. Copies contain private details and stay on the device after sign-out.</small>
-        </div>
       </section>
       <section id="chat" class="panel" tabindex="-1" aria-labelledby="chat-title">
         <div class="bar">
@@ -224,7 +241,7 @@
       </div>
       <label>Place or address<input name="place" maxlength="200"></label>
       <label id="code-field">Confirmation number<input name="confirmation" maxlength="80" spellcheck="false"></label>
-      <p id="pass-warning" class="warning" hidden>Changing the reservation type, date or confirmation will disconnect the saved passes.</p>
+      <p id="pass-warning" class="warning" hidden>Changing the reservation type, date or confirmation will detach the passes here. Downloaded copies stay on your device.</p>
       <label>Notes<textarea name="notes" rows="3" maxlength="1500"></textarea></label>
       <p class="error" role="alert"></p>
       <button type="button" id="reload-entry" hidden>Load latest entry</button>

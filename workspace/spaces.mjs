@@ -1,6 +1,14 @@
 import { fork } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 
+// Pinned group identity from the Reading Room pilot. These are bookmarks,
+// independent of what the account's directory lists or the host permits.
+const readingRoom = 'at:space/did:plc:7z33phy7nfpbky7stzwmh3sh'
+const bookmarks = [
+  { name: 'Reading Room · Group profile', uri: `${readingRoom}/org.atgrp.meta/self` },
+  { name: 'Reading Room · Membership', uri: `${readingRoom}/org.atgrp.members/self` },
+]
+
 // The dashboard also runs on Node 22.13. Isolate the Spaces SDK, which
 // requires newer Node APIs, and never pass along process.env or the grant.
 function launch() {
@@ -43,7 +51,8 @@ export function spacesSource(start = launch) {
     })
   }
   function status() {
-    return { connection: active?.key ?? '', did: active?.did ?? '', pending: !!active && !active.did }
+    return { connection: active?.key ?? '', did: active?.did ?? '', pending: !!active && !active.did,
+      bookmarks: active?.did ? bookmarks : undefined }
   }
   return async function request({ grant, ...input }, tab, signal) {
     const { action, connection } = input

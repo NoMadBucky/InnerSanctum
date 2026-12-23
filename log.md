@@ -1,5 +1,48 @@
 # InnerSanctum Change Log
 
+## 2026-12-23
+
+* **[Home design approved](docs/home-design.md):** Set Daily as the
+  starting layout. Gallery opens the poster shelf and Agenda leads with
+  tasks and appointments. Added layout search in the Palantir and kept
+  the selection local to each signed-in tab. Fixed poster navigation,
+  keyboard focus on resize and calendar warnings that outlasted a
+  shorter event. Publication remains separate.
+* **Photos and Home prototype:** Added a signed-in [sample library](workspace/README.md#try-the-photos-sample)
+  with [public-domain photos and video](workspace/photo-samples/README.md),
+  filters, adjustable grid, comparison, filmstrip and temporary favorite
+  and album changes. Added a [standalone offline build](workspace/photo-samples/offline.mjs).
+  Refined the desktop layout switcher, phone navigation
+  and calendar. No owner media, storage changes or publication.
+* **Global photos plan:** Made [access, viewing and organization](workspace/global-photos.md)
+  the active brief for the whole collection. Added a [source inventory and
+  NAS verification procedure](workspace/photo-inventory.md), a [Lightroom bulk
+  export checklist](workspace/lightroom.md#bulk-export) and tests to run
+  before choosing a viewer. No new media access, export or NAS changes.
+* **Archive:** Planned an [independent album restore](workspace/lightroom.md#rehearse-one-album)
+  and added a [source register](workspace/archive-catalog.md) for old USB
+  drives, backups, other files and physical collections. Documented later
+  [storage and family access decisions](workspace/media-archive.md).
+* **Workspace source:** Added [three Home layouts](docs/home-design.md),
+  Palantir navigation, project posters and dated updates, a private
+  [cabin study](docs/3d-home.md), neutral calendar overlaps and local
+  interest matches. Added active interest names to Palantir search.
+  Renamed the gallery **Media assets**, preserving links.
+* **Future development:** Added [searchable briefs](workspace/index.md#future-development)
+  for Notion, Logseq, Obsidian, mailbox.org, Logic Pro, local inference
+  and Home Hub, including network management and TV control. Updated the
+  [knowledge and recovery guide](docs/knowledge.md). No new connections
+  or deployment in this revision.
+
+## 2026-12-22
+
+* **Knowledge:** Indexed the [integration guides](workspace/index.md) as
+  project OKF concepts and added a [filing and search plan](docs/knowledge.md)
+  and [Subkey storage review](docs/subkey-storage.md).
+* **Workspace source:** Added a Home photo card, read-only File Station
+  browsing, Reading Room shortcuts and search across pinned guides. See
+  [Synology access and checks](workspace/README.md#browse-synology-photos).
+
 ## 2026-12-18
 
 * **lounge.fyi:** Documented [Bumps](experiments/lounge/Design/Bumps.md),

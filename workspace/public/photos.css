@@ -1,4 +1,43 @@
-#browse-photos { margin-left: auto }
+#photos-row {
+  margin-block: 1rem; padding: 1rem 1.3rem .5rem; border: 1px solid #cbd6ca; border-radius: 1rem;
+  background: linear-gradient(120deg, #fffdf7, #e5eee4);
+}
+#photos-row .split { flex-wrap: wrap; gap: .35rem 1rem }
+#photos-row h2 { display: flex; align-items: center; gap: .55rem; margin-right: auto; font-size: 1.8rem }
+#photos-row h2 svg { color: var(--brass); width: 1.55rem; height: 1.55rem }
+#photos-row .text-button, #home-libraries a > span:first-child {
+  display: flex; align-items: center; gap: .4rem; width: fit-content;
+}
+#photos-row .text-button svg, #home-libraries svg { width: 1rem; height: 1rem }
+#browse-photos { background: var(--ink); color: white; border: none }
+#browse-photos:hover { background: #265951 }
+#home-libraries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: .65rem 0 .25rem }
+#home-libraries a > span:first-child { font-weight: 600; width: 100% }
+#home-libraries small { margin-left: auto; font-weight: 450 }
+#home-libraries a:hover { color: var(--brass) }
+.photo-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-top: .4rem }
+.photo-strip > span {
+  display: grid; place-items: center; aspect-ratio: 3 / 2; background: #dfe6da; min-width: 0;
+  font-size: .8rem; color: var(--muted); border-radius: .6rem; overflow: hidden; text-align: center;
+}
+.photo-strip img { display: block; width: 100%; height: 100%; object-fit: cover; min-height: 0; min-width: 0 }
+#home-photo-status:not(:empty) { margin-top: .5rem }
+#nas-trail, #nas-search { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin: .65rem 0 }
+#nas-trail button { text-decoration: underline; text-underline-offset: .2rem; min-height: 2.25rem; text-align: left }
+#nas-trail svg { width: 1rem; height: 1rem }
+#nas-search input { flex: 1 1 14rem; min-width: 0; max-width: 28rem }
+#nas-rows > * {
+  display: grid; width: 100%; grid-template-columns: 1.3rem 1fr auto 1.25rem; align-items: center;
+  text-align: left; gap: .35rem .75rem; padding: .8rem .4rem; border-top: 1px solid var(--line);
+}
+#nas-rows button:hover { background: #e9ede4 }
+#nas-rows small { font-weight: 400 }
+#nas-preview { width: min(50rem, 94vw); overflow-wrap: anywhere }
+#nas-title { font-size: 1.5rem; min-width: 0 }
+#nas-content { padding: 1rem; font-size: .94rem }
+#nas-content img { display: block; margin: auto; max-width: 100%; max-height: 56svh; object-fit: contain }
+#nas-content pre { white-space: pre-wrap }
+#nas-content a { width: fit-content; margin-bottom: 1rem }
 #photo-library, #photo-preview { overflow-wrap: anywhere }
 #photo-library .split { flex-wrap: wrap }
 #photos-title { font-size: clamp(2.4rem, 5vw, 4.2rem); outline: none }
@@ -61,6 +100,15 @@
   #photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (max-width: 640px) {
+  #photos-row { padding: .9rem .85rem .4rem }
+  #photos-row .split { gap: .2rem .65rem }
+  #photos-row h2 { width: 100%; font-size: 1.52rem }
+  #photos-row :is(.text-button, .map-link) { font-size: .84rem }
+  #browse-photos { padding: .55rem .75rem }
+  #home-libraries { grid-template-columns: minmax(0, 1fr); gap: .85rem }
+  #nas-rows > * { grid-template-columns: 1.25rem 1fr 1.25rem; font-size: .9rem }
+  #nas-rows small { grid-column: 2 }
+  #nas-rows svg:last-child { grid-column: 3; grid-row: 1 / 3 }
   #photo-search { max-width: none }
   #photo-spaces { width: 100% }
   #photo-spaces button { flex: 1; padding: .55rem .1rem; font-size: .88rem }

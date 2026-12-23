@@ -1,3 +1,5 @@
+import { bindNas } from './nas.js'
+
 const $ = selector => document.querySelector(selector)
 const names = {
   timeline: 'Timeline', recent: 'Recently added', folders: 'Folders', albums: 'My albums',
@@ -10,13 +12,13 @@ const errors = {
   login: 'DSM did not accept the saved sign-in. Check the account and password on the Mac.',
   busy: 'Another tab is connecting. Try again in a moment.',
   expired: 'The DSM session expired. Reconnect to continue.',
-  changed: 'The Photos connection changed. Reconnect to see the current library.',
+  changed: 'The NAS connection changed. Reconnect to continue.',
   ended: 'DSM session ended for all Inner Sanctum tabs. The saved sign-in remains on the Mac.',
   logout: 'The Mac dropped the session but could not confirm sign-out with DSM.',
-  stale: 'This selection expired. Choose a collection again.',
+  stale: 'This selection changed or expired. Refresh or return to the top level.',
   permission: 'DSM denied this view. Check Folders for available items.',
   unsupported: 'DSM could not provide this view. Try another collection.',
-  unavailable: 'Couldn’t reach Synology Photos. Check the Mac’s connection to the NAS.',
+  unavailable: 'Couldn’t read from Synology. Check the Mac’s connection to the NAS.',
 }
 const date = seconds => seconds ? new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''
 const itemCount = n => `${n.toLocaleString()} item${n === 1 ? '' : 's'}`
@@ -40,14 +42,29 @@ export function bindPhotos({ request, element, icon, signal }) {
   const dialog = $('#photo-preview')
   const frame = $('#photo-frame')
   const info = $('#photo-info')
-  let connection, page, preview, space, view, query, offset, trail
-  $('#browse-photos').hidden = false
+  const homeStatus = $('#home-photo-status')
+  const libraries = $('#home-libraries')
+  let connection, page, preview, space, view, query, offset, trail, pending, card
+  let route = '', home = ''
+  $('#browse-photos').hidden = $('#browse-nas').hidden = false
+  const nas = bindNas({ send: (input, job) => send(input, job, '/nas'), element, icon,
+    report(error) {
+      if (['changed', 'expired', 'setup'].includes(error)) return disconnected(error)
+      status.textContent = ({
+        busy: 'A file is already loading. Try again in a moment.',
+        large: 'Open this file in DSM. The limit here is 32 MiB.',
+        permission: 'DSM denied this request. Try another folder.',
+        unsupported: 'File Station could not read this selection. Check access in DSM.',
+      })[error] ?? errors[error] ?? errors.unavailable
+    },
+  })
 
-  async function send(input, job) {
+  async function send(input, job, endpoint = '/photos') {
     try {
-      const response = await request('/photos', { connection, ...input }, job)
+      const response = await request(endpoint, { connection, ...input }, job)
       if (!response.ok) throw new Error()
       if (response.headers.get('Content-Type') === 'image/jpeg') return { image: await response.blob() }
+      if (response.headers.get('Content-Type') === 'application/octet-stream') return { file: await response.blob() }
       return await response.json()
     } catch { return { error: 'unavailable' } }
   }
@@ -71,8 +88,9 @@ export function bindPhotos({ request, element, icon, signal }) {
   }
   function reset() {
     clearPage()
+    nas.reset()
     connection = query = search.value = code.value = ''
-    space = 'personal'
+    space = route === '#photos=shared' ? 'shared' : 'personal'
     view = 'timeline'
     offset = 0
     trail = []
@@ -89,30 +107,41 @@ export function bindPhotos({ request, element, icon, signal }) {
     if (!code.disabled) code.focus()
   }
 
-  // Contact the NAS only when the owner opens Photos. DSM can request an
-  // OTP after device trust expires. Never automatically retry a failed login.
-  async function connect(otp) {
+  // A quick jump from Home to either browser can reuse a pending login.
+  // The tab grant still cancels it on lock. Only a form submission retries
+  // after a rejected login or an explicit End DSM session.
+  function session(automatic, otp) {
+    pending ??= send({ action: 'status' }, signal).then(state => {
+      if (!state.configured) return { error: state.error ?? 'setup' }
+      if (state.connection) return state
+      if (automatic && state.paused) return { error: state.paused }
+      return send({ action: 'connect', address: state.address, otp, automatic }, signal)
+    }).finally(() => { pending = undefined })
+    return pending
+  }
+  async function connect(automatic, otp) {
     reset()
     page = new AbortController()
     const job = page.signal
-    status.textContent = 'Connecting to Synology Photos…'
-    const state = await send({ action: 'status' }, job)
-    if (job.aborted) return
-    if (!state.configured) return disconnected(state.error ?? 'setup')
-    const result = state.connection ? state : await send({ action: 'connect', address: state.address, otp }, job)
+    status.textContent = 'Connecting to the NAS…'
+    const result = await session(automatic, otp)
     if (job.aborted) return
     if (result.error) return disconnected(result.error)
     connection = result.connection
-    external.href = new URL('?launchApp=SYNO.Foto.AppInstance', result.address).href
-    external.hidden = tools.hidden = refresh.hidden = logout.hidden = false
-    load()
+    const files = route === '#nas'
+    external.href = files ? result.address : new URL('?launchApp=SYNO.Foto.AppInstance', result.address).href
+    external.hidden = refresh.hidden = logout.hidden = false
+    tools.hidden = files
+    refresh.onclick = files ? nas.load : load
+    refresh.onclick()
   }
   login.onsubmit = event => {
     event.preventDefault()
-    connect(code.disabled ? undefined : code.value.trim())
+    connect(false, code.disabled ? undefined : code.value.trim())
   }
   logout.onclick = async () => {
     clearPage()
+    nas.reset()
     tools.hidden = refresh.hidden = logout.hidden = true
     page = new AbortController()
     const job = page.signal
@@ -122,13 +151,13 @@ export function bindPhotos({ request, element, icon, signal }) {
     disconnected(result.error ? 'logout' : 'ended')
   }
 
-  async function picture(target, item, size, job) {
+  async function picture(target, item, size, job, onDisconnect = disconnected) {
     target.textContent = 'Preview unavailable'
     if (!item.preview) return
     target.textContent = 'Loading…'
     const result = await send({ action: 'preview', size, id: item.id }, job)
     if (job.aborted) return
-    if (['changed', 'expired', 'setup'].includes(result.error)) return disconnected(result.error)
+    if (['changed', 'expired', 'setup'].includes(result.error)) return onDisconnect(result.error)
     if (!result.image) {
       target.textContent = 'Preview unavailable'
       return
@@ -286,13 +315,89 @@ export function bindPhotos({ request, element, icon, signal }) {
     const keyword = search.value.trim()
     choose(keyword ? 'search' : 'timeline', keyword)
   }
-  refresh.onclick = () => load()
+  function clearCard() {
+    card?.abort()
+    card = undefined
+    homeStatus.textContent = ''
+    libraries.hidden = true
+    for (const node of libraries.querySelectorAll('small, .photo-strip')) node.replaceChildren()
+  }
+  function cardError(error) {
+    clearCard()
+    homeStatus.textContent = errors[error] ?? errors.unavailable
+  }
+  async function highlights(link, job) {
+    const result = await send({ action: 'highlights', space: link.dataset.library, view: 'timeline' }, job)
+    if (job.aborted) return
+    const label = link.querySelector('small')
+    const strip = link.querySelector('.photo-strip')
+    if (['changed', 'expired', 'setup'].includes(result.error)) return cardError(result.error)
+    if (result.error) {
+      label.textContent = result.error === 'permission' ? 'Restricted' : 'Unavailable'
+      return
+    }
+    label.textContent = result.total != null ? itemCount(result.total) : result.items.length ? 'Latest' : 'Empty'
+    for (const item of result.items) {
+      if (!item.preview) continue
+      const tile = element('span')
+      tile.setAttribute('aria-hidden', 'true')
+      strip.append(tile)
+      await picture(tile, item, 'sm', job, cardError)
+      if (job.aborted) return
+    }
+  }
+  async function showCard() {
+    if (!home || document.hidden || signal.aborted) return clearCard()
+    if (card) return
+    card = new AbortController()
+    const job = card.signal
+    homeStatus.textContent = 'Loading recent photos…'
+    const result = await session(true)
+    if (job.aborted) return
+    if (result.error || result.address !== home) return cardError(result.error ?? 'changed')
+    connection = result.connection
+    homeStatus.textContent = ''
+    libraries.hidden = false
+    for (const link of libraries.children) highlights(link, job)
+  }
+  signal.addEventListener('abort', clearCard)
+  document.addEventListener('visibilitychange', showCard, { signal })
   return {
-    show(visible) {
-      if (visible === !panel.hidden) return
-      panel.hidden = !visible
-      if (visible) connect()
-      else reset()
+    // Both readers use the current tab's DSM connection. File Station
+    // works independently of the Photos package and its index.
+    async gather(job, previous) {
+      const state = await session(true)
+      job.throwIfAborted()
+      if (state.error) return { error: state.error }
+      const key = state.connection
+      if (previous && key !== previous) return { error: 'changed' }
+      return {
+        key,
+        timeline: (space, offset) => send({ action: 'browse', connection: key, space, view: 'timeline', offset }, job),
+        picture: (id, size, job) => send({ action: 'preview', connection: key, size, id }, job),
+        list: (id, offset) => send({ action: 'list', connection: key, id, offset }, job, '/nas'),
+        render: (id, job) => send({ action: 'render', connection: key, id }, job, '/nas'),
+      }
+    },
+    home(visible) {
+      const address = visible ? new URL($('#nas-photos').href).origin + '/' : ''
+      if (home === address) return
+      home = address
+      clearCard()
+      showCard()
+    },
+    show(next) {
+      if (route === next) return
+      route = next
+      panel.hidden = !route
+      if (!route) return reset()
+      const files = route === '#nas'
+      $('#photos-title').textContent = files ? 'NAS files' : 'Synology Photos'
+      $('#dsm-hint').textContent = files
+        ? 'Read-only · Select a file up to 32 MiB to preview or save a copy. Use DSM for larger files.'
+        : 'Read-only · Originals stay on the NAS.'
+      login.querySelector('button').textContent = files ? 'Connect to NAS' : 'Connect to Photos'
+      connect(true)
     },
   }
 }

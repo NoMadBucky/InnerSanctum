@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import Foundation
 import PDFKit
 
@@ -5,27 +6,77 @@ import PDFKit
 // and a memory-only key stand in for an iPhone and its Keychain.
 @main
 enum SavedTripTests {
+    private static func samplePasses(_ messages: [String]) -> Data {
+        let data = NSMutableData()
+        var bounds = CGRect(x: 0, y: 0, width: 600, height: 800)
+        let pdf = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &bounds, nil)!
+        let context = CIContext(options: [.useSoftwareRenderer: true])
+        let generator = CIFilter.qrCodeGenerator()
+        for message in messages {
+            generator.message = Data(message.utf8)
+            let code = generator.outputImage!
+            pdf.beginPDFPage(nil)
+            pdf.interpolationQuality = .none
+            pdf.draw(context.createCGImage(code, from: code.extent)!,
+                     in: CGRect(x: 150, y: 250, width: 300, height: 300))
+            pdf.endPDFPage()
+        }
+        pdf.closePDF()
+        return data as Data
+    }
+
+    private static func verifyPasses(_ document: PDFDocument, messages: [String]) {
+        let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil,
+                                  options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
+        for (index, expected) in messages.enumerated() {
+            let page = document.page(at: index)!
+            let bounds = page.bounds(for: .mediaBox)
+            // Render the whole saved page at native size and at phone width (1 pixel per point).
+            for width in [Int(bounds.width), 390] {
+                let scale = CGFloat(width) / bounds.width
+                let bitmap = CGContext(data: nil, width: width, height: Int(ceil(bounds.height * scale)),
+                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                       bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+                bitmap.scaleBy(x: scale, y: scale)
+                bitmap.setFillColor(gray: 1, alpha: 1)
+                bitmap.fill(bounds)
+                page.draw(with: .mediaBox, to: bitmap)
+                let rendered = CIImage(cgImage: bitmap.makeImage()!)
+                let codes = detector.features(in: rendered) as! [CIQRCodeFeature]
+                precondition(codes.map(\.messageString) == [expected],
+                             "Expected \(expected) on saved page \(index + 1) at \(width) px")
+            }
+        }
+    }
+
     static func main() async throws {
         let now = floor(Date.now.timeIntervalSince1970)
         let account = UUID()
         let login = String(repeating: "T", count: 43)
         let token = Data(login.utf8)
-        let pdf = PDFDocument()
-        for i in 0..<5 { pdf.insert(PDFPage(), at: i) }
-        let ticket = pdf.dataRepresentation()!
+        let messages = (1...5).map { "NEST-SAMPLE-\($0)" }
+        let ticket = samplePasses(messages)
         let data = Data("""
         {
           "account":"\(account)", "syncedAt":\(now), "expires":\(now + 3600),
           "destination":"Island", "zone":"Pacific/Honolulu", "start":"2031-02-01", "through":"2031-02-03",
           "dayZones":{"2031-02-03":{"label":"Home","zone":"America/Chicago"}},
-          "airports":{"AAA":{"city":"Island","zone":"Pacific/Honolulu"},"BBB":{"city":"Home","zone":"America/Chicago"}},
+          "airports":{"AAA":{"city":"Island","zone":"Pacific/Honolulu"},"BBB":{"city":"Home","zone":"America/Chicago"},
+            "CCC":{"city":"Connection","zone":"America/Los_Angeles"}},
           "flights":{"airline":"Sample","confirmation":"EXAMPLE","passengers":["Traveler"],
-            "journeys":[{"label":"Return","legs":[{"flight":"AA1","from":"AAA","to":"BBB",
-              "departs":"2031-02-02T22:00:00-10:00","arrives":"2031-02-03T11:15:00-06:00"}]}]},
+            "journeys":[{"label":"Return","legs":[
+              {"flight":"AA1","from":"AAA","to":"CCC","note":"Terminal 1",
+               "departs":"2031-02-01T22:00:00-10:00","arrives":"2031-02-02T05:10:00-08:00"},
+              {"flight":"AA2","from":"CCC","to":"BBB","note":"Terminal 2",
+               "departs":"2031-02-02T23:00:00-08:00","arrives":"2031-02-03T05:15:00-06:00"}]}]},
           "plans":[
-            {"id":1,"day":"2031-02-02","time":"11:30","title":"Shuttle","kind":"Reservation",
+            {"id":1,"day":"2031-02-01","time":"11:30","title":"Shuttle","kind":"Reservation",
              "place":"Stop","confirmation":"DEMO","notes":"Bring passes."},
             {"id":2,"day":"2031-02-03","time":"12:30","title":"Pick up car","kind":"Plan",
+             "place":"","confirmation":"","notes":""},
+            {"id":3,"day":"2031-02-02","time":"04:00","title":"Island call","kind":"Plan",
+             "place":"","confirmation":"","notes":""},
+            {"id":4,"day":"2031-02-02","time":"","title":"Lunch","kind":"Plan",
              "place":"","confirmation":"","notes":""}],
           "passes":{"id":1,"pdf":"\(ticket.base64EncodedString())"}
         }
@@ -45,12 +96,29 @@ enum SavedTripTests {
                 preconditionFailure("Wrong account or session accepted")
             } catch FamilyIdentity.Failure.denied {}
         }
-        precondition(trip.days.map(\.id) == ["2031-02-02", "2031-02-03"])
-        guard case .plan(let first) = trip.days[0].entries[0], case .journey = trip.days[0].entries[1] else {
-            preconditionFailure("Missing or misordered departure")
+        let days = trip.days
+        precondition(days.map(\.id) == ["2031-02-01", "2031-02-02", "2031-02-03"])
+        precondition(days.map { $0.entries.count } == [2, 4, 2])
+        // 04:00 in Honolulu follows the 05:10 landing in Los Angeles.
+        guard case .plan(let first) = days[0].entries[0], case .flight(let departure) = days[0].entries[1],
+              case .flight(let landing) = days[1].entries[0], case .plan(let call) = days[1].entries[1],
+              case .flight(let connection) = days[1].entries[2], case .plan(let untimed) = days[1].entries[3],
+              case .flight(let arrival) = days[2].entries[0], case .plan(let pickup) = days[2].entries[1] else {
+            preconditionFailure("Missing or misordered flight or plan")
         }
         precondition(first.id == 1 && trip.clock(on: first.day).label == "Island")
-        precondition(trip.clock(on: trip.days[1].id).label == "Home")
+        precondition(call.id == 3 && untimed.time.isEmpty && pickup.id == 2 && trip.clock(on: pickup.day).label == "Home")
+        let events = [departure, landing, connection, arrival]
+        precondition(events.map(\.isArrival) == [false, true, false, true])
+        precondition(events.map(\.leg.flight) == ["AA1", "AA1", "AA2", "AA2"])
+        precondition(events.allSatisfy { $0.journey == "Return" })
+        precondition(landing.leg.note == "Terminal 1" && connection.leg.note == "Terminal 2")
+        precondition(events.map(\.zone.identifier) == [
+            "Pacific/Honolulu", "America/Los_Angeles", "America/Los_Angeles", "America/Chicago"
+        ])
+        precondition(events.map { $0.time.ISO8601Format() } == [
+            "2031-02-02T08:00:00Z", "2031-02-02T13:10:00Z", "2031-02-03T07:00:00Z", "2031-02-03T11:15:00Z"
+        ])
         let object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         for change: [String: Any] in [
             ["passes": ["id": 2, "pdf": ticket.base64EncodedString()]],
@@ -63,7 +131,25 @@ enum SavedTripTests {
                 preconditionFailure("Accepted an invalid download")
             } catch SavedTrip.Failure.invalid {}
         }
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        // Changing a booking can legitimately detach the PDF. Removing the
+        // other plans must leave both the connection and final arrival days.
+        var edited = object
+        var booking = (object["plans"] as! [[String: Any]])[0]
+        booking["confirmation"] = "UPDATED"
+        edited["plans"] = [booking]
+        edited["passes"] = nil
+        let updated = try SavedTrip.decode(JSONSerialization.data(withJSONObject: edited))
+        let updatedDays = updated.days
+        precondition(updatedDays.map(\.id) == days.map(\.id))
+        precondition(updatedDays.map { $0.entries.count } == [2, 2, 1])
+        precondition(updated.removesPasses(from: trip))
+        precondition(!updated.removesPasses(from: nil) && !updated.removesPasses(from: updated))
+        precondition(!trip.removesPasses(from: updated) && !trip.removesPasses(from: trip))
+
+        let temporary = ProcessInfo.processInfo.environment["TMPDIR"].map {
+            URL(filePath: $0, directoryHint: .isDirectory)
+        } ?? FileManager.default.temporaryDirectory
+        let folder = temporary.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         var key: Data?
         let vault = TripVault(folder: folder, readKey: { key }, writeKey: { key = $0 }, removeKey: { key = nil })
@@ -76,7 +162,11 @@ enum SavedTripTests {
         let bytes = try Data(contentsOf: file)
         precondition(bytes.range(of: Data("EXAMPLE".utf8)) == nil && bytes.range(of: Data("%PDF".utf8)) == nil)
         let copy = try vault.load(token: token)
-        precondition(copy?.passes?.pdf == ticket && PDFDocument(data: copy!.passes!.pdf)?.pageCount == 5)
+        guard let saved = copy?.passes?.pdf, let document = PDFDocument(data: saved) else {
+            preconditionFailure("Missing or unreadable saved passes")
+        }
+        precondition(saved == ticket && document.pageCount == 5)
+        verifyPasses(document, messages: messages)
         do {
             _ = try vault.load(token: token, now: Date(timeIntervalSince1970: profile.expires))
             preconditionFailure("Expired copy reopened")
@@ -91,9 +181,13 @@ enum SavedTripTests {
             preconditionFailure("Damaged copy reopened")
         } catch {}
         try vault.save(trip, token: token)
+        try vault.save(updated, token: token)
+        let refreshed = try vault.load(token: token)
+        precondition(refreshed?.plans.first?.confirmation == "UPDATED" && refreshed?.passes == nil)
+        precondition(refreshed?.days.map(\.id) == days.map(\.id) && refreshed?.expires == trip.expires)
         try vault.clear()
         let after = try vault.load(token: token)
         precondition(after == nil && key == nil && !FileManager.default.fileExists(atPath: file.path))
-        print("Trip identity, clocks, protected save, five pages, expiry, rejection and removal verified.")
+        print("Trip identity, overnight connections, clocks, protected save, five QR pages in order at full and phone width, pass removal, expiry and clearing verified.")
     }
 }

@@ -17,6 +17,7 @@ export function bindSpaces({ request, element, signal }) {
   const disconnect = $('#end-spaces')
   const browser = $('#spaces-browser')
   const directory = $('#spaces-directory')
+  const bookmarks = $('#space-bookmarks')
   const more = $('#spaces-more')
   const address = $('#space-address')
   const content = $('#space-content')
@@ -45,6 +46,7 @@ export function bindSpaces({ request, element, signal }) {
     writer.replaceChildren()
     content.hidden = true
     directory.hidden = false
+    bookmarks.hidden = !bookmarks.childElementCount
     more.hidden = !cursor
   }
   function clear() {
@@ -57,6 +59,8 @@ export function bindSpaces({ request, element, signal }) {
     login.hidden = authorize.hidden = browser.hidden = disconnect.hidden = true
     authorize.removeAttribute('href')
     directory.replaceChildren()
+    bookmarks.replaceChildren()
+    bookmarks.hidden = true
   }
   signal.addEventListener('abort', clear)
 
@@ -99,6 +103,13 @@ export function bindSpaces({ request, element, signal }) {
       authorize.removeAttribute('href')
       browser.hidden = false
       $('#spaces-account').textContent = `Read-only · ${result.did}`
+      for (const { name, uri } of result.bookmarks ?? []) {
+        const button = element('button', name)
+        button.className = 'map-link'
+        button.onclick = () => open(uri)
+        bookmarks.append(button)
+      }
+      bookmarks.hidden = !bookmarks.childElementCount
       list()
     } else {
       status.textContent = 'Connect on the host Mac to read personal and shared Spaces, including other members’ records. Sign in with the provider.'
@@ -138,7 +149,7 @@ export function bindSpaces({ request, element, signal }) {
       }
       cursor = cursor === result.cursor ? undefined : result.cursor
       more.hidden = !cursor
-      if (!directory.childElementCount) status.textContent = 'No Spaces listed. A shared Space may still open by URI.'
+      if (!directory.childElementCount) status.textContent = 'No Spaces listed by the provider. Try a shortcut or a shared Space URI.'
     })
   }
   more.onclick = list
@@ -149,7 +160,7 @@ export function bindSpaces({ request, element, signal }) {
   function open(uri) {
     clearSpace()
     address.reset()
-    directory.hidden = more.hidden = true
+    directory.hidden = bookmarks.hidden = more.hidden = true
     space = uri
     run('writers', { space }, result => {
       content.hidden = false
