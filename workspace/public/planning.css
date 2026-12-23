@@ -65,6 +65,28 @@
 #source-times div { padding: .7rem 0 }
 #reading-cards, #account-links { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem }
 #account-links { margin-top: 1.4rem }
+#spaces-panel { margin: 1rem 0 1.6rem; padding: 1rem; background: #e9ede3; border-radius: .9rem }
+#spaces-panel h2 { margin-right: auto }
+#spaces-panel :is(form, #space-filters) {
+  display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; margin: 1rem 0;
+}
+#spaces-panel label, #space-filters > * { flex: 1 1 15rem; min-width: 0 }
+#spaces-panel label { font-size: .9rem }
+#spaces-panel input { padding: .6rem .75rem; font-size: 1rem }
+#spaces-panel label input { display: block; margin-top: .3rem }
+#spaces-authorize { width: fit-content; margin-top: 1rem }
+#spaces-directory, #space-records { display: grid; gap: .55rem; margin-top: .75rem }
+#spaces-directory button, #space-records > div {
+  background: #fffdf8; border-radius: .7rem; text-align: left; padding: .85rem 1rem; display: block;
+}
+#spaces-directory button:hover, #space-records > div:focus-within { box-shadow: inset 0 0 0 1px #9eb2a4 }
+#space-records > div > button { display: block; width: 100%; text-align: left }
+#space-records pre { margin: .8rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; max-height: 45svh; overflow: auto }
+#space-records :is(img, audio, video) { display: block; max-height: 48svh; max-width: 100%; margin-top: .5rem }
+#space-records a { color: var(--brass); text-decoration: underline }
+#space-name { font-size: .96rem; font-weight: 550; margin: 0 }
+#space-content { margin-top: 1rem }
+#spaces-panel .hint { font-size: .9rem }
 #reading-cards article, #account-links a {
   display: flex; flex-direction: column; align-items: start; gap: .55rem; background: #fffdf7;
   border: 1px solid var(--line); border-radius: .9rem; padding: 1.15rem 1.3rem;

@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/planning.css">
+  <link rel="stylesheet" href="/photos.css">
   <script defer src="/passkeys.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -195,6 +196,7 @@
               <div id="photos-row" hidden>
                 <svg aria-hidden="true"><use href="#photos"/></svg>
                 <a id="nas-photos" target="_blank" rel="noopener noreferrer">Synology Photos<svg aria-hidden="true"><use href="#out"/></svg></a>
+                <a class="text-button" id="browse-photos" href="#photos" aria-label="Browse photos" hidden>Browse</a>
               </div>
               <div>
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 0 1-.4-9A7 7 0 0 1 19 10a4 4 0 1 1 0 8Z"/></svg>
@@ -285,6 +287,48 @@
           <div class="grid" id="cards"></div>
           <ul id="results"></ul>
         </section>
+        <section id="photo-library" aria-labelledby="photos-title" hidden>
+          <div class="split">
+            <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+            <a id="open-dsm" class="text-button" target="_blank" rel="noopener noreferrer" hidden>Open in DSM<svg aria-hidden="true"><use href="#out"/></svg></a>
+          </div>
+          <div class="split">
+            <h1 id="photos-title" tabindex="-1">Synology Photos</h1>
+            <button class="text-button" id="photo-logout" hidden>End DSM session</button>
+          </div>
+          <p class="hint">Read-only · Originals stay on the NAS.</p>
+          <form id="photo-login" hidden>
+            <label hidden>DSM verification code
+              <input type="password" id="photo-code" autocomplete="one-time-code" inputmode="numeric" maxlength="32" required>
+            </label>
+            <button class="primary compact">Connect to Photos</button>
+          </form>
+          <div id="photo-tools" hidden>
+            <div class="split">
+              <div id="photo-spaces" role="group" aria-label="Photo library">
+                <button data-space="personal" aria-pressed="true">Personal Space</button>
+                <button data-space="shared" aria-pressed="false">Shared Space</button>
+              </div>
+              <form id="photo-search" role="search" aria-label="Synology Photos">
+                <input type="search" aria-label="Search this space" placeholder="Search this space" maxlength="512" autocomplete="off">
+                <button class="map-link" aria-label="Search photos"><svg aria-hidden="true"><use href="#find"/></svg></button>
+              </form>
+            </div>
+            <div id="photo-views" role="group" aria-label="Browse by"></div>
+            <div id="photo-trail"></div>
+          </div>
+          <div class="split" id="photo-summary">
+            <p id="photo-status" tabindex="-1" class="hint" role="status"></p>
+            <button id="photo-refresh" class="text-button" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+          </div>
+          <div id="photo-groups"></div>
+          <div id="photo-grid"></div>
+          <div id="photo-pages" hidden>
+            <button class="map-link" id="photo-prev">Previous</button>
+            <span></span>
+            <button class="map-link" id="photo-next">Next</button>
+          </div>
+        </section>
         <section id="planner" aria-labelledby="planner-title" hidden>
           <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
           <div id="planning-navigation"></div>
@@ -333,7 +377,44 @@
             <button class="map-link" id="reading-more" hidden>Show more</button>
           </section>
           <section id="plan-account" hidden>
-            <p class="hint">Open the original apps in a new tab and sign in there. This dashboard has no social account connection or permission to read private Spaces.</p>
+            <section id="spaces-panel" aria-labelledby="spaces-title" hidden>
+              <div class="split">
+                <h2 id="spaces-title">AT Protocol Spaces</h2>
+                <button id="check-spaces" class="text-button">Check connection</button>
+                <button id="end-spaces" class="text-button" hidden>Disconnect</button>
+              </div>
+              <p id="spaces-status" role="status" class="hint"></p>
+              <form id="spaces-login" hidden>
+                <label>Handle or DID<input autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048" required></label>
+                <button class="primary compact">Connect Spaces</button>
+              </form>
+              <a class="map-link" id="spaces-authorize" target="_blank" rel="noopener noreferrer" hidden>Continue with provider<svg aria-hidden="true"><use href="#out"/></svg></a>
+              <div id="spaces-browser" hidden>
+                <p class="hint" id="spaces-account"></p>
+                <form id="space-address">
+                  <label>Open by Space URI, including invitations
+                    <input autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4096" placeholder="at:space/…" required>
+                  </label>
+                  <button class="map-link">Open Space</button>
+                </form>
+                <div id="spaces-directory"></div>
+                <button class="text-button" id="spaces-more" hidden>More Spaces</button>
+                <div id="space-content" hidden>
+                  <div class="split">
+                    <h3 id="space-name"></h3>
+                    <button id="close-space" class="text-button">All Spaces</button>
+                  </div>
+                  <div id="space-filters">
+                    <select id="space-writer" aria-label="Record author"></select>
+                    <input id="space-search" type="search" aria-label="Search loaded records" placeholder="Search loaded records" maxlength="512" autocomplete="off">
+                  </div>
+                  <p id="space-count" class="hint" role="status"></p>
+                  <div id="space-records"></div>
+                  <button id="records-more" class="text-button" hidden>More records</button>
+                </div>
+              </div>
+            </section>
+            <p class="hint">These shortcuts open the original apps in a new tab. Sign in there separately.</p>
             <div id="account-links"></div>
           </section>
           <div id="calendar-controls"></div>
@@ -599,6 +680,18 @@
             <button id="apply-sources" class="primary compact">Use sources</button>
           </div>
         </div>
+      </dialog>
+      <dialog id="photo-preview" aria-labelledby="photo-title">
+        <div class="dialog-top">
+          <h2 id="photo-title"></h2>
+          <button aria-label="Close photo"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div id="photo-frame"></div>
+        <div class="split">
+          <button id="photo-back" class="text-button"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Previous photo</button>
+          <button id="photo-forward" class="text-button">Next photo<svg aria-hidden="true"><use href="#right"/></svg></button>
+        </div>
+        <div id="photo-info"></div>
       </dialog>
       <dialog id="preview" aria-labelledby="detail-title">
         <div class="dialog-top">

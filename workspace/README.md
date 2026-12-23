@@ -2,7 +2,7 @@
 
 The workspace is a single-owner dashboard at <http://localhost:8765/>.
 The project library is read-only. After unlocking, the owner can manage
-research areas, set a Synology shortcut, connect a read-only Cloudflare
+research areas, browse Synology Photos, connect a read-only Cloudflare
 inventory and chat with a local model. The app binds only to `127.0.0.1`.
 Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
@@ -229,8 +229,8 @@ for DSM or File Station. Examples include `https://diskstation.local:5001/`
 and `https://nas.example.ts.net:5001/`. Use a trusted address reachable from
 the device opening the link. Keep credentials, query strings and fragments
 out of the shortcut. The browser opens it in a new tab on request. Synology
-handles authentication. The workspace does no discovery, proxying, mounting,
-sync or file indexing on the NAS.
+handles authentication. The shortcut alone grants no API access. The
+workspace does no mounting, sync or file indexing on the NAS.
 
 For a NAS that runs Tailscale directly, the owner can separately approve
 one HTTP shortcut. Verify the peer in the Mac's Tailscale device list and
@@ -253,6 +253,58 @@ click, omit the referrer and leave authentication to the destination.
 **Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
 is a future idea. For now, open the private HTTPS address on an iPhone with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
+
+## Browse Synology Photos
+
+On Home, choose **Browse** beside the external **Synology Photos** link,
+or open `/#photos`. The [reader](synology.mjs) connects from the Mac when
+you open Photos. The same features work after a passkey or remembered
+sign-in. The dashboard has no Photos upload, edit, share or delete actions.
+
+- Switch between **Personal Space** and **Shared Space**. Browse the
+  newest items first, recently added media, folders, people, places,
+  subjects and tags. Select a name in the path to go back up a level.
+  **Search this space** queries DSM. Switching spaces repeats the search.
+- Under **Personal Space**, **My albums** and **Shared with me** use the
+  account's album lists. **Shared Space** browses the shared folder tree.
+  Synology permissions determine which views are available.
+- Select a thumbnail for a larger preview and available metadata. Use the
+  arrow keys for adjacent items on the page. Videos show stills. **Open
+  in DSM** opens the original app separately for playback and originals.
+  See [read tests, API versions and the CRUD reference](synology-photos.md)
+  for the features tested with a live library and those tested with fixtures.
+
+### DSM sign-in on the Mac
+
+The NAS shortcut must be the exact private DSM
+root, including scheme, port and trailing slash. Keep `workspace/.env`
+as an owner-only regular file (mode `0600`, no links) on the host Mac.
+The reader parses these names with Node's dotenv syntax:
+
+| Name | Contents |
+| --- | --- |
+| `SYNOLOGY_DSM_URL` | Approved DSM root, matching the saved shortcut |
+| `SYNOLOGY_DSM_ACCOUNT` | DSM account with access to Photos |
+| `SYNOLOGY_DSM_PASSWORD` | DSM password |
+| `SYNOLOGY_DSM_DEVICE_ID` | Optional trusted-device ID issued by DSM for Inner Sanctum |
+
+**This file is plain text.** Anyone who obtains it may be able to sign
+in with the account's full privileges, including any write access. Keep it
+out of Git, shared backups, browser assets and shell commands. Never store
+the authenticator setup key, OTP or session token here. The Mac reads only
+the named values for this service and never exports them to child processes.
+The file scanner excludes `.env`. An HTTP connection also requires the Mac
+to see the approved IP online via `/usr/local/bin/tailscale`.
+
+If DSM asks for a fresh code, enter it in the Photos view. The code is
+used once. **End DSM session** drops the connection for all dashboard
+tabs and asks DSM to sign out. Leaving the view clears this tab's search,
+previews and results. The Mac attempts logout when the last participating
+dashboard grant closes or locks. It also drops a session if the shortcut
+changes or the credentials file changes on the next request. Revoking
+device trust is separate: remove **Inner Sanctum** in DSM's account
+security settings and remove the device ID from the file. To disable
+the reader, end the session and remove the DSM entries on the Mac.
 
 ## Home feeds
 
@@ -312,9 +364,9 @@ and both enabled task sources. Reload to pick up area edits from another tab.
   News. Choose **Hacker News** for the front-page order, **Feeds** or a
   publisher for the feed list, or **Saved** to revisit your references.
   **Sources and last checks** shows timestamps and an OPML download.
-- **Account & Spaces** (`/#account`) opens Bluesky, Leaflet and the Reading
-  Room console in their own tabs. Use each app's own sign-in. Authenticated
-  timelines, subscriptions and private Space records are not imported.
+- **Account & Spaces** (`/#account`) has a [read-only Spaces browser](#at-protocol-spaces).
+  The Bluesky, Leaflet and Reading Room shortcuts still open in their own
+  tabs. Following, personal feeds and subscriptions remain in those apps.
 
 Select **Read** on an interest to match its name or any comma-separated
 phrase against headlines and source names in this tab. **Save to research**
@@ -372,12 +424,38 @@ Spaces and relationships in the preview use examples. For live access:
   separately. Pair a [document](https://standard.site/docs/lexicons/document/)
   with its Bluesky discussion when the reference is available.
 - [Space permissions](https://atproto.com/guides/permission-requests#space-permissions)
-  are separate from following someone. Request explicit read access for
-  supported personal and group Spaces. Require a signed-in dashboard
-  session, recheck access before resolving saved references and hide
-  content on lock, disconnection or lost access. Never fall back to a
-  public request for a private record. The [Reading Room pilot](../experiments/atmosphere-groups/README.md#public-pilot-and-personal-identity)
+  are separate from following someone. The [Reading Room pilot](../experiments/atmosphere-groups/README.md#public-pilot-and-personal-identity)
   documents the group console and separate identities.
+
+### AT Protocol Spaces
+
+Install the optional SDK on the host Mac with Node 22.19 or current Node
+24+ and `npm --prefix workspace/spaces ci --ignore-scripts`. The dashboard
+starts a [separate process](spaces.mjs) on demand. It uses the dashboard's
+Node if compatible, otherwise `/opt/homebrew/bin/node`. The rest of the
+dashboard can stay on Node 22.13.
+
+1. Open **Account & Spaces** in a browser on the host Mac. Enter a handle
+   or DID, choose **Connect Spaces**, then **Continue with provider**.
+   Review the provider's request for read access to personal and shared
+   Spaces. This native OAuth flow uses a temporary callback on the Mac's
+   loopback interface. Leave the initiating tab open and signed in.
+2. After authorization, return and choose **Check connection**. All
+   signed-in dashboard devices can now browse with that account. The
+   directory lists Spaces the account controls or has written to. Paste a
+   known `at:space/…` URI for a Space you can read through membership alone.
+3. Select a Space and author. **More records** loads the next page.
+   Search matches collection names, record keys and JSON in loaded records.
+   Open a record for the current JSON and attachment previews. Each request
+   uses the Space's own access rules. No private content goes to Chat.
+4. **Disconnect** ends the connection for every dashboard browser and
+   attempts provider sign-out. Authorization lives in process memory.
+   A server restart requires reconnecting. Check the provider's connected
+   apps to revoke any remaining authorization.
+
+The [Spaces API and CRUD notes](atproto-spaces.md) cover membership,
+permissions and future use in the trip app. The dashboard requests no
+Space management, record writes, blob uploads or public posting rights.
 
 ### Personal calendar setup on the Mac
 
@@ -626,8 +704,9 @@ before the change. The following example uses a placeholder hostname.
 - Both addresses share the owner's areas and shortcut in `preferences.json`
   (mode `0600` in the private workspace directory). Updates check the last
   seen revision and replace the file atomically. If another tab has saved
-  changes, reload to refresh. Settings stay outside the repository,
-  Personal OKF and BHO. The optional Studio key is a separate macOS Keychain
+  changes, reload to refresh. Preferences stay outside the repository,
+  Personal OKF and BHO. [DSM credentials](#dsm-sign-in-on-the-mac) are
+  local to this checkout. The optional Studio key is a separate macOS Keychain
   item, service `local.innersanctum.workspace.unsloth`, account `studio`.
   The optional Cloudflare account ID and token use a different Keychain
   item, service `local.innersanctum.workspace.cloudflare`, account `inventory`.
@@ -655,8 +734,11 @@ Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
 disposable state directories, a simulated Keychain, sample calendar events
-and simulated responses from publishers, Hacker News, Studio, Bluesky and
-Cloudflare. They never enroll a key on the user's page. The task browser
+and simulated responses from publishers, Hacker News, Studio, Bluesky,
+Synology Photos and Cloudflare. They never read the real DSM credentials
+or enroll a key on the user's page. The task browser
 integration uses synthetic stores and a disposable BHO registry;
 it requires both local Python environments. Run `uv run --locked pytest`
 from the repository root for the Personal writer tests.
+Run `npm --prefix workspace/spaces test` under the newer Node for the
+SDK and OAuth tests. These use simulated providers and a loopback callback.

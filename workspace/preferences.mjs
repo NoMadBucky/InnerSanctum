@@ -4,8 +4,8 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-// A shortcut opened by the browser, never fetched by the workspace. Allow
-// common LAN and MagicDNS names and private addresses, without login material.
+// Shortcuts accept private addresses without login material. The Photos
+// reader separately requires a matching DSM root in the Mac's configuration.
 function nasAddress(value) {
   if (value === '') return ''
   if (typeof value !== 'string' || value.length > 512 || /[\s\\@?#]/.test(value)) return null

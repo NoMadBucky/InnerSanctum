@@ -1,0 +1,72 @@
+#browse-photos { margin-left: auto }
+#photo-library, #photo-preview { overflow-wrap: anywhere }
+#photo-library .split { flex-wrap: wrap }
+#photos-title { font-size: clamp(2.4rem, 5vw, 4.2rem); outline: none }
+#photo-library > .hint { margin-block: .55rem 1.35rem }
+#photo-tools { border-block: 1px solid var(--line); padding: 1rem 0 }
+#photo-login, #photo-search, #photo-spaces, #photo-views, #photo-trail, #photo-pages {
+  display: flex; flex-wrap: wrap; gap: .45rem; align-items: center;
+}
+#photo-login { align-items: end; gap: .8rem }
+#photo-login label { font-size: .9rem }
+#photo-login input { display: block; margin-top: .3rem; padding: .55rem .8rem; font-size: 1rem }
+#photo-search { flex: 1 1 17rem; max-width: 26rem }
+#photo-search input { min-width: 0; flex: 1; padding: .58rem .85rem }
+#photo-search button { padding: .68rem; border-radius: .6rem }
+#photo-spaces { background: #e4eadd; padding: .25rem; border-radius: .75rem; gap: .2rem }
+#photo-spaces button { padding: .55rem .85rem; border-radius: .55rem; font-size: .95rem }
+#photo-spaces button[aria-pressed=true] { background: var(--ink); color: white }
+#photo-views { margin-top: .95rem }
+#photo-views button {
+  border: 1px solid var(--line); padding: .45rem .85rem; border-radius: 2rem; font-size: .9rem;
+}
+#photo-views button:is(:hover, [aria-pressed=true]), #photo-groups button:hover { background: #e9ede4 }
+#photo-views button[aria-pressed=true] { border-color: var(--ink) }
+#photo-trail:not(:empty) { margin-top: .85rem; font-size: .94rem }
+#photo-trail button { min-height: 2rem; text-decoration: underline; text-underline-offset: .2em }
+#photo-trail svg { width: 1em; height: 1em }
+#photo-summary { margin: .8rem 0 }
+#photo-summary p { flex: 1 1 12rem }
+#photo-groups, #photo-grid { display: grid; gap: 1.35rem .9rem; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+#photo-groups:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: .65rem; margin-bottom: 1rem }
+#photo-groups button {
+  justify-content: flex-start; text-align: left; background: #fffdf8; border: 1px solid var(--line);
+  padding: .85rem 1rem; border-radius: .75rem; gap: .8rem;
+}
+#photo-groups svg { flex: none }
+#photo-groups span { flex: 1 }
+#photo-groups small { display: block; font-weight: 400 }
+#photo-grid button { display: block; min-width: 0; text-align: left }
+#photo-grid button:hover strong { color: var(--brass); text-decoration: underline }
+#photo-grid span, #photo-frame {
+  display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: hidden; background: #e4eadd;
+  color: var(--muted); font-size: .85rem; text-align: center;
+}
+#photo-grid span { aspect-ratio: 4 / 3; border-radius: .75rem; margin-bottom: .55rem }
+#photo-grid img { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
+#photo-grid strong { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: .95rem }
+#photo-grid small { font-size: .83rem; font-weight: 400 }
+#photo-pages { margin-top: 1.5rem; justify-content: center; gap: 1rem; font-size: .95rem }
+#photo-pages button:disabled, #photo-preview button:disabled { cursor: default; color: var(--muted) }
+#photo-preview { width: min(64rem, 94vw); overscroll-behavior: contain }
+#photo-title { font-size: 1.55rem }
+#photo-frame { min-height: 10rem; background: #102d2b; color: var(--paper) }
+#photo-frame img { display: block; max-width: 100%; max-height: 53svh; object-fit: contain }
+#photo-preview .split { padding: .2rem 1.5rem; border-bottom: 1px solid var(--line) }
+#photo-info { padding: 1rem 1.5rem; font-size: .95rem }
+#photo-info dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; font-size: .88rem; margin-bottom: 0 }
+#photo-info dt { color: var(--muted); text-transform: capitalize }
+#photo-info dd { margin: 0 }
+@media (max-width: 850px) {
+  #photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 640px) {
+  #photo-search { max-width: none }
+  #photo-spaces { width: 100% }
+  #photo-spaces button { flex: 1; padding: .55rem .1rem; font-size: .88rem }
+  #photo-views button { padding: .45rem .64rem; font-size: .85rem }
+  #photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .65rem }
+  #photo-preview .split, #photo-info { padding-inline: .85rem }
+  #photo-preview .text-button, #photo-grid strong { font-size: .85rem }
+  #photo-pages { gap: .55rem }
+}

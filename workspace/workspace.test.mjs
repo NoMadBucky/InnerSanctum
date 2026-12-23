@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import {
   existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
@@ -23,6 +24,8 @@ import { planning } from './planning.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 import { feeds, parseFeed, readingSource } from './reading.mjs'
+import { spacesSource } from './spaces.mjs'
+import { synologySource } from './synology.mjs'
 import { taskService, taskSource } from './tasks.mjs'
 
 async function fixture(t, options = {}) {
@@ -30,6 +33,7 @@ async function fixture(t, options = {}) {
   // simulated reader should have a provider on their disposable server.
   options = { reading: null, ...options }
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-test-'))
+  if (options.dsm) options.photos = synologySource(directory, { file: join(directory, '.env'), transport: options.dsm })
   let { server, origin } = await start(directory, 0, options)
   const stop = () => new Promise(resolve => {
     server.close(resolve)
@@ -64,7 +68,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
     await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
-    await fetch(origin + '/feeds.js')]) {
+    await fetch(origin + '/feeds.js'), await fetch(origin + '/photos.js'), await fetch(origin + '/photos.css'),
+    await fetch(origin + '/spaces.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com/i)
@@ -81,14 +86,15 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
-    '/bluesky', '/bluesky.mjs', '/calendar.mjs',
+    '/bluesky', '/bluesky.mjs', '/calendar.mjs', '/.env', '/workspace/.env', '/photos', '/synology.mjs',
+    '/spaces', '/spaces/worker.mjs', '/spaces/provider.mjs', '/spaces.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/containers', '/library', '/library/preview',
+    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/photos', '/spaces', '/containers', '/library', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -2132,6 +2138,255 @@ test('a confirmed NAS link is private, has a Tailscale reminder and never connec
   assert.doesNotMatch(await page.content(), /100\.101\.102\.103/)
   assert.deepEqual(outbound, [])
 })
+
+test('Photos uses a remembered grant for NAS browsing, search and previews, with no browser requests to DSM',
+  browserOptions, async t => {
+    const nas = 'https://photos.local:5001/'
+    const calls = []
+    let jpeg, otp = false
+    const dsm = async (url, { body }) => {
+      const params = Object.fromEntries(body)
+      calls.push(params)
+      const ok = data => Response.json({ success: true, data })
+      const { api, method } = params
+      if (method === 'login') {
+        if (otp && !params.otp_code) return Response.json({ success: false, error: { code: 403 } })
+        return ok({ sid: 'hidden-session', synotoken: 'hidden-token' })
+      }
+      if (method === 'logout') return ok({})
+      if (method === 'count') return ok({ count: 26 })
+      if (api.endsWith('.Thumbnail')) return new Response(jpeg)
+      if (method === 'get_exif') return ok({ list: [{ id: JSON.parse(params.id)[0], exif: { model: 'Example camera' } }] })
+      if (api.endsWith('.Folder')) {
+        return ok({ list: params.id === '0' ? [{ id: 8, name: 'A long folder name <img src=x>' }] : [] })
+      }
+      if (api.endsWith('.Album')) return ok({ list: [] })
+      if (api.endsWith('.Misc')) return ok({ list: [{ id: 82, name: 'Family album', passphrase: 'hidden-key' }] })
+      const prefix = params.passphrase ? 'Invited' : params.keyword ? 'Found' : params.folder_id ? 'Inside'
+        : api.startsWith('SYNO.FotoTeam') ? 'Shared' : 'Personal'
+      const start = Number(params.offset)
+      const count = params.keyword || params.folder_id || params.passphrase ? 1 : Math.min(26 - start, Number(params.limit))
+      return ok({ list: Array.from({ length: count }, (_, i) => ({
+        id: start + i, filename: `${prefix} picture ${start + i}.jpg`, time: 1_800_000_000, type: 'photo',
+        additional: { thumbnail: { cache_key: 'hidden-cache' }, tag: [{ name: 'Beach <script>' }] },
+      })) })
+    }
+    const { page, origin, launcher, click, grant } = await enrolledPage(t, { dsm })
+    const directory = dirname(launcher)
+    writeFileSync(join(directory, '.env'),
+      `SYNOLOGY_DSM_URL=${nas}\nSYNOLOGY_DSM_ACCOUNT=hidden-user\nSYNOLOGY_DSM_PASSWORD=hidden-password\nSYNOLOGY_DSM_DEVICE_ID=hidden-device\n`,
+      { mode: 0o600 })
+    jpeg = Buffer.from(await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 2
+      return canvas.toDataURL('image/jpeg').split(',')[1]
+    }), 'base64')
+    assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas, revision: 0 })).status, 200)
+    await click('Lock')
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await page.locator('#browse-photos').waitFor()
+    const outgoing = [], auth = []
+    await page.route('**/*', route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.pathname.startsWith('/auth/')) auth.push(request.postDataJSON().action)
+      if (url.origin === origin) return route.continue()
+      outgoing.push(url.origin)
+      return route.abort()
+    })
+    const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await page.reload()
+    const resumed = await (await signed).json()
+    assert.ok(resumed.remembered && resumed.photos)
+    assert.doesNotMatch(JSON.stringify(resumed), /hidden-device|hidden-password|hidden-user/)
+    const link = page.getByRole('link', { name: 'Browse photos' })
+    await link.waitFor()
+    assert.deepEqual(calls, [])
+    await link.click()
+    await page.getByText('1–24 of 26 items').waitFor()
+    assert.equal(calls[0].device_id, 'hidden-device')
+    assert.equal(calls[0].otp_code, undefined)
+    const photos = fields => post(origin, '/photos', { ...fields, grant: resumed.grant })
+    const { connection } = await (await photos({ action: 'status' })).json()
+    assert.equal((await photos({ action: 'delete', connection })).status, 400)
+    assert.equal((await post(origin, '/photos', { action: 'status', grant: resumed.grant }, nas)).status, 403)
+    assert.equal(await page.locator('#photo-grid button').count(), 24)
+    await page.waitForFunction(() => document.querySelector('#photo-grid img')?.naturalWidth === 2)
+    for (const width of [1250, 800, 390, 320]) {
+      await page.setViewportSize({ width, height: 700 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await click('Personal picture 0.jpg')
+    await page.getByText('Example camera').waitFor()
+    await page.waitForFunction(() => document.querySelector('#photo-frame img')?.naturalWidth === 2)
+    assert.equal(await page.locator('#photo-info script').count(), 0)
+    assert.ok(await page.evaluate(() => document.querySelector('#photo-preview').scrollWidth <= innerWidth))
+    await page.keyboard.press('ArrowRight')
+    await page.locator('#photo-title').getByText('Personal picture 1.jpg').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#photo-next').click()
+    await page.getByText('25–26 of 26 items').waitFor()
+    await click('My albums')
+    await page.getByText('Nothing here yet.').waitFor()
+    await click('Shared with me')
+    await page.getByText('Family album').click()
+    await page.getByText('Invited picture 0.jpg').waitFor()
+    assert.doesNotMatch(await page.content(), /hidden-(?:device|session|token|key|cache|user|password)/)
+    await click('Shared Space')
+    await page.getByText('Shared picture 0.jpg').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Shared with me' }).count(), 0)
+    await click('Folders')
+    await page.getByText('A long folder name <img src=x>').click()
+    await page.getByText('Inside picture 0.jpg').waitFor()
+    await page.locator('#photo-trail button').click()
+    await page.locator('#photo-groups button').waitFor()
+    await page.getByLabel('Search this space').fill('needle & haystack')
+    await click('Search photos')
+    await page.getByText('Found picture 0.jpg').waitFor()
+    assert.ok(calls.some(r => r.api === 'SYNO.FotoTeam.Search.Search' && r.keyword === '"needle & haystack"'))
+    assert.equal(page.url(), origin + '/#photos')
+    await click('End DSM session')
+    await page.getByText(/DSM session ended/).waitFor()
+    assert.doesNotMatch(await page.content(), /Found picture|Inside picture|needle &amp; haystack|Family album/)
+    assert.equal(calls.at(-1).method, 'logout')
+    otp = true
+    await click('Connect to Photos')
+    await page.getByLabel('DSM verification code').fill('765432')
+    await click('Connect to Photos')
+    await page.getByText('Personal picture 0.jpg').waitFor()
+    assert.ok(calls.some(r => r.otp_code === '765432' && !r.device_id))
+    assert.equal(await page.locator('#photo-code').inputValue(), '')
+    assert.deepEqual(outgoing, [])
+    assert.deepEqual(auth, ['resume', 'resume'])
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    await locked
+    assert.equal((await photos({ action: 'status' })).status, 403)
+    assert.doesNotMatch(await page.content(), /picture 0\.jpg|photos\.local|Example camera/)
+  })
+
+const spaceOwner = 'did:plc:abcdefghijklmnopqrstuvwx'
+const spaceMember = 'did:plc:bcdefghijklmnopqrstuvwxy'
+const sampleSpace = `at:space/${spaceMember}/test.example.room/weekend`
+
+function spacesFixture(reply) {
+  const calls = []
+  const child = new EventEmitter()
+  child.connected = true
+  child.kill = () => { child.connected = false }
+  child.send = ({ id, input }) => {
+    if (!input) return
+    calls.push(input)
+    const result = input.action === 'begin' ? { url: 'https://provider.example.test/authorize' } : reply(input)
+    if (result) queueMicrotask(() => child.emit('message', { id, result }))
+  }
+  return { calls, spaces: spacesSource(() => child), child }
+}
+
+test('Spaces cancels unfinished authorization on lock, drops the tab grant before IPC and refuses writes', async () => {
+  const tab = { controller: new AbortController() }
+  const { signal } = tab.controller
+  const { spaces, child, calls } = spacesFixture(() => null)
+  const begin = { action: 'begin', handle: 'owner.example.test', grant: 'private-tab-grant' }
+  assert.equal((await spaces({ action: 'status' }, tab, signal)).pending, false)
+  const pending = await spaces(begin, tab, signal)
+  assert.ok(pending.pending)
+  assert.equal((await spaces(begin, tab, signal)).error, 'busy')
+  for (const action of ['putRecord', 'create', 'update', 'delete', 'uploadBlob', 'manage', 'getBlob']) {
+    const result = await spaces({ action, connection: pending.connection }, tab, signal)
+    assert.equal(result.error, 'invalid')
+  }
+  assert.deepEqual(calls, [{ action: 'begin', handle: begin.handle }])
+  tab.controller.abort()
+  assert.equal(child.connected, false)
+  child.emit('message', { authorized: spaceOwner })
+  assert.equal((await spaces({ action: 'status' }, tab, signal)).did, '')
+})
+
+test('Spaces browses other writers, handles unlisted invitations, searches records and clears private details on leave',
+  browserOptions, async t => {
+    const { calls, child, spaces } = spacesFixture(input => {
+      switch (input.action) {
+        case 'list': return { spaces: [sampleSpace] }
+        case 'writers': return { writers: [spaceOwner, spaceMember] }
+        case 'records': return {
+          records: [{ collection: 'test.example.note', rkey: input.cursor ? 'second' : 'first',
+            cid: 'example', text: input.cursor ? 'island visit' : 'dinner' }],
+          cursor: input.cursor ? undefined : 'more',
+        }
+        case 'record': return {
+          record: { text: 'Trip note <img src=x>' },
+          attachments: [{ cid: 'image', mime: 'image/png' }, { cid: 'text', mime: 'text/plain' }],
+        }
+        case 'attachment': return { content: input.blob === 'image' ? samplePNG : Buffer.from('Private attachment') }
+        case 'disconnect': return {}
+      }
+    })
+    const { page, click, origin } = await enrolledPage(t, { spaces })
+    await click('Lock')
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await page.locator('#plan-nav').waitFor()
+    const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await page.goto(origin + '/#account')
+    await page.reload()
+    const session = await (await signed).json()
+    assert.ok(session.remembered && session.spaces)
+    const outgoing = []
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin) return route.continue()
+      outgoing.push(url.origin)
+      return route.abort()
+    })
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.getByLabel('Handle or DID').fill('owner.example.test')
+    assert.deepEqual(calls, [])
+    await click('Connect Spaces')
+    await page.locator('#spaces-authorize').waitFor()
+    assert.equal(await page.locator('#spaces-authorize').getAttribute('href'), 'https://provider.example.test/authorize')
+    child.emit('message', { authorized: spaceOwner })
+    await click('Check connection')
+    await page.getByText('test.example.room · weekend').click()
+    await page.getByText('first', { exact: true }).waitFor()
+    await page.getByLabel('Record author').selectOption(spaceMember)
+    await click('More records')
+    await page.getByText('second', { exact: true }).waitFor()
+    await page.getByLabel('Search loaded records').fill('island')
+    assert.equal(await page.locator('#space-records > div').count(), 1)
+    await page.getByText('second', { exact: true }).click()
+    await page.getByText(/Trip note <img/).waitFor()
+    assert.equal(await page.locator('#space-records img').count(), 0)
+    await click('Preview image/png')
+    await page.waitForFunction(() => document.querySelector('#space-records img')?.naturalWidth === 1)
+    await click('Preview text/plain')
+    await page.getByText('Private attachment').waitFor()
+    assert.ok(calls.some(r => r.action === 'attachment' && r.repo === spaceMember && r.rkey === 'second'))
+    assert.doesNotMatch(JSON.stringify(calls), /"grant"/)
+    assert.equal(page.url(), origin + '/#account')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await click('All Spaces')
+    const invitation = sampleSpace.replace('/weekend', '/invitation')
+    await page.getByLabel(/Open by Space URI/).fill(invitation)
+    await click('Open Space')
+    await page.locator('#space-name').getByText(invitation).waitFor()
+    assert.ok(calls.some(r => r.action === 'writers' && r.space === invitation))
+    await page.locator('#go-home').click()
+    await page.locator('#collection').waitFor()
+    assert.doesNotMatch(await page.content(), /Trip note|Private attachment|test\.example\.room|provider\.example\.test/)
+    await page.locator('#plan-nav a[href="#account"]').click()
+    await page.locator('#spaces-directory button').waitFor()
+    page.once('dialog', d => d.accept())
+    await click('Disconnect')
+    await page.locator('#spaces-login').waitFor()
+    assert.equal(child.connected, false)
+    assert.deepEqual(outgoing, [])
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    await locked
+    assert.equal((await post(origin, '/spaces', { action: 'list', grant: session.grant })).status, 403)
+  })
 
 test('Cloudflare opens on request in a separate tab without forwarding workspace details', browserOptions, async t => {
   const { page, origin, grant } = await enrolledPage(t)

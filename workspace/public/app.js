@@ -3,6 +3,7 @@ import { bindCloudflare } from './cloudflare.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindFiles } from './files.js'
+import { bindPhotos } from './photos.js'
 import { bindPlanning } from './planning.js'
 import { bindTasks } from './tasks.js'
 import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
@@ -66,7 +67,7 @@ const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat|tasks)$/.test(location.hash)) {
+    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -438,6 +439,7 @@ function openLibrary(data) {
     row, signal: events.signal, discuss: chat.discuss })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
   const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal })
+  const photos = data.photos && bindPhotos({ request, element, icon, signal: events.signal })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal })
   const desk = bindDesk({
     initial: data.settings, suggestions: data.suggestions, projects, currentAlias, request, element, icon, signal: events.signal,
@@ -571,13 +573,15 @@ function openLibrary(data) {
     }
     const chatting = location.hash === '#chat'
     const taskBoard = !!tasks && location.hash === '#tasks'
+    const browsingPhotos = !!photos && location.hash === '#photos'
     const planning = location.hash.match(plannerHash)?.[1]
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || taskBoard || !!planning
+    $('#collection').hidden = !!project || chatting || exploring || taskBoard || !!planning || browsingPhotos
     if (tasks) tasks.show(taskBoard)
+    if (photos) photos.show(browsingPhotos)
     if ($('#collection').hidden) planner.home(false)
     planner.show(planning, project)
     $('#project').hidden = !project
@@ -587,7 +591,10 @@ function openLibrary(data) {
     if (!chatting) chat.leave()
     if (files && $('#collection').hidden) files.leave()
     if (cloud && $('#collection').hidden) cloud.show(false)
-    if (planning) {
+    if (browsingPhotos) {
+      $('#photos-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (planning) {
       $('#planner-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (taskBoard) {

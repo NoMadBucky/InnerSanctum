@@ -17,6 +17,8 @@ import { planning } from './planning.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 import { readingSource, suggestions } from './reading.mjs'
+import { spacesSource } from './spaces.mjs'
+import { synologySource } from './synology.mjs'
 import { taskSource } from './tasks.mjs'
 import { TrustedBrowsers } from './trusted.mjs'
 
@@ -35,6 +37,9 @@ const assets = new Map([
   ['/feeds.js', ['text/javascript', read('public/feeds.js')]],
   ['/reading.js', ['text/javascript', read('public/reading.js')]],
   ['/planning.css', ['text/css', read('public/planning.css')]],
+  ['/photos.js', ['text/javascript', read('public/photos.js')]],
+  ['/photos.css', ['text/css', read('public/photos.css')]],
+  ['/spaces.js', ['text/javascript', read('public/spaces.js')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
   ['/sources.js', ['text/javascript', read('public/sources.js')]],
   ['/trusted.js', ['text/javascript', read('public/trusted.js')]],
@@ -64,7 +69,7 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/cloudflare', '/library', '/library/preview',
+  '/containers', '/cloudflare', '/photos', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks',
   '/planning', '/reading', '/bluesky', '/calendar', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
@@ -91,7 +96,7 @@ function renew(grants, token) {
 }
 
 async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers,
-  cloudflare, library, tasks, reading, bluesky, calendar }) {
+  cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -137,7 +142,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/cloudflare', '/tasks', '/planning', '/reading', '/bluesky', '/calendar', '/library', '/library/preview'].includes(url)) {
+    if (['/containers', '/cloudflare', '/photos', '/spaces', '/tasks', '/planning', '/reading',
+      '/bluesky', '/calendar', '/library', '/library/preview'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -161,6 +167,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           result = await calendar?.(job)
         } else if (url === '/containers') result = await containers()
         else if (url === '/cloudflare') result = await cloudflare?.(input, job)
+        else if (url === '/photos') result = await photos?.request(input, session, job)
+        else if (url === '/spaces') result = await spaces?.(input, session, job)
         else if (url === '/library') result = await library?.list(input)
         else result = await library?.preview(input, job)
       } catch {
@@ -169,6 +177,13 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       }
       check()
       if (!result) return response.writeHead(404).end()
+      if (url === '/photos') {
+        if (result.type === 'image/jpeg') return response.writeHead(200, { 'Content-Type': result.type }).end(result.content)
+        if (result.error === 'invalid') return response.writeHead(400).end()
+      }
+      if (url === '/spaces' && input.action === 'attachment' && Buffer.isBuffer(result.content)) {
+        return response.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end(result.content)
+      }
       if (url === '/library/preview') {
         if (result.type === 'text/plain') {
           const token = randomBytes(18).toString('base64url')
@@ -184,6 +199,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     }
     if (url === '/preferences') {
       const { status, settings } = updatePreferences(directory, input, session.pages)
+      if (status === 200 && input.action === 'nas') photos?.changed()
       return response.writeHead(status).end(JSON.stringify(settings))
     }
     if (url === '/close') revoke(grants, grant)
@@ -243,7 +259,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
-    macFiles: !!library, cloudflare: !!cloudflare, tasks: !!tasks, calendar: !!calendar,
+    macFiles: !!library, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces, tasks: !!tasks, calendar: !!calendar,
     bluesky: !!bluesky, reading: !!reading, blueskyLinks, suggestions,
     verified: true })) // Compatibility for tabs running the previous dashboard during a restart.
 }
@@ -255,7 +271,7 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare,
+export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare, photos, spaces,
   library, tasks, reading = readingSource(), bluesky, calendar } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
@@ -272,7 +288,7 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, chat 
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
     const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers,
-      cloudflare, library, tasks, reading, bluesky, calendar }
+      cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }
     listeners.add(workspace)
     server.once('close', () => {
       listeners.delete(workspace)
@@ -302,6 +318,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
   const sources = { library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
+    photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),
     tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource() }
   if (name) {
     const proxy = await start(directory, 18765, { tailnet: name, ...sources })

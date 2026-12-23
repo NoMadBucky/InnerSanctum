@@ -19,5 +19,10 @@ experiments/lounge/dist/
 experiments/lounge/data/
 experiments/family-nest/identity/node_modules/
 workspace/node_modules/
+workspace/spaces/node_modules/
+/workspace/.env
+/workspace/.env.*
+/.env
+/.env.*
 
 

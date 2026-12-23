@@ -1,4 +1,5 @@
 import { bindReading } from './reading.js'
+import { bindSpaces } from './spaces.js'
 import { bindFeeds, day, clock, label } from './feeds.js'
 
 const $ = selector => document.querySelector(selector)
@@ -12,6 +13,7 @@ function offset(days) {
 
 export function bindPlanning({ data, projects, desk, tasks, element, request, signal }) {
   const panel = $('#planner')
+  const spaces = data.spaces && bindSpaces({ request, element, signal })
   const nav = $('#plan-nav')
   const home = $('#home-planning')
   const status = $('#planner-status')
@@ -337,6 +339,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     }
   }
   function show(view, item) {
+    if (spaces) spaces.show(view === 'account')
     current = view
     project = item
     if (dialog.open) dialog.close()
