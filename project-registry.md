@@ -52,6 +52,16 @@ those files or contact the services during a hub lookup.
 | `bijou` | 2026-12-14 | The [iPhone and Mac movie journal](experiments/barrys-bijou/README.md) gained poster refresh, an updated opening reel, more quiz questions and rewatch dates in source revision `0fe8e72`. Distribution was not verified. |
 | `subkey` | 2026-12-20 | The [Subkey release record](experiments/lounge/party/README.md#winter-cabin-lights-and-musky-playback) reports a winter cabin update and a playback fix on the invite-only site. Sign-in, private-path and sign-out checks passed at release. |
 
+## Test services stopped on 2026-12-22
+
+* `milestones`: The [playtest server and its dedicated connector](experiments/milestones/Design/Hosting.md#stop-a-playtest)
+  stopped on the Mac Studio. Port 8787 closed and Cloudflare reported zero
+  active connectors for `milestones-lounge`. The named tunnel and DNS record
+  remain in place.
+* `musky-theory`: The accounts staging agent stopped and port 18081 closed.
+  Its LaunchAgent remains installed and can start at the next login. The
+  shared tunnel stayed up and `https://muskytheory.com/` returned HTTP 200.
+
 ## Retired reader
 
 On 2026-12-22, `matterkeep.com/bloniencove` and its descendants returned
