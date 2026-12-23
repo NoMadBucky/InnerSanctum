@@ -1,0 +1,33 @@
+# Standalone Lima template. Use a fresh LIMA_HOME with no global overrides.
+# No host files, host Docker socket, NAS credentials or provisioning scripts.
+minimumLimaVersion: "2.3.1"
+vmType: vz
+arch: aarch64
+cpus: 4
+memory: 8GiB
+disk: 24GiB
+images:
+  - location: https://cloud-images.ubuntu.com/releases/24.04/release-20261213/ubuntu-24.04-server-cloudimg-arm64.img
+    arch: aarch64
+    digest: sha256:ea34206e23c020547e9545654f3ac9369bfd6e02b5d29e0686b143a14cbe73a7
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  forwardAgent: false
+  loadDotSSHPubKeys: false
+propagateProxyEnv: false
+networkOpts:
+  hostLoopback: false
+portForwards:
+  - guestIP: "127.0.0.1"
+    guestPort: 2283
+    hostIP: "127.0.0.1"
+    hostPort: 12283
+    proto: tcp
+  # Suppress Lima's automatic forwarding of other application ports.
+  - guestIP: "0.0.0.0"
+    guestIPMustBeZero: false
+    proto: any
+    ignore: true

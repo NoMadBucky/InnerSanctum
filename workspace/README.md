@@ -531,8 +531,10 @@ has no Photos upload, edit, share or delete actions.
   See [read tests, API versions and the CRUD reference](synology-photos.md)
   for the features tested with a live library and those tested with fixtures.
 
-The [global photos plan](global-photos.md) describes the proposed
-cross-source library, [viewing tests](global-photos.md#photos-and-video-playback)
+The [global photos plan](global-photos.md) uses Synology storage, native
+LightCraft editing and [Immich on the Studio](immich/README.md). The
+checkout contains deployment templates. The dashboard has no Immich
+connection. See the [viewing tests](global-photos.md#photos-and-video-playback)
 and [album organization](global-photos.md#organize-once). Home's photo counts
 cover the connected Synology spaces only. Use the [inventory procedure](photo-inventory.md)
 to plan verification of originals outside the dashboard.
@@ -884,8 +886,9 @@ either listener from starting:
   `public/`, plus `photo-files.js`, `photo-formats.js`, `photo-inventory.js`
   and `photo-metadata.js` there.
 
-The [catalog](catalog.mjs) reads the pinned guides at sign-in. Keep
-`photo-samples/` for the protected examples and offline builds. The
+The [catalog](catalog.mjs) reads the pinned guides at sign-in, including
+`immich/README.md`. The dashboard needs only that guide from `immich/`.
+Keep `photo-samples/` for the protected examples and offline builds. The
 [Studio worker](studio-preview.swift) runs on demand and needs macOS 14.2+,
 Swift, the macOS SDK and a suitable ImageIO decoder.
 
@@ -1051,7 +1054,8 @@ Synology Photos, File Station and Cloudflare. They never read the real DSM crede
 or enroll a key on the user's page. The task browser
 integration uses synthetic stores and a disposable BHO registry;
 it requires both local Python environments. Run `uv run --locked pytest`
-from the repository root for the Personal writer tests.
+from the repository root for the Personal writer tests and the
+[offline Studio storage checks](../tests/test_studio_photos.py).
 Run `npm --prefix workspace/spaces test` under the newer Node for the
 SDK and OAuth tests. These use simulated providers and a loopback callback.
 

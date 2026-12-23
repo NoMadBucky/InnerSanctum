@@ -5,6 +5,8 @@ description: Find, view, organize and add photos and videos across every source,
 tags: [photography, video, library, organization, viewing, nas, synology, lightroom, heic, raw]
 sources:
   - resource: Owner's global photos, access and organization request, 2026-12-23
+  - resource: Owner's Synology storage, Studio processing, LightCraft and Immich decision, 2026-12-23
+  - resource: /workspace/immich/README.md
   - resource: /workspace/photo-inventory.md
   - resource: /workspace/media-archive.md
   - resource: /workspace/lightroom.md
@@ -61,13 +63,22 @@ compare two edits, pick the best frames and continue on the phone. From
 any picture, find the original, its other versions, every album it belongs
 to and the evidence for the Synology copy.
 
-**Start here.** The [album sample](README.md#try-the-photos-sample)
+**Decided December 23:** store verified originals on **Synology**.
+Do the processing on the **Mac Studio**.
+Use **LightCraft** natively for editing and **Immich** for desktop and
+phone viewing. Run Immich with **Docker Compose inside a dedicated Lima
+Linux VM**. The [Studio deployment guide](immich/README.md) covers the local
+working database, separate NAS permissions, viewing copies and public
+rehearsal. No full copy of the library needs to fit on the Studio.
+
+**Available now.** The [album sample](README.md#try-the-photos-sample)
 demonstrates six albums, covers, search, comparison and video. Its RAW
 labels and storage records are fictional. The separate [Gather checkout](README.md#gather-photos)
 can show actual selected files. Try its [offline collection](README.md#try-gather-offline)
-without a server. For editing, start with [LightCraft on the Mac](#canon-raw-editor-trial).
-Keep Lightroom and Apple Photos available. No deployment, private-media
-trial, migration, new sharing or subscription change is approved here.
+without a server. See the [Canon editor trial](#canon-raw-editor-trial).
+Keep Lightroom and Apple Photos available. Connecting the NAS, trying
+personal media, migrating, sharing and changing subscriptions each need
+separate approval.
 
 ## What Gather can show
 
@@ -174,12 +185,13 @@ separate, reviewed copy.
 
 ## Where things live
 
-| Layer | Proposed responsibility |
+| Layer | Responsibility |
 | --- | --- |
 | Original sources | Keep existing Mac originals available through the private Mac connection over Tailscale. Keep application libraries on supported storage. Retain NAS originals in place. Never require a move to join the catalog. |
-| Synology | Hold a verified copy of each in-scope original and required companion. Use an existing NAS file where verified and protected, or a fresh owner-only archive batch. Keep incoming, accepted, editable and published files in [separate trees](media-archive.md#nas-folder-ownership). |
+| Synology | Hold verified originals and companions, edit masters, catalog backups and reviewed viewing exports. Store Immich-generated media on a separate writable share. Keep incoming, accepted, editable and published files in [separate trees](media-archive.md#nas-folder-ownership). |
+| LightCraft on the Studio | Edit selected working copies. Keep the live catalog on local SSD. Export each chosen rendition under a new version ID. |
 | Private catalog | Keep stable capture IDs, file and version relationships, metadata, album order, source locations, permissions and verification history. Protect the full records outside dashboard roots. Give the viewer only authorized fields and media. |
-| Viewing service | Read approved files, generate replaceable thumbnails, larger previews and video renditions, and serve search and playback. Use one authoritative organizer; keep index and cache data separate from originals. |
+| Immich on the Studio | Read approved NAS files through read-only mounts. Generate thumbnails, previews and video renditions on the Studio, write them to NAS service storage and serve search and playback. Keep live PostgreSQL, queue and cache on the Studio. |
 | Independent backup | Protect files, sidecars, closed catalogs, portable records, settings, access rules and keys. Provide an offline or immutable copy and encrypted offsite protection independent of the NAS. |
 
 In the proposed viewer, resolve an item by stable ID and the caller's
@@ -190,48 +202,47 @@ if authorized, online and still the expected version. Show **Mac only**,
 date. Keep independent backup and restore results separate. Never substitute
 a preview for a requested original or bypass a source denial.
 
-## Choose the viewer and organizer
+## Immich and album organization
 
-Run the same trial in two configurations. Use disposable copies first.
-Treat the capability lists as vendor descriptions until the trial passes.
+Use **Immich** as the viewer. The [Studio test](immich/README.md#studio-results)
+covered [camera searches](https://docs.immich.app/features/searching/) and
+one private album.[^search] Keep exact positions in the portable records;
+the tested album sort was chronological. Rehearse recovering all required
+fields and manual album order independently.[^tags] Test mobile navigation once
+private phone access has been approved and checked.
+If important changes cannot be preserved, evaluate [digiKam](media-archive.md#digikam)
+as the sole desktop organizer with a one-way export to Immich. Avoid
+maintaining two editable copies of the same album.
 
-| Candidate | Why try it | What could rule it out |
-| --- | --- | --- |
-| **Synology Photos on the NAS** | Baseline for desktop and mobile timelines, browsing and curated family albums while the Mac is off. Use a private test area under a [supported Photos root](synology-photos.md#three-ways-to-see-shared-material). | Files outside those roots, gaps in preview creation, insufficient search or album export, unsafe metadata writes or permissions. Never relocate the whole archive to satisfy an indexer. |
-| **Immich on the Mac Studio** | First candidate for the owner's unified library. A full Linux VM could read approved NAS batches as external libraries and keep PostgreSQL, previews and video renditions on local SSD. Test [search filters](https://docs.immich.app/features/searching/), albums and mobile navigation.[^search] | Extra host and storage cost, lost metadata on moves, failed sidecar writes, unavailable network mounts or poor cellular playback. Limit each external library to its owner. Prove import and export of the required fields.[^tags] |
-
-Prefer the simpler NAS option if it passes all required workflows. Choose
-the Mac-hosted option if it closes a measured gap and passes the same
-tests. Keep originals read-only in both trials. If neither handles the
-whole collection, test [digiKam](media-archive.md#digikam) as the sole
-desktop organizer with a one-way export to the best viewer. Identify
-missing functions explicitly before building a custom view or connector.
-Avoid maintaining two editable copies of the same album. Some
+**Synology Photos** remains the existing dashboard reader. Its
+[indexed roots](synology-photos.md#three-ways-to-see-shared-material)
+can be available with the Studio off. Its counts represent that index only.
+Keep permissions and current folders intact. Some
 [Synology metadata operations](https://kb.synology.com/en-global/DSM/tutorial/What_metadata_standards_does_Synology_Photos_support)
 can modify the media file. Allow those experiments only on isolated copies.
 
-For the Mac option, check [resources and storage](media-archive.md#mac-studio-or-nas)
+Check [resources and storage](media-archive.md#mac-studio-and-nas)
 and verify every worker sees the right read-only share. Block automatic
 scans on mount loss. A verified NAS batch should appear once. Use a
 catalog lookup for additional Mac and offline locations. If the application
 cannot represent offline or unsupported items, retain them in a companion
 index and show the separate counts. Test rebuilding both indexes.
 
-For Immich, keep the external mount read-only. Its [XMP behavior](https://docs.immich.app/features/xmp-sidecars/)
-can require writes beside the original. Test blocked writes, a rescan,
-a rename and recovery of album membership and captions on disposable
-copies. If a feature needs write access to the archive, keep that function
-in the organizer and send reviewed viewing copies to the gallery. Keep
-the live edit catalog on the Studio and the portable export independent
-of either viewer.
+Keep Immich's external mounts read-only. In the Studio pilot, a caption
+and rating appeared to save, then disappeared after a failed sidecar
+write. An [explicit metadata refresh](immich/README.md#captions-and-ratings)
+imported them from an independently published XMP. Keep portable records
+for captions, ratings and precise [capture times](immich/README.md#capture-times).
+Test renames and album recovery on disposable NAS copies. Keep the live
+edit catalog on the Studio and preserve its backups separately.
 
 [^search]: [Immich searching](https://docs.immich.app/features/searching/) documents metadata and optional machine learning searches. Start with metadata. Keep face analysis, OCR, AI, remote maps and external services off pending separate review.
 [^tags]: [Immich tags](https://docs.immich.app/features/tags/) describes hierarchical tags and XMP writes. [External libraries](https://docs.immich.app/features/libraries/) have different write and rescan behavior. Verify exports independently.
 
 ## Canon RAW editor trial
 
-**Try [LightCraft 0.23.0](https://github.com/storytold/lightcraft/releases/tag/v0.23.0)
-first.** Its starting color was closer to Canon on four related frames,
+**Selected editor: [LightCraft](https://github.com/storytold/lightcraft/releases/tag/v0.23.0).**
+Version 0.23.0 started closer to Canon's colors on four related frames,
 and Compare, Survey, ratings, picks and an album worked in a small local
 library. Retain [RAWmakase 0.14.0](https://github.com/pch/rawmakase/releases/tag/v0.14.0)
 as a second opinion. Either editor can sit beside a separate photo and
@@ -339,7 +350,7 @@ embedded image produced the preview.[^settings]
 | HEVC/H.265, HDR, 4K, slow motion, ProRes and older clips | Test the actual container, codec, audio and client. Provide a compatible H.264/AAC MP4 copy with checked SDR tone mapping when needed. | Preserve HDR, original tracks, subtitles, timing, rotation and edit instructions. Compare bright and dark scenes and audio sync. |
 | Unsupported or damaged resource | Keep a visible entry, failure reason and retry path. Offer a compatible native application where safe. | Separate an unsupported decoder from corruption. Preserve the bytes and seek another source for damaged files. |
 
-### Format checks that can change the choice
+### Format checks for each viewer
 
 - **Synology Photos:** DSM 7.4 lists RAW variants including CR2, CR3,
   NEF, ARW, RAF and DNG. HEIC/HEIF and HEVC files already on the NAS
@@ -356,7 +367,7 @@ embedded image produced the preview.[^settings]
   editor.[^proraw] Verify both members of each camera pair. Test manual
   grouping if the viewer fails to pair them automatically.
 
-Test current Mac Safari, Chrome and Firefox, iPhone Safari and the candidate's
+Test current Mac Safari, Chrome and Firefox, iPhone Safari and Immich's
 native client. Include a device without local originals so an on-device
 copy cannot hide a server failure. Log native, generated, still-only, failed and untested
 results per format and device. A JPEG thumbnail cannot prove RAW decoding.
@@ -384,6 +395,9 @@ can be a useful display copy; [obtain originals separately](media-archive.md#fam
 
 ## First trial and rollout
 
+Repeat the [Studio rehearsal](immich/README.md#public-media-rehearsal)
+with public files on isolated NAS shares after approval. Review the
+[capture time exceptions](immich/README.md#capture-times) before indexing.
 The first trial with personal media requires separate approval. A WebP
 preview with an example RAW or HEIC label does not test the native file.
 The sample clip tests short MP4 or WebM playback. Keep original video codecs, HDR, seeking

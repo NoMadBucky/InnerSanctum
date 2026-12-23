@@ -222,8 +222,9 @@ largest video. Keep operating space for existing services.
 | Destination | Peak additional space to budget |
 | --- | --- |
 | Staging | All retained ZIPs + expanded originals and edits + supplemental local files + failed attempts, temporary output and extraction overhead. |
-| NAS | Files still needed + incoming and final copies if both coexist + portable records, edits and catalog backups + snapshots, growth and reserve. Count proposed new copies conservatively until existing files are verified. |
-| Viewer host | Local database, search index, thumbnails, full previews, transcodes and temporary jobs. Measure generation by media type on the trial. |
+| NAS library | Files still needed + incoming and final copies if both coexist + portable records, edits, viewing exports and catalog backups + snapshots, growth and reserve. Count proposed new copies conservatively until existing files are verified. |
+| NAS service storage | [Immich `/data`](immich/README.md#storage-and-processing): thumbnails, full previews, transcodes, database dumps, profiles, any managed uploads and growth. Measure generation by media type on the trial. |
+| Studio | VM and images, local database, search index, queue, cache, active LightCraft catalog, current working selection, scratch files and export space. Keep a reserve for existing workloads. |
 | Each independent backup | Protected files, database and portable records, retained versions, encryption and backup overhead, growth and reserve. |
 | Restore test | Empty space for an entire test batch, its catalog, working copy and rebuilt previews. Identify where a full restore could fit. |
 
@@ -242,7 +243,10 @@ on a file count alone.
    Record additions and changes during the run for the next pass. Leave
    the existing library, sync settings and album contents alone.
 2. **Stage.** Copy to a fresh, private, unsynced batch. Retain source
-   paths, sidecars, metadata and directory structures. Use a separate
+   paths, sidecars, metadata, file times and directory structures. Check
+   the capture time and offset on each edited version against its parent.
+   Record [missing dates and offset differences](immich/README.md#capture-times)
+   before indexing. File timestamps alone cannot prove capture time. Use a separate
    authorized transfer process for large files; the dashboard's
    [File Station reader](file-station.md) is bounded. Reject links,
    conflicting names or unexpected mounts. Never use a mirror with deletion.

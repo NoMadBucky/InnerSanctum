@@ -19,6 +19,7 @@ const documents = [
   ['workspace/file-station.md', 'Synology File Station API'],
   ['workspace/atproto-spaces.md', 'AT Protocol Spaces'],
   ['workspace/global-photos.md', 'Global photos plan'],
+  ['workspace/immich/README.md', 'Immich on the Mac Studio'],
   ['workspace/photo-inventory.md', 'Photo inventory and Synology copies'],
   ['workspace/lightroom.md', 'Lightroom bulk export and recovery'],
   ['workspace/media-archive.md', 'Photo archive recovery, storage and access'],
@@ -97,7 +98,7 @@ export function catalog() {
   }
   const briefs = [
     { path: 'workspace/global-photos.md', status: 'Active',
-      goal: 'Find and organize photos, verify NAS copies and test HEIC and video viewing. Compare LightCraft and RAWmakase for Canon RAW.' },
+      goal: 'Store originals on Synology NAS. Use the Studio to edit Canon RAW in LightCraft and serve HEIC photos and video through Immich.' },
     { path: 'docs/home-design.md', status: 'Approved',
       goal: 'Home starts in Daily. Choose Gallery for photos and posters or Agenda for tasks and appointments.' },
     { path: 'workspace/archive-catalog.md', status: 'Planned',

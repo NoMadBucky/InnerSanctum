@@ -3,6 +3,7 @@
 ## Directory Listing
 
 * [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. [Try the sample library](README.md#try-the-photos-sample) or review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
+* [Immich on the Mac Studio](immich/README.md) - Keep media on Synology, process it on the Studio and publish LightCraft edits to the private viewer. Includes the public rehearsal and storage checks.
 * [Gather photos](README.md#gather-photos) - Try the checkout or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
 * [Photo inventory and Synology copies](photo-inventory.md) - Account for every source, preserve relationships, verify NAS copies and keep up with new arrivals.
 * [Lightroom bulk export and recovery](lightroom.md) - Rehearse one album, download every part, preserve versions and resolve missing originals.

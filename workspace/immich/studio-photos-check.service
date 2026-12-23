@@ -1,0 +1,10 @@
+[Unit]
+Description=Stop the viewer if a Synology share fails while still mounted
+Requisite=studio-photos.service
+After=studio-photos.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/studio-photos
+ExecStart=/usr/bin/timeout -k 5s 20s /usr/bin/python3 -I check_storage.py --running
+ExecStopPost=/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ]; then /usr/bin/systemctl --no-block stop studio-photos.service; fi'

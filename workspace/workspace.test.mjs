@@ -93,6 +93,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/house.json', '/angle-outer.webp', '/plan-lower.webp', '/home-assistant.md', '/media-archive.md',
     '/global-photos.md', '/photo-inventory.md', '/lightroom.md', '/studio-preview.mjs', '/studio-preview.swift', '/Gather-photos.html',
+    '/immich/README.md', '/immich/stack.yaml', '/immich/settings.json', '/immich/check_storage.py',
+    '/immich/studio.yaml', '/immich/first-run.yaml', '/immich/public.sha256', '/immich/studio-photos.service',
     '/photo-samples/catalog.mjs', '/photo-samples/offline.mjs', '/Photos-offline.html',
     '/photo-samples/Gather-photos.html', '/photo-samples/Canon-comparison.html',
     '/photo-samples/sunbeams.webp', '/photo-samples/gibbon-river.mp4',
@@ -221,7 +223,7 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
   assert.deepEqual(files.map(file => file.path), [
     'project-registry.md', 'README.md', 'docs/roadmap.md', 'docs/operator-guide.md',
     'docs/knowledge.md', 'workspace/synology-photos.md', 'workspace/file-station.md', 'workspace/atproto-spaces.md',
-    'workspace/global-photos.md', 'workspace/photo-inventory.md', 'workspace/lightroom.md',
+    'workspace/global-photos.md', 'workspace/immich/README.md', 'workspace/photo-inventory.md', 'workspace/lightroom.md',
     'workspace/media-archive.md', 'workspace/archive-catalog.md',
     'workspace/knowledge-sources.md', 'workspace/mailbox.md', 'workspace/logic-pro.md',
     'workspace/local-llm.md', 'workspace/home-assistant.md',
@@ -958,12 +960,14 @@ test('Home: the global photos plan and its guides open without a connected libra
   await page.locator('[data-view=projects]').click()
   const first = page.locator('#project-briefs button').first()
   assert.match(await first.innerText(), /Global photos plan[\s\S]*Active/)
+  assert.match(await first.innerText(), /Synology NAS.*Studio.*LightCraft.*Immich/)
   await first.click()
   assert.match(await page.locator('#detail pre').innerText(), /## Organize once/)
   await page.keyboard.press('Escape')
   for (const [search, file, section] of [
     ['HEIC RAW', 'global-photos', 'Photos and video playback'],
     ['LightCraft Canon', 'global-photos', 'Canon RAW editor trial'],
+    ['Immich Mac Studio', 'immich/README', 'Storage and processing'],
     ['Photo inventory', 'photo-inventory', 'Portable records'],
     ['Lightroom bulk export', 'lightroom', 'Bulk export'],
   ]) {
@@ -976,7 +980,7 @@ test('Home: the global photos plan and its guides open without a connected libra
     assert.equal(page.url(), origin + '/#projects')
   }
   await click('Lock')
-  assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records/)
+  assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records|Immich on the Mac Studio/)
 })
 
 test('sample photos: signed-in catalog, local search, format and date filters, review and grid sizes', browserOptions, async t => {

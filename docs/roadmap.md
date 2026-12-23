@@ -9,9 +9,12 @@ approval for live operations are separate decisions.
 1. **[Global photos plan](../workspace/global-photos.md).** One private
    library for browsing, organizing, editing and playing photos and videos
    across sources. The [working sample](../workspace/README.md#try-the-photos-sample)
-   uses public-domain media. With separate approval, compare Synology
-   Photos and Immich on one familiar album, including HEIC, RAW and
-   video on desktop and phone. Test search,
+   uses public-domain media. Store originals and viewing copies on
+   Synology. Use the Studio for native LightCraft editing and
+   [Immich via Lima and Docker Compose](../workspace/immich/README.md).
+   Repeat the [public Studio test](../workspace/immich/README.md#studio-results)
+   on isolated NAS shares after approval. With separate approval, check HEIC,
+   RAW and video in one familiar album on desktop and phone. Test search,
    album reconstruction, independent recovery and new imports. Use the
    [inventory and NAS procedure](../workspace/photo-inventory.md) and
    [Lightroom bulk export](../workspace/lightroom.md#bulk-export) to plan

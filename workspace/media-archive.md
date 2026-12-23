@@ -5,6 +5,7 @@ description: Storage, backup, viewer, upload and sharing options for the global 
 tags: [integration, photography, nas, synology, lightroom, backup, migration, crud, hawaii]
 sources:
   - resource: /workspace/global-photos.md
+  - resource: /workspace/immich/README.md
   - resource: /workspace/photo-inventory.md
   - resource: /workspace/synology-photos.md
   - resource: /workspace/file-station.md
@@ -134,6 +135,7 @@ mounts. Keep unreviewed uploads outside every family gallery.
 | `Intake/<source>/<batch>` | One uploader per isolated destination | New files under unique names, incomplete work and transfer receipts. No access to other senders' files. |
 | `Archive/<source>/<batch>` | Owner's importer after verification | Original tree, exact names and associated files. Make completed batches read-only. Index only approved paths. |
 | `Edits` and `Catalogs` | Designated editor or backup job | Versioned working copies, sidecars, closed catalog backups, presets, album exports and full-quality renders. Keep live databases on supported storage. |
+| `Viewing` | Owner's publisher | Selected LightCraft exports for private browsing. Give Immich read-only access. Keep the separate family selection out of this tree. |
 | `/photo/Published/<event>` | One publisher | Reviewed, privacy-checked derivatives for a specific audience. Family reads through the gallery. Separate any uploads by contributors. |
 | `AppData/<service>` | That service alone | Managed uploads, configuration, database backups and generated media. Never overlap the archive, inbox or another service's library. |
 
@@ -155,13 +157,13 @@ both relationships even when the bytes match.
 
 ## Later projects
 
-- **Rollout:** use the [viewer comparison](global-photos.md#choose-the-viewer-and-organizer)
-  to decide which application to deploy after the trial. Keep the archive
+- **Rollout:** repeat the [Studio pilot](immich/README.md#studio-results)
+  on isolated NAS test shares after approval. Verify the archive remains
   usable if the organizer disappears.
 - **New uploads:** test [PhotoSync and camera transfers](#direct-uploads)
   in a private inbox with a single writer per source.
-- **Family sharing:** publish selected derivatives to a private
-  [Synology Photos album](#remote-family-access). Keep
+- **Family sharing:** evaluate named access to a [private album](#remote-family-access)
+  of selected derivatives, separate from the owner's library. Keep
   [Family Nest](#family-nest-and-hawaii) for the trip.
 
 **Inner Sanctum stays a private, read-only viewer.** `/#photos` shows the
@@ -170,21 +172,17 @@ owner's permitted Synology previews and metadata; videos show stills.
 Neither route performs bulk backup or grants family access. The
 [API options](#provider-contracts) are for separately authorized apps.
 
-### Mac Studio or NAS
+### Mac Studio and NAS
 
-**Proposed comparison; no measurements yet.** Synology Photos indexes
-and serves files on the NAS from supported roots, even with the Mac off.
-With [Immich](#immich) on the Mac Studio, mount NAS originals read-only.
-The Mac builds and serves previews; indexing and original downloads still
-depend on the NAS and network. Both machines need upkeep.
-
-For Immich, budget a full Linux VM with [4 cores and 8 GB RAM recommended](https://docs.immich.app/install/requirements/).
-Immich discourages Docker on non-Linux hosts. Keep PostgreSQL on local SSD.
-Use [local storage](https://docs.immich.app/guides/custom-locations/) for
-timeline thumbnails and larger previews together (`THUMB_LOCATION`),
-with separate video transcodes (`ENCODED_VIDEO_LOCATION`). Immich estimates
-10–20% extra space on average for generated images and video. Measure the
-actual mix and monitor each volume.
+**Use both.** Synology holds verified originals and LightCraft exports.
+[Immich on the Mac Studio](immich/README.md#storage-and-processing)
+reads those files through read-only mounts. The Studio generates and
+serves previews and video renditions. Store them on a separate writable
+NAS share under [Immich's `/data`](https://docs.immich.app/guides/custom-locations/).
+Allow 10–20% extra space on average for generated images and video.
+Keep the active LightCraft catalog, PostgreSQL, queue and cache on the
+Studio SSD. Synology Photos can still show its indexed roots with the
+Studio off. Both machines need upkeep.
 
 Use identical disposable media. Record indexing time and peak disk use.
 Compare first and repeat visits on a wired desktop, a phone on home Wi-Fi
@@ -215,10 +213,10 @@ connect, install, copy, expose a service, change sync or cancel a plan.
 
 | Option | Best use | Main cost or deciding test |
 | --- | --- | --- |
-| [Synology Photos](#synology-photos) | First family gallery; timeline, people, places, tags and albums on the NAS | Fixed roots; compare original resources and edited mobile uploads. Private write API is uncertain. |
+| [Synology Photos](#synology-photos) | Existing dashboard source for NAS timelines, counts and previews | Fixed roots; compare original resources and edited mobile uploads. Private write API is uncertain. |
 | [File Station](#file-station) | General files, arbitrary companions and a small app's export folder | Check path permissions and collisions. The app must track albums itself. |
 | [Synology Drive](#synology-drive) | Phone or desktop backup, shared folders, versions and a documented REST API | Requires compatible packages and isolated sync settings. Test version retention and thumbnail disclosure. |
-| [Immich](#immich) | First alternative for a richer mobile gallery, search and programmable albums | Operate a server and database; distinguish managed uploads from external files. |
+| [Immich](#immich) | Selected private viewer for desktop, mobile, search and albums | Operate a server and database; distinguish managed uploads from external files. |
 | [PhotoPrism](#photoprism) | Browse an existing folder tree, especially RAW+JPEG stacks | Check file grouping, edition-specific roles and which file gets downloaded. |
 | [Nextcloud Memories](#nextcloud-memories-and-webdav) | Prefer if Nextcloud already handles identities and file sharing | Maintain Nextcloud, previews and indexing; DAV file access and album operations differ. |
 | [digiKam](#digikam) | Owner's desktop culling, tags, ratings, grouping and RAW work | Maintain a local catalog and test metadata round trips. Pair with a family gallery. |
@@ -400,11 +398,12 @@ Mount an [external library](https://docs.immich.app/features/libraries/)
 read-only for one owner on all workers. Network watching can miss changes.
 Block scheduled and manual rescans on mount loss until each worker can
 verify the expected share and read a known file. Missing files can enter
-trash on rescan; moves can break metadata and albums. [XMP writes](https://docs.immich.app/features/xmp-sidecars/)
-can fail silently on read-only storage. Keep edits elsewhere.
+trash on rescan; moves can break metadata and albums. The [Studio pilot](immich/README.md#captions-and-ratings)
+confirmed silent loss of caption and rating changes on read-only storage.
+Publish approved sidecars separately and verify a metadata refresh.
 [Mobile backup](https://docs.immich.app/features/mobile-backup/) uses
 Immich-managed storage. Budget for that tree and temporary iCloud downloads
-separately from the [viewer](#mac-studio-or-nas).
+separately from the [viewer](#mac-studio-and-nas).
 
 The v4.0.1 API uses `/api` and supports scoped `x-api-key` access.[^immich]
 Use a dedicated account; separate `asset.read`, `asset.view`,

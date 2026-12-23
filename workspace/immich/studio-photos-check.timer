@@ -1,0 +1,9 @@
+[Unit]
+Description=Recheck the Synology mounts while the viewer runs
+PartOf=studio-photos.service
+StopWhenUnneeded=yes
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s

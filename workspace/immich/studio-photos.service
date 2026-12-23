@@ -1,0 +1,22 @@
+[Unit]
+Description=Private Immich viewer on the Studio (Linux guest)
+Requisite=srv-photos-library.mount srv-photos-service.mount
+StopPropagatedFrom=srv-photos-library.mount srv-photos-service.mount
+BindsTo=docker.service studio-photos-check.timer
+After=docker.service studio-photos-check.timer srv-photos-library.mount srv-photos-service.mount
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+WorkingDirectory=/opt/studio-photos
+RuntimeDirectory=studio-photos
+RuntimeDirectoryMode=0700
+ExecCondition=/usr/bin/timeout -k 5s 20s /usr/bin/python3 -I check_storage.py --remember
+ExecStart=/usr/bin/docker -H unix:///var/run/docker.sock compose --env-file /dev/null -f stack.yaml up --no-build --pull never --abort-on-container-exit
+ExecStop=/usr/bin/docker -H unix:///var/run/docker.sock compose --env-file /dev/null -f stack.yaml stop --timeout 45
+TimeoutStopSec=180
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

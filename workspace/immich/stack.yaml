@@ -1,0 +1,86 @@
+# Guest only. Based on the Immich v4.0.1 release, with Linux ARM64 image
+# indexes pinned. The guest service owns restarts after checking both mounts.
+name: studio-photos
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
+    platform: linux/arm64
+    restart: "no"
+    depends_on:
+      database: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [viewer, backend]
+    ports:
+      - "127.0.0.1:2283:2283"
+    environment:
+      DB_HOSTNAME: database
+      DB_DATABASE_NAME: immich
+      DB_USERNAME: postgres
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      REDIS_HOSTNAME: redis
+      IMMICH_ALLOW_SETUP: "false"
+      IMMICH_ALLOW_EXTERNAL_PLUGINS: "false"
+      IMMICH_CONFIG_FILE: /etc/immich.json
+      IMMICH_MEDIA_LOCATION: /data
+      TZ: America/Chicago
+    secrets: [db_password]
+    volumes:
+      - type: bind
+        source: /srv/photos/library/Originals
+        target: /external/originals
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /srv/photos/library/Viewing
+        target: /external/edits
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /srv/photos/service/Immich
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: /srv/photos/local/cache
+        target: /cache
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./settings.json
+        target: /etc/immich.json
+        read_only: true
+        bind: { create_host_path: false }
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    platform: linux/arm64
+    networks: [backend]
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -qx PONG"]
+    volumes:
+      - type: bind
+        source: /srv/photos/local/queue
+        target: /data
+        bind: { create_host_path: false }
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3
+    platform: linux/arm64
+    networks: [backend]
+    restart: "no"
+    shm_size: 128mb
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    secrets: [db_password]
+    volumes:
+      # New PG19 cluster: include PGDATA=/var/lib/postgresql/19/docker.
+      - type: bind
+        source: /srv/photos/local/postgres
+        target: /var/lib/postgresql
+        bind: { create_host_path: false }
+networks:
+  viewer: {}
+  backend: { internal: true }
+secrets:
+  db_password:
+    file: /etc/studio-photos/db-password

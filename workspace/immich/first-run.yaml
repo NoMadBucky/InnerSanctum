@@ -1,0 +1,6 @@
+# Explicit extra file only for initial owner creation in a private guest.
+# Recreate the server from stack.yaml alone before any remote access.
+services:
+  immich-server:
+    environment:
+      IMMICH_ALLOW_SETUP: "true"

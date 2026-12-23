@@ -1,0 +1,31 @@
+{
+  "library": { "scan": { "enabled": false }, "watch": { "enabled": false } },
+  "integrityChecks": {
+    "missingFiles": { "enabled": false },
+    "untrackedFiles": { "enabled": false },
+    "checksumFiles": { "enabled": false }
+  },
+  "machineLearning": {
+    "enabled": false,
+    "availabilityChecks": { "enabled": false },
+    "clip": { "enabled": false },
+    "duplicateDetection": { "enabled": false },
+    "facialRecognition": { "enabled": false },
+    "ocr": { "enabled": false }
+  },
+  "metadata": { "faces": { "import": false } },
+  "map": { "enabled": false },
+  "reverseGeocoding": { "enabled": false },
+  "newVersionCheck": { "enabled": false },
+  "oauth": { "enabled": false, "autoRegister": false },
+  "server": { "publicUsers": false },
+  "nightlyTasks": { "clusterNewFaces": false, "generateMemories": false, "missingThumbnails": false },
+  "image": { "extractEmbedded": false, "preview": { "size": 2048, "quality": 85 } },
+  "ffmpeg": { "accel": "disabled", "threads": 2 },
+  "job": {
+    "library": { "concurrency": 1 },
+    "metadataExtraction": { "concurrency": 2 },
+    "thumbnailGeneration": { "concurrency": 2 },
+    "videoConversion": { "concurrency": 1 }
+  }
+}
