@@ -20,7 +20,7 @@ function appointment(event) {
     instant: timed ? Date.parse(event.start) : 0, until: Date.parse(timed ? event.end : `${event.end}T00:00:00`) }
 }
 
-export function bindFeeds({ data, request, element, signal, datesChanged }) {
+export function bindFeeds({ data, request, element, signal, datesChanged, headlines }) {
   const home = $('#home-feeds')
   const calendar = $('#calendar-panel')
   const calendarStatus = $('#calendar-status')
@@ -142,6 +142,7 @@ export function bindFeeds({ data, request, element, signal, datesChanged }) {
       else if (!home.hidden) upcoming()
     }
     if (data.bluesky && !home.hidden && !skyStarted) loadPosts('list')
+    if (data.reading && !home.hidden) headlines()
   }
   document.addEventListener('visibilitychange', start, { signal })
   signal.addEventListener('abort', () => {
@@ -154,7 +155,7 @@ export function bindFeeds({ data, request, element, signal, datesChanged }) {
     events: () => events,
     show(onHome, dates = false) {
       showingDates = dates
-      home.hidden = !onHome || !(data.bluesky || data.calendar)
+      home.hidden = !onHome || !(data.bluesky || data.calendar || data.reading)
       const parent = dates ? $('#calendar-controls') : home
       if (calendar.parentNode !== parent) parent.prepend(calendar)
       list.hidden = ahead.hidden = dates

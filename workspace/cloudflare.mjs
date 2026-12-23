@@ -62,7 +62,7 @@ async function envelope(response) {
 }
 
 // One in-memory snapshot and one refresh at a time across both listeners.
-// No scheduled work on the Mac: checks are driven by visible, verified tabs.
+// No scheduled work on the Mac: checks are driven by visible, signed-in tabs.
 export function cloudflareSource({ keychain = storage, transport = fetch, now = Date.now } = {}) {
   let pending, cached, expires, retryAt = 0
   function forget() {

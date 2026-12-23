@@ -39,7 +39,7 @@ function read(directory) {
   return data
 }
 
-// A pointer can only be selected from the verified tab's own open tasks.
+// A pointer can only be selected from the signed-in tab's own open tasks.
 // A missing store, completion or reassignment never silently picks a new task.
 function openTask(session, id) {
   const task = session.tasks?.records.get(id)
@@ -78,7 +78,8 @@ export function planning(directory, input, session) {
   } else if (action === 'save' || action === 'unsave') {
     const { url, areas, note } = input
     const existing = saved.find(item => item.url === url)
-    const story = existing ?? session.stories?.get(url)
+    const story = existing ?? session.stories?.find(item =>
+      item.url === url && (input.source === undefined || input.source === item.source))
     if (!story || (!existing && action === 'unsave')) return { status: 409 }
     data.saved = saved.filter(item => item !== existing)
     if (action === 'save') {

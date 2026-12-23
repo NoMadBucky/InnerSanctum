@@ -6,12 +6,14 @@ research areas, set a Synology shortcut, connect a read-only Cloudflare
 inventory and chat with a local model. The app binds only to `127.0.0.1`.
 Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
+Signing in with a passkey or a [remembered browser](#stay-signed-in-on-a-personal-browser)
+opens the entire dashboard. There are no additional dashboard passkey prompts.
 
 ## Browse the library
 
 Choose **Inner Sanctum** in the upper left to return home and clear search
-and filters. **Projects** and **Files** share a search box. After a passkey
-unlock, Home lists the five most recently modified originals, newest first.
+and filters. **Projects** and **Files** share a search box. After sign-in,
+Home lists the five most recently modified originals, newest first.
 Select a row to preview the file, or **View all files** for the full list.
 Search shows up to three matching files as you type. The shortcuts open the
 last seven days, documents, images or the largest files.
@@ -32,7 +34,7 @@ new tab only when you follow its link.
 Milestones has a game endpoint only. Bijou opens with a native app overview
 and a link to its opening reel. **Library** brings you back to your search.
 
-After passkey verification, drag **Project assets** horizontally with the
+Drag **Project assets** horizontally with the
 mouse, swipe, scroll with a trackpad or use the arrow buttons. Click a card
 to open its preview. With an asset focused, use the left
 and right arrow keys to move between cards. More items load as you scroll.
@@ -54,7 +56,7 @@ Close the preview with **Close** or Escape.
 ### Blonien Cove and Barry
 
 **Blonien Cove** (`/#project=gallery`) is the site at `bloniencove.com`.
-After passkey verification, open `/#assets=gallery` for the photographs,
+Open `/#assets=gallery` for the photographs,
 guide images, branding, fonts and lake research tables. **Project files**
 also includes the two font notices. The Mac reads only the reviewed files
 in `GitHub/BlonienCove-passkeys`. The list in [library.py](library.py) applies
@@ -85,11 +87,6 @@ to avoid duplicate entries. The public reader address returns HTTP 410.
   Theory's `LocalData/` at the end and shows images first within each group.
   **Hide LocalData** filters out those working copies.
   Working copies and originals can have identical names.
-- A passkey unlock covers this tab. After automatic sign-in, choose **Verify
-  with passkey** in Files, Assets, Tasks or a planning view.
-  Until then, the selected posters remain available and **Browse assets**
-  leads to verification. File counts and folder contents stay private.
-  Reloading or opening another tab requires verification again for these features.
 - **Refresh** rereads the directory metadata. The checked time belongs to that
   snapshot. Both listeners share one in-memory index, discarded after 15
   minutes without use. Refresh invalidates previous file identifiers.
@@ -134,7 +131,7 @@ failed tasks. Records in monthly `completed/` archives are read-only.
 
 Drag a task into **Highlighted tasks**, or select its star. Drag within
 highlights to reorder, or use the up and down buttons. Select the star
-again to remove a highlight. Highlights also appear on verified Home.
+again to remove a highlight. Highlights also appear on Home.
 Only the order of source-qualified IDs and its revision are saved in
 `task-highlights.json` in the private workspace directory. This leaves
 deadlines, project cards and both knowledge stores unchanged.
@@ -162,7 +159,7 @@ adoption receipt SHA-256 and `personal` and `work` separately to `read` or
 Remove this file and restart the workspace to disable access. A rollback
 of the interface leaves confirmed user edits in their owning stores.
 
-The [task service](tasks.mjs) accepts verified tabs only. It calls the
+The [task service](tasks.mjs) requires a signed-in tab. It calls the
 guarded `innersanctum task` command in the checkout's `.venv` for Personal,
 and the [Work bridge](work_tasks.py) in the sibling BHO website's `.venv`
 for the active, registered owner. The latter uses the native event
@@ -269,9 +266,14 @@ after automatic sign-in. No additional passkey check is needed to read them.
 - **Bluesky** shows up to 12 text posts in public Discover order. Select a
   post to open the original on Bluesky. **Following & my posts** opens the
   account shortcuts. Your personalized timeline stays on Bluesky.
+- **Headlines** combines the eight [recovered feeds](#reading-sources),
+  newest first. Filter by publisher or page through six headlines at a time.
+  **Hacker News** requests the top 30 in front-page order with discussion
+  links. **Feeds** returns to your publisher selection. Select a headline
+  to open the original in a separate tab, **Open in Reading** to work with
+  the selected source, or **Saved & notes** to revisit your research.
 - **Cloudflare** shows the connected account's inventory and checks it every
-  30 seconds while Home is visible. Changing the connection still requires
-  a verified tab.
+  30 seconds while Home is visible.
 
 The Mac requests [public Discover](bluesky.mjs) without account credentials.
 It omits replies, reposts, labeled posts and authors, and media embeds.
@@ -282,9 +284,7 @@ the panel dates any retained posts. None of these panels feed Chat.
 
 ## Planning and reading
 
-Home links to five views. After automatic sign-in, verify the tab to see
-private plans, task dates, saved reading, Leaflet and Space shortcuts.
-A project name opens the project; select the rest of the
+Home links to five views. A project name opens the project; select the rest of the
 row to edit its plan. **Refresh plans & tasks** reads current planning data
 and both enabled task sources. Reload to pick up area edits from another tab.
 
@@ -307,8 +307,8 @@ and both enabled task sources. Reload to pick up area edits from another tab.
   waiting projects without a follow-up, and active or waiting plans last
   reviewed more than seven days ago. **Hide others’ tasks** filters both
   date views. Paused projects can retain a return date.
-- **Reading** (`/#reading`) starts with saved items and any headlines still
-  in Mac memory. **Refresh all** requests the eight public feeds and Hacker
+- **Reading** (`/#reading`) shares Home's headlines and includes saved items
+  and notes. **Refresh all** requests the eight public feeds and Hacker
   News. Choose **Hacker News** for the front-page order, **Feeds** or a
   publisher for the feed list, or **Saved** to revisit your references.
   **Sources and last checks** shows timestamps and an OPML download.
@@ -327,9 +327,12 @@ The [planning service](planning.mjs) stores plans, task steps and saved
 references in `planning.json` (mode `0600`) in the private workspace directory.
 It checks revisions across both origins. A plan uses a project alias; a task
 reference always includes its store and ID. The [reader](reading.mjs) fetches
-only fixed HTTPS endpoints on request. It keeps the last good public responses
-in memory, shares concurrent requests and waits 30 seconds before another
-check of the same source. Each feed supplies up to 30 dated entries. Interest
+only fixed HTTPS endpoints. On the first visible Home visit in a signed-in
+tab, it checks the eight feeds, reusing successful checks for five minutes.
+Hacker News waits for selection or an explicit refresh. The Mac keeps the
+last good public responses in memory, shares concurrent requests and waits
+30 seconds between manual checks or retries. Each feed supplies up to 30
+dated entries. The combined list keeps the newest entry for each URL. Interest
 matching, plans, saved items, tasks and calendar events stay outside Chat.
 
 ### Sample preview
@@ -370,8 +373,8 @@ Spaces and relationships in the preview use examples. For live access:
   with its Bluesky discussion when the reference is available.
 - [Space permissions](https://atproto.com/guides/permission-requests#space-permissions)
   are separate from following someone. Request explicit read access for
-  supported personal and group Spaces. Use the existing verified-tab
-  boundary, recheck access before resolving saved references and hide
+  supported personal and group Spaces. Require a signed-in dashboard
+  session, recheck access before resolving saved references and hide
   content on lock, disconnection or lost access. Never fall back to a
   public request for a private record. The [Reading Room pilot](../experiments/atmosphere-groups/README.md#public-pilot-and-personal-identity)
   documents the group console and separate identities.
@@ -409,8 +412,7 @@ link was disclosed, reset the secret address in Google Calendar.
 The optional panel shows one account. The separate **Cloudflare Dashboard**
 shortcut works without connecting the panel.
 
-1. On Home, choose **Connect Cloudflare**. After an automatic sign-in,
-   **Connect Cloudflare** and **Manage** prompt for a passkey if needed.
+1. On Home, choose **Connect Cloudflare**.
 2. In Cloudflare, copy the [account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
    and create a dedicated [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/).
    Restrict it to this account and the domains you want. Give it only the
@@ -482,7 +484,7 @@ Studio's own listener, logging and model settings remain under its control.
 The library works when Studio is offline.
 
 Each selected excerpt uses an identifier issued for a successful text preview
-in this verified tab. The server rechecks the original each time you send and
+in this signed-in tab. The server rechecks the original each time you send and
 passes only its name, applicable page number and selected text to the model.
 If the original changes, the index refreshes or the identifier drops out of
 the last 64 text previews, remove or reselect that excerpt. An unavailable
@@ -524,9 +526,12 @@ If the server stops while a page is unlocked, lock or close that page too.
 
 Select **Keep me signed in on this browser** before unlocking with a passkey.
 That browser profile can reopen the same address after refreshes, browser
-quits and Mac restarts, with no fixed expiry. Anyone using the profile can
-see the dashboard, including personal calendar titles and times, Bluesky
-and Cloudflare inventory. Leave the box unchecked on shared devices.
+quits and Mac restarts, with no fixed expiry. **Anyone using the profile
+has full dashboard access** until you lock it. This includes opening files,
+viewing the personal calendar, changing plans, tasks and research notes,
+and managing connections. Shared Work edits, deletions and disconnecting
+Cloudflare still ask for confirmation. External services can require their
+own sign-in, and macOS can prompt for access. Leave the box unchecked on shared devices.
 Ordinary tabs lock on reload, close or 15 minutes of inactivity.
 
 - **Lock** forgets this browser at this address. The Tailscale address and
@@ -631,8 +636,7 @@ before the change. The following example uses a placeholder hostname.
   and `docs/operator-guide.md`. Dates describe recorded observations. The
   catalog makes no live project checks. The file index excludes `OKF/` and
   `SourceFiles/`. The optional task integration reads its own scoped records
-  after verification.
-  Fonts and browser scripts are served locally.
+  after sign-in. Fonts and browser scripts are served locally.
 - [The preview list](previews.mjs) names the posters and handpicked
   highlights available at ordinary sign-in. Musky Theory, Bijou and Subkey
   use their first highlight. Barry has an original notebook illustration.
@@ -651,8 +655,8 @@ Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
 disposable state directories, a simulated Keychain, sample calendar events
-and simulated Studio, Bluesky and Cloudflare responses. They never enroll
-a key on the user's page. The task
-browser integration uses synthetic stores and a disposable BHO registry;
+and simulated responses from publishers, Hacker News, Studio, Bluesky and
+Cloudflare. They never enroll a key on the user's page. The task browser
+integration uses synthetic stores and a disposable BHO registry;
 it requires both local Python environments. Run `uv run --locked pytest`
 from the repository root for the Personal writer tests.

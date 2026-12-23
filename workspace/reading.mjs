@@ -110,9 +110,10 @@ export function readingSource(get = fetch, now = Date.now) {
   const cache = new Map(), pending = new Map()
   const sources = [...feeds, [hn]]
   const opml = readFileSync(new URL('./barry-feeds.opml', import.meta.url), 'utf8')
-  async function refresh([source, url]) {
+  async function refresh([source, url], automatic) {
     if (pending.has(source)) return pending.get(source)
-    if (cache.has(source) && now() - cache.get(source).attempted < 30_000) return
+    const previous = cache.get(source)
+    if (previous && now() - previous.attempted < (automatic && !previous.failed ? 300_000 : 30_000)) return
     const signal = AbortSignal.timeout(15_000)
     const job = url ? download(get, url, signal, 5_000_000).then(xml => parseFeed(xml, source)) : topStories(get, signal)
     const request = job.then(items => cache.set(source, { items, checked: now(), attempted: now() }))
@@ -122,10 +123,13 @@ export function readingSource(get = fetch, now = Date.now) {
     return request
   }
   return async (action, session) => {
-    if (!['list', 'feeds', 'hn', 'all'].includes(action)) return
-    await Promise.all(sources.filter(([source]) => action === 'all' || action === (source === hn ? 'hn' : 'feeds')).map(refresh))
+    if (!['list', 'home', 'feeds', 'hn', 'all'].includes(action)) return
+    const requested = { list: [], home: feeds, feeds, hn: [[hn]], all: sources }[action]
+    await Promise.all(requested.map(source => refresh(source, action === 'home')))
     const groups = sources.map(([source]) => ({ source, items: [], ...cache.get(source) }))
-    session.stories = new Map(groups.flatMap(group => group.items.map(item => [item.url, item])))
+    // Keep alternate publisher entries for the same URL. A filtered view
+    // may save a different title or discussion from the combined list.
+    session.stories = groups.flatMap(group => group.items).sort((a, b) => b.published - a.published)
     return { groups, opml, accounts: [
       ['Leaflet Reader', 'https://leaflet.pub/reader', 'Read subscriptions and authors you follow.'],
       ['Reading Room', 'https://reading.lounge.fyi/g/reading.lounge.fyi', 'Open the private Space with a permitted account.'],

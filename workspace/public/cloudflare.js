@@ -30,7 +30,7 @@ function alerts({ tunnels, pages }) {
   return messages.join(' · ')
 }
 
-export function bindCloudflare({ data, request, element, verifyTab, signal }) {
+export function bindCloudflare({ request, element, signal }) {
   const panel = $('#cloud-panel')
   const status = $('#cloud-status')
   const warning = $('#cloud-warning')
@@ -156,15 +156,7 @@ export function bindCloudflare({ data, request, element, verifyTab, signal }) {
     }
   }
   refresh.onclick = () => load(true)
-  action.onclick = async () => {
-    if (!data.verified) {
-      action.disabled = true
-      try { await verifyTab() } catch {
-        warning.textContent = 'Verify with your passkey to change the Cloudflare connection.'
-        return
-      } finally { action.disabled = false }
-      if (!visible()) return
-    }
+  action.onclick = () => {
     stop()
     disconnect.hidden = !snapshot?.connected
     $('#cloud-title').textContent = snapshot?.connected ? `Cloudflare · …${snapshot.suffix}` : 'Connect Cloudflare'
@@ -179,7 +171,7 @@ export function bindCloudflare({ data, request, element, verifyTab, signal }) {
     schedule()
   }
   async function save(change) {
-    if (saving || !data.verified) return
+    if (saving) return
     saving = true
     for (const control of dialog.querySelectorAll('button, input')) control.disabled = true
     error.textContent = change.action === 'connect' ? 'Checking read access…' : 'Disconnecting…'

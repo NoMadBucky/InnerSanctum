@@ -34,7 +34,7 @@
 #planner strong, #planner small, .plan-row strong, .plan-row small { display: block }
 #planner small, .plan-row small { margin-top: .18rem; font-weight: 450; font-size: .86rem }
 .plan-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; margin-bottom: 2rem }
-.plan-columns > div, #plan-verify { border-radius: .9rem; background: #e9ede3; padding: 1.2rem }
+.plan-columns > div { border-radius: .9rem; background: #e9ede3; padding: 1.2rem }
 .plan-columns > div:first-child { background: #f2ecdf }
 .plan-columns .split a { white-space: nowrap }
 #overview-areas > div, #overview-tasks > button { width: 100%; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap }
@@ -59,9 +59,6 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .plan-row > .text-button { grid-column: 2; justify-self: start; color: var(--brass); margin: -.5rem 0 .3rem .65rem }
-#plan-verify { margin-top: 1rem; display: flex; gap: .65rem 1rem; align-items: center; flex-wrap: wrap }
-#plan-verify p { flex: 1 1 16rem }
-#calendar-controls:has(> :not([hidden])) + #plan-verify { background: transparent; padding: 0; color: var(--muted); font-size: .9rem }
 #reading-controls, #calendar-controls:not(:empty) { margin-bottom: 1rem }
 #reading-controls select { flex: 1 1 10rem }
 #source-times { margin: .65rem 0; color: var(--muted); font-size: .87rem }
@@ -82,15 +79,15 @@
 #home-feeds {
   display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: .85rem; margin-top: .85rem;
 }
-#home-feeds:has(> [hidden]) { grid-template-columns: minmax(0, 1fr) }
-#calendar-panel, #bluesky-panel {
+#home-feeds:has(> #calendar-panel[hidden], > #bluesky-panel[hidden]) { grid-template-columns: minmax(0, 1fr) }
+#calendar-panel, #bluesky-panel, #headlines-panel {
   border: 1px solid var(--line); background: #fffdf8; border-radius: .85rem;
   padding: .85rem 1.35rem; overflow-wrap: anywhere;
 }
 #calendar-panel { display: flex; flex-direction: column; background: #f3efe4 }
-#calendar-panel h2, #bluesky-panel h2 { font-size: 1.7rem; margin-right: auto }
-#calendar-panel .split, #bluesky-panel .split { flex-wrap: wrap; margin-bottom: 0; gap: .25rem .9rem }
-#calendar-panel .hint, #bluesky-panel .hint { font-size: .86rem; margin-bottom: .55rem }
+#calendar-panel h2, #home-feeds h2 { font-size: 1.7rem; margin-right: auto }
+#calendar-panel .split, #home-feeds .split { flex-wrap: wrap; margin-bottom: 0; gap: .25rem .9rem }
+#calendar-panel .hint, #home-feeds .hint { font-size: .86rem; margin-bottom: .55rem }
 #calendar-panel .split:last-child { margin-top: auto }
 #calendar-panel .map-link { padding-left: 0; border: none }
 #calendar-list, #bluesky-posts { padding: 0; margin: 0; list-style: none }
@@ -102,6 +99,29 @@
 #bluesky-posts strong { margin-right: .4rem }
 #bluesky-posts p { white-space: pre-wrap; margin: .18rem 0 }
 #bluesky-posts small, #calendar-list small { font-size: .83rem }
+#headlines-panel { grid-column: 1/-1; min-width: 0; padding-bottom: .4rem }
+#headline-modes { display: flex; background: #e9ede3; padding: .2rem; border-radius: .65rem }
+#headline-modes button {
+  padding: .35rem .85rem; border-radius: .5rem; font-size: .87rem; white-space: nowrap;
+}
+#headline-modes button[aria-pressed=true] { color: white; background: var(--ink) }
+#headline-publisher {
+  min-width: 0; max-width: 100%; padding: .47rem .65rem; background: #fffdf8;
+  border: 1px solid #c3cec5; border-radius: .55rem; font-size: .9rem;
+}
+#headline-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.65rem;
+  margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line);
+}
+#headline-list li { padding: .65rem 0 .8rem; border-top: 1px solid var(--line) }
+#headline-list li > a { display: block; font-size: .99rem; font-weight: 560; line-height: 1.35 }
+#headline-list small { display: block; margin-bottom: .18rem; font-size: .82rem; text-wrap: balance }
+#headline-list small a { color: var(--brass) }
+#headline-list a:hover { text-decoration: underline; color: var(--brass) }
+#headlines-panel .actions { gap: .3rem 1rem; flex-wrap: wrap }
+#headlines-panel .actions a { display: inline-flex; align-items: center }
+#headline-pages button:disabled { opacity: .5; cursor: default }
+#headline-count { white-space: nowrap }
 #calendar-controls #calendar-panel {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem;
 }
@@ -147,11 +167,20 @@
   #plan-nav a:last-child { grid-column: 1/-1 }
   .date-entry { grid-template-columns: auto 1fr; gap: .25rem }
   .date-entry > span:nth-child(2) { grid-column: 1/-1; grid-row: 2 }
-  #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #plan-verify { padding: 1rem }
-  #calendar-panel h2, #bluesky-panel h2 { font-size: 1.5rem }
-  #calendar-panel .text-button, #bluesky-panel .text-button { font-size: .84rem }
+  #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #headlines-panel { padding: 1rem }
+  #calendar-panel h2, #home-feeds h2 { font-size: 1.5rem }
+  #calendar-panel .text-button, #home-feeds .text-button { font-size: .84rem }
+  #headline-list { grid-template-columns: minmax(0, 1fr) }
+  #headline-publisher { flex: 1; font-size: 1rem }
+  #headlines-panel .actions { width: 100%; gap: .25rem; justify-content: space-between }
+  #headline-pages { border-top: 1px solid var(--line) }
   #calendar-controls #calendar-panel { grid-template-columns: minmax(0, 1fr) }
   #planner h2, #home-plans h2 { font-size: 1.36rem }
   #reading-controls select { flex-basis: 100%; font-size: 1rem }
   #home-plans .split { flex-wrap: wrap }
+}
+@media (max-width: 560px) {
+  #headline-modes { order: 1; flex: 1 1 100%; margin-bottom: .5rem }
+  #headline-modes button { flex: 1 }
+  #headline-publisher { order: 2; flex-basis: 100%; margin-bottom: .5rem }
 }

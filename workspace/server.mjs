@@ -64,7 +64,7 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/cloudflare', '/library', '/library/preview', '/library/begin', '/library/verify',
+  '/containers', '/cloudflare', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks',
   '/planning', '/reading', '/bluesky', '/calendar', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
@@ -132,40 +132,16 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     if (url.startsWith('/chat')) return chat(url, input, response, session.controller.signal, {
       pages: session.pages, previews: session.previews,
       async read(source, signal) {
-        if (!session.verified || !library) return null
+        if (!library) return null
         const result = await library.preview(source, signal)
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/cloudflare', '/tasks', '/planning', '/reading', '/bluesky', '/calendar'].includes(url) || url.startsWith('/library')) {
+    if (['/containers', '/cloudflare', '/tasks', '/planning', '/reading', '/bluesky', '/calendar', '/library', '/library/preview'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
       }
-      if (url === '/library/begin') {
-        const options = await keys.begin('unlock')
-        check()
-        session.challenge = options.challenge
-        return response.end(JSON.stringify(options))
-      }
-      if (url === '/library/verify') {
-        if (!session.challenge || session.challenge !== input.challenge) return response.writeHead(401).end()
-        delete session.challenge
-        try {
-          await keys.finish(input.challenge, input.credential, 'unlock')
-        } catch (error) {
-          if (error instanceof Denied) return response.writeHead(401).end()
-          throw error
-        }
-        check()
-        session.verified = true
-        return response.writeHead(204).end()
-      }
-      // A remembered browser can read Home feeds. Never promote that grant
-      // to a verified tab, or let it change the saved Cloudflare credentials.
-      const homeRead = url === '/containers' || (url === '/calendar' && input.action === 'load')
-        || (['/cloudflare', '/bluesky'].includes(url) && ['list', 'refresh'].includes(input.action))
-      if (!homeRead && !session.verified) return response.writeHead(401).end()
       const controller = new AbortController()
       response.once('close', () => controller.abort())
       const job = AbortSignal.any([signal, controller.signal])
@@ -176,17 +152,17 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           const reply = url === '/planning' ? planning(directory, input, session) : await tasks(input, session, job)
           check()
           return response.writeHead(reply.status).end(JSON.stringify(reply.result))
-        } else if (url === '/reading') result = await reading(input.action, session)
+        } else if (url === '/reading') result = await reading?.(input.action, session)
         else if (url === '/bluesky') {
-          if (!homeRead) return response.writeHead(400).end()
+          if (!['list', 'refresh'].includes(input.action)) return response.writeHead(400).end()
           result = await bluesky?.(input.action)
         } else if (url === '/calendar') {
           if (input.action !== 'load') return response.writeHead(400).end()
           result = await calendar?.(job)
         } else if (url === '/containers') result = await containers()
         else if (url === '/cloudflare') result = await cloudflare?.(input, job)
-        else if (url === '/library') result = await library.list(input)
-        else result = await library.preview(input, job)
+        else if (url === '/library') result = await library?.list(input)
+        else result = await library?.preview(input, job)
       } catch {
         check()
         return response.writeHead(503).end()
@@ -262,12 +238,14 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     project.chatText = projectPage(project)
     pages.set(project.alias, project.chatText)
   }
-  const verified = input.action !== 'resume'
-  grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser, verified })
+  // A signed browser challenge and a passkey assertion grant the same access.
+  // Each tab still gets its own revocable token, preview history and task list.
+  grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
     macFiles: !!library, cloudflare: !!cloudflare, tasks: !!tasks, calendar: !!calendar,
-    bluesky: !!bluesky, blueskyLinks, suggestions, verified }))
+    bluesky: !!bluesky, reading: !!reading, blueskyLinks, suggestions,
+    verified: true })) // Compatibility for tabs running the previous dashboard during a restart.
 }
 
 function tailnetOrigin(name) {

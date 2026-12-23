@@ -10,7 +10,7 @@ function offset(days) {
   return day(date)
 }
 
-export function bindPlanning({ data, projects, desk, tasks, element, request, verifyTab, signal }) {
+export function bindPlanning({ data, projects, desk, tasks, element, request, signal }) {
   const panel = $('#planner')
   const nav = $('#plan-nav')
   const home = $('#home-planning')
@@ -44,9 +44,10 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       status.textContent = 'Wait for Personal tasks to load, or refresh Tasks to check write access.'
     }
   }
-  const reading = bindReading({ element, request, desk, signal, saved: () => state?.saved ?? [], editReference, draft, action,
+  const reading = bindReading({ element, request, desk, signal, saved: () => state?.saved, editReference, draft, action,
     blueskyLinks: data.blueskyLinks })
-  const feeds = bindFeeds({ data, request, element, signal, datesChanged() { if (onDates()) schedule() } })
+  const feeds = bindFeeds({ data, request, element, signal, headlines: reading.headlines,
+    datesChanged() { if (onDates()) schedule() } })
 
   function accept(result) {
     state = result
@@ -56,7 +57,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
     draw()
   }
   async function ensure(reload = false) {
-    if (!data.verified || loading || saving || (state && !reload)) return
+    if (loading || saving || (state && !reload)) return
     loading = refresh.disabled = true
     try {
       const response = await request('/planning', { action: 'list' })
@@ -64,7 +65,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       const result = await response.json()
       if (!signal.aborted) accept(result)
     } catch {
-      if (!signal.aborted) status.textContent = 'Plans unavailable. Check the Mac and refresh.'
+      if (!signal.aborted) status.textContent = 'Saved notes or plans unavailable. Check the Mac and reload.'
     } finally { loading = refresh.disabled = false }
   }
   async function save(change, revision) {
@@ -179,7 +180,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
         choices.append(label)
       }
       if (choices.childElementCount > 1) fields.append(choices)
-      return () => ({ action: 'save', url, note: note.value.trim(),
+      return () => ({ action: 'save', url, source: story.source, note: note.value.trim(),
         areas: [...choices.querySelectorAll('input:checked')].map(input => input.value) })
     }, bookmark && { action: 'unsave', url })
   }
@@ -247,14 +248,13 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
 
   function schedule() {
     const week = current === 'review'
-    const privateDates = data.verified && !!state
     const today = offset(0), through = offset(7)
     const dates = []
     const add = (kind, value, title, detail, edit, time = '', instant = 0) => {
       if (!value || (week && (kind === 'Target' || value > through)) || (!week && dateFilter.value && dateFilter.value !== kind)) return
       dates.push({ kind, value, title, detail, edit, time, instant, sort: kind === 'Target' ? `${value}-99` : value })
     }
-    const open = privateDates ? items().filter(item => !hideOthers.checked || item.assignment !== 'others') : []
+    const open = items().filter(item => !hideOthers.checked || item.assignment !== 'others')
     for (const item of open) {
       const timed = item.due?.includes('T')
       const date = timed && new Date(item.order)
@@ -262,7 +262,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       add('Deadline', timed ? day(date) : item.due, item.title, detail, () => editStep(item), timed ? clock(date) : '', item.order)
       add('Review', step(item.id)?.follow, item.title, detail, () => editStep(item))
     }
-    for (const plan of privateDates ? plans.values() : []) {
+    for (const plan of plans.values()) {
       const item = projects.get(plan.alias)
       if (!item || plan.state === 'Complete') continue
       const edit = () => editPlan(item)
@@ -270,9 +270,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       add('Target', plan.target, plan.goal || 'Project goal', item.name, edit)
       add('Review', plan.revisit, item.name, plan.progress || plan.state, edit)
     }
-    if (privateDates) {
-      for (const area of desk.areas()) add('Review', area.revisit, area.name, 'Research interest', () => desk.edit(area))
-    }
+    for (const area of desk.areas()) add('Review', area.revisit, area.name, 'Research interest', () => desk.edit(area))
     const events = feeds.events()
     for (const event of events ?? []) {
       add('Calendar', event.start, event.title, `Personal${event.detail}`, null, event.time, event.instant)
@@ -295,7 +293,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       row(date.kind, date.title, date.detail, [late && 'Overdue', date.kind === 'Target' ? 'During the month' : label(date.value),
         date.time].filter(Boolean).join(' · '), date.edit)
     }
-    if (week && privateDates) {
+    if (week && state) {
       for (const item of projects.values()) {
         const plan = plans.get(item.alias)
         if (plan && ['Complete', 'Paused'].includes(plan.state)) continue
@@ -314,15 +312,17 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
         if (!step(item.id)?.next) row('Task', item.title, name(item.project), 'Set next step', () => editStep(item))
       }
     }
-    if (!list.childElementCount && (privateDates || events)) {
-      list.append(element('p', week && privateDates ? 'Nothing due for review.' : 'No dates in this view.'))
+    if (!list.childElementCount && (state || events)) {
+      list.append(element('p', week && state ? 'Nothing due for review.' : 'No dates in this view.'))
     }
   }
   dateFilter.onchange = hideOthers.onchange = schedule
   function draw() {
     if (signal.aborted) return
     if (onDates()) schedule()
-    if (!data.verified || !state) return
+    if (current === 'reading') reading.draw()
+    if (!state) return
+    if (current === 'overview') overview()
     const missing = tasks?.current?.()?.unavailable ?? []
     status.textContent = missing.length ? `Task data unavailable: ${missing.join(', ')}. Dates and next steps may be incomplete.`
       : tasks && !tasks.current() ? 'Waiting for tasks. Refresh if the list stays unavailable.' : ''
@@ -335,9 +335,6 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       $('#project-plan').hidden = false
       table($('#project-plan'), [project])
     }
-    if (!current) return
-    if (current === 'overview') overview()
-    if (current === 'reading') reading.draw()
   }
   function show(view, item) {
     current = view
@@ -353,35 +350,19 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       else link.removeAttribute('aria-current')
     }
     ensure()
-    if (data.verified && (item || view)) tasks?.ensure?.()
+    if (item || view) tasks?.ensure?.()
     if (!view) return draw()
     $('#planner-title').textContent = names[view]
-    $('#plan-verify').hidden = data.verified
-    $('#plan-verify p').textContent = view === 'account' ? 'Verify to show Leaflet and private Space shortcuts.'
-      : onDates() ? 'Verify to include tasks, project dates and research reminders.'
-      : 'Confirm your passkey for plans and saved reading in this tab.'
-    refresh.hidden = !data.verified || ['reading', 'account'].includes(view)
+    refresh.hidden = ['reading', 'account'].includes(view)
     for (const id of ['overview', 'reading', 'account', 'dates']) {
       const selected = id === 'dates' ? onDates() : view === id
-      const allowed = data.verified || id === 'account' || (id === 'dates' && data.calendar)
-      $(`#plan-${id}`).hidden = !allowed || !selected
+      $(`#plan-${id}`).hidden = !selected
     }
     feeds.show(false, onDates())
-    $('#date-tools').hidden = !data.verified
-    $('#week-hint').hidden = view !== 'review' || !data.verified
+    $('#week-hint').hidden = view !== 'review'
     dateFilter.hidden = view === 'review'
-    if (data.verified && ['reading', 'account'].includes(view)) reading.load()
+    if (view === 'reading' || view === 'account') reading.load()
     draw()
-  }
-  $('#verify-plans').onclick = async event => {
-    const button = event.currentTarget
-    button.disabled = true
-    try {
-      await verifyTab()
-      if (!signal.aborted && current) show(current)
-    } catch {
-      status.textContent = 'Passkey verification was cancelled or unavailable.'
-    } finally { button.disabled = false }
   }
   refresh.onclick = () => { ensure(true); if (tasks) tasks.load() }
   signal.addEventListener('abort', () => {
@@ -391,7 +372,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
     dialog.close()
   })
   const planner = {
-    show, ensure, draw, editStep, step, available: () => !!state,
+    show, draw, editStep, step, available: () => !!state,
     read: reading.open,
     home(visible) {
       feeds.show(visible)

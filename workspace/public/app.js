@@ -232,22 +232,6 @@ function openLibrary(data) {
     return response
   }
 
-  // Home feeds work on a remembered sign-in. Private files, tasks, plans,
-  // saved reading and Cloudflare credential changes need a verified tab.
-  async function verifyTab() {
-    const start = await request('/library/begin')
-    if (!start.ok) throw new Error()
-    const optionsJSON = await start.json()
-    events.signal.throwIfAborted()
-    const credential = await window.SimpleWebAuthnBrowser.startAuthentication({ optionsJSON })
-    const response = await request('/library/verify', { challenge: optionsJSON.challenge, credential })
-    if (!response.ok) throw new Error()
-    events.signal.throwIfAborted()
-    data.verified = true
-    planner.ensure()
-    if (!$('#collection').hidden) render()
-  }
-
   // Check for remote revocation even in a quiet tab. Only remembered
   // browsers can renew without activity or resume after a server restart.
   const timer = setInterval(() => {
@@ -451,10 +435,10 @@ function openLibrary(data) {
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
   const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
-    row, signal: events.signal, discuss: chat.discuss, verifyTab })
+    row, signal: events.signal, discuss: chat.discuss })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
-  const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
-  const tasks = data.tasks && bindTasks({ data, projects, request, element, icon, verifyTab, signal: events.signal })
+  const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal })
+  const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal })
   const desk = bindDesk({
     initial: data.settings, suggestions: data.suggestions, projects, currentAlias, request, element, icon, signal: events.signal,
     render() {
@@ -473,7 +457,7 @@ function openLibrary(data) {
       render()
     },
   })
-  const planner = bindPlanning({ data, projects, desk, tasks, request, element, verifyTab, signal: events.signal })
+  const planner = bindPlanning({ data, projects, desk, tasks, request, element, signal: events.signal })
   function render() {
     const filter = input.value.trim().toLowerCase()
     const list = $('#results')

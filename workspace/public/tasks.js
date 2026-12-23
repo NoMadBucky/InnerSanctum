@@ -18,7 +18,7 @@ function deadline(item, element) {
   return stamp
 }
 
-export function bindTasks({ data, projects, request, element, icon, verifyTab, signal }) {
+export function bindTasks({ projects, request, element, icon, signal }) {
   const panel = $('#tasks')
   const homePanel = $('#home-tasks')
   const refresh = $('#refresh-tasks')
@@ -196,7 +196,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
   }
 
   async function load(message = '') {
-    if (loading || !data.verified) return
+    if (loading) return
     loading = true
     refresh.disabled = add.disabled = true
     notice.textContent = 'Reading tasks…'
@@ -397,21 +397,11 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
   toggle.onclick = () => commit(open(editing) ? 'complete' : 'reopen')
   remove.onclick = () => commit('delete')
 
-  $('#verify-tasks').onclick = async event => {
-    const verify = event.currentTarget
-    verify.disabled = true
-    try {
-      await verifyTab()
-      if (!panel.hidden) show(true)
-    } catch {
-      warning.textContent = 'Passkey verification was cancelled or unavailable.'
-    } finally { verify.disabled = false }
-  }
   function home(visible) {
     const entering = visible && !onHome
     onHome = visible
     homePanel.hidden = !visible || !highlights.childElementCount
-    if (entering && data.verified && !saving) load()
+    if (entering && !saving) load()
   }
   function show(visible) {
     if (dialog.open) dialog.close()
@@ -419,9 +409,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     home(false)
     panel.hidden = !visible
     if (!visible) return
-    $('#task-verify').hidden = data.verified
-    refresh.hidden = !data.verified
-    if (data.verified && !saving) load()
+    if (!saving) load()
   }
   signal.addEventListener('abort', () => {
     dialog.close()

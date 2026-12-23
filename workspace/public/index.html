@@ -49,7 +49,7 @@
       <p id="intro"></p>
       <div id="remember-choice" hidden>
         <label><input id="remember" type="checkbox" autocomplete="off">Keep me signed in on this browser</label>
-        <small>Anyone using this profile can see your dashboard, calendar and Cloudflare inventory until you lock it.</small>
+        <small>Anyone using this profile has full dashboard access until you lock it. They can open files and change tasks, plans, notes and connections.</small>
       </div>
       <button id="authenticate" class="primary" hidden>
         <svg aria-hidden="true"><use href="#key"/></svg><span></span>
@@ -150,6 +150,32 @@
               <p id="bluesky-status" class="hint" role="status"></p>
               <ol id="bluesky-posts" aria-label="Top posts from Bluesky Discover" tabindex="0"></ol>
             </section>
+            <section id="headlines-panel" aria-labelledby="headlines-heading" hidden>
+              <div class="split">
+                <h2 id="headlines-heading">Headlines</h2>
+                <div id="headline-modes" role="group" aria-label="Headline source">
+                  <button id="headline-feeds" aria-pressed="true">Feeds</button>
+                  <button id="headline-hn" aria-pressed="false">Hacker News</button>
+                </div>
+                <select id="headline-publisher" aria-label="Filter by publisher">
+                  <option value="feeds">All publishers</option>
+                </select>
+                <button class="text-button" id="headline-refresh" aria-label="Refresh headlines"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              </div>
+              <p id="headline-status" class="hint" role="status"></p>
+              <ol id="headline-list" aria-label="Headlines"></ol>
+              <div class="split">
+                <div class="actions">
+                  <a class="text-button" href="#reading" id="headline-open">Open in Reading<svg aria-hidden="true"><use href="#right"/></svg></a>
+                  <a class="text-button" href="#reading" id="headline-saved">Saved &amp; notes<svg aria-hidden="true"><use href="#right"/></svg></a>
+                </div>
+                <div class="actions" id="headline-pages" hidden>
+                  <button class="text-button" id="headline-prev" aria-label="Previous headlines"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Previous</button>
+                  <small id="headline-count" aria-live="polite"></small>
+                  <button class="text-button" id="headline-next" aria-label="Next headlines">Next<svg aria-hidden="true"><use href="#right"/></svg></button>
+                </div>
+              </div>
+            </section>
           </div>
           <section id="desk" aria-label="Overview">
             <div>
@@ -210,13 +236,7 @@
           </section>
           <p id="scope" role="status"></p>
           <section id="file-browser" aria-label="Mac library" hidden>
-            <div id="file-verify" hidden>
-              <h2>Files on this Mac</h2>
-              <p>Confirm your passkey to unlock files, project galleries, tasks, plans and saved reading in this tab. Your saved sign-in stays active.</p>
-              <button class="primary compact" id="verify-files"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
-              <p role="status" id="verify-feedback"></p>
-            </div>
-            <div id="file-tools" hidden>
+            <div id="file-tools">
               <div class="file-toolbar">
                 <select id="file-project" aria-label="Project filter"></select>
                 <select id="file-kind" aria-label="File type">
@@ -317,10 +337,6 @@
             <div id="account-links"></div>
           </section>
           <div id="calendar-controls"></div>
-          <div id="plan-verify" hidden>
-            <p></p>
-            <button id="verify-plans" class="primary compact">Verify with passkey</button>
-          </div>
           <section id="plan-dates" hidden>
             <div class="split" id="date-tools">
               <select id="date-filter" aria-label="Filter dates">
@@ -336,15 +352,11 @@
         <section id="tasks" aria-labelledby="tasks-title" hidden>
           <div class="split">
             <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
-            <button class="text-button" id="refresh-tasks" hidden><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+            <button class="text-button" id="refresh-tasks"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
           </div>
           <div class="split">
             <h1 id="tasks-title" tabindex="-1">Tasks</h1>
             <button class="primary compact" id="add-task" hidden><svg aria-hidden="true"><use href="#plus"/></svg>Add task</button>
-          </div>
-          <div id="task-verify" hidden>
-            <p>Confirm your passkey to see and manage tasks in this tab.</p>
-            <button class="primary compact" id="verify-tasks"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
           </div>
           <p id="task-notice" role="status" class="hint"></p>
           <p id="task-warning" role="alert" class="warning"></p>

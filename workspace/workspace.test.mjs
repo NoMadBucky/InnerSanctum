@@ -26,6 +26,9 @@ import { feeds, parseFeed, readingSource } from './reading.mjs'
 import { taskService, taskSource } from './tasks.mjs'
 
 async function fixture(t, options = {}) {
+  // Opening Home checks publishers automatically. Only tests supplying a
+  // simulated reader should have a provider on their disposable server.
+  options = { reading: null, ...options }
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-test-'))
   let { server, origin } = await start(directory, 0, options)
   const stop = () => new Promise(resolve => {
@@ -85,9 +88,12 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
+    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/containers', '/library', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
+  }
+  for (const path of ['/library/begin', '/library/verify']) {
+    assert.equal((await post(origin, path, {})).status, 404)
   }
   for (const action of ['register', 'unlock']) {
     const res = await post(origin, '/auth/begin', { action, setup: 'x'.repeat(43) })
@@ -984,7 +990,7 @@ test('the centered globe keeps clear of the wordmark and actions; Home resets fi
   await page.waitForFunction(() => document.querySelector('#gate video').currentTime > 0)
 })
 
-test('a remembered sign-in needs a fresh passkey for the Mac library in each tab', browserOptions, async t => {
+test('a remembered sign-in opens files and galleries across tabs until the profile locks', browserOptions, async t => {
   const { library } = sampleMac(t)
   const { page, click, origin } = await enrolledPage(t, { library })
   await click('Lock')
@@ -992,44 +998,45 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   await click('Unlock with passkey')
   await page.locator('[data-view=files]').click()
   await page.locator('#file-items button').first().waitFor()
+  const auth = []
+  page.on('request', req => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/auth/') || ['/library/begin', '/library/verify'].includes(path)) auth.push([path, req.postDataJSON().action])
+  })
   const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
   await page.reload()
   const snapshot = await (await resumed).json()
   const { grant } = snapshot
-  assert.equal(snapshot.verified, false)
+  assert.ok(snapshot.remembered)
   assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
-  assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
-  assert.equal((await post(origin, '/tasks', { grant, verified: true, action: 'list' })).status, 401)
-  for (const endpoint of ['/planning', '/reading']) {
-    assert.equal((await post(origin, endpoint, { grant, verified: true, action: 'load' })).status, 401)
-  }
-  assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
-  assert.equal((await post(origin, '/library/preview', { grant, thumbnail: true })).status, 401)
+  assert.equal((await post(origin, '/library/begin', { grant })).status, 404)
+  assert.equal((await post(origin, '/library/verify', { grant, challenge: 'bogus' })).status, 404)
+  assert.equal((await post(origin, '/library/preview', { grant, id: 'invalid' })).status, 404)
   const poster = await post(origin, '/preview', { grant, id: 'barry:illustration' })
   assert.equal(poster.status, 200)
   assert.equal(poster.headers.get('content-type'), 'image/webp')
-  assert.equal((await post(origin, '/library/verify', { grant, challenge: 'bogus' })).status, 401)
-  const verified = page.waitForResponse(res => res.url() === origin + '/library/verify')
-  await click('Verify with passkey')
-  const response = await verified
-  assert.equal(response.status(), 204)
-  assert.equal((await post(origin, '/library/verify', response.request().postDataJSON())).status, 401)
-  await page.locator('#file-items button').first().waitFor()
-  assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 200)
+  await page.locator('#file-items').getByText('Field notes.md', { exact: true }).click()
+  await page.locator('#detail').getByText(/A line of text/).waitFor()
+  await page.keyboard.press('Escape')
+  assert.deepEqual(auth, [['/auth/begin', 'resume'], ['/auth/finish', 'resume']])
   const other = await page.context().newPage()
+  const signed = other.waitForResponse(res => res.url() === origin + '/auth/finish')
   await other.goto(origin + '/#assets=bijou')
-  await other.getByRole('button', { name: 'Verify with passkey' }).waitFor()
-  assert.doesNotMatch(await other.content(), /Camera.png/)
+  const second = (await (await signed).json()).grant
+  assert.notEqual(second, grant)
+  await other.locator('#file-items').getByText('Camera.png').waitFor()
   await other.locator('#go-home').click()
-  assert.equal(await other.locator('#cards .asset-link').first().textContent(), 'Browse assets')
+  await other.locator('#recent-files li').first().waitFor()
   await other.locator('#cards a[href="#project=bijou"]').click()
   await other.locator('#cover img').waitFor()
-  assert.equal(await other.locator('#project-gallery').isVisible(), false)
-  assert.equal(await other.locator('#project-assets span').count(), 0)
-  assert.doesNotMatch(await other.content(), /Camera.png/)
+  await other.locator('#project-gallery').waitFor()
+  assert.equal(await other.locator('#project-assets span').textContent(), '1')
   await click('Lock')
   await other.locator('#workspace').waitFor({ state: 'detached' })
-  assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
+  for (const token of [grant, second]) {
+    assert.equal((await post(origin, '/library', { grant: token, view: 'files' })).status, 403)
+    assert.equal((await post(origin, '/library/preview', { grant: token })).status, 403)
+  }
 })
 
 test('plans check source-qualified selections, revisions, valid dates and private file safety', t => {
@@ -1103,6 +1110,45 @@ test('the reader uses fixed public sources, filters EFF, rejects unsafe XML and 
   assert.deepEqual(offline.groups.at(-1).items, groups.at(-1).items)
   assert.ok(offline.groups.every(group => group.failed))
   assert.equal(offline.groups.at(-1).checked, 100_000)
+})
+
+function sampleFeed(index) {
+  const id = index === 7 ? 0 : index // Two publishers link to the same article.
+  const title = `Publisher story ${index}` + (index === 7 ? ' <img src="https://bad.invalid">' : '')
+  return new Response(`<rss><channel>
+    <item><title><![CDATA[${title}]]></title><link>https://example.org/deeplinks/${id}</link>
+      <pubDate>2026-12-1${index}T12:00:00Z</pubDate></item>
+    <item><title>Unsafe link</title><link>javascript:alert(1)</link><pubDate>2026-12-22</pubDate></item>
+  </channel></rss>`)
+}
+
+test('Home shares feed requests, retries failed publishers and separates automatic and manual freshness', async () => {
+  let now = 100_000
+  const calls = []
+  const urls = feeds.map(([, url]) => url)
+  const read = readingSource(async url => {
+    calls.push(url)
+    if (calls.length === 1) throw new Error('offline')
+    return sampleFeed(urls.indexOf(url))
+  }, () => now)
+  const [a, b] = await Promise.all([read('home', {}), read('home', {})])
+  assert.deepEqual(a.groups, b.groups)
+  assert.deepEqual(calls, urls)
+  assert.equal(a.groups[0].failed, true)
+  assert.equal(a.groups.at(-1).checked, undefined)
+  now += 29_999
+  await read('feeds', {})
+  assert.equal(calls.length, 8)
+  now++
+  const recovered = await read('home', {})
+  assert.equal(recovered.groups[0].checked, now)
+  assert.deepEqual(calls.slice(8), urls.slice(0, 1))
+  now += 270_000
+  await read('home', {})
+  assert.deepEqual(calls.slice(9), urls.slice(1))
+  now += 30_000
+  await read('feeds', {})
+  assert.deepEqual(calls.slice(16), urls)
 })
 
 const skyDid = 'did:plc:' + 'a'.repeat(24)
@@ -1228,7 +1274,7 @@ test('calendar reads share only in-flight work and cancel when the last tab lock
   await assert.rejects(again, { name: 'AbortError' })
 })
 
-test('Home feeds open on remembered sign-in without unlocking private records or contacting third parties from the browser',
+test('Home feeds open on remembered sign-in without extra prompts or contacting third parties from the browser',
   browserOptions, async t => {
     let calendarReads = 0, postReads = 0, fail = false
     const time = hours => new Date(Date.now() + hours * 3_600_000).toISOString()
@@ -1248,7 +1294,10 @@ test('Home feeds open on remembered sign-in without unlocking private records or
     const studio = studioFixture()
     studio.saved = fakeKey
     const { library } = sampleMac(t)
-    const { page, click, origin, grant } = await enrolledPage(t, { calendar, bluesky, library, cloudflare: cloud.cloudflare, chat: studio.chat })
+    const reading = readingSource(async () => sampleFeed(1))
+    const { page, click, origin, grant } = await enrolledPage(t, {
+      calendar, bluesky, library, reading, cloudflare: cloud.cloudflare, chat: studio.chat,
+    })
     await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
     await page.locator('#bluesky-posts a').waitFor()
     assert.equal(await page.locator('#calendar-list li').count(), 5)
@@ -1270,11 +1319,12 @@ test('Home feeds open on remembered sign-in without unlocking private records or
     const resume = page.waitForResponse(res => res.url() === origin + '/auth/finish')
     await page.reload()
     const session = await (await resume).json()
-    assert.equal(session.verified, false)
-    assert.doesNotMatch(JSON.stringify(session), /Appointment|First post|zone1\.example/)
+    assert.ok(session.remembered)
+    assert.doesNotMatch(JSON.stringify(session), /Appointment|First post|zone1\.example|Publisher story/)
     const listed = page.locator('#bluesky-posts')
     await listed.getByText(/First post <img/).waitFor()
     await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
+    await page.locator('#headline-list').getByText('Publisher story 1').waitFor()
     await page.getByText('zone1.example').waitFor()
     assert.equal(await page.locator('#home-feeds img').count(), 0)
     assert.equal(await page.locator('#home-feeds').getByRole('button', { name: 'Verify with passkey' }).count(), 0)
@@ -1289,15 +1339,16 @@ test('Home feeds open on remembered sign-in without unlocking private records or
     }
     await page.locator('#bluesky-panel a[href="#account"]').click()
     await page.locator('#account-links').getByText(/Bluesky Following/).waitFor()
-    assert.equal(await page.locator('#account-links a').count(), 3)
+    await page.locator('#account-links').getByText(/Leaflet Reader/).waitFor()
+    assert.equal(await page.locator('#account-links a').count(), 5)
     assert.equal(await page.locator('#account-links a').nth(1).getAttribute('href'), 'https://bsky.app/profile/badgernomad.lounge.fyi')
     await page.locator('#plan-nav a[href="#ahead"]').click()
     await page.locator('#date-rows').getByText('Appointment 6').waitFor()
     assert.equal(await page.locator('#date-rows button').count(), 0)
-    assert.equal(await page.locator('#date-tools').isVisible(), false)
+    assert.equal(await page.locator('#date-tools').isVisible(), true)
     await page.locator('#plan-nav a[href="#review"]').click()
     await page.locator('#date-rows').getByText('Appointment 1').waitFor()
-    assert.doesNotMatch(await page.locator('#date-rows').textContent(), /Start a plan|Set next step/)
+    await page.locator('#date-rows').getByText('Start a plan').first().waitFor()
     await click('Clear events')
     await page.locator('#go-home').click()
     await page.locator('#bluesky-posts a').waitFor()
@@ -1311,11 +1362,9 @@ test('Home feeds open on remembered sign-in without unlocking private records or
     assert.equal(calendarReads, 5)
     assert.equal(await page.locator('#calendar-list li').count(), 5)
     assert.deepEqual(outgoing, [])
-    assert.deepEqual(requests.filter(p => ['/library/begin', '/tasks', '/planning', '/reading'].includes(p)), [])
-    for (const endpoint of ['/library', '/tasks', '/planning', '/reading']) {
-      assert.equal((await post(origin, endpoint, { grant: session.grant, action: 'list', verified: true })).status, 401)
-    }
-    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'list'], ['/cloudflare', 'list']]) {
+    assert.deepEqual(requests.filter(p => ['/library/begin', '/library/verify'].includes(p)), [])
+    assert.ok(requests.includes('/planning') && requests.includes('/library'))
+    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'list'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
       assert.equal((await post(origin, path, { grant: session.grant, action }, 'https://bad.invalid')).status, 403)
     }
     const opened = page.context().waitForEvent('page')
@@ -1328,10 +1377,10 @@ test('Home feeds open on remembered sign-in without unlocking private records or
     await page.locator('#prompt').fill('Hello')
     await click('Send')
     await page.getByText('A local answer.').waitFor()
-    assert.doesNotMatch(studio.requests.at(-1).body, /Appointment|First post|writer\.example|zone1\.example/i)
+    assert.doesNotMatch(studio.requests.at(-1).body, /Appointment|First post|writer\.example|zone1\.example|Publisher story|deeplinks/i)
     await click('Lock')
-    assert.doesNotMatch(await page.content(), /Appointment|First post|writer\.example|zone1\.example|badgernomad\.lounge/i)
-    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'refresh'], ['/cloudflare', 'list']]) {
+    assert.doesNotMatch(await page.content(), /Appointment|First post|writer\.example|zone1\.example|badgernomad\.lounge|Publisher story/i)
+    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'refresh'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
       assert.equal((await post(origin, path, { grant: session.grant, action })).status, 403)
     }
   })
@@ -1349,9 +1398,16 @@ test('Home feeds wait for a visible view, recover independently and advance the 
       actions.push(action)
       return action === 'list' ? { failed: true, posts: [] } : { checked: now, posts: [] }
     }
-    const { page, click } = await enrolledPage(t, { calendar, bluesky })
+    const headlines = []
+    const reader = readingSource(async () => sampleFeed(2))
+    const reading = (action, session) => {
+      headlines.push(action)
+      return reader(action, session)
+    }
+    const { page, click } = await enrolledPage(t, { calendar, bluesky, reading })
     await page.getByText('Brief meeting').waitFor()
     await page.getByText(/Bluesky Discover unavailable/).waitFor()
+    await page.locator('#headline-list li').waitFor()
     await click('Lock')
     await page.clock.install({ time: now })
     const visibility = hidden => page.evaluate(hidden => {
@@ -1362,7 +1418,7 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     await click('Unlock with passkey')
     await page.locator('#home-feeds').waitFor()
     await page.locator('#plan-nav a[href="#account"]').click()
-    await page.locator('#account-links a').first().waitFor()
+    await page.locator('#account-links').getByText(/Reading Room/).waitFor()
     await visibility(false)
     assert.equal(reads, 1)
     assert.deepEqual(actions, ['list'])
@@ -1370,6 +1426,7 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     await page.locator('#date-rows').getByText('Brief meeting').waitFor()
     assert.equal(reads, 2)
     assert.deepEqual(actions, ['list'])
+    assert.deepEqual(headlines, ['home', 'list'])
     await page.locator('#go-home').click()
     await page.locator('#calendar-list').getByText('Brief meeting').waitFor()
     await page.getByText(/Bluesky Discover unavailable/).waitFor()
@@ -1379,9 +1436,148 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     await page.locator('#calendar-list').getByText(/No upcoming events/).waitFor()
     assert.equal(reads, 2)
     assert.deepEqual(actions, ['list', 'list', 'refresh'])
+    assert.deepEqual(headlines, ['home', 'list', 'home'])
   })
 
-test('planning, independent interests, saved reading and automatic dates work in a verified tab', browserOptions, async t => {
+test('Headlines links the selected publisher, saved notes and ranked Hacker News to Reading after resume',
+  browserOptions, async t => {
+    let now = Date.now(), offline = false
+    const urls = feeds.map(([, url]) => url)
+    const calls = []
+    const reading = readingSource(async url => {
+      calls.push(url)
+      if (url.endsWith('/topstories.json')) return Response.json([2, 9])
+      if (url.includes('/item/')) {
+        const id = Number(url.match(/(\d+)\.json/)[1])
+        return Response.json({ id, time: 1000 + id, title: `Ranked story ${id}`, descendants: 1 })
+      }
+      if (offline && url === urls[0]) throw new Error('offline')
+      return sampleFeed(urls.indexOf(url))
+    }, () => now)
+    const { page, click, origin, launcher } = await enrolledPage(t, { reading })
+    const titles = page.locator('#headline-list li > a')
+    await titles.first().waitFor()
+    assert.deepEqual(calls, urls)
+    await click('Lock')
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await titles.first().waitFor()
+    const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await page.reload()
+    const { grant, remembered } = await (await resumed).json()
+    assert.ok(remembered)
+    await titles.first().waitFor()
+    assert.deepEqual(calls, urls)
+    assert.match(await page.locator('#headline-status').textContent(), /8 feeds · Newest first/)
+    assert.equal(await page.locator('#headline-publisher option').count(), 9)
+    assert.equal(await page.locator('#headline-count').textContent(), '1–6 of 7')
+    assert.deepEqual(await titles.allTextContents(), [
+      'Publisher story 7 <img src="https://bad.invalid">', ...[6, 5, 4, 3, 2].map(i => `Publisher story ${i}`),
+    ])
+    assert.equal(await page.locator('#headline-list img').count(), 0)
+    assert.equal(await titles.first().getAttribute('target'), '_blank')
+    assert.equal(await titles.first().getAttribute('rel'), 'noopener noreferrer')
+    assert.equal(await titles.first().getAttribute('href'), 'https://example.org/deeplinks/0')
+    for (const width of [320, 390, 768, 1200]) {
+      await page.setViewportSize({ width, height: 780 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await click('Next headlines')
+    assert.deepEqual(await titles.allTextContents(), ['Publisher story 1'])
+    assert.ok(await page.locator('#headline-next').isDisabled())
+    await click('Previous headlines')
+    await page.locator('#headline-publisher').selectOption(feeds[0][0])
+    assert.deepEqual(await titles.allTextContents(), ['Publisher story 0'])
+    assert.ok(await page.locator('#headline-pages').isHidden())
+    offline = true
+    now += 31_000
+    await click('Refresh headlines')
+    await page.locator('#headline-status').getByText(/Couldn’t refresh: Simon Willison/).waitFor()
+    assert.deepEqual(await titles.allTextContents(), ['Publisher story 0'])
+    assert.deepEqual(calls.slice(8), urls)
+    await page.locator('#headline-open').click()
+    await page.locator('#reading-cards h3').getByText('Publisher story 0').waitFor()
+    assert.equal(await page.locator('#reading-source').inputValue(), feeds[0][0])
+    assert.equal((await post(origin, '/planning', { grant, action: 'save', source: 'unknown', revision: 0,
+      url: 'https://example.org/deeplinks/0', areas: [], note: '' })).status, 409)
+    await click('Save to research')
+    await page.getByLabel('Why keep this?').fill('Research note from Home')
+    await page.locator('#plan-form button[type=submit]').click()
+    await page.locator('#plan-editor').waitFor({ state: 'hidden' })
+    const saved = () => JSON.parse(readFileSync(join(dirname(launcher), 'planning.json'), 'utf8')).saved
+    assert.equal(saved()[0].title, 'Publisher story 0')
+    await page.locator('#go-home').click()
+    await page.locator('#headline-saved').click()
+    await page.locator('#reading-cards').getByText(/Research note from Home/).waitFor()
+    assert.equal(await page.locator('#reading-source').inputValue(), 'saved')
+    await click('Edit saved item')
+    page.once('dialog', dialog => dialog.dismiss())
+    await page.locator('#remove-reference').click()
+    assert.equal(saved().length, 1)
+    page.once('dialog', dialog => dialog.accept())
+    await page.locator('#remove-reference').click()
+    await page.locator('#plan-editor').waitFor({ state: 'hidden' })
+    assert.deepEqual(saved(), [])
+    await page.locator('#go-home').click()
+    assert.equal(calls.length, 16)
+    await click('Hacker News')
+    await titles.getByText('Ranked story 2').waitFor()
+    assert.deepEqual(await titles.allTextContents(), ['Ranked story 2', 'Ranked story 9'])
+    assert.equal(await page.locator('#headline-list small a').first().getAttribute('href'), 'https://news.ycombinator.com/item?id=2')
+    assert.match(await page.locator('#headline-status').textContent(), /Front-page order/)
+    await page.locator('#headline-open').click()
+    await page.locator('#reading-cards h3').first().waitFor()
+    assert.equal(await page.locator('#reading-source').inputValue(), 'hn')
+    assert.deepEqual(await page.locator('#reading-cards h3').allTextContents(), ['Ranked story 2', 'Ranked story 9'])
+    await page.locator('#go-home').click()
+    await click('Feeds')
+    assert.deepEqual(await titles.allTextContents(), ['Publisher story 0'])
+    assert.equal(calls.length, 19)
+  })
+
+test('saved notes open during a slow feed check and locking blocks its late response', browserOptions, async t => {
+  const reader = readingSource(async () => sampleFeed(1))
+  const wait = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  const actions = []
+  const reading = async (action, session) => {
+    actions.push(action)
+    if (action === 'list') pending.resolve()
+    if (actions.length > 1) await wait.promise
+    return reader(action, session)
+  }
+  const { page, click, origin, grant } = await enrolledPage(t, { reading })
+  t.after(() => wait.resolve())
+  await page.locator('#headline-list li').waitFor()
+  const saved = await post(origin, '/planning', { grant, revision: 0, action: 'save',
+    url: 'https://example.org/deeplinks/1', note: 'Available while offline', areas: [] })
+  assert.equal(saved.status, 200)
+  await click('Lock')
+  await page.locator('#remember').check()
+  const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+  await click('Unlock with passkey')
+  const second = (await (await signed).json()).grant
+  await page.locator('#headline-saved').click()
+  await page.locator('#reading-cards').getByText(/Available while offline/).waitFor()
+  assert.deepEqual(actions, ['home', 'home'])
+  await click('Edit saved item')
+  await page.getByLabel('Why keep this?').fill('Revised during refresh')
+  await page.locator('#plan-form button[type=submit]').click()
+  await page.locator('#reading-cards').getByText(/Revised during refresh/).waitFor()
+  // Keep a second request open independently of the browser's local abort.
+  const late = post(origin, '/reading', { grant: second, action: 'list' })
+  await pending.promise
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  assert.equal((await locked).status(), 204)
+  wait.resolve()
+  assert.equal((await late).status, 403)
+  assert.equal((await post(origin, '/reading', { grant: second, action: 'list' })).status, 403)
+  assert.equal((await post(origin, '/planning', { grant: second, action: 'list' })).status, 403)
+  assert.doesNotMatch(await page.content(), /Publisher story|Revised during refresh/)
+})
+
+test('planning, independent interests, saved reading and automatic dates work after either sign-in', browserOptions, async t => {
   const folder = mkdtempSync(join(tmpdir(), 'sanctum-planning-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   let writes = 0, reads = 0, events = 0
@@ -1425,7 +1621,7 @@ test('planning, independent interests, saved reading and automatic dates work in
   await page.locator('.area-star[aria-pressed=false]').waitFor()
   await page.locator('#active-areas article:first-child').getByText('Read', { exact: true }).click()
   await page.locator('#refresh-reading:enabled').waitFor()
-  assert.equal(reads, 0)
+  assert.equal(reads, 8)
   await page.locator('#reading-source').selectOption('feeds')
   await click('Refresh feeds')
   await click('Save to research')
@@ -1500,10 +1696,19 @@ test('planning, independent interests, saved reading and automatic dates work in
   await go('reading')
   await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
   await page.reload()
-  await page.locator('#verify-plans').waitFor()
-  assert.doesNotMatch(await page.content(), /Private bookmark|Personal event|Check the original/)
-  await click('Verify with passkey')
   await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
+  await click('Edit saved item')
+  await page.getByLabel('Why keep this?').fill('Revised from the remembered tab')
+  await save()
+  await go('overview')
+  await page.locator('#plan-rows').getByText('Check the original').waitFor()
+  await page.locator('#plan-rows').getByText('Reviewed layout').click()
+  await page.getByLabel('Where it stands').fill('Ready for review')
+  await save()
+  const stored = JSON.parse(readFileSync(plans, 'utf8'))
+  assert.equal(stored.saved[0].note, 'Revised from the remembered tab')
+  assert.equal(stored.plans[0].progress, 'Ready for review')
+  assert.equal(stored.steps[0].next, 'Check the original')
   assert.equal(events, 2)
   assert.equal(reads, 8)
 })
@@ -1705,13 +1910,20 @@ test('task board uses native disposable publishers, filters deadlines and keeps 
   assert.deepEqual(await page.locator('#home-tasks strong').allTextContents(), ['Choose frame', 'Prepare agenda'])
   await page.reload()
   await page.locator('#open-tasks').click()
-  await page.locator('#verify-tasks').waitFor()
-  assert.doesNotMatch(await page.content(), /Prepare agenda|Choose frame/)
-  await click('Verify with passkey')
   await priority.nth(1).waitFor()
+  assert.deepEqual(await priority.allTextContents(), ['Choose frame', 'Prepare agenda'])
   await page.locator('#priority-list .task-star').first().click()
   await page.waitForFunction(() => document.querySelectorAll('#priority-list li').length === 1)
   assert.deepEqual(await priority.allTextContents(), ['Prepare agenda'])
+  await results.first().click()
+  await page.locator('#task-title').fill('Confirmed after resume')
+  page.once('dialog', d => d.dismiss())
+  await click('Save changes')
+  assert.equal(readFileSync(work, 'utf8'), before[1])
+  accept()
+  await click('Save changes')
+  await results.getByText('Confirmed after resume', { exact: true }).waitFor()
+  assert.match(readFileSync(work, 'utf8'), /Confirmed after resume/)
 })
 
 test('connections link back to the exact component and registry evidence and preserve both searches', browserOptions, async t => {
@@ -2090,7 +2302,7 @@ function studioFixture() {
   return studio
 }
 
-test('Cloudflare refreshes on signed-in Home, verifies token changes and stays out of Chat', browserOptions, async t => {
+test('Cloudflare refreshes on Home, confirms disconnection after resume and stays out of Chat', browserOptions, async t => {
   const state = cloudFixture()
   const studio = studioFixture()
   studio.saved = fakeKey
@@ -2168,7 +2380,7 @@ test('Cloudflare refreshes on signed-in Home, verifies token changes and stays o
   const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
   await page.reload()
   const session = await (await resumed).json()
-  assert.equal(session.verified, false)
+  assert.ok(session.remembered)
   assert.doesNotMatch(JSON.stringify(session), /zone1\.example|demo-tunnel|demo-worker|disposable-/)
   await page.getByText('zone1.example').waitFor()
   assert.equal(await page.locator('#cloud-action').textContent(), 'Manage')
@@ -2177,19 +2389,17 @@ test('Cloudflare refreshes on signed-in Home, verifies token changes and stays o
     assert.equal(result.status, 200)
     assert.doesNotMatch(await result.text(), /private|disposable|aaaaaaaa/)
   }
-  for (const action of ['connect', 'disconnect', 'other']) {
-    assert.equal((await post(origin, '/cloudflare', { ...connectCloud, grant: session.grant, action, verified: true })).status, 401)
-  }
-  assert.equal((await post(origin, '/library', { grant: session.grant, view: 'files' })).status, 401)
+  assert.deepEqual(await (await post(origin, '/cloudflare', { grant: session.grant, action: 'other' })).json(), { error: 'invalid' })
   const calls = state.calls.length
   state.now += 32_000
   const automatic = page.waitForResponse(res => res.url() === origin + '/cloudflare')
   await page.clock.fastForward(32_000)
   assert.equal((await automatic).status(), 200)
   assert.equal(state.calls.length, calls + 6)
-  const verified = page.waitForResponse(res => res.url() === origin + '/library/verify')
   await click('Manage')
-  assert.equal((await verified).status(), 204)
+  page.once('dialog', dialog => dialog.dismiss())
+  await click('Disconnect')
+  assert.ok(state.saved)
   page.once('dialog', dialog => dialog.accept())
   await click('Disconnect')
   await page.getByRole('button', { name: 'Connect Cloudflare' }).waitFor()
@@ -2284,7 +2494,7 @@ test('Chat sends just reviewed pages and the selected file text, and resets the 
     assert.equal((await post(origin, '/chat', payload)).status, 403)
   })
 
-test('a file excerpt requires a successful text preview in the same verified tab', browserOptions, async t => {
+test('each signed-in tab needs its own successful text preview to share a file excerpt', browserOptions, async t => {
   const { library } = sampleMac(t)
   const studio = studioFixture()
   studio.saved = fakeKey
@@ -2310,8 +2520,13 @@ test('a file excerpt requires a successful text preview in the same verified tab
   await other.goto(origin + '/#files')
   const second = (await (await resumed).json()).grant
   assert.deepEqual(await (await send(second, token)).json(), { error: 'sources' })
-  assert.equal((await post(origin, '/library/preview', { grant: second, id })).status, 401)
+  const secondPreview = await post(origin, '/library/preview', { grant: second, id })
+  const secondToken = secondPreview.headers.get('X-Text-Preview')
+  assert.ok(secondToken && secondToken !== token)
+  await secondPreview.text()
   assert.equal(studio.requests.length, 0)
+  assert.deepEqual(await (await send(grant, secondToken)).json(), { error: 'sources' })
+  assert.match(await (await send(second, secondToken)).text(), /A local answer/)
   assert.match(await (await send(grant, token)).text(), /A local answer/)
   const preview = library.preview
   library.preview = async input => ({ ...await preview(input), content: Buffer.from('Unreviewed replacement text') })
@@ -2685,7 +2900,7 @@ test('a trusted profile reopens after browser and app restarts; a separate HTTPS
   const profile = mkdtempSync(join(tmpdir(), 'sanctum-browser-'))
   const launch = () => chromium.launchPersistentContext(profile, { executablePath })
   let context = await launch()
-  const proxy = await start(dirname(launcher), 0, { tailnet })
+  const proxy = await start(dirname(launcher), 0, { tailnet, reading: null })
   t.after(async () => {
     await context.close()
     await new Promise(resolve => proxy.server.close(resolve))
@@ -2734,6 +2949,9 @@ test('a trusted profile reopens after browser and app restarts; a separate HTTPS
   await independent.getByRole('button', { name: 'Lock all browsers' }).click()
   assert.equal((await locked).status(), 204)
   assert.equal((await post(origin, '/check', { grant })).status, 403)
+  for (const path of ['/reading', '/planning', '/tasks', '/library', '/library/preview', '/cloudflare']) {
+    assert.equal((await post(origin, path, { grant, action: 'list' })).status, 403)
+  }
   assert.equal((await post(origin, '/auth/begin', { action: 'resume', id })).status, 403)
   await restored.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await restored.locator('#workspace').waitFor({ state: 'detached' })

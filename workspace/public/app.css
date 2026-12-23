@@ -482,9 +482,6 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 #file-matches :is(a,button):hover { text-decoration: underline }
 #project-library { margin: -1rem 0 1.6rem }
 #project-library span { color: var(--brass) }
-#file-verify { padding: 1.35rem; background: #e9ede3; border-radius: .85rem }
-#file-verify p { color: var(--muted); margin: .6rem 0 1rem }
-#file-verify p:empty { display: none }
 .file-toolbar { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; align-items: center; gap: .65rem }
 .file-toolbar select, .file-path select, #task-filters select, #task-destination {
   background: #fffdf8; font-weight: 500; font-size: .94rem; padding: .66rem .7rem; cursor: pointer;
@@ -579,15 +576,13 @@ pre { white-space: pre-wrap; margin: 1.5rem 0 0 }
 #tasks-title { outline: none }
 #task-notice { margin: .8rem 0; min-height: 1.45rem }
 #task-warning:not(:empty) { margin-bottom: 1rem }
-#task-verify, #priority-panel, #home-tasks {
+#priority-panel, #home-tasks {
   background: #e9ede3; border: 1px solid #d6ddce; border-radius: 1rem; padding: 1.2rem;
 }
 #home-tasks { margin-top: 1rem; padding: .6rem 1.3rem }
 #home-tasks h2 { font-size: 1.45rem }
 #home-tasks .text-button { display: inline-flex; align-items: center }
 #home-tasks a:hover { text-decoration: underline }
-#task-verify { margin-top: 1.2rem }
-#task-verify p { margin-bottom: 1rem }
 #task-board {
   display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr); gap: 1.65rem;
   align-items: start;
