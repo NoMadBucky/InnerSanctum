@@ -46,6 +46,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
   const error = $('#task-error')
   let snapshot, loading, editing, dragging, original
   let onHome = false, saving = false, stale = false
+  let plans
   const projectName = alias => projects.get(alias)?.name ?? (alias || 'No project')
   const store = key => key === 'work' ? `${projectName(snapshot.workProject)} Work` : 'Personal'
   const controls = () => [save, toggle, remove]
@@ -81,6 +82,8 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     if (source(item) === 'work') details.push(label[item.assignment])
     if (item.status !== 'Pending') details.push(item.status)
     body.append(element('strong', item.title), element('small', details.join(' · ')))
+    const next = open(item) && plans?.step(item.id)?.next
+    if (next) body.append(element('small', `Next: ${next}`))
     return body
   }
 
@@ -212,6 +215,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
       loading = false
       refresh.disabled = false
       add.disabled = stale
+      plans?.draw()
     }
   }
   function ready() {
@@ -237,6 +241,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
       if (focus) (focusList.querySelector(`[data-key="${focus}"] .task-star`)
         ?? list.querySelector(`[data-key="${focus}"] .task-star`))?.focus({ preventScroll: true })
       notice.textContent = unpin ? 'Highlight removed.' : 'Highlight order saved.'
+      plans?.draw()
     } catch (failure) {
       if (signal.aborted) return
       stale = true
@@ -279,17 +284,21 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     toggle.disabled = remove.disabled = dirty || stale || saving
     toggle.title = remove.title = dirty ? 'Save or discard your edits first.' : ''
   }
-  async function edit(item) {
+  async function edit(item, draft, fromPlan = false) {
     if (!ready()) return
+    const start = location.hash
     let details
     if (item) {
       savingState(true)
       notice.textContent = 'Opening task…'
       try {
         details = await send('detail', identify(item))
-        if (panel.hidden) return
+        if (fromPlan ? location.hash !== start : panel.hidden) return
       } catch {
-        if (!signal.aborted) warning.textContent = 'Couldn’t open that revision. Refresh the task list.'
+        if (!signal.aborted) {
+          const target = fromPlan ? $('#planner-status') : warning
+          target.textContent = 'Couldn’t open that revision. Refresh the task list.'
+        }
         return
       } finally {
         savingState(false)
@@ -297,6 +306,9 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
       }
     }
     editing = item
+    const step = $('#task-step')
+    step.hidden = !item || !open(item) || item.archived || !plans?.available()
+    step.onclick = () => plans.editStep(item)
     form.reset()
     error.textContent = ''
     const readOnly = item && (item.archived || !snapshot.writable.includes(source(item)))
@@ -307,7 +319,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     for (const [alias, record] of projects) {
       if (allowed(alias === snapshot.workProject ? 'work' : 'personal')) destination.add(new Option(record.name, alias))
     }
-    const alias = item?.project ?? project.value
+    const alias = item?.project ?? draft?.project ?? project.value
     if ([...destination.options].some(option => option.value === alias)) destination.value = alias
     else if (item) destination.add(new Option(projectName(alias), alias, true, true))
     title.value = item?.title ?? ''
@@ -320,6 +332,10 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     toggle.textContent = item && !open(item) ? 'Reopen' : 'Complete'
     explain()
     original = JSON.stringify(values())
+    if (draft) {
+      title.value = draft.title.slice(0, 500)
+      text.value = draft.url || ''
+    }
     changed()
     dialog.showModal()
     dialog.scrollTop = 0
@@ -363,6 +379,7 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
         if (project.value && project.value !== (payload.project || 'none')) project.value = ''
       }
       await load(action === 'delete' ? `Task deleted from ${target} OKF.` : `Saved to ${target} OKF.`)
+      if (!signal.aborted && !$('#planner').hidden) $('#planner-status').textContent = stale ? warning.textContent : notice.textContent
     } catch (failure) {
       if (signal.aborted) return
       stale = true
@@ -414,5 +431,17 @@ export function bindTasks({ data, projects, request, element, icon, verifyTab, s
     search.value = project.value = assignment.value = ''
     status.value = 'open'
   }
-  return { show, home, reset }
+  return {
+    show, home, reset, load,
+    attach(planner) { plans = planner },
+    current: () => stale ? undefined : snapshot,
+    open(item) { edit(item, undefined, true) },
+    ensure() { if (!snapshot && !saving && !stale) load() },
+    redraw() { if (snapshot) draw() },
+    draft(value) {
+      if (!ready() || !snapshot.writable.includes('personal')) return false
+      edit(undefined, value)
+      return true
+    },
+  }
 }

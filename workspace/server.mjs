@@ -5,14 +5,17 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { calendarSource } from './calendar.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat, projectPage } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
+import { planning } from './planning.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
+import { readingSource, suggestions } from './reading.mjs'
 import { taskSource } from './tasks.mjs'
 import { TrustedBrowsers } from './trusted.mjs'
 
@@ -27,6 +30,9 @@ const assets = new Map([
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
   ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
+  ['/planning.js', ['text/javascript', read('public/planning.js')]],
+  ['/reading.js', ['text/javascript', read('public/reading.js')]],
+  ['/planning.css', ['text/css', read('public/planning.css')]],
   ['/chat.js', ['text/javascript', read('public/chat.js')]],
   ['/sources.js', ['text/javascript', read('public/sources.js')]],
   ['/trusted.js', ['text/javascript', read('public/trusted.js')]],
@@ -58,7 +64,7 @@ const idle = 15 * 60_000
 const privateRoutes = new Set([
   '/containers', '/cloudflare', '/library', '/library/preview', '/library/begin', '/library/verify',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks',
-  '/chat/status', '/chat/connect', '/chat/stop', '/chat',
+  '/planning', '/reading', '/calendar', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
 const localChat = createChat()
 const listeners = new Set()
@@ -82,7 +88,8 @@ function renew(grants, token) {
   session.timer = setTimeout(() => revoke(grants, token), idle).unref()
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers, cloudflare, library, tasks }) {
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, chat, containers,
+  cloudflare, library, tasks, reading, calendar }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -128,7 +135,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (url === '/containers' || url === '/cloudflare' || url === '/tasks' || url.startsWith('/library')) {
+    if (['/containers', '/cloudflare', '/tasks', '/planning', '/reading', '/calendar'].includes(url) || url.startsWith('/library')) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -158,11 +165,15 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       const job = AbortSignal.any([signal, controller.signal])
       let result
       try {
-        if (url === '/tasks') {
-          if (!tasks) return response.writeHead(404).end()
-          const reply = await tasks(input, session, job)
+        if (url === '/tasks' || url === '/planning') {
+          if (url === '/tasks' && !tasks) return response.writeHead(404).end()
+          const reply = url === '/planning' ? planning(directory, input, session) : await tasks(input, session, job)
           check()
           return response.writeHead(reply.status).end(JSON.stringify(reply.result))
+        } else if (url === '/reading') result = await reading(input.action, session)
+        else if (url === '/calendar') {
+          if (input.action !== 'load') return response.writeHead(400).end()
+          result = await calendar?.(job)
         } else if (url === '/containers') result = await containers()
         else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/library') result = await library.list(input)
@@ -246,7 +257,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser, verified })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
-    macFiles: !!library, cloudflare: !!cloudflare, tasks: !!tasks, verified }))
+    macFiles: !!library, cloudflare: !!cloudflare, tasks: !!tasks, calendar: !!calendar, suggestions, verified }))
 }
 
 function tailnetOrigin(name) {
@@ -256,7 +267,8 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare, library, tasks } = {}) {
+export async function start(directory, port = 8765, { tailnet, redirectTo, chat = localChat, containers, cloudflare,
+  library, tasks, reading = readingSource(), calendar } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -271,7 +283,8 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, chat 
     // the trusted origin or credential directory from a request header.
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
-    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers, cloudflare, library, tasks }
+    const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory, chat, containers,
+      cloudflare, library, tasks, reading, calendar }
     listeners.add(workspace)
     server.once('close', () => {
       listeners.delete(workspace)
@@ -300,7 +313,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (flag && (flag !== '--tailscale' || !name || process.argv.length !== 4)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
-  const sources = { library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(), tasks: taskSource(directory) }
+  const sources = { library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
+    tasks: taskSource(directory), reading: readingSource(), calendar: calendarSource() }
   if (name) {
     const proxy = await start(directory, 18765, { tailnet: name, ...sources })
     console.log(`Loopback backend for ${proxy.origin}/ ready on 127.0.0.1:18765.`)

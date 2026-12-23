@@ -28,10 +28,18 @@ function nasAddress(value) {
   return lanName || privateIP || /^\[f[cd][\da-f]{2}:/.test(host) ? url.href : null
 }
 
+export function validDay(value) {
+  return value === '' || (typeof value === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)
+}
+
 function validArea(area) {
   return typeof area?.id === 'string' && /^[a-f0-9-]{36}$/.test(area.id)
     && typeof area.name === 'string' && area.name.trim() && area.name.length <= 100
     && typeof area.note === 'string' && area.note.length <= 1000
+    && (area.highlight === undefined || typeof area.highlight === 'boolean')
+    && (area.terms === undefined || (typeof area.terms === 'string' && area.terms.length <= 400))
+    && (area.revisit === undefined || validDay(area.revisit))
     && typeof area.paused === 'boolean'
     && Array.isArray(area.projects) && area.projects.length <= 40
     && area.projects.every(alias => typeof alias === 'string' && /^[a-z0-9-]{1,64}$/.test(alias))
@@ -95,6 +103,11 @@ export function updatePreferences(directory, input, aliases, { confirmedHTTP } =
   } else if (input.action === 'area') {
     const { id, name, note, projects, paused } = input.area ?? {}
     const area = { id: id ?? randomUUID(), name, note, projects, paused }
+    const previous = areas.find(item => item.id === id)
+    for (const key of ['highlight', 'terms', 'revisit']) {
+      if (input.area?.[key] !== undefined) area[key] = input.area[key]
+      else if (previous?.[key] !== undefined) area[key] = previous[key]
+    }
     if (!validArea(area) || !projects.every(alias => aliases.has(alias))) return { status: 400 }
     area.name = name.trim()
     area.note = note.trim()
@@ -107,6 +120,11 @@ export function updatePreferences(directory, input, aliases, { confirmedHTTP } =
       if (index < 0) return { status: 400 }
       areas[index] = area
     }
+  } else if (input.action === 'move') {
+    const from = areas.findIndex(area => area.id === input.id)
+    const to = areas.findIndex(area => area.id === input.target)
+    if (from < 0 || to < 0 || areas[from].paused || areas[to].paused) return { status: 400 }
+    ;[areas[from], areas[to]] = [areas[to], areas[from]]
   } else if (input.action === 'remove') {
     const index = areas.findIndex(item => item.id === input.id)
     if (index < 0) return { status: 400 }

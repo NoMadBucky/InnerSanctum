@@ -220,11 +220,13 @@ the routing table. Adding a connection grants no new access to files or services
 
 ## Interests and private shortcuts
 
-Use **Add area** to save a topic, an optional question or note, and links to
-registered projects. The first four active areas appear on Home.
+Use **Add area** to save a topic, an optional question or note, phrases to
+match in Reading, a review date and links to zero or more registered projects.
+Home shows the first four highlighted active areas. Use the stars and arrows
+in **Areas** to choose and order them independently of task highlights.
 **Areas** searches all topics, including paused ones. Edit, pause, resume or
 remove an area there. Removing an area leaves the projects and originals intact.
-The list starts empty. No topics are inferred.
+The list starts empty. The two ATProto shortcuts open editable drafts.
 
 Under **Synology NAS**, choose **Set up** and enter the private HTTPS address
 for DSM or File Station. Examples include `https://diskstation.local:5001/`
@@ -255,6 +257,129 @@ click, omit the referrer and leave authentication to the destination.
 **Home Hub** is a placeholder until a hub exists. A single-owner iPhone app
 is a future idea. For now, open the private HTTPS address on an iPhone with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
+
+## Planning and reading
+
+Home links to five views. Sign in with a passkey or verify this tab after
+automatic sign-in. A project name opens the project; select the rest of the
+row to edit its plan. **Refresh plans & tasks** reads current planning data
+and both enabled task sources. Reload to pick up area edits from another tab.
+
+- **Overview** (`/#overview`) puts highlighted tasks and research interests
+  above all projects. Until you add a plan, the progress column shows an
+  excerpt of the dated registry entry. Saving a plan records your review date.
+  Open plans also appear on Home. Each project page shows its plan separately
+  from operating evidence, the poster and gallery.
+- Select an open task for the project's next step. Choose **Edit next step**
+  or **Plan next step** in the task editor for a private action and follow-up
+  date. If a task moves, closes or becomes unavailable, the plan keeps the
+  reference until you choose another task. Highlighting a task leaves the
+  selected next step alone. Edit the original task to change its actual due
+  date or notes. Shared edits still require confirmation.
+- **Looking ahead** (`/#ahead`) lists open task deadlines, project milestones
+  with firm deadlines, review dates, follow-ups and optional calendar events.
+  A target month appears separately without an invented deadline.
+- **Weekly review** (`/#review`) includes overdue items and dates through the
+  next seven days. It also flags missing plans, goals and next actions,
+  waiting projects without a follow-up, and active or waiting plans last
+  reviewed more than seven days ago. **Hide others’ tasks** filters both
+  date views. Paused projects can retain a return date.
+- **Reading** (`/#reading`) starts with saved items and any headlines still
+  in Mac memory. **Refresh all** requests the eight public feeds and Hacker
+  News. Choose **Hacker News** for the front-page order, **Feeds** or a
+  publisher for the feed list, or **Saved** to revisit your references.
+  **Sources and last checks** shows timestamps and an OPML download.
+- **Account & Spaces** (`/#account`) opens Bluesky, Leaflet and the Reading
+  Room console in their own tabs. Use each app's own sign-in. Authenticated
+  timelines, subscriptions and private Space records are not imported.
+
+Select **Read** on an interest to match its name or any comma-separated
+phrase against headlines and source names in this tab. **Save to research**
+keeps a reference, optional note and links to interests. **Draft task**
+opens the existing task form with a title and, for an article, its public
+link. The draft starts in Personal and leaves out private annotations.
+Review the destination and content before choosing **Create task**.
+
+The [planning service](planning.mjs) stores plans, task steps and saved
+references in `planning.json` (mode `0600`) in the private workspace directory.
+It checks revisions across both origins. A plan uses a project alias; a task
+reference always includes its store and ID. The [reader](reading.mjs) fetches
+only fixed HTTPS endpoints on request. It keeps the last good public responses
+in memory, shares concurrent requests and waits 30 seconds before another
+check of the same source. Each feed supplies up to 30 dated entries. Interest
+matching, plans, saved items, tasks and calendar events stay outside Chat.
+
+### Sample preview
+
+Open [the planning preview](planning-preview.html) as a local file. It is
+separate from the running dashboard. Use sample data only: anyone with the
+file can open it, and reloading discards edits. The preview never reads the
+Mac's Keychain, task stores, account sessions or calendar. **Refresh top 30**
+is the only control that fetches data directly. External links open in
+another tab.
+
+### Reading sources
+
+The [Barry archive](../project-registry.md#retired-reader) preserves the
+former Cove reader's source list in `Personal/Cove/reference/cove/sources.py`
+in MatterKeep, commit `ac479d4`. Its eight public RSS and Atom feeds are
+in [barry-feeds.opml](barry-feeds.opml). All eight returned dated headlines
+on 2026-12-22. The preview shows one sample per publisher. The dashboard
+keeps the `/deeplinks/` filter on the broader EFF Updates feed. An OPML
+import carries the feed URL; other readers may show all EFF updates.
+
+The archive also covered Hacker News Top Stories and Bluesky Following.
+The preview starts with a dated snapshot. Refresh requests the top 30
+from the [official API](https://github.com/HackerNews/API) in front-page
+order, with links to the stories and comments.
+
+**Account & Spaces** links to the original apps. Account controls, private
+Spaces and relationships in the preview use examples. For live access:
+
+- Connect the owner's account using [AT Protocol OAuth](https://atproto.com/guides/auth)
+  and verify its stable account identifier (DID). Use the signed-in
+  [timeline and author feed](https://bsky.network/docs/bluesky-api/viewing-feeds/)
+  for Following and My posts. Check authorship so a repost keeps its credit.
+- Use [Leaflet's shared account](https://lab.leaflet.pub/3mtz2mbkozs2c)
+  to show the owner's published writing, authors followed on Bluesky and
+  [publication subscriptions](https://standard.site/docs/lexicons/subscription/)
+  separately. Pair a [document](https://standard.site/docs/lexicons/document/)
+  with its Bluesky discussion when the reference is available.
+- [Space permissions](https://atproto.com/guides/permission-requests#space-permissions)
+  are separate from following someone. Request explicit read access for
+  supported personal and group Spaces. Use the existing verified-tab
+  boundary, recheck access before resolving saved references and hide
+  content on lock, disconnection or lost access. Never fall back to a
+  public request for a private record. The [Reading Room pilot](../experiments/atmosphere-groups/README.md#public-pilot-and-personal-identity)
+  documents the group console and separate identities.
+
+### Personal calendar setup on the Mac
+
+The [standalone setup helper](PersonalCalendarSetup.swift) accepts Google's
+**Secret address in iCal format** only in a masked native prompt. Compile
+with `swiftc -parse-as-library -O` in a private build directory and launch
+the executable with `setup`. Never put the address in chat, a command,
+the preview or an OPML file. The helper checks the format, adds a new
+non-synchronizing Keychain item and verifies the stored bytes locally.
+It refuses to replace an existing item. This step does not test Google
+access, retrieve events or enable a calendar service.
+
+In **Looking ahead** or **Weekly review**, choose **Load calendar** to
+read the next 90 days, starting today on the Mac. The Mac may prompt for
+Keychain access. [Calendar access](calendar.mjs) requires a verified tab
+and an explicit request each time. The Mac checks the address again,
+refuses redirects, limits the response to 16 MB and passes the calendar
+through a pipe to an [isolated parser](events.mjs). The tab receives only
+titles and dates or times, up to 1,000 events. Timed events display in the
+browser's time zone. All-day dates stay on the calendar day. Check Google
+Calendar if a partial result or refresh failure is reported. **Clear events**,
+reload and lock discard the tab's events. There is no disk cache, automatic
+calendar refresh or calendar writing.
+
+To undo storage, remove only **Inner Sanctum — Personal Google Calendar**
+in Keychain Access (service `local.innersanctum.workspace.calendar`,
+account `personal-google-ical`). Family Nest has a separate item. If the
+link was disclosed, reset the secret address in Google Calendar.
 
 ## Cloudflare on Home
 

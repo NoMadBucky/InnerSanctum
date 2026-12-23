@@ -11,7 +11,9 @@
     "@fontsource-variable/dm-sans": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
     "@simplewebauthn/browser": "14.2.0",
-    "@simplewebauthn/server": "14.2.1"
+    "@simplewebauthn/server": "14.2.1",
+    "ical.js": "2.2.1",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
     "playwright-core": "1.66.1"

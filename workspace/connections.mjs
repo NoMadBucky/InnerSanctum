@@ -41,7 +41,6 @@ const resources = new Map([
   ['mac-session', 'Mac session'],
   ['notes-save', 'InnerSanctum Notes Save'],
   ['family-tunnel', 'Cloudflare Tunnel · familynest-lounge'],
-  ['game-tunnel', 'Cloudflare Tunnel · milestones-lounge'],
   ['public-service', 'MatterKeep public service'],
 ])
 const operations = [
@@ -55,14 +54,13 @@ const operations = [
     },
   },
   {
-    alias: 'milestones', component: 'game', date: '2026-12-17', relation: 'used',
+    alias: 'milestones', component: 'game', date: '2026-12-22', relation: 'used',
     evidence: [
-      'Build 12 playtest deployment (4a3588a) used the dedicated milestones-lounge tunnel to 127.0.0.1:8787 on the development Mac.',
-      'Both jobs are session-only.',
+      'The server and connector stopped on the Mac Studio.',
+      'The Build 12 playtest (4a3588a) ran in a Mac session on 2026-12-17.',
     ],
     uses: {
-      'mac-session': 'The game and tunnel ran on the development Mac for the playtest session only.',
-      'game-tunnel': 'The milestones-lounge tunnel carried the WebSocket playtest.',
+      'mac-session': 'The Mac hosted the Build 12 playtest. The server and connector have since stopped.',
     },
   },
   {

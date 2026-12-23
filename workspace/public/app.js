@@ -3,6 +3,7 @@ import { bindCloudflare } from './cloudflare.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindFiles } from './files.js'
+import { bindPlanning } from './planning.js'
 import { bindTasks } from './tasks.js'
 import { forgetBrowser, prepareBrowser, resumeBrowser } from './trusted.js'
 
@@ -63,7 +64,8 @@ let enrolled = document.body.dataset.enrolled === 'true'
 let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
 const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
-if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash)
+const plannerHash = /^#(overview|reading|ahead|review|account)$/
+if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash)
     && !/^#(?:project=[a-z0-9-]+|chat|tasks)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
@@ -242,6 +244,7 @@ function openLibrary(data) {
     if (!response.ok) throw new Error()
     events.signal.throwIfAborted()
     data.verified = true
+    planner.ensure()
     if (!$('#collection').hidden) render()
   }
 
@@ -453,14 +456,24 @@ function openLibrary(data) {
   const cloud = data.cloudflare && bindCloudflare({ data, request, element, verifyTab, signal: events.signal })
   const tasks = data.tasks && bindTasks({ data, projects, request, element, icon, verifyTab, signal: events.signal })
   const desk = bindDesk({
-    initial: data.settings, projects, currentAlias, request, element, icon, render, signal: events.signal,
+    initial: data.settings, suggestions: data.suggestions, projects, currentAlias, request, element, icon, signal: events.signal,
+    render() {
+      if ($('#planner').hidden) render()
+      else planner.draw()
+    },
+    read(id) { planner.read(id) },
     showAreas() {
       input.value = ''
       view = 'areas'
+      if (!$('#planner').hidden) {
+        location.hash = '#areas'
+        return
+      }
       if (files && location.hash !== '#areas') history.pushState(null, '', '#areas')
       render()
     },
   })
+  const planner = bindPlanning({ data, projects, desk, tasks, request, element, verifyTab, signal: events.signal })
   function render() {
     const filter = input.value.trim().toLowerCase()
     const list = $('#results')
@@ -471,6 +484,7 @@ function openLibrary(data) {
     if (files) files.render(view)
     const projectsOnly = files && location.hash === '#projects'
     const areas = desk.render(view, filter, projectsOnly)
+    planner.home(!$('#collection').hidden && !$('#desk').hidden)
     if (tasks) tasks.home(!$('#collection').hidden && !$('#desk').hidden)
     if (cloud) cloud.show(!$('#collection').hidden && !$('#desk').hidden)
     for (const tab of views) {
@@ -572,13 +586,16 @@ function openLibrary(data) {
       history.replaceState(history.state, '', `#${bookmark[1]}=${currentAlias(bookmark[2])}`)
     }
     const chatting = location.hash === '#chat'
-    const planning = !!tasks && location.hash === '#tasks'
+    const taskBoard = !!tasks && location.hash === '#tasks'
+    const planning = location.hash.match(plannerHash)?.[1]
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || planning
-    if (tasks) tasks.show(planning)
+    $('#collection').hidden = !!project || chatting || exploring || taskBoard || !!planning
+    if (tasks) tasks.show(taskBoard)
+    if ($('#collection').hidden) planner.home(false)
+    planner.show(planning, project)
     $('#project').hidden = !project
     $('#connections').hidden = !exploring
     $('#chat').hidden = !chatting
@@ -587,6 +604,9 @@ function openLibrary(data) {
     if (files && $('#collection').hidden) files.leave()
     if (cloud && $('#collection').hidden) cloud.show(false)
     if (planning) {
+      $('#planner-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (taskBoard) {
       $('#tasks-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (exploring) {
@@ -600,10 +620,10 @@ function openLibrary(data) {
     } else if (project) {
       // Keep the original return link when Back revisits this history entry.
       const previous = history.state?.from ?? (event ? new URL(event.oldURL).hash : '')
-      const from = connectionHash.test(previous) || libraryHash.test(previous) ? previous : '#library'
+      const from = connectionHash.test(previous) || libraryHash.test(previous) || plannerHash.test(previous) ? previous : '#library'
       if (!history.state) history.replaceState({ from }, '')
       $('#back').href = from
-      $('#back').replaceChildren(icon('arrow-left'), connectionHash.test(from) ? 'Connections' : 'Library')
+      $('#back').replaceChildren(icon('arrow-left'), connectionHash.test(from) ? 'Connections' : plannerHash.test(from) ? 'Overview' : 'Library')
       openProject(project)
       $('#project-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
@@ -627,6 +647,7 @@ function openLibrary(data) {
     view = 'projects'
     if (files) files.home()
     if (tasks) tasks.reset()
+    planner.reset()
     if (cloud) cloud.reset()
     connections.reset()
     navigate()

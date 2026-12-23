@@ -1,8 +1,23 @@
 # Milestones game server and Cloudflare route
 
 The [project registry](../../../project-registry.md) maps `/project-status milestones`
-to this checkout. The game uses `wss://milestones.lounge.fyi/play`; the root
-is not a web page.
+to this checkout. The former game endpoint `wss://milestones.lounge.fyi/play`
+is offline.
+
+## Playtest retirement
+
+On 2026-12-22 the owner retired the public playtest. The server and connector
+jobs were unloaded on the Mac Studio, port 8787 was closed and Cloudflare
+reported zero connectors. The proxied `milestones.lounge.fyi` CNAME pointed
+to the dedicated `milestones-lounge` tunnel. After checks for other uses, the
+CNAME was removed first and Cloudflare confirmed tunnel deletion at 20:29 CST.
+Both authoritative nameservers returned NXDOMAIN. The public `/play` WebSocket
+could no longer connect. The three other tunnels stayed healthy.
+
+The game source and local playtest instructions remain available. The old
+tunnel ID cannot be reused. The owner is considering Cloudflare Workers for
+a future relaunch. No Worker was deployed. The tunnel instructions below
+apply only if a new Mac-hosted playtest is separately approved.
 
 ## Playtest deployment
 
@@ -26,21 +41,15 @@ Two guests completed a public Long Play rotation over trusted TLS with a
 three-word invitation, live previews, Guess Along, a five-second automatic
 handoff and equal turns. The HTTPS root returned 404.
 
-The server and existing tunnel ran as separate user `launchd` jobs using
-private temporary copies. Both jobs are session-only and need restarting
-after logout or reboot. The DNS record and named tunnel persist.
-For an authorized operator check, these commands show the active job paths:
+The server and connector ran as separate session-only user `launchd` jobs
+using private temporary copies. These were the operator checks for that
+deployment:
 
 ```sh
 launchctl print "gui/$(id -u)/org.innersanctum.milestones.playtest.server"
 launchctl print "gui/$(id -u)/org.innersanctum.milestones.playtest.tunnel"
 cloudflared tunnel info milestones-lounge
 ```
-
-For a later session, use the existing tunnel UUID and DNS record. Start the
-server and connector only if the corresponding jobs are stopped. Skip the
-creation and DNS steps below. A new build in the checkout does not update
-the running copy.
 
 ## Prepare the host
 

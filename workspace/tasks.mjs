@@ -90,7 +90,7 @@ export function taskService(directory, sources, access) {
     items.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity)
       || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
     session.tasks = { token, writable, records: new Map(items.map(item => [item.id, {
-      revision: item.revision, archived: item.archived, project: item.project,
+      revision: item.revision, archived: item.archived, project: item.project, status: item.status,
     }])) }
     const visible = items.map(item => projectMoves.has(item.project)
       ? { ...item, project: projectMoves.get(item.project) } : item)

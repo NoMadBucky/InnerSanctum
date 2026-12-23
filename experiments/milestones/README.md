@@ -94,9 +94,10 @@ current Swift toolchain on macOS. This builds the SwiftNIO server and bundles
 Classic Mix and the thirteen themed packs. Debug simulators on the same Mac
 default to `ws://127.0.0.1:8787/play`. Use a different `PORT` if a playtest
 server already occupies that port. Devices and release builds require secure
-WebSockets and default to `wss://milestones.lounge.fyi/play`. To replace a
-saved playtest address, open **Game server → Use default server**. See the
-[hosting runbook](Design/Hosting.md) for the named Cloudflare tunnel.
+WebSockets and default to `wss://milestones.lounge.fyi/play`. That public
+[playtest was retired](Design/Hosting.md#playtest-retirement) on 2026-12-22.
+**Game server → Use default server** still selects the retired address on
+devices. For a new playtest, enter the approved server address instead.
 
 Use matching app and server builds. The three-word lobby and timed handoff
 require a newer server and app than the original Phase 2 playtest (Build 11).

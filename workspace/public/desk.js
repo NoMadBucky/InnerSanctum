@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector)
 
-export function bindDesk({ initial, projects, currentAlias, request, element, icon, render, showAreas, signal }) {
+export function bindDesk({ initial, suggestions, projects, currentAlias, request, element, icon, render, showAreas, read, signal }) {
   let settings = initial
   let editing
   let saving = false
@@ -10,6 +10,7 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
     ...area, projects: [...new Set(area.projects.map(currentAlias))],
   }))
   const active = () => areas().filter(area => !area.paused)
+  const highlighted = () => active().filter(area => area.highlight !== false)
   const close = $('#editor .dialog-top button')
   close.onclick = () => editor.close()
   editor.oncancel = event => { if (saving) event.preventDefault() }
@@ -63,7 +64,7 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
   function edit(area, nas = false) {
     if (saving || !settings) return
     editing = area
-    $('#editor-title').textContent = nas ? 'Synology NAS' : area ? 'Edit area' : 'Add area'
+    $('#editor-title').textContent = nas ? 'Synology NAS' : area?.id ? 'Edit area' : 'Add area'
     $('#editor-error').textContent = ''
     $('#area-form').hidden = nas
     $('#nas-form').hidden = !nas
@@ -76,7 +77,10 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
     } else {
       $('#area-name').value = area?.name ?? ''
       $('#area-note').value = area?.note ?? ''
-      $('#remove-area').hidden = !area
+      $('#area-terms').value = area?.terms ?? ''
+      $('#area-revisit').value = area?.revisit ?? ''
+      $('#area-highlight').checked = area?.highlight !== false
+      $('#remove-area').hidden = !area?.id
       for (const { alias, name } of projects.values()) {
         const label = element('label')
         const input = element('input')
@@ -98,6 +102,7 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
     const checked = document.querySelectorAll('#area-projects input:checked')
     save({ action: 'area', area: {
       id: editing?.id, name: $('#area-name').value, note: $('#area-note').value,
+      terms: $('#area-terms').value.trim(), revisit: $('#area-revisit').value, highlight: $('#area-highlight').checked,
       projects: [...checked].map(box => box.value), paused: editing?.paused ?? false,
     } })
   }
@@ -139,11 +144,22 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
       }
     }
     const highlights = $('#highlights')
-    const current = active()
+    const current = highlighted()
+    const choices = $('#area-suggestions')
+    choices.replaceChildren()
     highlights.replaceChildren()
     if (!current.length) {
-      const hint = areas().length ? 'All areas are paused.' : 'Keep a question or research topic in view.'
+      const hint = active().length ? 'Highlight an area to keep it here.'
+        : areas().length ? 'All areas are paused.' : 'Keep a question or research topic in view.'
       highlights.append(element('p', settings ? hint : 'Settings unavailable'))
+    }
+    if (settings) {
+      for (const [name, terms] of suggestions) {
+        if (areas().some(area => area.name.toLowerCase() === name.toLowerCase())) continue
+        const add = element('button', `+ ${name}`)
+        add.onclick = () => edit({ name, terms, projects: [] })
+        choices.append(add)
+      }
     }
     for (const area of current.slice(0, 4)) {
       const chip = element('button', area.name)
@@ -168,6 +184,7 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
     const info = element('div')
     info.append(element('h3', area.name))
     if (area.note) info.append(element('p', area.note))
+    if (area.revisit) info.append(element('small', `Revisit ${area.revisit}`))
     const links = element('div')
     for (const alias of area.projects) {
       const project = projects.get(alias)
@@ -184,12 +201,34 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
     editArea.onclick = () => edit(area)
     const pause = element('button', area.paused ? 'Resume' : 'Pause')
     pause.onclick = () => save({ action: 'area', area: { ...area, paused: !area.paused } })
+    if (!area.paused) {
+      const star = element('button')
+      star.className = 'area-star'
+      star.append(icon('star'))
+      const marked = area.highlight !== false
+      star.setAttribute('aria-pressed', String(marked))
+      star.setAttribute('aria-label', `${marked ? 'Unhighlight' : 'Highlight'} ${area.name}`)
+      star.onclick = () => save({ action: 'area', area: { ...area, highlight: !marked } })
+      const list = active(), index = list.findIndex(row => row.id === area.id)
+      actions.append(star)
+      for (const [direction, target] of [['up', list[index - 1]], ['down', list[index + 1]]]) {
+        const move = element('button', direction === 'up' ? '↑' : '↓')
+        move.setAttribute('aria-label', `Move ${direction}: ${area.name}`)
+        move.disabled = !target
+        move.onclick = () => save({ action: 'move', id: area.id, target: target.id })
+        actions.append(move)
+      }
+      const reading = element('button', 'Read')
+      reading.onclick = () => read(area.id)
+      actions.append(reading)
+    }
     actions.append(editArea, pause)
     row.append(info, actions)
     return row
   }
 
   return {
+    areas, highlighted, edit, showAreas,
     related(alias) {
       const names = active().filter(area => area.projects.includes(alias)).map(area => area.name)
       return names.length ? `Active areas: ${names.join(' · ')}` : ''
@@ -198,7 +237,7 @@ export function bindDesk({ initial, projects, currentAlias, request, element, ic
       $('#desk').hidden = view !== 'projects' || !!filter || projectsOnly
       $('#areas').hidden = view !== 'areas'
       if (!$('#desk').hidden) overview()
-      const matches = areas().filter(area => [area.name, area.note,
+      const matches = areas().filter(area => [area.name, area.note, area.terms,
         ...area.projects.map(alias => projects.get(alias)?.name),
       ].join(' ').toLowerCase().includes(filter))
       if (view === 'areas') {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Barry — recovered public feeds</title>
+  </head>
+  <body>
+    <outline type="rss" text="Simon Willison — Everything" title="Simon Willison — Everything" xmlUrl="https://simonwillison.net/atom/everything/" htmlUrl="https://simonwillison.net/"/>
+    <outline type="rss" text="EFF Updates — includes Deeplinks" title="EFF Updates — includes Deeplinks" xmlUrl="https://www.eff.org/rss/updates.xml" htmlUrl="https://www.eff.org/deeplinks"/>
+    <outline type="rss" text="Joe Bissonnette — JB" title="Joe Bissonnette — JB" xmlUrl="https://mojo123456.substack.com/feed" htmlUrl="https://mojo123456.substack.com/"/>
+    <outline type="rss" text="Schneier on Security" title="Schneier on Security" xmlUrl="https://www.schneier.com/feed/atom/" htmlUrl="https://www.schneier.com/"/>
+    <outline type="rss" text="404 Media" title="404 Media" xmlUrl="https://www.404media.co/rss/" htmlUrl="https://www.404media.co/"/>
+    <outline type="rss" text="Ethan Mollick — One Useful Thing" title="Ethan Mollick — One Useful Thing" xmlUrl="https://www.oneusefulthing.org/feed" htmlUrl="https://www.oneusefulthing.org/"/>
+    <outline type="rss" text="Andrew Sullivan — The Weekly Dish" title="Andrew Sullivan — The Weekly Dish" xmlUrl="https://andrewsullivan.substack.com/feed" htmlUrl="https://andrewsullivan.substack.com/"/>
+    <outline type="rss" text="Cory Doctorow — Pluralistic" title="Cory Doctorow — Pluralistic" xmlUrl="https://pluralistic.net/feed/" htmlUrl="https://pluralistic.net/"/>
+  </body>
+</opml>

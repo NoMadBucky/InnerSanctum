@@ -9,6 +9,7 @@
   <link rel="icon" href="/sunset.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/planning.css">
   <script defer src="/passkeys.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -100,6 +101,15 @@
             <button data-view="areas" aria-pressed="false">Areas <span></span></button>
             <a id="open-containers" aria-label="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
+          <div id="home-planning" hidden>
+            <div id="plan-nav" role="navigation" aria-label="Planning">
+              <a href="#overview">Overview</a>
+              <a href="#reading">Reading</a>
+              <a href="#ahead">Looking ahead</a>
+              <a href="#review">Weekly review</a>
+              <a href="#account">Account &amp; Spaces</a>
+            </div>
+          </div>
           <section id="home-tasks" hidden aria-label="Highlighted tasks">
             <div class="split">
               <h2>Highlighted tasks</h2>
@@ -125,6 +135,7 @@
                 <button class="text-button" id="add-area"><svg aria-hidden="true"><use href="#plus"/></svg>Add area</button>
               </div>
               <div id="highlights"></div>
+              <div id="area-suggestions"></div>
             </div>
             <div class="connections">
               <div>
@@ -148,6 +159,10 @@
             </div>
           </section>
           <p id="desk-error" class="warning" role="status"></p>
+          <section id="home-plans" hidden>
+            <div class="split"><h2>Projects at a glance</h2><a href="#overview" class="map-link">All plans</a></div>
+            <div id="home-rows"></div>
+          </section>
           <section id="cloud-panel" aria-label="Cloudflare inventory" hidden>
             <div class="split">
               <h2>Cloudflare</h2>
@@ -226,6 +241,80 @@
           </section>
           <div class="grid" id="cards"></div>
           <ul id="results"></ul>
+        </section>
+        <section id="planner" aria-labelledby="planner-title" hidden>
+          <a class="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+          <div id="planning-navigation"></div>
+          <div class="split">
+            <h1 id="planner-title" tabindex="-1"></h1>
+            <button class="map-link" id="refresh-plans" hidden>Refresh plans &amp; tasks</button>
+          </div>
+          <div id="plan-verify" hidden>
+            <p>Confirm your passkey for plans, saved reading and calendar access in this tab.</p>
+            <button id="verify-plans" class="primary compact">Verify with passkey</button>
+          </div>
+          <p id="planner-status" class="warning" role="status"></p>
+          <section id="plan-overview" hidden>
+            <div class="plan-columns">
+              <div>
+                <div class="split"><h2>Highlighted tasks</h2><a class="map-link" href="#tasks">All tasks</a></div>
+                <div id="overview-tasks"></div>
+              </div>
+              <div>
+                <div class="split"><h2>Research &amp; interests</h2><button class="map-link" id="manage-areas">Areas</button></div>
+                <div id="overview-areas"></div>
+              </div>
+            </div>
+            <div class="split"><h2>Projects at a glance</h2><small>Select a row to edit your plan.</small></div>
+            <div id="plan-rows"></div>
+          </section>
+          <section id="plan-reading" hidden>
+            <div id="reading-controls">
+              <select id="reading-source" aria-label="Reading source">
+                <option value="all">All sources</option>
+                <option value="hn">Hacker News</option>
+                <option value="feeds">Feeds</option>
+                <option value="saved">Saved</option>
+              </select>
+              <select id="reading-area" aria-label="Filter by interest"></select>
+              <button id="refresh-reading" class="primary compact">Refresh all</button>
+              <a href="#account" class="map-link">Bluesky, Leaflet &amp; Spaces</a>
+            </div>
+            <p class="hint" id="reading-status" role="status"></p>
+            <details id="source-times">
+              <summary>Sources and last checks</summary>
+              <div></div>
+              <a class="map-link" id="feed-export" download="barry-feeds.opml">Download feeds (OPML)</a>
+            </details>
+            <div class="split">
+              <p id="reading-count" class="hint"></p>
+              <button id="edit-reading-area" class="text-button" hidden>Edit interest</button>
+            </div>
+            <div id="reading-cards"></div>
+            <button class="map-link" id="reading-more" hidden>Show more</button>
+          </section>
+          <section id="plan-account" hidden>
+            <p class="hint">Open the original apps in a new tab and sign in there. This dashboard has no social account connection or permission to read private Spaces.</p>
+            <div id="account-links"></div>
+          </section>
+          <section id="plan-dates" hidden>
+            <div id="calendar-controls" hidden>
+              <div><strong>Personal Google Calendar</strong>
+                <p id="calendar-status" class="hint" role="status">Load 90 days into this verified tab. The Mac may ask for Keychain access.</p>
+              </div>
+              <button class="map-link" id="load-calendar">Load calendar</button>
+              <button class="text-button" id="clear-calendar" hidden>Clear events</button>
+            </div>
+            <div class="split">
+              <select id="date-filter" aria-label="Filter dates">
+                <option value="">All dates</option><option>Deadline</option><option>Calendar</option>
+                <option>Review</option><option>Target</option>
+              </select>
+              <label><input type="checkbox" id="own-dates"> Hide others’ tasks</label>
+            </div>
+            <p id="week-hint" class="hint" hidden>Overdue and due through the next seven days, followed by plans to review.</p>
+            <div id="date-rows"></div>
+          </section>
         </section>
         <section id="tasks" aria-labelledby="tasks-title" hidden>
           <div class="split">
@@ -309,6 +398,7 @@
             <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All project assets</a>
             <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
           </div>
+          <section id="project-plan" hidden></section>
           <section id="project-gallery" aria-labelledby="project-gallery-title" hidden>
             <div class="split">
               <h2 id="project-gallery-title">Project assets</h2>
@@ -406,6 +496,7 @@
           <button aria-label="Close task"><svg aria-hidden="true"><use href="#close"/></svg></button>
         </div>
         <form class="fields" id="task-form" autocomplete="off">
+          <button id="task-step" class="map-link" type="button" hidden>Plan next step</button>
           <label for="task-title">Task</label>
           <input id="task-title" required maxlength="500" spellcheck="false" autocorrect="off">
           <label for="task-destination">Project</label>
@@ -487,6 +578,21 @@
         </div>
         <div id="detail"></div>
       </dialog>
+      <dialog id="plan-editor" aria-labelledby="plan-heading">
+        <div class="dialog-top">
+          <h2 id="plan-heading"></h2>
+          <button aria-label="Close plan editor"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <form id="plan-form" class="fields" autocomplete="off">
+          <div id="plan-fields"></div>
+          <small>Private to this workspace. Shared tasks are unchanged.</small>
+          <div class="actions">
+            <button class="primary compact" type="submit">Save</button>
+            <button class="text-button" id="remove-reference" type="button" hidden>Remove saved item</button>
+          </div>
+          <p id="plan-error" class="warning" role="alert"></p>
+        </form>
+      </dialog>
       <dialog id="editor" aria-labelledby="editor-title">
         <div class="dialog-top">
           <h2 id="editor-title"></h2>
@@ -498,6 +604,11 @@
             <input id="area-name" maxlength="100" required placeholder="A topic you’re exploring">
             <label for="area-note">Question or note <small>Optional</small></label>
             <textarea id="area-note" rows="3" maxlength="1000" placeholder="What would you like to find out?"></textarea>
+            <label for="area-terms">Reading phrases <small>Separate with commas</small></label>
+            <input id="area-terms" maxlength="400" placeholder="Match headlines by topic or phrase">
+            <label for="area-revisit">Revisit on <small>Optional</small></label>
+            <input id="area-revisit" type="date">
+            <label><input type="checkbox" id="area-highlight"> Highlight on Home and Overview</label>
             <fieldset>
               <legend>Related projects <small>Optional</small></legend>
               <div id="area-projects"></div>

@@ -10,14 +10,18 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
+import { calendarSource } from './calendar.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { buildConnections } from './connections.mjs'
 import { containerSource } from './containers.mjs'
+import { upcoming } from './events.mjs'
 import { createLibrary } from './library.mjs'
+import { planning } from './planning.mjs'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
+import { feeds, parseFeed, readingSource } from './reading.mjs'
 import { taskService, taskSource } from './tasks.mjs'
 
 async function fixture(t, options = {}) {
@@ -54,10 +58,11 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
-    await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js')]) {
+    await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
+    await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
-      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b/i)
+      /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com/i)
   }
   for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
     ['/sunset.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon']]) {
@@ -70,13 +75,14 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
+    '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
+    '/tasks', '/planning', '/reading', '/calendar', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -207,7 +213,8 @@ test('connections preserve project, component and route identities across shared
     ['landing', 'barry', 'design'], ['milestones', 'family-nest', 'bijou', 'subkey'],
   ])
   const operating = connections.filter(item => item.kind === 'operation')
-  assert.equal(operating.length, 6)
+  assert.equal(operating.length, 5)
+  assert.ok(!operating.some(item => item.id === 'game-tunnel'))
   for (const entry of operating.flatMap(item => item.entries)) {
     assert.ok(parts.includes(`${entry.alias}:${entry.component}`))
     assert.equal(entry.date, projects.find(project => project.alias === entry.alias).date)
@@ -218,6 +225,7 @@ test('connections preserve project, component and route identities across shared
     ['family-nest', 'web', 'requires'], ['milestones', 'game', 'used'],
   ])
   const game = projects.find(project => project.alias === 'milestones')
+  assert.match(game.note, /The milestones-lounge tunnel and its DNS record were deleted\./)
   const neighbor = { alias: 'neighbor', source: '', links: ['https://milestones.lounge.fyi/other', 'https://[invalid'] }
   const [shared] = buildConnections([game, neighbor]).filter(item => item.kind === 'host')
   assert.deepEqual(shared.entries.map(entry => entry.detail), ['/play', '/other'])
@@ -230,7 +238,7 @@ test('changed evidence drops the affected operating links while keeping other us
   for (const change of [{ date: '2026-12-22' }, { note: site.note.replace('Hosting requires', 'Hosting no longer requires') },
     { components: [] }, { note: undefined }]) {
     const records = buildConnections([{ ...site, ...change }, game])
-    assert.deepEqual(records.filter(item => item.kind === 'operation').map(item => item.id), ['mac-session', 'game-tunnel'])
+    assert.deepEqual(records.filter(item => item.kind === 'operation').map(item => item.id), ['mac-session'])
     assert.deepEqual(records.find(item => item.id === 'mac-session').entries.map(entry => entry.alias), ['milestones'])
     assert.equal(records.find(item => item.kind === 'checkout').entries.length, 2)
   }
@@ -989,6 +997,9 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
   assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
   assert.equal((await post(origin, '/tasks', { grant, verified: true, action: 'list' })).status, 401)
+  for (const endpoint of ['/planning', '/reading', '/calendar']) {
+    assert.equal((await post(origin, endpoint, { grant, verified: true, action: 'load' })).status, 401)
+  }
   assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
   assert.equal((await post(origin, '/library/preview', { grant, thumbnail: true })).status, 401)
   const poster = await post(origin, '/preview', { grant, id: 'barry:illustration' })
@@ -1016,6 +1027,246 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   await click('Lock')
   await other.locator('#workspace').waitFor({ state: 'detached' })
   assert.equal((await post(origin, '/library', { grant, view: 'files' })).status, 403)
+})
+
+test('plans check source-qualified selections, revisions, valid dates and private file safety', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-plans-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const session = { pages: new Set(['barry', 'bho']), tasks: { records: new Map([
+    ['personal:1234567', { project: 'cove' }], ['work:1234567', { project: 'bho' }],
+    ['personal:1234568', { project: 'barry', status: 'Completed' }],
+  ]) } }
+  const apply = input => planning(directory, input, session)
+  const plan = { alias: 'barry', state: 'Active', progress: 'First pass', goal: 'Release', deadline: '2028-02-29',
+    target: '2028-04', revisit: '', milestone: 'Review', lead: 'personal:1234567' }
+  const save = change => apply({ action: 'plan', revision: 0, plan: { ...plan, ...change } }).status
+  assert.equal(save({ lead: 'work:1234567' }), 409)
+  assert.equal(save({ lead: 'personal:1234568' }), 409)
+  assert.equal(save({ alias: '__proto__' }), 400)
+  assert.equal(save({ target: '2027-00' }), 400)
+  assert.equal(save({ deadline: '2026-02-29' }), 400)
+  assert.equal(save({}), 200)
+  assert.equal(save({}), 409)
+  assert.equal(apply({ action: 'save', revision: 1, url: 'https://unknown.invalid/' }).status, 409)
+  for (const [index, id] of ['personal:1234567', 'work:1234567'].entries()) {
+    assert.equal(apply({ action: 'step', revision: index + 1, id, next: String(index), follow: '' }).status, 200)
+  }
+  const current = apply({ action: 'list' }).result
+  assert.deepEqual(current.steps.map(entry => entry.next), ['0', '1'])
+  assert.equal(current.plans[0].lead, 'personal:1234567')
+  const file = join(directory, 'planning.json')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  writeFileSync(file, 'broken')
+  assert.equal(save({}), 503)
+  assert.equal(readFileSync(file, 'utf8'), 'broken')
+})
+
+test('the reader uses fixed public sources, filters EFF, rejects unsafe XML and keeps front-page order', async () => {
+  const opml = readFileSync(join(import.meta.dirname, 'barry-feeds.opml'), 'utf8')
+  assert.deepEqual([...opml.matchAll(/xmlUrl="([^"]+)"/g)].map(match => match[1]), feeds.map(([, url]) => url))
+  const entry = url => `<entry><title>Title &amp; text</title><published>2026-12-20T15:00:00Z</published>
+    <link href="${url}"/><link rel="self" href="https://bad.invalid/"/></entry>`
+  const xml = `<feed>${entry('https://www.eff.org/deeplinks/story')}${entry('https://www.eff.org/updates/story')}
+    ${entry('javascript:alert(1)')}${entry('https://secret@bad.invalid/')}</feed>`
+  assert.equal(parseFeed(xml, 'EFF Deeplinks').length, 1)
+  assert.equal(parseFeed(xml, 'Other').length, 2)
+  assert.throws(() => parseFeed(`<!DOCTYPE feed>${xml}`, 'Other'))
+  let count = 0, now = 100_000
+  const read = readingSource(async (url, options) => {
+    count++
+    assert.equal(options.redirect, 'error')
+    if (now > 100_000) throw new Error('offline')
+    if (url.endsWith('/topstories.json')) return Response.json([9, 2, 7])
+    if (url.includes('/item/')) {
+      const id = Number(url.match(/(\d+)\.json/)[1])
+      return Response.json({ id, time: 1000 + id, title: `Entry ${id}`, url: 'javascript:alert(1)' })
+    }
+    if (url === feeds[0][1]) return new Response('offline', { status: 503 })
+    return new Response(xml)
+  }, () => now)
+  const session = {}
+  await read('list', session)
+  assert.equal(count, 0)
+  const { groups } = await read('all', session)
+  assert.equal(count, 12)
+  assert.equal(groups[0].failed, true)
+  assert.equal(groups[1].items.length, 1)
+  assert.deepEqual(groups.at(-1).items.map(item => item.title), ['Entry 9', 'Entry 2', 'Entry 7'])
+  assert.ok(groups.at(-1).items.every(item => item.url === item.discussion))
+  assert.equal(await read('https://bad.invalid', session), undefined)
+  now += 32_000
+  const offline = await read('all', session)
+  assert.deepEqual(offline.groups[1].items, groups[1].items)
+  assert.deepEqual(offline.groups.at(-1).items, groups.at(-1).items)
+  assert.ok(offline.groups.every(group => group.failed))
+  assert.equal(offline.groups.at(-1).checked, 100_000)
+})
+
+test('personal calendar bounds dates, isolates exceptions by UID and omits metadata and cancelled occurrences', () => {
+  const event = text => `BEGIN:VEVENT\n${text}\nEND:VEVENT`
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0',
+    event('UID:a\nDTSTART:20261221T160000Z\nRRULE:FREQ=DAILY;COUNT=6\nEXDATE:20261223T160000Z\nSUMMARY:Series'),
+    event('UID:a\nRECURRENCE-ID:20261224T160000Z\nSTATUS:CANCELLED'),
+    event('UID:a\nRECURRENCE-ID:20261225T160000Z\nDTSTART:20261225T190000Z\nSUMMARY:Moved'),
+    event('UID:b\nDTSTART;VALUE=DATE:20261223\nSUMMARY:Day\nDESCRIPTION:Hidden\nLOCATION:Hidden'),
+    event('UID:c\nDTSTART;VALUE=DATE:20271223\nSUMMARY:Future'),
+    event('UID:d\nDTSTART:20261226T160000Z\nSTATUS:CANCELLED'),
+    'END:VCALENDAR'].join('\r\n')
+  const result = upcoming(body, new Date('2026-12-22T12:00'))
+  assert.equal(result.partial, false)
+  assert.deepEqual(result.events.map(item => item.title), ['Series', 'Day', 'Moved', 'Series'])
+  assert.equal(result.events[1].end, '2026-12-24')
+  assert.equal(result.events[2].start, '2026-12-25T19:00:00.000Z')
+  assert.doesNotMatch(JSON.stringify(result), /Hidden|UID|DESCRIPTION/)
+})
+
+test('calendar reads use only the Keychain URL, refuse redirects and never return credentials or diagnostics', async () => {
+  const secret = 'a'.repeat(32)
+  const url = `https://calendar.google.com/calendar/ical/owner%40example.invalid/private-${secret}/basic.ics`
+  let address, calls = 0
+  const read = calendarSource({ key: { read: () => address }, get: async (target, options) => {
+    assert.equal(target, url)
+    assert.equal(options.redirect, 'error')
+    if (++calls === 1) throw new Error(url)
+    if (calls === 2) return new Response('', { status: 302 })
+    return new Response('BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR')
+  } })
+  const signal = new AbortController().signal
+  for (address of [null, url + '?other', url.replace('owner%40', '%2f'), url.replace('google.com', 'google.com.invalid')]) {
+    assert.equal((await read(signal)).error, 'key')
+  }
+  assert.equal(calls, 0)
+  address = url
+  for (let i = 0; i < 2; i++) assert.deepEqual(await read(signal), { error: 'unavailable' })
+  assert.deepEqual((await read(signal)).events, [])
+  assert.equal(calls, 3)
+})
+
+test('planning, independent interests, saved reading and on-demand dates work in a verified tab', browserOptions, async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'sanctum-planning-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  let writes = 0, reads = 0, events = 0
+  const source = (key, title, project) => async input => {
+    if (input.action === 'detail') return { text: 'Original text' }
+    if (input.action !== 'list') { writes++; throw new Error() }
+    return { items: [{ id: `${key}:1234567`, title, project, revision: 'c'.repeat(64), due: '2026-01-01',
+      assignment: 'mine', status: 'Pending', order: 1 }] }
+  }
+  const tasks = taskService(folder, { personal: source('personal', 'Personal action', 'barry'),
+    work: source('work', 'Team action', 'bho') }, { personal: 'write', work: 'write' })
+  const reading = readingSource(async () => {
+    reads++
+    return new Response(`<rss><channel><item><link>https://example.org/deeplinks/news</link>
+      <pubDate>2026-12-22T09:00:00Z</pubDate><title><![CDATA[ATProto Spaces <img>]]></title></item></channel></rss>`)
+  })
+  const calendar = async () => {
+    events++
+    return { events: [{ title: 'Personal event', start: '2026-12-23', end: '2026-12-24' }] }
+  }
+  const { library } = sampleMac(t)
+  const { page, origin, launcher, grant, click, restart } = await enrolledPage(t, { tasks, calendar, reading, library })
+  const plans = join(dirname(launcher), 'planning.json')
+  const go = view => page.locator(`#plan-nav a[href="#${view}"]`).click()
+  const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const save = async () => {
+    await page.locator('#plan-form button[type=submit]').click()
+    await page.locator('#plan-editor').waitFor({ state: 'hidden' })
+  }
+  assert.equal((await post(origin, '/calendar', { grant })).status, 400)
+  await click('+ ATProto Spaces')
+  await page.locator('#area-revisit').fill('2027-02-03')
+  await click('Save area')
+  await page.locator('#editor').waitFor({ state: 'hidden' })
+  await click('+ Atmosphere & ATProto')
+  await click('Save area')
+  await click('ATProto Spaces')
+  await click('Move up: ATProto Spaces')
+  await page.locator('#active-areas article:first-child h3').getByText('ATProto Spaces').waitFor()
+  await click('Unhighlight Atmosphere & ATProto')
+  await page.locator('.area-star[aria-pressed=false]').waitFor()
+  await page.locator('#active-areas article:first-child').getByText('Read', { exact: true }).click()
+  await page.locator('#refresh-reading:enabled').waitFor()
+  assert.equal(reads, 0)
+  await page.locator('#reading-source').selectOption('feeds')
+  await click('Refresh feeds')
+  await click('Save to research')
+  assert.equal(reads, 8)
+  assert.equal(await page.locator('#reading-cards img').count(), 0)
+  assert.equal(await page.locator('#plan-fields input:checked').count(), 1)
+  await page.getByLabel('Why keep this?').fill('Private bookmark note')
+  await save()
+  await page.locator('#reading-source').selectOption('saved')
+  await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
+  await click('Draft task')
+  assert.equal(await page.locator('#task-title').inputValue(), 'ATProto Spaces <img>')
+  assert.equal(await page.locator('#task-text').inputValue(), 'https://example.org/deeplinks/news')
+  assert.equal(await page.locator('#task-destination').inputValue(), '')
+  await click('Close task')
+  await go('overview')
+  await page.locator('#plan-rows .plan-row').first().waitFor()
+  assert.deepEqual(await page.locator('#overview-areas strong').allTextContents(), ['ATProto Spaces'])
+  await page.locator('#plan-rows .plan-row').filter({ has: page.locator('a[href="#project=barry"]') }).locator('.plan-details').click()
+  await page.getByLabel('Where it stands').fill('Reviewed layout')
+  await page.getByLabel('Next task', { exact: true }).selectOption('personal:1234567')
+  await page.getByLabel('Long-term goal').fill('Keep references')
+  await page.getByLabel('Target month').fill('2027-09')
+  await page.getByLabel('Firm deadline').fill('2027-03-01')
+  await save()
+  await click('Edit next step')
+  await page.getByLabel('Next step', { exact: true }).fill('Check the original')
+  await page.getByLabel('Follow up on').fill('2027-01-15')
+  await save()
+  await page.locator('#plan-rows').getByText('Check the original').waitFor()
+  await page.locator('#plan-rows a[href="#project=barry"]').click()
+  await page.locator('#project-plan').getByText('Keep references').waitFor()
+  await page.locator('#back').click()
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.locator('#plan-rows').waitFor()
+  await fits()
+  await go('ahead')
+  await page.locator('#date-rows').getByText('Team action').waitFor()
+  await page.locator('#date-rows').getByText('Team action').click()
+  await click('Open original task')
+  await page.locator('#task-editor').waitFor()
+  assert.equal(await page.locator('#task-text').inputValue(), 'Original text')
+  await click('Plan next step')
+  assert.equal(await page.getByLabel('Next step', { exact: true }).inputValue(), '')
+  await click('Close plan editor')
+  await click('Close task')
+  await fits()
+  assert.equal(events, 0)
+  await click('Load calendar')
+  await page.locator('#date-rows').getByText('Personal event').waitFor()
+  assert.equal(events, 1)
+  await page.locator('#date-filter').selectOption('Target')
+  assert.equal(await page.locator('#date-rows strong').count(), 1)
+  await page.locator('#date-rows').getByText('September 2027').waitFor()
+  await go('review')
+  await page.locator('#week-hint').waitFor()
+  await fits()
+  await go('account')
+  await page.locator('#account-links a').first().waitFor()
+  await fits()
+  await go('reading')
+  await page.locator('#reading-cards article').waitFor()
+  await fits()
+  assert.equal(writes, 0)
+  assert.doesNotMatch(readFileSync(plans, 'utf8'), /Personal event|Team action|Original text/)
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Private bookmark|Personal event|Check the original/)
+  await restart()
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  await page.locator('#home-plans').getByText('Check the original').waitFor()
+  await go('reading')
+  await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
+  await page.reload()
+  await page.locator('#verify-plans').waitFor()
+  assert.doesNotMatch(await page.content(), /Private bookmark|Personal event|Check the original/)
+  await click('Verify with passkey')
+  await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
+  assert.equal(events, 1)
+  assert.equal(reads, 8)
 })
 
 test('retired task tags display under Barry and survive unrelated edits without allowing new reader assignments', async t => {
@@ -1251,7 +1502,7 @@ test('connections link back to the exact component and registry evidence and pre
   assert.equal(await parts.locator('small').textContent(), 'Hosting requirements · 2026-12-21')
   assert.equal(await parts.locator('> div:has(a)').count(), 1)
   await parts.getByRole('link', { name: 'Mac session' }).click()
-  await results.getByText('2026-12-17').waitFor()
+  await results.getByText('2026-12-22').waitFor()
   assert.deepEqual(await results.locator('strong').allTextContents(), [
     'Hosted site and planner · Hosting requirements', 'Game server · Recorded use',
   ])
