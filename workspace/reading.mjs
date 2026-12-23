@@ -127,11 +127,8 @@ export function readingSource(get = fetch, now = Date.now) {
     const groups = sources.map(([source]) => ({ source, items: [], ...cache.get(source) }))
     session.stories = new Map(groups.flatMap(group => group.items.map(item => [item.url, item])))
     return { groups, opml, accounts: [
-      ['Bluesky Following', 'https://bsky.app/', 'Open your timeline and choose Following.'],
-      ['My posts', 'https://bsky.app/profile/badgernomad.lounge.fyi', 'Open your Bluesky profile.'],
       ['Leaflet Reader', 'https://leaflet.pub/reader', 'Read subscriptions and authors you follow.'],
       ['Reading Room', 'https://reading.lounge.fyi/g/reading.lounge.fyi', 'Open the private Space with a permitted account.'],
-      ['Bluesky account', 'https://bsky.app/settings/account', 'Review your account settings.'],
     ] }
   }
 }

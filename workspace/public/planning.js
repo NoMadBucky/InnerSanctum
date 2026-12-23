@@ -1,20 +1,14 @@
 import { bindReading } from './reading.js'
+import { bindFeeds, day, clock, label } from './feeds.js'
 
 const $ = selector => document.querySelector(selector)
 const visible = item => !item.archived && !['Completed', 'Failed'].includes(item.status)
 const names = { overview: 'Overview', reading: 'Reading', ahead: 'Looking ahead', review: 'Weekly review', account: 'Account & Spaces' }
-const day = date => new Date(date - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 function offset(days) {
   const date = new Date()
   date.setDate(date.getDate() + days)
   return day(date)
 }
-function label(value) {
-  const month = value.length === 7
-  return new Date(`${value}${month ? '-01' : ''}T12:00`).toLocaleDateString(undefined,
-    { month: month ? 'long' : 'short', year: 'numeric', day: month ? undefined : 'numeric' })
-}
-const clock = date => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 export function bindPlanning({ data, projects, desk, tasks, element, request, verifyTab, signal }) {
   const panel = $('#planner')
@@ -29,7 +23,8 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
   const remove = $('#remove-reference')
   const dateFilter = $('#date-filter')
   const hideOthers = $('#own-dates')
-  let current = '', project, state, loading, saving, calendar
+  let current = '', project, state, loading, saving
+  const onDates = () => current === 'ahead' || current === 'review'
   let steps = new Map(), plans = new Map()
   const items = () => tasks?.current?.()?.items.filter(visible) ?? []
   const name = alias => projects.get(alias)?.name ?? (alias || 'No project')
@@ -49,7 +44,9 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       status.textContent = 'Wait for Personal tasks to load, or refresh Tasks to check write access.'
     }
   }
-  const reading = bindReading({ element, request, desk, signal, saved: () => state?.saved ?? [], editReference, draft, action })
+  const reading = bindReading({ element, request, desk, signal, saved: () => state?.saved ?? [], editReference, draft, action,
+    blueskyLinks: data.blueskyLinks })
+  const feeds = bindFeeds({ data, request, element, signal, datesChanged() { if (onDates()) schedule() } })
 
   function accept(result) {
     state = result
@@ -250,13 +247,14 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
 
   function schedule() {
     const week = current === 'review'
+    const privateDates = data.verified && !!state
     const today = offset(0), through = offset(7)
     const dates = []
     const add = (kind, value, title, detail, edit, time = '', instant = 0) => {
       if (!value || (week && (kind === 'Target' || value > through)) || (!week && dateFilter.value && dateFilter.value !== kind)) return
       dates.push({ kind, value, title, detail, edit, time, instant, sort: kind === 'Target' ? `${value}-99` : value })
     }
-    const open = items().filter(item => !hideOthers.checked || item.assignment !== 'others')
+    const open = privateDates ? items().filter(item => !hideOthers.checked || item.assignment !== 'others') : []
     for (const item of open) {
       const timed = item.due?.includes('T')
       const date = timed && new Date(item.order)
@@ -264,7 +262,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       add('Deadline', timed ? day(date) : item.due, item.title, detail, () => editStep(item), timed ? clock(date) : '', item.order)
       add('Review', step(item.id)?.follow, item.title, detail, () => editStep(item))
     }
-    for (const plan of plans.values()) {
+    for (const plan of privateDates ? plans.values() : []) {
       const item = projects.get(plan.alias)
       if (!item || plan.state === 'Complete') continue
       const edit = () => editPlan(item)
@@ -272,16 +270,12 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       add('Target', plan.target, plan.goal || 'Project goal', item.name, edit)
       add('Review', plan.revisit, item.name, plan.progress || plan.state, edit)
     }
-    for (const area of desk.areas()) add('Review', area.revisit, area.name, 'Research interest', () => desk.edit(area))
-    for (const event of calendar?.events ?? []) {
-      const timed = event.start.includes('T')
-      const date = timed ? day(new Date(event.start)) : event.start
-      const end = timed ? day(new Date(event.end)) : event.end
-      const time = timed ? clock(new Date(event.start)) : 'All day'
-      const until = timed ? end : day(new Date(Date.parse(`${end}T00:00:00`) - 1))
-      const range = until > date ? ` · Through ${label(until)}` : ''
-      const finish = timed && event.end !== event.start ? ` · Ends ${clock(new Date(event.end))}` : ''
-      add('Calendar', date, event.title, `Personal${range}${finish}`, null, time, timed ? Date.parse(event.start) : 0)
+    if (privateDates) {
+      for (const area of desk.areas()) add('Review', area.revisit, area.name, 'Research interest', () => desk.edit(area))
+    }
+    const events = feeds.events()
+    for (const event of events ?? []) {
+      add('Calendar', event.start, event.title, `Personal${event.detail}`, null, event.time, event.instant)
     }
     const list = $('#date-rows')
     list.replaceChildren()
@@ -301,7 +295,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
       row(date.kind, date.title, date.detail, [late && 'Overdue', date.kind === 'Target' ? 'During the month' : label(date.value),
         date.time].filter(Boolean).join(' · '), date.edit)
     }
-    if (week) {
+    if (week && privateDates) {
       for (const item of projects.values()) {
         const plan = plans.get(item.alias)
         if (plan && ['Complete', 'Paused'].includes(plan.state)) continue
@@ -320,43 +314,15 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
         if (!step(item.id)?.next) row('Task', item.title, name(item.project), 'Set next step', () => editStep(item))
       }
     }
-    if (!list.childElementCount) list.append(element('p', week ? 'Nothing due for review.' : 'No dates in this view.'))
+    if (!list.childElementCount && (privateDates || events)) {
+      list.append(element('p', week && privateDates ? 'Nothing due for review.' : 'No dates in this view.'))
+    }
   }
   dateFilter.onchange = hideOthers.onchange = schedule
-  const fetchCalendar = $('#load-calendar')
-  const clearCalendar = $('#clear-calendar')
-  const calendarStatus = $('#calendar-status')
-  const calendarHint = calendarStatus.textContent
-  clearCalendar.onclick = () => {
-    calendar = undefined
-    clearCalendar.hidden = true
-    fetchCalendar.textContent = 'Load calendar'
-    calendarStatus.textContent = calendarHint
-    schedule()
-  }
-  fetchCalendar.onclick = async () => {
-    fetchCalendar.disabled = clearCalendar.disabled = true
-    calendarStatus.textContent = 'Reading your personal calendar…'
-    try {
-      const response = await request('/calendar', { action: 'load' })
-      if (!response.ok) throw new Error()
-      const result = await response.json()
-      if (signal.aborted) return
-      if (!result.events) throw new Error()
-      calendar = result
-      clearCalendar.hidden = false
-      fetchCalendar.textContent = 'Refresh calendar'
-      calendarStatus.textContent = `${result.events.length} events · 90 days · ${clock(new Date())}.`
-        + (result.partial ? ' Some events may be missing. Check Google Calendar.' : '')
-      schedule()
-    } catch {
-      if (!signal.aborted) calendarStatus.textContent = 'Calendar unavailable. Check Keychain access on the Mac.'
-        + (calendar ? ' Showing the previous results.' : '')
-    } finally { fetchCalendar.disabled = clearCalendar.disabled = false }
-  }
-
   function draw() {
-    if (signal.aborted || !data.verified || !state) return
+    if (signal.aborted) return
+    if (onDates()) schedule()
+    if (!data.verified || !state) return
     const missing = tasks?.current?.()?.unavailable ?? []
     status.textContent = missing.length ? `Task data unavailable: ${missing.join(', ')}. Dates and next steps may be incomplete.`
       : tasks && !tasks.current() ? 'Waiting for tasks. Refresh if the list stays unavailable.' : ''
@@ -371,13 +337,13 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
     }
     if (!current) return
     if (current === 'overview') overview()
-    if (['ahead', 'review'].includes(current)) schedule()
     if (current === 'reading') reading.draw()
   }
   function show(view, item) {
     current = view
     project = item
     if (dialog.open) dialog.close()
+    if (!onDates()) $('#date-rows').replaceChildren()
     panel.hidden = !view
     $('#project-plan').hidden = true
     const parent = view ? $('#planning-navigation') : home
@@ -391,13 +357,18 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
     if (!view) return draw()
     $('#planner-title').textContent = names[view]
     $('#plan-verify').hidden = data.verified
+    $('#plan-verify p').textContent = view === 'account' ? 'Verify to show Leaflet and private Space shortcuts.'
+      : onDates() ? 'Verify to include tasks, project dates and research reminders.'
+      : 'Confirm your passkey for plans and saved reading in this tab.'
     refresh.hidden = !data.verified || ['reading', 'account'].includes(view)
     for (const id of ['overview', 'reading', 'account', 'dates']) {
-      const selected = id === 'dates' ? ['ahead', 'review'].includes(view) : view === id
-      $(`#plan-${id}`).hidden = !data.verified || !selected
+      const selected = id === 'dates' ? onDates() : view === id
+      const allowed = data.verified || id === 'account' || (id === 'dates' && data.calendar)
+      $(`#plan-${id}`).hidden = !allowed || !selected
     }
-    $('#calendar-controls').hidden = !data.calendar
-    $('#week-hint').hidden = view !== 'review'
+    feeds.show(false, onDates())
+    $('#date-tools').hidden = !data.verified
+    $('#week-hint').hidden = view !== 'review' || !data.verified
     dateFilter.hidden = view === 'review'
     if (data.verified && ['reading', 'account'].includes(view)) reading.load()
     draw()
@@ -414,7 +385,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
   }
   refresh.onclick = () => { ensure(true); if (tasks) tasks.load() }
   signal.addEventListener('abort', () => {
-    state = calendar = undefined
+    state = undefined
     plans.clear()
     steps.clear()
     dialog.close()
@@ -423,6 +394,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, ve
     show, ensure, draw, editStep, step, available: () => !!state,
     read: reading.open,
     home(visible) {
+      feeds.show(visible)
       home.hidden = !visible
       $('#home-plans').hidden = true
       if (visible) draw()

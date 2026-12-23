@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
+import { blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
@@ -59,7 +60,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
-    await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js')]) {
+    await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
+    await fetch(origin + '/feeds.js')]) {
     assert.equal(response.status, 200)
     assert.doesNotMatch(await response.text(),
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com/i)
@@ -76,13 +78,14 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
+    '/bluesky', '/bluesky.mjs', '/calendar.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
     '/preview', '/preview?id=bijou:icon', '/experiments/lounge/party/art/synth.webp', '/posters/barry.webp',
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/planning', '/reading', '/calendar', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
+    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/containers', '/library', '/library/begin', '/library/verify', '/library/preview',
     '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
@@ -997,7 +1000,7 @@ test('a remembered sign-in needs a fresh passkey for the Mac library in each tab
   assert.doesNotMatch(JSON.stringify(snapshot), /Field notes\.md/)
   assert.equal((await post(origin, '/library', { grant, verified: true, view: 'files' })).status, 401)
   assert.equal((await post(origin, '/tasks', { grant, verified: true, action: 'list' })).status, 401)
-  for (const endpoint of ['/planning', '/reading', '/calendar']) {
+  for (const endpoint of ['/planning', '/reading']) {
     assert.equal((await post(origin, endpoint, { grant, verified: true, action: 'load' })).status, 401)
   }
   assert.equal((await post(origin, '/library/preview', { grant })).status, 401)
@@ -1102,6 +1105,65 @@ test('the reader uses fixed public sources, filters EFF, rejects unsafe XML and 
   assert.equal(offline.groups.at(-1).checked, 100_000)
 })
 
+const skyDid = 'did:plc:' + 'a'.repeat(24)
+function skyPost(key, text) {
+  return {
+    uri: `at://${skyDid}/app.bsky.feed.post/${key}`,
+    author: { did: skyDid, handle: 'writer.example', displayName: 'Writer', avatar: 'https://bad.invalid/avatar' },
+    record: { $type: 'app.bsky.feed.post', text, createdAt: '2026-12-19T10:00:00Z' },
+    likeCount: 12, replyCount: 1, embed: { uri: 'https://bad.invalid/embed' },
+  }
+}
+
+test('Bluesky uses public Discover order, fixed destinations, bounded text and a shared last good result', async () => {
+  const first = skyPost('one', 'First post')
+  const second = { ...skyPost('two', 'Second post'), likeCount: 2000 }
+  const hidden = skyPost('hidden', 'Unwanted')
+  const feed = [
+    { post: first }, { post: first }, { post: { ...hidden, uri: 'javascript:alert(1)' } },
+    { post: { ...hidden, uri: hidden.uri + '/../other' } },
+    { post: { ...hidden, author: { ...hidden.author, did: 'did:web:other.invalid' } } },
+    { post: { ...hidden, labels: [{ val: 'graphic-media' }] } },
+    { post: { ...hidden, author: { ...hidden.author, labels: [{ val: '!no-unauthenticated' }] } } },
+    { post: { ...hidden, record: { ...hidden.record, labels: { values: [{ val: 'nudity' }] } } } },
+    { post: hidden, reason: { $type: 'app.bsky.feed.defs#reasonRepost' } },
+    { post: { ...hidden, record: { ...hidden.record, reply: {} } } },
+    { post: second }, ...Array.from({ length: 15 }, (_, i) => ({ post: skyPost(i, 'Extra post') })),
+  ]
+  let now = 500_000
+  const calls = []
+  const read = blueskySource(async (url, options) => {
+    calls.push({ url: new URL(url), options })
+    if (calls.length === 2) throw new Error('private network diagnostic')
+    return Response.json({ feed })
+  }, () => now)
+  const [a, b] = await Promise.all([read('list'), read('refresh')])
+  assert.equal(calls.length, 1)
+  const { url, options } = calls[0]
+  assert.equal(url.origin + url.pathname, 'https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed')
+  assert.equal(url.searchParams.get('feed'), 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot')
+  assert.equal(options.credentials, 'omit')
+  assert.equal(options.redirect, 'error')
+  assert.equal(options.headers, undefined)
+  assert.equal(a, b)
+  assert.equal(a.posts.length, 12)
+  assert.deepEqual(a.posts.slice(0, 2).map(item => item.text), ['First post', 'Second post'])
+  assert.equal(a.posts[0].url, `https://bsky.app/profile/${skyDid}/post/one`)
+  assert.doesNotMatch(JSON.stringify(a), /bad.invalid|Unwanted/)
+  now += 35_000
+  assert.equal(await read('list'), a)
+  const stale = await read('refresh')
+  assert.deepEqual(stale, { ...a, failed: true })
+  assert.equal(await read('refresh'), stale)
+  now += 31_000
+  assert.equal((await read('list')).checked, now)
+  assert.equal(calls.length, 3)
+  for (const response of [new Response('', { status: 302 }), new Response('not JSON'),
+    new Response('{"feed":[]}', { headers: { 'content-length': '2000001' } })]) {
+    assert.deepEqual(await blueskySource(async () => response)('list'), { posts: [], failed: true })
+  }
+})
+
 test('personal calendar bounds dates, isolates exceptions by UID and omits metadata and cancelled occurrences', () => {
   const event = text => `BEGIN:VEVENT\n${text}\nEND:VEVENT`
   const body = ['BEGIN:VCALENDAR', 'VERSION:2.0',
@@ -1142,7 +1204,184 @@ test('calendar reads use only the Keychain URL, refuse redirects and never retur
   assert.equal(calls, 3)
 })
 
-test('planning, independent interests, saved reading and on-demand dates work in a verified tab', browserOptions, async t => {
+test('calendar reads share only in-flight work and cancel when the last tab locks', async () => {
+  const key = { read: () => `https://calendar.google.com/calendar/ical/owner/private-${'a'.repeat(32)}/basic.ics` }
+  const requests = []
+  const read = calendarSource({ key, get: (_, { signal }) => new Promise((resolve, reject) => {
+    requests.push({ signal, resolve })
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  }) })
+  const one = new AbortController(), two = new AbortController()
+  const left = read(one.signal), right = read(two.signal)
+  await Promise.resolve()
+  assert.equal(requests.length, 1)
+  one.abort()
+  assert.equal(requests[0].signal.aborted, false)
+  requests[0].resolve(new Response('BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR'))
+  await assert.rejects(left, { name: 'AbortError' })
+  assert.deepEqual((await right).events, [])
+  const again = read(two.signal)
+  await Promise.resolve()
+  assert.equal(requests.length, 2)
+  two.abort()
+  assert.ok(requests[1].signal.aborted)
+  await assert.rejects(again, { name: 'AbortError' })
+})
+
+test('Home feeds open on remembered sign-in without unlocking private records or contacting third parties from the browser',
+  browserOptions, async t => {
+    let calendarReads = 0, postReads = 0, fail = false
+    const time = hours => new Date(Date.now() + hours * 3_600_000).toISOString()
+    const events = Array.from({ length: 6 }, (_, i) => ({
+      title: `Appointment ${i + 1}`, start: time(2 * i + 1), end: time(2 * i + 2),
+    }))
+    const calendar = async () => {
+      calendarReads++
+      return fail ? { error: 'unavailable' } : { events: [...events, { title: 'Already ended', start: time(-2), end: time(-1) }] }
+    }
+    const bluesky = blueskySource(async () => {
+      postReads++
+      return Response.json({ feed: [{ post: skyPost('one', 'First post <img src="https://bad.invalid">') }] })
+    })
+    const cloud = cloudFixture()
+    cloud.saved = `${account}:${cloudToken}`
+    const studio = studioFixture()
+    studio.saved = fakeKey
+    const { library } = sampleMac(t)
+    const { page, click, origin, grant } = await enrolledPage(t, { calendar, bluesky, library, cloudflare: cloud.cloudflare, chat: studio.chat })
+    await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
+    await page.locator('#bluesky-posts a').waitFor()
+    assert.equal(await page.locator('#calendar-list li').count(), 5)
+    assert.doesNotMatch(await page.locator('#calendar-list').textContent(), /Already ended|Appointment 6/)
+    assert.equal((await post(origin, '/bluesky', { grant, action: 'post' })).status, 400)
+    await click('Lock')
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await page.locator('#calendar-list li').first().waitFor()
+    const outgoing = []
+    await page.context().route('**/*', route => {
+      const r = route.request()
+      if (new URL(r.url()).origin === origin) return route.continue()
+      outgoing.push([r.url(), r.headers().referer, r.postData()])
+      return route.fulfill({ contentType: 'text/html', body: 'External post' })
+    })
+    const requests = []
+    page.on('request', req => requests.push(new URL(req.url()).pathname))
+    const resume = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await page.reload()
+    const session = await (await resume).json()
+    assert.equal(session.verified, false)
+    assert.doesNotMatch(JSON.stringify(session), /Appointment|First post|zone1\.example/)
+    const listed = page.locator('#bluesky-posts')
+    await listed.getByText(/First post <img/).waitFor()
+    await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
+    await page.getByText('zone1.example').waitFor()
+    assert.equal(await page.locator('#home-feeds img').count(), 0)
+    assert.equal(await page.locator('#home-feeds').getByRole('button', { name: 'Verify with passkey' }).count(), 0)
+    assert.equal(await listed.locator('a').getAttribute('target'), '_blank')
+    assert.equal(await listed.locator('a').getAttribute('rel'), 'noopener noreferrer')
+    assert.match(await listed.textContent(), /12 likes · 1 reply/)
+    assert.equal(calendarReads, 3)
+    assert.equal(postReads, 1)
+    for (const width of [320, 390, 860, 1250]) {
+      await page.setViewportSize({ width, height: 780 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await page.locator('#bluesky-panel a[href="#account"]').click()
+    await page.locator('#account-links').getByText(/Bluesky Following/).waitFor()
+    assert.equal(await page.locator('#account-links a').count(), 3)
+    assert.equal(await page.locator('#account-links a').nth(1).getAttribute('href'), 'https://bsky.app/profile/badgernomad.lounge.fyi')
+    await page.locator('#plan-nav a[href="#ahead"]').click()
+    await page.locator('#date-rows').getByText('Appointment 6').waitFor()
+    assert.equal(await page.locator('#date-rows button').count(), 0)
+    assert.equal(await page.locator('#date-tools').isVisible(), false)
+    await page.locator('#plan-nav a[href="#review"]').click()
+    await page.locator('#date-rows').getByText('Appointment 1').waitFor()
+    assert.doesNotMatch(await page.locator('#date-rows').textContent(), /Start a plan|Set next step/)
+    await click('Clear events')
+    await page.locator('#go-home').click()
+    await page.locator('#bluesky-posts a').waitFor()
+    assert.doesNotMatch(await page.content(), /Appointment 1/)
+    assert.equal(calendarReads, 3)
+    await click('Load calendar')
+    await page.locator('#calendar-list li').first().waitFor()
+    fail = true
+    await click('Refresh calendar')
+    await page.getByText(/Showing the previous results/).waitFor()
+    assert.equal(calendarReads, 5)
+    assert.equal(await page.locator('#calendar-list li').count(), 5)
+    assert.deepEqual(outgoing, [])
+    assert.deepEqual(requests.filter(p => ['/library/begin', '/tasks', '/planning', '/reading'].includes(p)), [])
+    for (const endpoint of ['/library', '/tasks', '/planning', '/reading']) {
+      assert.equal((await post(origin, endpoint, { grant: session.grant, action: 'list', verified: true })).status, 401)
+    }
+    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'list'], ['/cloudflare', 'list']]) {
+      assert.equal((await post(origin, path, { grant: session.grant, action }, 'https://bad.invalid')).status, 403)
+    }
+    const opened = page.context().waitForEvent('page')
+    await listed.locator('a').click()
+    const external = await opened
+    await external.waitForLoadState()
+    assert.deepEqual(outgoing, [[`https://bsky.app/profile/${skyDid}/post/one`, undefined, null]])
+    await external.close()
+    await page.locator('#open-chat').click()
+    await page.locator('#prompt').fill('Hello')
+    await click('Send')
+    await page.getByText('A local answer.').waitFor()
+    assert.doesNotMatch(studio.requests.at(-1).body, /Appointment|First post|writer\.example|zone1\.example/i)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Appointment|First post|writer\.example|zone1\.example|badgernomad\.lounge/i)
+    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'refresh'], ['/cloudflare', 'list']]) {
+      assert.equal((await post(origin, path, { grant: session.grant, action })).status, 403)
+    }
+  })
+
+test('Home feeds wait for a visible view, recover independently and advance the local agenda without polling Google',
+  browserOptions, async t => {
+    let reads = 0
+    const now = Date.parse('2026-12-23T12:00:00Z')
+    const calendar = async () => {
+      reads++
+      return { events: [{ title: 'Brief meeting', start: new Date(now).toISOString(), end: new Date(now + 60_000).toISOString() }] }
+    }
+    const actions = []
+    const bluesky = async action => {
+      actions.push(action)
+      return action === 'list' ? { failed: true, posts: [] } : { checked: now, posts: [] }
+    }
+    const { page, click } = await enrolledPage(t, { calendar, bluesky })
+    await page.getByText('Brief meeting').waitFor()
+    await page.getByText(/Bluesky Discover unavailable/).waitFor()
+    await click('Lock')
+    await page.clock.install({ time: now })
+    const visibility = hidden => page.evaluate(hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+    await visibility(true)
+    await click('Unlock with passkey')
+    await page.locator('#home-feeds').waitFor()
+    await page.locator('#plan-nav a[href="#account"]').click()
+    await page.locator('#account-links a').first().waitFor()
+    await visibility(false)
+    assert.equal(reads, 1)
+    assert.deepEqual(actions, ['list'])
+    await page.locator('#plan-nav a[href="#ahead"]').click()
+    await page.locator('#date-rows').getByText('Brief meeting').waitFor()
+    assert.equal(reads, 2)
+    assert.deepEqual(actions, ['list'])
+    await page.locator('#go-home').click()
+    await page.locator('#calendar-list').getByText('Brief meeting').waitFor()
+    await page.getByText(/Bluesky Discover unavailable/).waitFor()
+    await page.locator('#bluesky-refresh').click()
+    await page.getByText(/No public posts/).waitFor()
+    await page.clock.fastForward(61_000)
+    await page.locator('#calendar-list').getByText(/No upcoming events/).waitFor()
+    assert.equal(reads, 2)
+    assert.deepEqual(actions, ['list', 'list', 'refresh'])
+  })
+
+test('planning, independent interests, saved reading and automatic dates work in a verified tab', browserOptions, async t => {
   const folder = mkdtempSync(join(tmpdir(), 'sanctum-planning-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   let writes = 0, reads = 0, events = 0
@@ -1234,8 +1473,6 @@ test('planning, independent interests, saved reading and on-demand dates work in
   await click('Close plan editor')
   await click('Close task')
   await fits()
-  assert.equal(events, 0)
-  await click('Load calendar')
   await page.locator('#date-rows').getByText('Personal event').waitFor()
   assert.equal(events, 1)
   await page.locator('#date-filter').selectOption('Target')
@@ -1258,6 +1495,8 @@ test('planning, independent interests, saved reading and on-demand dates work in
   await page.locator('#remember').check()
   await click('Unlock with passkey')
   await page.locator('#home-plans').getByText('Check the original').waitFor()
+  await page.locator('#clear-calendar').waitFor()
+  assert.equal(events, 2)
   await go('reading')
   await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
   await page.reload()
@@ -1265,7 +1504,7 @@ test('planning, independent interests, saved reading and on-demand dates work in
   assert.doesNotMatch(await page.content(), /Private bookmark|Personal event|Check the original/)
   await click('Verify with passkey')
   await page.locator('#reading-cards p').getByText(/Private bookmark/).waitFor()
-  assert.equal(events, 1)
+  assert.equal(events, 2)
   assert.equal(reads, 8)
 })
 
@@ -1851,7 +2090,7 @@ function studioFixture() {
   return studio
 }
 
-test('Cloudflare refreshes on visible Home, requires verification and stays out of Chat', browserOptions, async t => {
+test('Cloudflare refreshes on signed-in Home, verifies token changes and stays out of Chat', browserOptions, async t => {
   const state = cloudFixture()
   const studio = studioFixture()
   studio.saved = fakeKey
@@ -1931,16 +2170,26 @@ test('Cloudflare refreshes on visible Home, requires verification and stays out 
   const session = await (await resumed).json()
   assert.equal(session.verified, false)
   assert.doesNotMatch(JSON.stringify(session), /zone1\.example|demo-tunnel|demo-worker|disposable-/)
-  for (const action of ['list', 'refresh', 'connect', 'disconnect']) {
+  await page.getByText('zone1.example').waitFor()
+  assert.equal(await page.locator('#cloud-action').textContent(), 'Manage')
+  for (const action of ['list', 'refresh']) {
+    const result = await post(origin, '/cloudflare', { grant: session.grant, action })
+    assert.equal(result.status, 200)
+    assert.doesNotMatch(await result.text(), /private|disposable|aaaaaaaa/)
+  }
+  for (const action of ['connect', 'disconnect', 'other']) {
     assert.equal((await post(origin, '/cloudflare', { ...connectCloud, grant: session.grant, action, verified: true })).status, 401)
   }
+  assert.equal((await post(origin, '/library', { grant: session.grant, view: 'files' })).status, 401)
   const calls = state.calls.length
   state.now += 32_000
+  const automatic = page.waitForResponse(res => res.url() === origin + '/cloudflare')
   await page.clock.fastForward(32_000)
-  assert.equal(state.calls.length, calls)
-  await click('Verify with passkey')
-  await page.getByText('zone1.example').waitFor()
+  assert.equal((await automatic).status(), 200)
+  assert.equal(state.calls.length, calls + 6)
+  const verified = page.waitForResponse(res => res.url() === origin + '/library/verify')
   await click('Manage')
+  assert.equal((await verified).status(), 204)
   page.once('dialog', dialog => dialog.accept())
   await click('Disconnect')
   await page.getByRole('button', { name: 'Connect Cloudflare' }).waitFor()

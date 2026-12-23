@@ -232,8 +232,8 @@ function openLibrary(data) {
     return response
   }
 
-  // A remembered sign-in needs one fresh passkey check in this tab before
-  // the Mac library, tasks or the Cloudflare account become accessible.
+  // Home feeds work on a remembered sign-in. Private files, tasks, plans,
+  // saved reading and Cloudflare credential changes need a verified tab.
   async function verifyTab() {
     const start = await request('/library/begin')
     if (!start.ok) throw new Error()

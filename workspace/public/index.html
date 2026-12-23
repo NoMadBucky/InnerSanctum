@@ -49,7 +49,7 @@
       <p id="intro"></p>
       <div id="remember-choice" hidden>
         <label><input id="remember" type="checkbox" autocomplete="off">Keep me signed in on this browser</label>
-        <small>Anyone using this profile can open the library until you lock it.</small>
+        <small>Anyone using this profile can see your dashboard, calendar and Cloudflare inventory until you lock it.</small>
       </div>
       <button id="authenticate" class="primary" hidden>
         <svg aria-hidden="true"><use href="#key"/></svg><span></span>
@@ -128,6 +128,29 @@
             <div id="recent-files" hidden></div>
           </section>
           <section id="file-matches" aria-label="Matching files" hidden></section>
+          <div id="home-feeds" hidden>
+            <section id="calendar-panel" aria-labelledby="calendar-heading" hidden>
+              <div class="split">
+                <h2 id="calendar-heading">Google Calendar</h2>
+                <button class="text-button" id="load-calendar">Load calendar</button>
+              </div>
+              <p id="calendar-status" class="hint" role="status"></p>
+              <ul id="calendar-list" aria-label="Upcoming personal events"></ul>
+              <div class="split">
+                <a class="map-link" id="calendar-ahead" href="#ahead">Looking ahead<svg aria-hidden="true"><use href="#right"/></svg></a>
+                <button class="text-button" id="clear-calendar" hidden>Clear events</button>
+              </div>
+            </section>
+            <section id="bluesky-panel" aria-labelledby="bluesky-heading" hidden>
+              <div class="split">
+                <h2 id="bluesky-heading">Bluesky</h2>
+                <a class="text-button" href="#account">Following &amp; my posts<svg aria-hidden="true"><use href="#right"/></svg></a>
+                <button class="text-button" id="bluesky-refresh"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              </div>
+              <p id="bluesky-status" class="hint" role="status"></p>
+              <ol id="bluesky-posts" aria-label="Top posts from Bluesky Discover" tabindex="0"></ol>
+            </section>
+          </div>
           <section id="desk" aria-label="Overview">
             <div>
               <div class="split">
@@ -189,7 +212,7 @@
           <section id="file-browser" aria-label="Mac library" hidden>
             <div id="file-verify" hidden>
               <h2>Files on this Mac</h2>
-              <p>Confirm your passkey to unlock files, project galleries, tasks and the Cloudflare panel in this tab. Your saved sign-in stays active.</p>
+              <p>Confirm your passkey to unlock files, project galleries, tasks, plans and saved reading in this tab. Your saved sign-in stays active.</p>
               <button class="primary compact" id="verify-files"><svg aria-hidden="true"><use href="#key"/></svg>Verify with passkey</button>
               <p role="status" id="verify-feedback"></p>
             </div>
@@ -249,10 +272,6 @@
             <h1 id="planner-title" tabindex="-1"></h1>
             <button class="map-link" id="refresh-plans" hidden>Refresh plans &amp; tasks</button>
           </div>
-          <div id="plan-verify" hidden>
-            <p>Confirm your passkey for plans, saved reading and calendar access in this tab.</p>
-            <button id="verify-plans" class="primary compact">Verify with passkey</button>
-          </div>
           <p id="planner-status" class="warning" role="status"></p>
           <section id="plan-overview" hidden>
             <div class="plan-columns">
@@ -297,15 +316,13 @@
             <p class="hint">Open the original apps in a new tab and sign in there. This dashboard has no social account connection or permission to read private Spaces.</p>
             <div id="account-links"></div>
           </section>
+          <div id="calendar-controls"></div>
+          <div id="plan-verify" hidden>
+            <p></p>
+            <button id="verify-plans" class="primary compact">Verify with passkey</button>
+          </div>
           <section id="plan-dates" hidden>
-            <div id="calendar-controls" hidden>
-              <div><strong>Personal Google Calendar</strong>
-                <p id="calendar-status" class="hint" role="status">Load 90 days into this verified tab. The Mac may ask for Keychain access.</p>
-              </div>
-              <button class="map-link" id="load-calendar">Load calendar</button>
-              <button class="text-button" id="clear-calendar" hidden>Clear events</button>
-            </div>
-            <div class="split">
+            <div class="split" id="date-tools">
               <select id="date-filter" aria-label="Filter dates">
                 <option value="">All dates</option><option>Deadline</option><option>Calendar</option>
                 <option>Review</option><option>Target</option>
@@ -525,7 +542,7 @@
           <button aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
         </div>
         <form class="fields" id="cloud-form" autocomplete="off">
-          <p class="hint">The Mac checks one account every 30 seconds while Home is visible in a verified tab. It saves your account ID and token in Keychain.</p>
+          <p class="hint">The Mac checks one account every 30 seconds while you’re signed in and Home is visible. It saves your account ID and token in Keychain.</p>
           <p class="hint"><a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" rel="noopener noreferrer" target="_blank">Create a dedicated read-only token<svg aria-hidden="true"><use href="#out"/></svg></a> for this account. Grant only the categories you want:</p>
           <ul>
             <li>Domains: Zone Read</li>

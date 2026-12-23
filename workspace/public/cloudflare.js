@@ -114,7 +114,7 @@ export function bindCloudflare({ data, request, element, verifyTab, signal }) {
     else draw()
   }
 
-  const visible = () => !signal.aborted && !panel.hidden && !document.hidden && data.verified && !dialog.open
+  const visible = () => !signal.aborted && !panel.hidden && !document.hidden && !dialog.open
   function schedule() {
     clearTimeout(timer)
     if (visible() && snapshot?.connected) timer = setTimeout(() => load(), 30_000)
@@ -159,9 +159,11 @@ export function bindCloudflare({ data, request, element, verifyTab, signal }) {
   action.onclick = async () => {
     if (!data.verified) {
       action.disabled = true
-      try { await verifyTab() } catch { warning.textContent = 'Verification didn’t finish. Try your passkey again.' }
-      finally { action.disabled = false }
-      return
+      try { await verifyTab() } catch {
+        warning.textContent = 'Verify with your passkey to change the Cloudflare connection.'
+        return
+      } finally { action.disabled = false }
+      if (!visible()) return
     }
     stop()
     disconnect.hidden = !snapshot?.connected
@@ -211,10 +213,6 @@ export function bindCloudflare({ data, request, element, verifyTab, signal }) {
     if (!home) {
       stop()
       dialog.close()
-    } else if (!data.verified) {
-      status.textContent = 'Verify to unlock Cloudflare, Files and Assets in this tab.'
-      action.textContent = 'Verify with passkey'
-      action.hidden = false
     } else load()
   }
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : load(), { signal })

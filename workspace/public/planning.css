@@ -1,4 +1,4 @@
-#plan-nav, #reading-controls, #calendar-controls, #area-suggestions, #planner .split {
+#plan-nav, #reading-controls, #area-suggestions, #planner .split {
   display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem;
 }
 #plan-nav {
@@ -34,7 +34,7 @@
 #planner strong, #planner small, .plan-row strong, .plan-row small { display: block }
 #planner small, .plan-row small { margin-top: .18rem; font-weight: 450; font-size: .86rem }
 .plan-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; margin-bottom: 2rem }
-.plan-columns > div, #calendar-controls, #plan-verify { border-radius: .9rem; background: #e9ede3; padding: 1.2rem }
+.plan-columns > div, #plan-verify { border-radius: .9rem; background: #e9ede3; padding: 1.2rem }
 .plan-columns > div:first-child { background: #f2ecdf }
 .plan-columns .split a { white-space: nowrap }
 #overview-areas > div, #overview-tasks > button { width: 100%; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap }
@@ -59,8 +59,10 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .plan-row > .text-button { grid-column: 2; justify-self: start; color: var(--brass); margin: -.5rem 0 .3rem .65rem }
-#plan-verify button { margin-top: 1rem }
-#reading-controls, #calendar-controls { margin-bottom: 1rem }
+#plan-verify { margin-top: 1rem; display: flex; gap: .65rem 1rem; align-items: center; flex-wrap: wrap }
+#plan-verify p { flex: 1 1 16rem }
+#calendar-controls:has(> :not([hidden])) + #plan-verify { background: transparent; padding: 0; color: var(--muted); font-size: .9rem }
+#reading-controls, #calendar-controls:not(:empty) { margin-bottom: 1rem }
 #reading-controls select { flex: 1 1 10rem }
 #source-times { margin: .65rem 0; color: var(--muted); font-size: .87rem }
 #source-times div { padding: .7rem 0 }
@@ -77,7 +79,34 @@
 #reading-cards article:has(p) { background: #e9ede3 }
 #reading-cards .actions { margin-top: auto; padding-top: .55rem; flex-wrap: wrap; gap: .1rem 1rem }
 #reading-more { margin: 1.5rem auto }
-#calendar-controls > div { flex: 1 1 18rem }
+#home-feeds {
+  display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: .85rem; margin-top: .85rem;
+}
+#home-feeds:has(> [hidden]) { grid-template-columns: minmax(0, 1fr) }
+#calendar-panel, #bluesky-panel {
+  border: 1px solid var(--line); background: #fffdf8; border-radius: .85rem;
+  padding: .85rem 1.35rem; overflow-wrap: anywhere;
+}
+#calendar-panel { display: flex; flex-direction: column; background: #f3efe4 }
+#calendar-panel h2, #bluesky-panel h2 { font-size: 1.7rem; margin-right: auto }
+#calendar-panel .split, #bluesky-panel .split { flex-wrap: wrap; margin-bottom: 0; gap: .25rem .9rem }
+#calendar-panel .hint, #bluesky-panel .hint { font-size: .86rem; margin-bottom: .55rem }
+#calendar-panel .split:last-child { margin-top: auto }
+#calendar-panel .map-link { padding-left: 0; border: none }
+#calendar-list, #bluesky-posts { padding: 0; margin: 0; list-style: none }
+#calendar-list li, #bluesky-posts li { padding: .6rem 0; border-top: 1px solid var(--line); font-size: .94rem }
+#calendar-list small, #bluesky-posts a { display: block }
+#calendar-list strong { font-weight: 550 }
+#bluesky-posts { max-height: 21rem; overflow-y: auto; padding-right: .45rem }
+#bluesky-posts a:hover strong { text-decoration: underline; color: var(--brass) }
+#bluesky-posts strong { margin-right: .4rem }
+#bluesky-posts p { white-space: pre-wrap; margin: .18rem 0 }
+#bluesky-posts small, #calendar-list small { font-size: .83rem }
+#calendar-controls #calendar-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem;
+}
+#calendar-controls .split:first-child { grid-column: 1/-1 }
+#calendar-controls #calendar-status { margin: 0 }
 #date-rows h3 { font: 500 1.5rem var(--serif); border-bottom: 1px solid var(--line); margin: 1.5rem 0 0; padding-bottom: .7rem }
 .date-entry {
   display: grid; grid-template-columns: 7rem minmax(0,1fr) 13rem; align-items: center; gap: .75rem;
@@ -99,6 +128,7 @@
 #plan-fields fieldset label { display: flex; align-items: center; gap: .6rem; padding: .25rem 0 }
 #plan-form .actions { flex-wrap: wrap }
 @media (max-width: 850px) {
+  #home-feeds { grid-template-columns: minmax(0, 1fr) }
   .plan-columns, #reading-cards, #account-links { grid-template-columns: minmax(0, 1fr) }
   .plan-columns-title { display: none }
   .plan-row, .plan-details { grid-template-columns: minmax(0, 1fr) }
@@ -117,7 +147,10 @@
   #plan-nav a:last-child { grid-column: 1/-1 }
   .date-entry { grid-template-columns: auto 1fr; gap: .25rem }
   .date-entry > span:nth-child(2) { grid-column: 1/-1; grid-row: 2 }
-  #reading-cards article, .plan-columns > div, #calendar-controls, #plan-verify { padding: 1rem }
+  #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #plan-verify { padding: 1rem }
+  #calendar-panel h2, #bluesky-panel h2 { font-size: 1.5rem }
+  #calendar-panel .text-button, #bluesky-panel .text-button { font-size: .84rem }
+  #calendar-controls #calendar-panel { grid-template-columns: minmax(0, 1fr) }
   #planner h2, #home-plans h2 { font-size: 1.36rem }
   #reading-controls select { flex-basis: 100%; font-size: 1rem }
   #home-plans .split { flex-wrap: wrap }

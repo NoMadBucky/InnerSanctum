@@ -86,11 +86,10 @@ to avoid duplicate entries. The public reader address returns HTTP 410.
   **Hide LocalData** filters out those working copies.
   Working copies and originals can have identical names.
 - A passkey unlock covers this tab. After automatic sign-in, choose **Verify
-  with passkey** in Files, Assets, Tasks or the Cloudflare panel.
+  with passkey** in Files, Assets, Tasks or a planning view.
   Until then, the selected posters remain available and **Browse assets**
-  leads to verification. Counts, folder contents and Cloudflare inventory
-  stay private.
-  Reloading or opening another tab requires verification again.
+  leads to verification. File counts and folder contents stay private.
+  Reloading or opening another tab requires verification again for these features.
 - **Refresh** rereads the directory metadata. The checked time belongs to that
   snapshot. Both listeners share one in-memory index, discarded after 15
   minutes without use. Refresh invalidates previous file identifiers.
@@ -258,10 +257,34 @@ click, omit the referrer and leave authentication to the destination.
 is a future idea. For now, open the private HTTPS address on an iPhone with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
 
+## Home feeds
+
+Home loads these panels as soon as the signed-in tab is visible, including
+after automatic sign-in. No additional passkey check is needed to read them.
+
+- **Google Calendar** shows the next five ongoing or upcoming personal events.
+  Open **Looking ahead** for the full 90 days. **Refresh calendar** checks
+  Google again. **Clear events** clears all three views in this tab until
+  you load the calendar again, reload the page or sign in again.
+- **Bluesky** shows up to 12 text posts in public Discover order. Select a
+  post to open the original on Bluesky. **Following & my posts** opens the
+  account shortcuts. Your personalized timeline stays on Bluesky.
+- **Cloudflare** shows the connected account's inventory and checks it every
+  30 seconds while Home is visible. Changing the connection still requires
+  a verified tab.
+
+The Mac requests [public Discover](bluesky.mjs) without account credentials.
+It omits replies, reposts, labeled posts and authors, and media embeds.
+The browser renders plain text and sends no requests to Bluesky until you
+open an external link. The Mac shares public results for five minutes;
+**Refresh** can request new posts after 30 seconds. If a check fails,
+the panel dates any retained posts. None of these panels feed Chat.
+
 ## Planning and reading
 
-Home links to five views. Sign in with a passkey or verify this tab after
-automatic sign-in. A project name opens the project; select the rest of the
+Home links to five views. After automatic sign-in, verify the tab to see
+private plans, task dates, saved reading, Leaflet and Space shortcuts.
+A project name opens the project; select the rest of the
 row to edit its plan. **Refresh plans & tasks** reads current planning data
 and both enabled task sources. Reload to pick up area edits from another tab.
 
@@ -277,7 +300,7 @@ and both enabled task sources. Reload to pick up area edits from another tab.
   selected next step alone. Edit the original task to change its actual due
   date or notes. Shared edits still require confirmation.
 - **Looking ahead** (`/#ahead`) lists open task deadlines, project milestones
-  with firm deadlines, review dates, follow-ups and optional calendar events.
+  with firm deadlines, review dates, follow-ups and personal calendar events.
   A target month appears separately without an invented deadline.
 - **Weekly review** (`/#review`) includes overdue items and dates through the
   next seven days. It also flags missing plans, goals and next actions,
@@ -364,17 +387,17 @@ non-synchronizing Keychain item and verifies the stored bytes locally.
 It refuses to replace an existing item. This step does not test Google
 access, retrieve events or enable a calendar service.
 
-In **Looking ahead** or **Weekly review**, choose **Load calendar** to
-read the next 90 days, starting today on the Mac. The Mac may prompt for
-Keychain access. [Calendar access](calendar.mjs) requires a verified tab
-and an explicit request each time. The Mac checks the address again,
+The first visible **Home**, **Looking ahead** or **Weekly review** view
+in a signed-in tab [loads the personal calendar](calendar.mjs) automatically
+for 90 days starting today on the Mac. The Mac may prompt for Keychain access.
+Simultaneous requests share a single read. The Mac checks the address again,
 refuses redirects, limits the response to 16 MB and passes the calendar
 through a pipe to an [isolated parser](events.mjs). The tab receives only
 titles and dates or times, up to 1,000 events. Timed events display in the
 browser's time zone. All-day dates stay on the calendar day. Check Google
-Calendar if a partial result or refresh failure is reported. **Clear events**,
-reload and lock discard the tab's events. There is no disk cache, automatic
-calendar refresh or calendar writing.
+Calendar if a partial result or refresh failure is reported. Locking discards
+the tab's events. There is no disk cache, periodic polling, family calendar
+access or calendar writing.
 
 To undo storage, remove only **Inner Sanctum — Personal Google Calendar**
 in Keychain Access (service `local.innersanctum.workspace.calendar`,
@@ -386,8 +409,8 @@ link was disclosed, reset the secret address in Google Calendar.
 The optional panel shows one account. The separate **Cloudflare Dashboard**
 shortcut works without connecting the panel.
 
-1. On Home, choose **Connect Cloudflare**. After an automatic sign-in, first
-   choose **Verify with passkey** in this tab.
+1. On Home, choose **Connect Cloudflare**. After an automatic sign-in,
+   **Connect Cloudflare** and **Manage** prompt for a passkey if needed.
 2. In Cloudflare, copy the [account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
    and create a dedicated [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/).
    Restrict it to this account and the domains you want. Give it only the
@@ -415,7 +438,7 @@ are outside the panel's scope. Missing permissions and incomplete lists are
 flagged separately. A failed connection can leave older rows visible with
 their timestamp. Checks pause when Cloudflare asks the Mac to back off.
 
-Once connected, visible, verified Home tabs request updates every 30 seconds.
+Once connected, visible, signed-in Home tabs request updates every 30 seconds.
 Switching tabs, leaving Home, searching the library or locking stops that
 tab's checks. **Refresh** requests an earlier check. Both listeners share one
 in-memory snapshot and coalesce concurrent reads. The [reader](cloudflare.mjs)
@@ -502,8 +525,9 @@ If the server stops while a page is unlocked, lock or close that page too.
 Select **Keep me signed in on this browser** before unlocking with a passkey.
 That browser profile can reopen the same address after refreshes, browser
 quits and Mac restarts, with no fixed expiry. Anyone using the profile can
-open the library. Leave the box unchecked on shared devices. Ordinary tabs
-lock on reload, close or 15 minutes of inactivity.
+see the dashboard, including personal calendar titles and times, Bluesky
+and Cloudflare inventory. Leave the box unchecked on shared devices.
+Ordinary tabs lock on reload, close or 15 minutes of inactivity.
 
 - **Lock** forgets this browser at this address. The Tailscale address and
   localhost have independent browser keys as well as independent passkeys.
@@ -626,8 +650,9 @@ before the change. The following example uses a placeholder hostname.
 Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 `CHROMIUM` to a local Chromium executable if Playwright's default Chromium
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
-disposable state directories, a simulated Keychain and simulated Studio and
-Cloudflare responses. They never enroll a key on the user's page. The task
+disposable state directories, a simulated Keychain, sample calendar events
+and simulated Studio, Bluesky and Cloudflare responses. They never enroll
+a key on the user's page. The task
 browser integration uses synthetic stores and a disposable BHO registry;
 it requires both local Python environments. Run `uv run --locked pytest`
 from the repository root for the Personal writer tests.

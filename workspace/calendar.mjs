@@ -33,10 +33,7 @@ function expand(body, signal) {
 export function calendarSource({
   key = passwordItem('local.innersanctum.workspace.calendar', 'personal-google-ical'), get = fetch,
 } = {}) {
-  let loading = false
-  return async signal => {
-    if (loading) return { error: 'busy' }
-    loading = true
+  async function load(signal) {
     try {
       const url = await key.read()
       signal.throwIfAborted()
@@ -46,6 +43,33 @@ export function calendarSource({
     } catch {
       // Never propagate fetch, Keychain or parser diagnostics to HTTP or logs.
       return { error: 'unavailable' }
-    } finally { loading = false }
+    }
+  }
+  // Tabs can resume together after a browser restart. Share only a read in
+  // flight, cancel when the last tab leaves, and never cache a completed read.
+  let pending
+  return async signal => {
+    signal.throwIfAborted()
+    if (!pending) {
+      const controller = new AbortController()
+      pending = { controller, result: load(controller.signal), readers: 0 }
+    }
+    const job = pending
+    job.readers++
+    function leave() {
+      if (--job.readers === 0) {
+        pending = undefined
+        job.controller.abort()
+      }
+    }
+    signal.addEventListener('abort', leave, { once: true })
+    try {
+      const result = await job.result
+      signal.throwIfAborted()
+      return result
+    } finally {
+      signal.removeEventListener('abort', leave)
+      if (!signal.aborted) leave()
+    }
   }
 }

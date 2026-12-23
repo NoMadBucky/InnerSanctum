@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector)
 
-export function bindReading({ element, request, desk, signal, saved, editReference, draft, action }) {
+export function bindReading({ element, request, desk, signal, saved, editReference, draft, action, blueskyLinks }) {
   const source = $('#reading-source')
   const filter = $('#reading-area')
   const refresh = $('#refresh-reading')
@@ -17,6 +17,13 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     return node
   }
 
+  function account([name, url, note]) {
+    const link = external('', url)
+    link.append(element('strong', `${name} ↗`), element('small', note))
+    return link
+  }
+  $('#account-links').replaceChildren(...blueskyLinks.map(account))
+
   async function load(mode = 'list') {
     if (pending || (groups && mode === 'list')) return
     pending = refresh.disabled = true
@@ -31,11 +38,7 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
         $('#feed-export').href = download
         signal.addEventListener('abort', () => URL.revokeObjectURL(download), { once: true })
         for (const group of result.groups.slice(0, -1)) source.add(new Option(group.source, group.source))
-        $('#account-links').replaceChildren(...result.accounts.map(([name, url, note]) => {
-          const link = external('', url)
-          link.append(element('strong', `${name} ↗`), element('small', note))
-          return link
-        }))
+        $('#account-links').append(...result.accounts.map(account))
       }
       groups = result.groups
       $('#source-times div').replaceChildren(...groups.map(group => {
