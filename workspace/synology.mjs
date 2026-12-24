@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { parseEnv, promisify } from 'node:util'
@@ -26,6 +26,15 @@ const text = value => typeof value === 'string' ? value.trim().slice(0, 1024) : 
 const invalid = { error: 'invalid' }
 
 class Failure extends Error {}
+
+// Output only: never put review keys in the tab's reference maps. A versioned
+// tuple keeps exact strings separate and encodes missing metadata apart from 0.
+function reviewFields(address, account) {
+  return (...identity) => {
+    const data = JSON.stringify(['InnerSanctum.synology.review.v1', address, account, ...identity])
+    return { reviewKey: createHash('sha256').update(data).digest('hex') }
+  }
+}
 
 // An HTTP shortcut is approved only for a literal Tailscale IP. Don't send
 // sign-in details to a carrier network that happens to use the same range.
@@ -178,9 +187,9 @@ function client(address, transport, peerFor) {
   }
 
   const files = fileStation(call)
-  async function read(input, tab, signal, station) {
+  async function read(input, tab, signal, station, review) {
     const job = AbortSignal.any([closed.signal, signal])
-    if (station) return files(input, tab, job)
+    if (station) return files(input, tab, job, review)
     const { action, view, space, id, offset = 0 } = input
     // Keep provider identifiers, share keys and thumbnail cache keys on the
     // Mac. A reconnect or a new tab starts with its own set of references.
@@ -259,19 +268,24 @@ function client(address, transport, peerFor) {
         }
       }
     }
+    const timelineReview = action === 'browse' && view === 'timeline' ? review : undefined
     const items = rows(data).slice(0, params.limit).filter(row => numeric(row.id)).map(row => {
       const { thumbnail, resolution, tag, address } = row.additional ?? {}
       const id = remember({ ns, item: row.id, thumbnail, passphrase: ref?.filter.passphrase })
       if (home) return { id, preview: !!thumbnail }
+      const time = numeric(row.time) ? row.time : undefined
+      const bytes = numeric(row.filesize) ? row.filesize : undefined
+      const cache = thumbnail?.cache_key
       return {
-        id, name: text(row.filename) || 'Untitled', kind: text(row.type), preview: !!thumbnail,
-        time: numeric(row.time) ? row.time : undefined, bytes: numeric(row.filesize) ? row.filesize : undefined,
+        id, name: text(row.filename) || 'Untitled', kind: text(row.type), preview: !!thumbnail, time, bytes,
         dimensions: numeric(resolution?.width) && numeric(resolution.height) ? `${resolution.width} × ${resolution.height}` : '',
         tags: Array.isArray(tag) ? tag.map(t => text(t?.name)).filter(Boolean) : [],
         location: [address?.city, address?.state, address?.country].map(text).filter(Boolean).join(', '),
+        ...timelineReview?.('photos.item', space, row.id, typeof row.filename === 'string' ? row.filename : null,
+          time, bytes, typeof cache === 'string' || numeric(cache) ? cache : null),
       }
     })
-    return { collections, items, more, pageSize, total }
+    return { collections, items, more, pageSize, total, ...timelineReview?.('photos.space', space) }
   }
   return { address, key: randomUUID(), login, logout, read, closed: closed.signal }
 }
@@ -356,7 +370,8 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
     attach(tab)
     const active = current
     try {
-      const response = await active.read(input, tab, signal, station)
+      const review = input.review === true ? reviewFields(address, credentials.account) : undefined
+      const response = await active.read(input, tab, signal, station, review)
       configuration()
       return active === current ? response : { error: 'changed' }
     } catch (error) {
@@ -369,5 +384,8 @@ export function synologySource(directory, { file, transport = fetch, peerFor = o
     try { return await run(input, tab, signal, station) }
     catch (error) { return { error: error instanceof Failure ? error.message : 'unavailable' } }
   }
-  return { changed() { configuration() }, request }
+  // A dashboard keepalive may check an already attached tab. This never
+  // signs in, reads credentials, contacts DSM or extends a connection.
+  const connection = tab => tabs.has(tab) ? current?.key : undefined
+  return { changed() { configuration() }, request, connection }
 }

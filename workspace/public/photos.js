@@ -373,9 +373,10 @@ export function bindPhotos({ request, element, icon, signal }) {
       if (previous && key !== previous) return { error: 'changed' }
       return {
         key,
-        timeline: (space, offset) => send({ action: 'browse', connection: key, space, view: 'timeline', offset }, job),
+        timeline: (space, offset) => send({ action: 'browse', connection: key, space, view: 'timeline', offset, review: true }, job),
         picture: (id, size, job) => send({ action: 'preview', connection: key, size, id }, job),
-        list: (id, offset) => send({ action: 'list', connection: key, id, offset }, job, '/nas'),
+        details: (id, job) => send({ action: 'details', connection: key, id }, job),
+        list: (id, offset) => send({ action: 'list', connection: key, id, offset, review: true }, job, '/nas'),
         render: (id, job) => send({ action: 'render', connection: key, id }, job, '/nas'),
         camera: (id, kind, job) => send({ action: 'camera', connection: key, id, kind }, job, '/nas'),
       }

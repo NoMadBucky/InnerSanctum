@@ -115,6 +115,10 @@ captures; its sample link opens the separate trial. With no DSM root, a
 sample landscape occupies that space. The Gallery layout and project
 Media assets browser retain their own navigation.
 
+**Review** beside **Photos** opens [Photo review](../workspace/README.md#photo-review).
+The Orb can find it by name. Its progress chart counts listed images.
+The Synology card keeps its own counts and recent previews.
+
 ## Finding a section
 
 **Sections** lists the available panels in layout order within two groups.

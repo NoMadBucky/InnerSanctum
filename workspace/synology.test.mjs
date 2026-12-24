@@ -14,17 +14,17 @@ const address = 'https://photos.local:5001/'
 const ok = data => Response.json({ success: true, data })
 const denied = code => Response.json({ success: false, error: { code, detail: 'private error' } })
 const tab = () => ({ controller: new AbortController() })
-const env = url => `SYNOLOGY_DSM_URL=${url}
-SYNOLOGY_DSM_ACCOUNT='sample account'
-SYNOLOGY_DSM_PASSWORD='a #b+c&d=e'
+const env = (url, account = 'sample account', password = 'a #b+c&d=e') => `SYNOLOGY_DSM_URL=${url}
+SYNOLOGY_DSM_ACCOUNT='${account}'
+SYNOLOGY_DSM_PASSWORD='${password}'
 SYNOLOGY_DSM_DEVICE_ID='private-device'
 OTHER_SERVICE=other-secret
 `
-function setup(t, reply, { nas = address, peerFor } = {}) {
+function setup(t, reply, { nas = address, peerFor, account, password } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sanctum-photos-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, '.env')
-  writeFileSync(file, env(nas), { mode: 0o600 })
+  writeFileSync(file, env(nas, account, password), { mode: 0o600 })
   let revision = 0
   function shortcut(nas) {
     assert.equal(updatePreferences(dir, { action: 'nas', revision: revision++, nas }, new Set(), { confirmedHTTP: nas }).status, 200)
@@ -281,6 +281,163 @@ test('File Station accepts only previously listed children and verifies a single
   assert.deepEqual(await ask(render), { error: 'permission' })
   await send({ action: 'disconnect', connection })
   assert.equal((await ask(download)).error, 'changed')
+})
+
+function reviewKeys(page) {
+  const keys = [page, ...page.items].map(row => row.reviewKey)
+  for (const key of keys) assert.match(key, /^[a-f0-9]{64}$/)
+  return keys
+}
+
+test('Review keys survive new sessions and missing metadata, separated by NAS, account, provider and space', async t => {
+  async function scan(options) {
+    const { connect, send, first } = setup(t, ({ method, api }) => {
+      if (method === 'list_share') return ok({ shares: [{ name: 'A', path: '/A', isdir: true }], total: 1, offset: 0 })
+      if (api === 'SYNO.FileStation.List') return ok({ files: [{ name: 'B', path: '/A/B', isdir: false }], total: 1, offset: 0 })
+      if (method === 'list') return ok({ list: [{ id: 0 }] })
+    }, options)
+    const { connection } = await connect()
+    const list = id => send({ action: 'list', connection, review: true, id }, first, first.controller.signal, true)
+    const photos = space => send({ action: 'browse', connection, review: true, view: 'timeline', space })
+    const root = await list()
+    const share = await list(root.items[0].id)
+    assert.equal(root.items[0].reviewKey, share.reviewKey)
+    return [root.reviewKey, ...reviewKeys(share), ...reviewKeys(await photos('personal')), ...reviewKeys(await photos('shared'))]
+  }
+  const keys = await scan()
+  assert.equal(new Set(keys).size, 7)
+  assert.deepEqual(await scan({ password: 'rotated' }), keys)
+  for (const options of [{ account: 'different' }, { nas: 'https://other.local:5001/' }]) {
+    assert.ok((await scan(options)).every(key => !keys.includes(key)))
+  }
+})
+
+test('A passive connection check only reports the current connection to an attached grant', async t => {
+  const { first, source, connect, calls, send } = setup(t)
+  const other = tab()
+  assert.equal(source.connection(first), undefined)
+  const { connection } = await connect()
+  assert.ok(connection)
+  assert.equal(source.connection(first), connection)
+  assert.equal(source.connection(other), undefined)
+  assert.equal(calls.length, 1)
+  await send({ action: 'status' }, other)
+  assert.equal(source.connection(other), connection)
+  first.controller.abort()
+  assert.equal(source.connection(first), undefined)
+  assert.equal(calls.length, 1)
+  await send({ action: 'disconnect', connection }, other)
+  assert.equal(source.connection(other), undefined)
+  assert.equal(calls.length, 2)
+})
+
+test('File Station keeps the current folder and its ancestors usable past 2,048 listed children', async t => {
+  const dir = (name, parent = '') => ({ isdir: true, name, path: `${parent}/${name}` })
+  const { send, connect, first } = setup(t, ({ method, offset, folder_path }) => {
+    if (method === 'list_share') return ok({ offset: 0, total: 1, shares: [dir('Rolls')] })
+    if (method !== 'list') return
+    if (JSON.parse(folder_path) === '/Rolls') return ok({ offset: 0, total: 1, files: [dir('Trip', '/Rolls')] })
+    const files = Array.from({ length: 48 }, (_, n) => ({ ...dir(`${Number(offset) + n}.jpg`, '/Rolls/Trip'), isdir: false }))
+    return ok({ offset: Number(offset), total: 4800, files })
+  })
+  const { connection } = await connect()
+  const list = (id, offset = 0) => send({ action: 'list', review: true, connection, id, offset }, first, undefined, true)
+  const share = (await list()).items[0]
+  const folder = (await list(share.id)).items[0]
+  const firstImage = (await list(folder.id)).items[0]
+  for (let i = 1; i < 50; i++) {
+    const page = await list(folder.id, i * 48)
+    assert.equal(page.reviewKey, folder.reviewKey)
+    assert.equal(page.items.length, 48)
+  }
+  assert.equal((await list(share.id)).items[0].reviewKey, folder.reviewKey)
+  assert.equal((await list(firstImage.id)).error, 'stale')
+})
+
+test('Photos review keys are opt-in timeline output and track observed item versions', async t => {
+  const photo = { id: 31, filename: 'One.jpg', time: 0, filesize: 0, path: 'private-path',
+    additional: { thumbnail: { unit_id: 93, cache_key: 'private-cache' } } }
+  let row = photo
+  const { calls, connect, send } = setup(t, ({ method }) => {
+    if (method === 'list' || method === 'list_item') return ok({ list: [row, { filename: 'unlisted' }] })
+    if (method === 'count') return denied(105)
+  })
+  const { connection } = await connect()
+  const browse = options => send({ connection, action: 'browse', view: 'timeline', space: 'personal', ...options })
+  const plain = await browse()
+  const page = await browse({ review: true })
+  const [space, item] = reviewKeys(page)
+  assert.doesNotMatch(JSON.stringify(plain), /reviewKey/)
+  assert.equal(page.items.length, 1)
+  assert.notEqual(page.items[0].id, plain.items[0].id)
+  assert.doesNotMatch(JSON.stringify(page), /private-|unlisted|sample account|photos\.local|"id":31|unit_id|cache_key/)
+  assert.deepEqual(calls.map(c => c.body.method), ['login', 'list', 'count', 'list', 'count'])
+  assert.deepEqual(calls.slice(1, 3).map(c => c.body), calls.slice(3).map(c => c.body))
+  assert.deepEqual(await browse({ action: 'preview', size: 'sm', id: item }), { error: 'stale' })
+  assert.deepEqual(await browse({ id: space }), { error: 'stale' })
+  assert.equal(calls.length, 5)
+  assert.deepEqual(reviewKeys(await browse({ review: true, offset: 24 })), [space, item])
+  for (const options of [{ review: 'true' }, { action: 'highlights' }, { view: 'recent' }, { view: 'folders' },
+    { view: 'search', query: 'One' }]) {
+    const result = await browse({ review: true, ...options })
+    assert.ok(!result.error)
+    assert.doesNotMatch(JSON.stringify(result), /reviewKey/)
+  }
+  for (const change of [{ id: 32 }, { filename: ' One.jpg' }, { time: 1 }, { filesize: 1 }, { time: undefined },
+    { filesize: undefined }, { additional: { thumbnail: { unit_id: 93, cache_key: 'new-cache' } } }]) {
+    row = { ...photo, ...change }
+    const [root, replacement] = reviewKeys(await browse({ review: true }))
+    assert.equal(root, space)
+    assert.notEqual(replacement, item)
+  }
+  row = {}
+  assert.deepEqual(reviewKeys(await browse({ review: true })), [space])
+})
+
+test('File Station review keys follow exact paths, ignore folder times and never grant reads', async t => {
+  let additional = { size: 0, time: { mtime: 0 } }
+  const { calls, connect, send, first } = setup(t, ({ method, folder_path, offset }) => {
+    if (method === 'list_share') return ok({ shares: [{ name: 'A', path: '/A', isdir: true }], total: 1, offset: 0 })
+    if (method === 'list') {
+      if (offset === '48') return ok({ files: [], total: 3, offset: 48 })
+      const parent = JSON.parse(folder_path)
+      const files = ['Folder', 'One.jpg', '.hidden'].map(name => ({
+        name, path: `${parent}/${name}`, isdir: name === 'Folder', additional,
+      }))
+      return ok({ files, total: files.length, offset: 0 })
+    }
+  })
+  const { connection } = await connect()
+  const ask = options => send({ connection, action: 'list', ...options }, first, first.controller.signal, true)
+  const root = await ask({ review: true })
+  const [station, share] = reviewKeys(root)
+  const { id } = root.items[0]
+  const plain = await ask({ id })
+  const page = await ask({ id, review: true })
+  const [parent, folder, file] = reviewKeys(page)
+  assert.equal(parent, share)
+  assert.equal(new Set([station, parent, folder, file]).size, 4)
+  assert.equal(page.skipped, 1)
+  assert.doesNotMatch(JSON.stringify([root, page]), /\/A|hidden|sample account|photos\.local/)
+  assert.doesNotMatch(JSON.stringify(plain), /reviewKey/)
+  assert.deepEqual(calls.map(c => c.body.method), ['login', 'list_share', 'list', 'list'])
+  assert.deepEqual(calls[2].body, calls[3].body)
+  assert.deepEqual(await ask({ id: folder }), { error: 'stale' })
+  assert.deepEqual(await ask({ action: 'download', id: file }), { error: 'stale' })
+  assert.equal(calls.length, 4)
+  assert.doesNotMatch(JSON.stringify(await ask({ review: 1 })), /reviewKey/)
+  const child = await ask({ id: page.items[0].id, review: true })
+  assert.equal(child.reviewKey, folder)
+  assert.notEqual(child.items[1].reviewKey, file)
+  assert.deepEqual(reviewKeys(await ask({ id, filter: '*', review: true })), [parent, folder, file])
+  assert.deepEqual(reviewKeys(await ask({ id, offset: 48, review: true })), [parent])
+  for (const version of [{ size: 1, time: { mtime: 0 } }, { size: 0, time: { mtime: 1 } }, { size: 0 }, { time: { mtime: 0 } }]) {
+    additional = version
+    const [location, subfolder, replacement] = reviewKeys(await ask({ id, review: true }))
+    assert.equal(location, parent)
+    assert.equal(subfolder, folder)
+    assert.notEqual(replacement, file)
+  }
 })
 
 test('Studio rejects non-images, library internals and concurrent reads; abort discards a late transfer', async t => {

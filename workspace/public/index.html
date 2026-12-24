@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/universe.css">
   <link rel="stylesheet" href="/photo-sample.css">
   <link rel="stylesheet" href="/photo-gather.css">
+  <link rel="stylesheet" href="/photo-review.css">
   <script defer src="/passkeys.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -155,6 +156,7 @@
             <button data-view="projects" aria-pressed="true">Projects <span></span></button>
             <div class="photo-shortcuts">
               <a id="open-gather" href="#photos=gather" aria-label="Gather photos">Photos</a>
+              <a id="open-review" href="#photos=review" aria-label="Photo review"><small>Review</small></a>
               <a id="open-sample" href="#photos=sample" aria-label="Photos · Sample library"><small>Sample</small></a>
             </div>
             <button data-view="files" aria-pressed="false">Files <span></span></button>
@@ -221,6 +223,7 @@
             <div class="photo-links">
               <a class="text-button" id="browse-nas" href="#nas" hidden><svg aria-hidden="true"><use href="#folder"/></svg>Browse NAS files<svg aria-hidden="true"><use href="#right"/></svg></a>
               <a class="text-button" href="#photos=gather"><svg aria-hidden="true"><use href="#plus"/></svg>Gather photos</a>
+              <a class="text-button" href="#photos=review"><svg aria-hidden="true"><use href="#levels"/></svg>Photo review</a>
               <a class="text-button" href="#photos=sample"><svg aria-hidden="true"><use href="#albums"/></svg>Explore sample library<svg aria-hidden="true"><use href="#right"/></svg></a>
             </div>
           </section>
@@ -426,9 +429,102 @@
           <ul id="results"></ul>
           <div class="briefs" id="project-briefs" hidden></div>
         </section>
+        <section id="photo-review" aria-labelledby="review-title" hidden>
+          <div class="pr-top">
+            <h1 id="review-title" tabindex="-1">Photo review</h1>
+            <button id="review-browse">View images<svg aria-hidden="true"><use href="#down"/></svg></button>
+            <div class="pr-actions">
+              <a href="#photos=gather" id="review-gather"><svg aria-hidden="true"><use href="#plus"/></svg>Gather photos</a>
+              <a href="#explore/locations" id="review-locations">Locations and copies</a>
+              <button id="review-open">Open progress</button>
+              <input type="file" id="review-file" accept=".json" hidden>
+              <button class="primary compact" id="review-save">Save progress</button>
+            </div>
+          </div>
+          <div class="pr-overview">
+            <div>
+              <div class="pr-line"><h2 id="review-total"></h2><strong id="review-percent"></strong></div>
+              <div id="review-meter"></div>
+              <div class="pr-stages" id="review-stages" role="group" aria-label="Filter by review status"></div>
+              <small id="review-coverage"></small>
+            </div>
+            <div>
+              <div class="pr-line"><h2>Progress over time</h2><button id="review-record">Add checkpoint</button></div>
+              <div id="review-history" role="list" aria-label="Dated image counts"></div>
+            </div>
+          </div>
+          <div class="pr-line pr-notes">
+            <small>Progress covers listed images only. Copies count separately. The size of the whole archive is still unknown.</small>
+            <small id="review-save-note">Private · Save progress before locking or reloading.</small>
+          </div>
+          <div id="review-notice" role="status"></div>
+          <div class="pr-layout">
+            <aside class="pr-places" aria-label="Review locations">
+              <h2>Locations</h2>
+              <div id="review-places"></div>
+              <div id="review-sources">
+                <div id="review-mac" hidden>
+                  <button id="review-index">Read Mac index</button>
+                  <small id="review-index-info"></small>
+                  <a href="#files">Open Files<svg aria-hidden="true"><use href="#right"/></svg></a>
+                </div>
+                <div id="review-nas" hidden>
+                  <strong>Synology Photos</strong>
+                  <button id="review-personal">List Personal</button>
+                  <button id="review-shared">List Shared</button>
+                  <button id="review-folders"><svg aria-hidden="true"><use href="#folder"/></svg>NAS folders</button>
+                  <button id="review-more" hidden></button>
+                  <small>Up to 480 entries at a time. Earlier batches keep their counts. Only the current page loads previews.</small>
+                </div>
+              </div>
+              <button id="review-cancel" hidden>Cancel listing</button>
+              <details id="review-plans">
+                <summary>Still to inventory</summary>
+                <div id="review-planned"></div>
+                <label>Location name<input id="review-name" autocomplete="off" maxlength="80" placeholder="e.g. Camera card"></label>
+                <button id="review-plan">Add location</button>
+                <small>Keep a checklist for drives, Lightroom, Apple Photos, phones, cards, cloud libraries, backups and physical albums. Unlisted locations have no image count yet.</small>
+              </details>
+            </aside>
+            <div class="pr-images">
+              <div class="pr-filters">
+                <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                  <input id="review-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search image records" placeholder="Name, folder, camera, date">
+                </label>
+                <select id="review-format" aria-label="Image format"></select>
+                <select id="review-sort" aria-label="Sort images">
+                  <option value="source">By location</option><option value="name">By name</option>
+                  <option value="recent">Newest file</option><option value="size">Largest file</option>
+                </select>
+              </div>
+              <div class="pr-line pr-scope"><strong id="review-results" tabindex="-1" role="status"></strong><button id="review-clear">Clear filters</button></div>
+              <button id="review-render" hidden>Preview NAS images on this page</button>
+              <div id="review-pages" class="pr-line">
+                <button id="review-prev">Previous</button>
+                <label>Page <input id="review-page" type="number" min="1" inputmode="numeric"> of <span></span></label>
+                <button id="review-next">Next</button>
+              </div>
+              <div id="review-grid" role="group" aria-label="Images"></div>
+              <div class="pr-line" id="review-batch">
+                <label><input type="checkbox" id="review-all"> Select page</label>
+                <button id="review-bulk" disabled>Review selected</button>
+                <button id="review-integrate" disabled>Integrate selected</button>
+              </div>
+              <p id="review-empty"></p>
+            </div>
+            <aside id="review-detail" aria-label="Image details" tabindex="-1"></aside>
+          </div>
+          <dialog id="review-dialog" aria-labelledby="review-heading">
+            <div class="dialog-top"><h2 id="review-heading"></h2>
+              <button aria-label="Close photo review dialog"><svg aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+            <div id="review-body"></div>
+          </dialog>
+        </section>
         <section id="photo-gather" aria-label="Gather photos" hidden>
           <div class="gather-links">
             <button id="gather-home"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Home</button>
+            <a id="gather-review" href="#photos=review" hidden>Photo review<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a id="gather-locations" href="#explore/locations" hidden>Locations and copies<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a id="gather-nas" href="#photos" hidden>Synology Photos<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a id="gather-sample" href="#photos=sample" hidden>Sample library<svg aria-hidden="true"><use href="#right"/></svg></a>

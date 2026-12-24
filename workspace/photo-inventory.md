@@ -157,6 +157,13 @@ identity and independent verification in the full inventory below.
 Synology Photos stills and [Studio previews](file-station.md#mac-studio-previews-in-gather)
 are temporary. Neither supplies the NAS read-back evidence.
 
+[Photo review](README.md#photo-review) can save decisions
+and dated counts in a separate progress file. Keep both downloads to
+resume a Gather review: the inventory restores the listing and progress
+restores the decisions. Save eligible checksums in Gather before exporting
+the inventory if you plan to reconnect. A working preview and an Integrated
+label leave the original and backup verification steps below outstanding.
+
 ## Portable records
 
 Use versioned UTF-8 JSON Lines exports, one record per line, with a

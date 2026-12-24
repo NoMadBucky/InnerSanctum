@@ -485,6 +485,87 @@ click, omit the referrer and leave authentication to the destination.
 To use the dashboard on an iPhone, open the private HTTPS address with
 Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
 
+## Photo review
+
+Choose **Review** beside **Photos** on Home,
+search the Orb for `Photo review`, or open `/#photos=review`. You can also
+open it from [Gather photos](#gather-photos) or [Locations and copies](#locations-and-copies).
+This view leaves the originals and their albums in place.
+
+**Try it offline.** From the repository root with the workspace dependencies
+installed, run `node workspace/photo-samples/offline.mjs --review`. The
+printed `Photo-review.html` path is a temporary, owner-only file. Open it
+without a server. It uses 14 public example records in three locations,
+simulated camera details and no network access. Search for `bluebird` and
+mark one copy reviewed, then integrated. The second copy keeps its own
+status. Practice progress files stay separate from dashboard records.
+
+### Find images
+
+- **Mac Studio:** With no Gather selection, Review tries the
+  [existing Mac index](#files-and-media-assets-on-this-mac). **Read Mac
+  index** also adds it to a selection. This metadata request cannot start
+  or prolong a scan. If the index is unavailable, **Open Files** can build
+  one. Check the date and any unreadable roots. Hidden files, application
+  libraries and the other Mac exclusions still apply.
+- **Gather:** Add local files, exported folders or saved inventories in
+  Gather, then choose **Photo review**. A saved record can show dates,
+  camera and lens even when its drive is disconnected. Reconnect files in
+  Gather for previews. Keep the [original inventory](photo-inventory.md#gather-inventories)
+  to recover those same entries. Picking files again creates new entries.
+  Gather examples stay out of dashboard totals.
+- **Synology:** Choose **List Personal**, **List Shared** or **NAS folders**.
+  A folder covers its direct children. Inventory subfolders separately.
+  **More** continues up to 480 entries at a time. Only the latest batch
+  for that location is browsable; earlier batches keep their counts and
+  decisions. Start again from the beginning to revisit them. A direct
+  jump from Gather carries over its selected listings and checks the
+  current connection. Leaving Review clears its NAS listings and images.
+
+On a phone, **View images** jumps to the grid. Search the open listings
+by name, folder or available metadata. Filter
+by format, location and stage. Choose a thumbnail to see details, then
+open the image for a larger view. The grid shows up to 12 records per page.
+Synology Photos supplies its existing previews. **Read camera details**
+requests available EXIF fields. For File Station, choose **Create preview**
+or confirm a page of previews. The Studio requests [embedded JPEG ranges](file-station.md#canon-range-requests)
+for eligible CR2s. It reads other supported files in memory, up to
+32 MiB each. Missing and unsupported previews leave visible records.
+Use Gather to inspect videos, sidecars and possible pairs.
+
+### Track progress
+
+1. Add unopened drives, cloud libraries, cards, phones or physical albums
+   under **Still to inventory**. These reminders have no image count.
+   Remove a reminder once its records are listed.
+2. Choose **Needs review** to work through the remaining records. Mark
+   an image **Reviewed** after inspection. Choose **Integrated** once a
+   preview works and you are satisfied with its organization. For a batch,
+   select images at the same stage and confirm the change. **Reset**
+   returns an image to the queue.
+3. The chart counts image records across all listed locations, including
+   earlier listings outside the current view. A location reaches **Reviewed**
+   or **Integrated** only with a complete listing and all its records at
+   that stage or beyond. **Partial** flags gaps, changing counts and
+   unfinished batches. A complete Gather listing covers just that selection.
+   RAW and JPEG, edits, exports and overlapping locations can all count
+   separately. [Archive coverage](global-photos.md#measuring-photo-review)
+   and verification of copies are separate questions.
+4. **Add checkpoint** records the counts in the unlocked tab. **Save
+   progress** adds a checkpoint and downloads an unencrypted JSON file.
+   Keep it in private storage you control and check the download before
+   locking or reloading. **Open progress** asks before replacing decisions
+   and history. Reopen the relevant inventories or list sources again to
+   display images. Closing, locking or reloading clears unsaved work.
+
+The [progress file](public/photo-progress.js) holds labels, reminders,
+record identifiers, decisions and up to 365 checkpoints. Limits are 20 MiB,
+250,000 image records, 2,000 listed locations and 2,000 reminders. It omits
+file rows, media, credentials, checksums and access handles. Folder names
+from File Station appear only while connected. Their short labels in the
+file match **Saved as** in the details pane. Treat user-entered labels as
+private. The file cannot authorize reads or certify a backup.
+
 ## Gather photos
 
 Unlock the dashboard and choose **Photos** on Home,

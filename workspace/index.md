@@ -9,6 +9,7 @@
 * [Data sources and access](data-sources.md) - What each reader can see, the credentials it requires and how to account for disconnected sources.
 * [Immich on the Mac Studio](immich/README.md) - Paused trial, public media results and storage checks. See [Canon CR2 on Synology](global-photos.md#canon-cr2-on-synology) for the separate read-only viewing test.
 * [Gather photos](README.md#gather-photos) - Try the dashboard or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
+* [Photo review](README.md#photo-review) - Browse images, track integration by location and compare dated counts. Practice offline with public examples.
 * [Photo inventory and Synology copies](photo-inventory.md) - Account for every source, preserve relationships, verify NAS copies and keep up with new arrivals.
 * [Lightroom bulk export and recovery](lightroom.md) - Rehearse one album, download every part, preserve versions and resolve missing originals.
 * [Photo archive recovery, storage and access](media-archive.md) - Compare organizers, hosting, family uploads, privacy and APIs.

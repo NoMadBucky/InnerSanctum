@@ -4,6 +4,13 @@ title: Global photos plan
 description: Find, view, organize and add photos and videos across every source, with verified originals on Synology.
 tags: [photography, video, library, organization, viewing, nas, synology, lightroom, heic, raw]
 sources:
+  - resource: Owner's request for image review, temporary thumbnails and progress by location, 2026-12-24
+  - resource: /workspace/public/photo-review.js
+  - resource: /workspace/public/photo-progress.js
+  - resource: /workspace/public/review-sources.js
+  - resource: /workspace/mac-images.mjs
+  - resource: /workspace/photo-progress.test.mjs
+  - resource: /workspace/mac-images.test.mjs
   - resource: Owner's global photos, access and organization request, 2026-12-23
   - resource: Owner's Synology storage, Studio processing, LightCraft and Immich decision, 2026-12-23
   - resource: Owner's requirement for temporary Studio use only and Canon RAW browsing, 2026-12-23
@@ -126,6 +133,43 @@ Keep Lightroom and Apple Photos available.
 Testing personal media, deployment, migration, sharing and
 subscription changes each need separate approval.
 
+## Measuring photo review
+
+[Photo review](README.md#photo-review) combines the
+current Mac image index, Gather selections and inventories, and requested
+Synology listings. Practice offline with the public examples. Tests used
+disposable files and simulated providers. Testing with personal media
+still requires separate approval.
+
+**Two questions have different answers.** How many listed image records
+have we organized? Divide the integrated count by the number of listed
+image records, retaining each occurrence. How much of the archive have
+we found and protected? That remains unknown. The earlier Mac, NAS and
+Adobe totals cover different populations, with possible overlap. Never
+add them together. Keep a [register of sources](archive-catalog.md) and
+use **Still to inventory** to flag outstanding locations. Compare dated
+counts as well as percentages: finding another drive may lower the
+percentage while the number of integrated images grows.
+
+The location bars summarize the records in each selection, indexed Mac
+root, Synology Photos space or File Station folder. An interrupted or
+inconsistent listing cannot remove earlier work. A newer complete listing
+can retire absent records. Prior checkpoints keep their original totals.
+Replacements at the same path can look identical if the provider reports
+the same size and time. A renamed or changed file can also start a new
+record. These identifiers are for organization. Preserve independent
+[original and backup evidence](photo-inventory.md).
+
+The [Mac reader](mac-images.mjs) pages at most 1,000 image records or
+512 KiB per request. It keeps a shared RAM budget of **48 Mac thumbnails,
+12 MiB and five minutes**, evicting the oldest when needed. Entries belong
+to one dashboard grant. Reuse checks the file identity again. Grant
+revocation, replacement or expiry of the Mac index clears the applicable
+entries. A listing alone leaves the index lifetime unchanged; opening
+previews uses the existing file reader. Browser previews clear on departure
+from Review. **Save progress** is a separate, explicit download. This
+design requires no permanent Studio thumbnail directory or photo database.
+
 ## What Gather can show
 
 After signing in, choose **Photos** on [Home](../docs/home-design.md)
@@ -235,7 +279,7 @@ separate, reviewed copy.
 | --- | --- |
 | Original sources | Keep existing Mac originals available through the private Mac connection over Tailscale. Keep application libraries on supported storage. Retain NAS originals in place. Never require a move to join the catalog. |
 | Synology | Serve approved originals and companions read-only. Keep any separately approved edit masters, closed catalogs, portable records and viewing exports in [separate trees](media-archive.md#nas-folder-ownership). No new NAS application is required for the proposed viewer. |
-| Studio viewer | Read only the requested files, render in memory and return the display size needed. Bound work per session, discard previews on departure or lock and repeat reads after eviction. No permanent photo database, generated media or index on the Studio. |
+| Studio viewer | Read requested files and render in memory. Discard browser previews on departure or lock. Apply the [short RAM limit](#measuring-photo-review) to Mac thumbnails. No permanent photo database, generated media or index on the Studio. |
 | LightCraft on the Studio | Edit a verified temporary selection only after testing a complete session restore. Use a temporary local catalog. Preserve recipes, masters and the closed catalog on approved durable storage before retiring the working set. Do not open a live catalog over SMB. |
 | Private catalog, later | Preserve stable capture IDs, versions, album order, permissions, locations and verification history in protected portable records on the NAS. A separately approved publisher could write versioned snapshots. Keep the viewer read-only. |
 | Independent backup | Protect files, sidecars, closed catalogs, portable records, settings, access rules and keys. Provide an offline or immutable copy and encrypted offsite protection independent of the NAS. |

@@ -2,6 +2,33 @@
 
 ## 2026-12-24
 
+* **[Photo review](workspace/README.md#photo-review) · private release at 10:12 CST.**
+  Published `/#photos=review` on the Mac Studio. Only
+  `local.innersanctum.workspace` restarted. All 317 dashboard tests passed
+  on snapshot `3fd9d51fc5a2341e`, along with 226 Python and two Spaces tests.
+  The entry page and 62 assets matched on localhost, the loopback backend
+  and private HTTPS. Each blocked 75 private paths and 25 requests without
+  a grant. A fresh browser opened the Review link at the passkey screen
+  without requesting private data. Tailscale routes, Docker containers
+  and Unsloth stayed unchanged. Rehearsed a restore on disposable copies
+  and retained the previous version. No live sign-in, personal media
+  scan or NAS changes were part of this release.
+* **[Photo review](workspace/README.md#photo-review) · development and testing.**
+  Added a searchable contact sheet, inspection, review stages, location
+  summaries, an inventory checklist and dated checkpoints. Progress stays
+  in the unlocked tab unless saved to a private file. Counts cover listed
+  image records and keep copies separate. Added a bounded Mac thumbnail
+  cache in RAM and an offline practice page. Used bundled examples,
+  disposable Mac files and simulated Synology responses. These tests left
+  the running dashboard, original media and NAS settings untouched. All 317 isolated
+  dashboard tests, 226 Python tests and two Spaces tests passed. A
+  50,003-image test loaded 12 thumbnails, then one more for a search.
+  A 481-item timeline retained decisions across batches. Ending the test
+  DSM session in another tab blocked a cached inspection. Chromium and
+  WebKit passed the offline workflow down to 320 CSS pixels. A separate
+  synthetic progress file round-tripped 250,000 records, 2,000 locations,
+  2,000 reminders and 365 checkpoints. A physical phone and personal
+  sources remain untested in Review.
 * **[Private dashboard release](workspace/README.md#gather-photos) · 07:52 CST.**
   Published [Canon CR2 previews](workspace/file-station.md#canon-range-requests),
   [Locations and copies](workspace/README.md#locations-and-copies) and the

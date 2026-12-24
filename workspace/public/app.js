@@ -8,6 +8,7 @@ import { bindHome } from './home.js'
 import { bindLake } from './lake.js'
 import { bindPhotoSample, bindPhotoViewer } from './photo-sample.js'
 import { bindPhotoGather } from './photo-gather.js'
+import { bindPhotoReview } from './photo-review.js'
 import { bindPhotos } from './photos.js'
 import { bindPlanning } from './planning.js'
 import { bindTasks } from './tasks.js'
@@ -78,7 +79,7 @@ const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash) && !exploreHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos(?:=(?:shared|sample|gather))?|nas)$/.test(location.hash)) {
+    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -236,6 +237,8 @@ function openLibrary(data) {
 
   async function request(route, fields = {}, signal = events.signal) {
     const closing = ['/lock', '/lock-all', '/close'].includes(route)
+    const checking = route === '/active' || route === '/check'
+    const watching = checking && (review.connection() || gather.connection())
     // A rescan replaces IDs across the entire session. Keep watching for its
     // result when the initiating panel goes away. Lock still cancels it.
     const rescan = route === '/library' && fields.refresh === true
@@ -248,15 +251,21 @@ function openLibrary(data) {
         signal: closing ? undefined : rescan ? events.signal : AbortSignal.any([events.signal, signal]),
       })
       if (!closing && response.status === 403) lock('expired')
-      if ((route === '/active' || route === '/check') && response.ok && !events.signal.aborted
-          && response.headers.has('X-Library-Checked')) {
-        explorer.inventoryChecked(Number(response.headers.get('X-Library-Checked')))
+      if (checking && response.ok && !events.signal.aborted) {
+        if (response.headers.has('X-Library-Checked')) {
+          const stamp = Number(response.headers.get('X-Library-Checked'))
+          explorer.inventoryChecked(stamp)
+          review.inventoryChecked(stamp)
+        }
+        if (watching && response.headers.has('X-Photos-Connection') && response.headers.get('X-Photos-Connection') !== watching) {
+          review.disconnected(watching)
+          gather.disconnected(watching)
+        }
       }
       return response
     } finally {
-      // Locations observes the cached inventory without asking the map
-      // to fetch covers. An original or thumbnail read would extend its life.
-      if (route === '/library' && fields.view !== 'locations' && !events.signal.aborted && (rescan || response?.ok && !signal.aborted)) {
+      // Passive views never ask the map to fetch covers.
+      if (route === '/library' && !['locations', 'images'].includes(fields.view) && !events.signal.aborted && (rescan || response?.ok && !signal.aborted)) {
         universe.index(response?.ok ? response.headers.get('X-Library-Checked') : null, rescan)
         if (rescan) explorer.rescanned()
       }
@@ -493,6 +502,7 @@ function openLibrary(data) {
   const sharedPhotos = { ...controls, sample: data.photoSample, request, image, viewer: bindPhotoViewer(controls) }
   const sample = bindPhotoSample(sharedPhotos)
   const gather = bindPhotoGather({ ...sharedPhotos, synology: photos?.gather })
+  const review = bindPhotoReview({ ...controls, request, projects, mac: !!files, synology: photos?.gather })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal })
   const briefs = data.briefs.map(brief => ({
     ...brief, guide: data.files.find(file => file.path === brief.path),
@@ -679,15 +689,17 @@ function openLibrary(data) {
     const synology = !!photos && ['#photos', '#photos=shared', '#nas'].includes(location.hash)
     const sampling = location.hash === '#photos=sample'
     const gathering = location.hash === '#photos=gather'
+    const reviewing = location.hash === '#photos=review'
     const planning = location.hash.match(plannerHash)?.[1]
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
     const map = location.hash.match(exploreHash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || !!planning || synology || sampling || gathering
+    $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || !!planning || synology || sampling || gathering || reviewing
     explorer.leave(map?.[2])
     sample.show(sampling)
+    review.show(reviewing, desk.hasPhotos(), reviewing && gather.review())
     gather.show(gathering, desk.hasPhotos())
     if (tasks) tasks.show(taskBoard)
     if (photos) {
@@ -706,10 +718,13 @@ function openLibrary(data) {
     if (map) explorer.open(map[1], map[2])
     if ($('#collection').hidden) {
       const title = document.querySelector('#workspace main > section:not([hidden]) h1')
-      landing.location(gathering ? 'Gather photos' : sampling ? 'Sample library' : project?.name || title?.textContent)
+      landing.location(reviewing ? 'Photo review' : gathering ? 'Gather photos' : sampling ? 'Sample library' : project?.name || title?.textContent)
     }
     if (map) {
       explorer.focus()
+    } else if (reviewing) {
+      $('#review-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
     } else if (gathering) {
       gather.focus()
       window.scrollTo(0, 0)

@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, writeProgress } from './public/photo-progress.js'
+import { gatherImages, macImages, nasBatch, nasImages, readImage } from './public/review-sources.js'
+
+const key = n => n.toString(16).padStart(64, '0')
+const item = n => ({ reviewKey: key(n), id: `temporary-${n}`, name: `test-${n}.jpg`, path: `Pictures/test-${n}.jpg` })
+const pictures = { key: 'mac:Pictures', label: 'Mac · Pictures', checked: 12, complete: true }
+const folder = { key: `folder:${key(2)}`, label: 'NAS folder', checked: 23, complete: false }
+const signal = new AbortController().signal
+
+test('Progress tracks individual occurrences and keeps earlier work visible across incomplete source listings', () => {
+  const book = reviewBook()
+  assert.ok(planLocation(book, 'USB drive'))
+  assert.ok(!planLocation(book, 'USB drive'))
+  observeImages(book, [{ ...pictures, items: [item(0), item(1)] }, { ...folder, items: [item(1)] }])
+  const local = book.places.get(pictures.key)
+  local.states.set(key(0), 1)
+  local.states.set(key(1), 2)
+  const first = reviewCounts(book)
+  assert.deepEqual(first.stages, [1, 1, 1])
+  assert.equal(first.finished, 0)
+  assert.deepEqual(first.places.map(p => p.status), ['Reviewed', 'Partial'])
+  recordProgress(book, 200)
+  local.states.set(key(0), 2)
+  book.places.get(folder.key).states.set(key(1), 2)
+  assert.equal(reviewCounts(book).finished, 1)
+  observeImages(book, [{ ...folder, items: [item(2)] }])
+  assert.deepEqual(reviewCounts(book).stages, [1, 0, 3])
+  recordProgress(book, 300)
+  const saved = writeProgress(book)
+  assert.doesNotMatch(saved, /temporary|jpg|path|\.png|blob:/)
+  const copy = readProgress(saved)
+  assert.deepEqual(copy, book)
+  observeImages(copy, [{ ...folder, checked: 400, complete: true, items: [item(1), item(3)] }])
+  assert.deepEqual([...copy.places.get(folder.key).states], [[key(1), 2], [key(3), 0]])
+  assert.deepEqual(copy.history, [
+    { time: 200, stages: [1, 1, 1], finished: 0, locations: 2, planned: 1 },
+    { time: 300, stages: [1, 0, 3], finished: 1, locations: 2, planned: 1 },
+  ])
+  assert.throws(() => observeImages(copy, [{ ...pictures, items: [] }, { ...folder, items: [{ reviewKey: 'bad' }] }]))
+  assert.equal(copy.places.get(pictures.key).states.size, 2)
+  observeImages(copy, [{ ...pictures, items: [] }])
+  const updated = reviewCounts(copy)
+  assert.equal(updated.finished, 0)
+  assert.deepEqual(updated.places.map(p => p.status), ['No images', 'In progress'])
+})
+
+test('Malformed progress, duplicate IDs, excessive counts and attempts to add reader fields are rejected', () => {
+  const book = reviewBook()
+  observeImages(book, [{ ...pictures, items: [item(1)] }])
+  recordProgress(book)
+  const saved = writeProgress(book)
+  for (const corrupt of [
+    p => { p.version = 2 },
+    p => { p.places[0].key = 'mac:Secrets' },
+    p => { p.places[0].checked = 1e17 },
+    p => { p.places[0].label = 'a\nb' },
+    p => { p.places[0].complete = 'false' },
+    p => { p.places.push(p.places[0]) },
+    p => { p.places[0].records.push([key(1), 2]) },
+    p => { p.places[0].records[0][0] = 'blob:example' },
+    p => { p.places[0].records[0][1] = -1 },
+    p => { p.places[0].records[0].push('path') },
+    p => { p.places[0].id = 'fake' },
+    p => { p.plans.push('drive', 'drive') },
+    p => { p.history[0].finished = 1 },
+    p => { p.history[0].stages = [250000, 0, 1] },
+    p => { p.history[0].stages[0] = 1.5 },
+    p => { p.history = Array(366).fill(p.history[0]) },
+    p => { p.history[0].request = '/library' },
+  ]) {
+    const changed = JSON.parse(saved)
+    corrupt(changed)
+    assert.throws(() => readProgress(JSON.stringify(changed)), /Invalid photo progress/)
+  }
+  assert.throws(() => readProgress(saved.padEnd(maxReviewBytes + 1, ' ')))
+  for (let n = 1; n <= 370; n++) recordProgress(book, n)
+  assert.equal(book.history.length, 365)
+  assert.equal(book.history[0].time, 6)
+})
+
+test('An older complete listing cannot retire newer decisions, but a later empty one can', () => {
+  const book = reviewBook()
+  observeImages(book, [{ ...pictures, checked: 30, items: [item(1), item(2)] }])
+  book.places.get(pictures.key).states.set(key(2), 2)
+  assert.equal(observeImages(book, [{ ...pictures, items: [] }]), false)
+  assert.equal(observeImages(book, [{ ...pictures, items: [item(3)] }]), true)
+  const [place] = reviewCounts(book).places
+  assert.deepEqual(place.stages, [2, 0, 1])
+  assert.equal(place.checked, 30)
+  assert.equal(place.status, 'Partial')
+  observeImages(book, [{ ...pictures, checked: 40, items: [] }])
+  assert.equal(reviewCounts(book).total, 0)
+})
+
+test('Private Gather inventory identifiers survive reconnection and a repeat selection stays distinct', async () => {
+  const source = {
+    id: 'private-source', label: 'Travel', kind: 'folder', added: '2025-01-01T00:00:00Z', observedAt: '2025-01-02T00:00:00Z',
+    items: ['Image.CR2', 'Image.JPEG', 'Image.AAE', 'Image.mov', 'File.txt', 'Frame.dng', 'Copy.heic'].map((name, id) =>
+      ({ name, path: `Private/${name}`, size: 42, id: String(id), modified: 10 })),
+  }
+  const [a] = await gatherImages([source])
+  assert.equal(a.checked, Date.parse(source.observedAt))
+  assert.equal(a.items.length, 4)
+  assert.ok(a.items.every(i => !i.preview && i.issue.includes('Saved only')))
+  const book = reviewBook()
+  observeImages(book, [a])
+  assert.doesNotMatch(writeProgress(book), /Private|private-source|Frame|Image/)
+  source.items[0].attached = true
+  source.items[0].thumb = new Blob(['test'])
+  const [b] = await gatherImages([source, { ...source, kind: 'example' }])
+  const [c] = await gatherImages([{ ...source, id: 'new-selection' }])
+  assert.equal(a.key, b.key)
+  assert.equal(a.items[0].reviewKey, b.items[0].reviewKey)
+  assert.notEqual(a.key, c.key)
+  assert.notEqual(a.items[0].reviewKey, c.items[0].reviewKey)
+  assert.deepEqual(await readImage(b.items[0], false, {}, signal), { blob: source.items[0].thumb })
+  assert.deepEqual(await readImage(a.items[0], true, {}, signal), {})
+  assert.deepEqual(await gatherImages([{ ...source, kind: 'example' }]), [])
+})
+
+test('Mac pages are staged together and cannot mix across an expired, replaced or cancelled snapshot', async () => {
+  const requests = []
+  const roots = [{ name: 'Pictures', available: true, errors: 1 }]
+  const first = { checked: 12, total: 2, items: [item(1)], next: 1, roots }
+  let last = { ...first, items: [item(2)], next: null }
+  const request = async (route, body) => {
+    requests.push([route, JSON.parse(JSON.stringify(body))])
+    return Response.json(body.offset ? last : first)
+  }
+  const result = await macImages(request, signal, () => {})
+  assert.deepEqual(requests, [['/library', { view: 'images', offset: 0 }], ['/library', { view: 'images', offset: 1, checked: 12 }]])
+  assert.equal(result.sources[0].items.length, 2)
+  assert.equal(result.sources[0].complete, false)
+  last = { ...last, total: 3 }
+  await assert.rejects(macImages(request, signal, () => {}))
+  for (last of [{ checked: 0 }, { checked: 12, stale: true }, { checked: 13 }]) {
+    assert.equal(await macImages(request, signal, () => {}), undefined)
+  }
+  const controller = new AbortController()
+  await assert.rejects(macImages(request, controller.signal, () => controller.abort()), { name: 'AbortError' })
+})
+
+test('Large Mac progress files round-trip independently of searchable metadata and preview handles', () => {
+  const book = reviewBook()
+  const items = Array.from({ length: 100_003 }, (_, i) => ({ reviewKey: key(i) }))
+  observeImages(book, [{ ...pictures, items }])
+  book.places.get(pictures.key).states.set(items.at(-1).reviewKey, 1)
+  recordProgress(book)
+  const saved = writeProgress(book)
+  assert.ok(saved.length < 8 * 1024 * 1024)
+  assert.deepEqual(reviewCounts(readProgress(saved)).stages, [100_002, 1, 0])
+})
+
+test('NAS listing separates files and videos, handles gaps and duplicates, and stops after a bounded batch', async () => {
+  const page = { reviewKey: key(8), items: [item(1), item(2)], total: 2, pageSize: 24, more: false }
+  const batch = (first, read = () => assert.fail('unexpected continuation')) =>
+    nasBatch({ read, first, offset: 0, space: 'shared' }, signal, () => {})
+  assert.ok((await batch(page)).source.complete)
+  for (const changes of [{ skipped: 1 }, { total: 3 }, { total: undefined }, { items: [item(1), item(1)] }]) {
+    assert.equal((await batch({ ...page, ...changes })).source.complete, false)
+  }
+  await assert.rejects(batch({ ...page, more: true }, () => ({ ...page, reviewKey: key(9) })), { code: 'stale' })
+  await assert.rejects(batch({ error: 'permission' }), { code: 'permission' })
+  const mixed = nasImages({ reviewKey: key(2), folder: 'Trips', rows: [
+    { ...item(0), name: 'Canon.cr2', camera: true }, { ...item(1), folder: true },
+    { ...item(2), name: 'Lens.xmp' }, { ...item(3), kind: 'video' }, { ...item(4), name: 'New.cr3' },
+  ] })
+  assert.deepEqual(mixed.items.map(x => [x.name, !!x.preview]), [['Canon.cr2', true], ['New.cr3', false]])
+  const read = offset => ({ ...page, more: true, total: 10000, items: Array.from({ length: 24 }, (_, n) => item(offset + n)) })
+  const { source, next } = await batch(read(0), read)
+  assert.equal(next, 480)
+  assert.equal(source.items.length, 480)
+  assert.equal(source.complete, false)
+})
+
+test('Only a continuous, consistent multi-batch NAS listing reconciles previous records', async () => {
+  const read = start => ({
+    reviewKey: key(7), pageSize: 24, total: 481, more: start < 480,
+    items: Array.from({ length: Math.min(24, 481 - start) }, (_, i) => item(i + start)),
+  })
+  const start = await nasBatch({ space: 'shared', offset: 0, read }, signal, () => {})
+  const book = reviewBook()
+  observeImages(book, [{ ...start.source, items: [item(990)] }, start.source])
+  assert.equal(reviewCounts(book).total, 481)
+  book.places.get(start.source.key).states.set(key(1), 2)
+  const next = (changes = {}) => nasBatch({ prior: start.cursor, space: 'shared', offset: start.next,
+    read: i => ({ ...read(i), ...changes }) }, signal, () => {})
+  for (const changes of [{ total: 480 }, { items: [item(1)] }, { items: [] }, { skipped: 1 }]) {
+    assert.equal((await next(changes)).source.complete, false)
+  }
+  const { source } = await next()
+  assert.equal(source.complete, true)
+  assert.equal(source.items.length, 1)
+  assert.equal(source.listedKeys.size, 481)
+  observeImages(book, [source])
+  assert.equal(book.places.get(source.key).states.has(key(990)), false)
+  assert.deepEqual(reviewCounts(book).stages, [480, 0, 1])
+})

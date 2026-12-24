@@ -398,6 +398,8 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       const offset = current?.offset ?? 0
       const nas = await reader(abort)
       const page = checked(await nas.timeline(space, offset), abort)
+      const checkedAt = Date.now()
+      if (current && current.reviewKey !== page.reviewKey) throw { code: 'changed' }
       if (!page.items.length) throw { notice: 'No more items were returned for this space.' }
       if (page.items.length + all().length > maxFiles) throw { notice: 'There isn’t room for this page. Remove a source or clear this view first.' }
       const items = page.items.map(row => {
@@ -418,7 +420,10 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
         if (!item.thumb) item.issue = 'No Synology preview'
       }, 4)
       return () => {
-        const s = current ?? source('synology', label, [])
+        const s = current ?? { ...source('synology', label, []), rows: [], reviewKey: page.reviewKey, checked: checkedAt }
+        if (current && current.total !== page.total || !Number.isSafeInteger(page.total)
+            || s.rows.length !== offset || page.more && page.items.length !== page.pageSize) s.gap = true
+        s.rows.push(...page.items)
         s.items.push(...items)
         Object.assign(s, { space, key: nas.key, offset: offset + page.pageSize, more: page.more, total: page.total })
         update(current ? sources : [...sources, s])
@@ -445,7 +450,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
         nav.className = 'gather-pages'
         actions.className = 'gather-actions'
         const selected = new Set()
-        const submit = button('Create previews', () => readStudio(name, [...selected], nas.key))
+        const submit = button('Create previews', () => readStudio(name, [...selected], nas.key, page.reviewKey))
         submit.className = 'primary compact'
         const count = element('small')
         count.setAttribute('role', 'status')
@@ -488,7 +493,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       }
     })
   }
-  function readStudio(name, rows, key) {
+  function readStudio(name, rows, key, reviewKey) {
     work('Creating previews on the Studio', async (abort, progress) => {
       const nas = await reader(abort, key)
       const items = []
@@ -501,7 +506,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
         if (camera) item.read = camera
         items[position] = item
       }, rows.every(row => row.camera) ? 2 : 1)
-      const s = { ...source('synology', `Studio · ${name}`, items), key, studio: true }
+      const s = { ...source('synology', `Studio · ${name}`, items), key, studio: true, rows, reviewKey, folder: name }
       return () => update([...sources, s])
     })
   }
@@ -783,6 +788,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   $('density').onclick = () => $('density').setAttribute('aria-pressed', grid.classList.toggle('compact'))
   $('home').onclick = () => document.getElementById('go-home').click()
   $('home').hidden = $('sample').hidden = offline
+  $('review').hidden = offline
   signal.addEventListener('abort', () => {
     cancel()
     urls?.abort()
@@ -792,6 +798,25 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   }, { once: true })
   return {
     focus,
+    connection: () => connections()[0]?.key,
+    disconnected(key) {
+      if (connections().some(s => s.key === key)) dropSynology()
+    },
+    // Only the direct transition to Photo review can carry the selected
+    // NAS listing. Its previews are always discarded here and read afresh.
+    review() {
+      return {
+        local: local().map(({ id, kind, label, added, observedAt, items }) => ({
+          id, kind, label, added, observedAt,
+          items: items.map(({ id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, file, blob }) => ({
+            id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, attached: !!file,
+            open: blob && (job => displayPhoto({ blob, cameraJpeg }, job)),
+          })),
+        })),
+        nas: connections().map(({ key, reviewKey, space, folder, rows, checked, total, more, gap }) =>
+          ({ key, reviewKey, space, folder, rows, checked, total, more, gap })),
+      }
+    },
     locations() {
       return local().map(s => ({
         id: s.id, selectionId: selectionId(s), label: s.title ?? s.label, kind: s.kind, added: s.added,

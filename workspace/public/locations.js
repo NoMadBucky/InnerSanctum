@@ -522,7 +522,7 @@ export function bindLocations({ panel, projects, mac, gather, request, show, ele
     offline = button('Find offline', () => choose('', 'saved'), 'find')
     offline.title = 'Find saved records without attached files across all projects'
     actions.append(offline)
-    if (!examples) actions.append(link('Gather photos', '#photos=gather', 'albums'))
+    if (!examples) actions.append(link('Photo review', '#photos=review', 'photos'), link('Gather photos', '#photos=gather', 'albums'))
     if (mac) actions.append(button('Reload view', () => load(true), 'reload'))
     intro.append(summary, actions)
     const left = box('left')

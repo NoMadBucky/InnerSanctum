@@ -158,9 +158,9 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 .library-tools nav { flex-wrap: wrap; gap: .2rem clamp(.85rem, 1.6vw, 1.65rem) }
 .photo-shortcuts { display: flex; align-items: center; gap: .45rem; font-weight: 560 }
 .photo-shortcuts a { display: flex; align-items: center; min-height: 2.7rem }
-#open-sample small { font-weight: 600; color: var(--brass); font-size: .73rem }
+.photo-shortcuts small { font-weight: 600; color: var(--brass); font-size: .73rem }
 .photo-shortcuts a:hover { color: var(--brass) }
-#open-sample:hover small { text-decoration: underline }
+.photo-shortcuts a:hover small { text-decoration: underline }
 .at-home .library-title h1 {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 }
@@ -547,13 +547,13 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #quick-layout button, #home-sections { font-size: clamp(.83rem, 3.6vw, .95rem); gap: .35rem }
   #home-sections::before { display: none }
   #home-rail button { font-size: .83rem; gap: .3rem }
-  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) header::after {
+  #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) header::after {
     background: linear-gradient(90deg, #061e27dd 18%, transparent 50%, #061e27dd 82%);
   }
-  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) :is(#trail, #today) { display: none }
-  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) header .emblem { margin-bottom: 0 }
-  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) :is(.session-actions, .brand) { align-self: center }
-  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) #open-inbox { display: none }
+  #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) :is(#trail, #today) { display: none }
+  #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) header .emblem { margin-bottom: 0 }
+  #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) :is(.session-actions, .brand) { align-self: center }
+  #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) #open-inbox { display: none }
   #daybook, #home-library, .briefs { grid-template-columns: minmax(0, 1fr); gap: 1rem }
   .photo-shortcuts { flex-direction: column; gap: 0 }
   .library-tools nav .photo-shortcuts a, .at-home .library-tools nav .photo-shortcuts a { min-height: 1.62rem; padding-block: 0 }

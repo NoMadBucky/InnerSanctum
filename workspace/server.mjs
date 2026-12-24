@@ -40,6 +40,10 @@ const assets = new Map([
   ['/photo-sample.css', ['text/css', read('public/photo-sample.css')]],
   ['/photo-gather.css', ['text/css', read('public/photo-gather.css')]],
   ['/photo-gather.js', ['text/javascript', read('public/photo-gather.js')]],
+  ['/photo-review.js', ['text/javascript', read('public/photo-review.js')]],
+  ['/photo-review.css', ['text/css', read('public/photo-review.css')]],
+  ['/photo-progress.js', ['text/javascript', read('public/photo-progress.js')]],
+  ['/review-sources.js', ['text/javascript', read('public/review-sources.js')]],
   ['/photo-files.js', ['text/javascript', read('public/photo-files.js')]],
   ['/photo-formats.js', ['text/javascript', read('public/photo-formats.js')]],
   ['/photo-inventory.js', ['text/javascript', read('public/photo-inventory.js')]],
@@ -285,7 +289,9 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         } else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
         else if (url === '/spaces') result = await spaces?.(input, session, job)
-        else if (url === '/library' && input.view === 'locations') {
+        else if (url === '/library' && input.view === 'images') {
+          result = library?.images?.(input, new Set(session.pages.keys()))
+        } else if (url === '/library' && input.view === 'locations') {
           // A lookup can use only the current inventory. Never fall through
           // to list(), which can start a walk on a cold or expired index.
           const aliases = new Set(session.pages.keys())
@@ -293,7 +299,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           result = library?.locations?.(input, state, aliases)
           if (result?.checked) result.revision = state?.revision ?? null
         } else if (url === '/library') result = await library?.list(input)
-        else result = await library?.preview(input, job)
+        else result = await library?.preview(input, job, signal)
       } catch {
         check()
         return response.writeHead(503).end()
@@ -344,10 +350,11 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       }
     }
     if (url === '/active') renew(grants, grant)
-    // Let already scheduled session checks retire stale Locations results
-    // across tabs. Reading this number never creates or retains an inventory.
-    if ((url === '/active' || url === '/check') && library?.checked) {
-      response.setHeader('X-Library-Checked', library.checked() ?? 0)
+    // Let scheduled session checks retire stale results across tabs.
+    // Neither check starts a scan, retains an inventory or contacts DSM.
+    if (url === '/active' || url === '/check') {
+      if (library?.checked) response.setHeader('X-Library-Checked', library.checked() ?? 0)
+      if (photos?.connection) response.setHeader('X-Photos-Connection', photos.connection(session) ?? '')
     }
     if (url !== '/preview') return response.writeHead(204).end()
     const asset = artwork.images.get(id) ?? await readPreview(id)

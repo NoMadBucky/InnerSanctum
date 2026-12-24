@@ -3,6 +3,7 @@ import { hash, randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { branches } from './clusters.mjs'
+import { canThumbnailImage, macImages, thumbnailCache } from './mac-images.mjs'
 import { macLocations } from './mac-locations.mjs'
 
 const roots = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Movies', 'Music', 'GitHub']
@@ -176,13 +177,18 @@ function search(index, { view, alias, kind, folder, query = '', order, page = 0,
 export function createLibrary(home = homedir()) {
   let current, pending, expiry
   let reading = 0, lastChecked = 0
+  const thumbnails = thumbnailCache(verify)
+  function replace(index) {
+    thumbnails.clear()
+    current = index
+  }
   function retain() {
     clearTimeout(expiry)
-    expiry = setTimeout(() => { current = undefined }, 15 * 60_000).unref()
+    expiry = setTimeout(() => replace(), 15 * 60_000).unref()
   }
   async function scan() {
     const output = await worker({ home, roots, watch, mode: 'scan' }, undefined, 128 * MB)
-    current = snapshot(JSON.parse(output.toString()))
+    replace(snapshot(JSON.parse(output.toString())))
     // Responses can arrive out of order. Keep the scan stamps strictly
     // increasing for the life of this reader, even across a clock correction.
     lastChecked = current.checked = Math.max(lastChecked + 1, current.checked)
@@ -200,27 +206,39 @@ export function createLibrary(home = homedir()) {
     }
     return search(current, input)
   }
-  // Reading Locations neither starts a scan nor extends the snapshot's lifetime.
+  // These views read the snapshot without scanning or extending its lifetime.
   function locations(input, state, aliases) {
     return macLocations(current, input, state, aliases)
   }
-  async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal) {
+  function images(input, aliases) {
+    return macImages(current, input, aliases)
+  }
+  async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal, ownerSignal) {
     const record = current?.byID.get(id)
     if (!record?.format?.type || !Number.isSafeInteger(page) || page < 1 || page > 100_000) return null
     const { path, stamp, format, size } = record
     const { limit } = format
     if (size > limit || (format.mode !== 'pdf' && (page !== 1 || pdfText)) || typeof pdfText !== 'boolean') return null
+    const imageThumbnail = thumbnail && canThumbnailImage(record)
     if (typeof thumbnail !== 'boolean' || (thumbnail && (pdfText || page !== 1 ||
-        (format.kind !== 'image' && format.mode !== 'pdf') || format.type === 'image/svg+xml'))) return null
-    const mode = pdfText ? 'pdf-text' : thumbnail && format.kind === 'image' ? 'image' : format.mode
+        (!imageThumbnail && format.mode !== 'pdf')))) return null
+    const mode = pdfText ? 'pdf-text' : imageThumbnail ? 'image' : format.mode
     const type = pdfText ? 'text/plain' : thumbnail ? 'image/png' : format.type
+    const owner = imageThumbnail && ownerSignal instanceof AbortSignal ? ownerSignal : undefined
+    if (owner && (owner.aborted || signal?.aborted)) return null
     if (reading >= 5) throw new Error('Busy')
     retain()
     reading++
     try {
+      if (owner) {
+        signal = signal ? AbortSignal.any([signal, owner]) : owner
+        const hit = await thumbnails.read(owner, id, signal)
+        if (hit === null || signal.aborted || current?.byID.get(id) !== record) return null
+        if (hit) return { type, ...hit, name: basename(path) }
+      }
       let content = await worker({ home, roots, mode, path, stamp, page, limit, thumbnail },
         signal, thumbnail ? 4 * MB : limit + 1024)
-      if (!content.length || current?.byID.get(id) !== record) return null
+      if (!content.length || (owner && signal.aborted) || current?.byID.get(id) !== record) return null
       let pages = 1
       if (mode === 'pdf' || mode === 'image') {
         const split = content.indexOf(10)
@@ -229,6 +247,7 @@ export function createLibrary(home = homedir()) {
         content = content.subarray(split + 1)
         if (!Number.isSafeInteger(pages) || pages < page || content.readUInt32BE() !== 0x89504e47) return null
       }
+      if (owner) thumbnails.store(owner, id, { pages, content })
       return { type, content, pages, name: basename(path) }
     } catch {
       return null
@@ -265,5 +284,5 @@ export function createLibrary(home = homedir()) {
       return current === index
     } catch { return false }
   }
-  return { list, locations, preview, resolve, lookup, verify, checked: () => current?.checked }
+  return { list, locations, images, preview, resolve, lookup, verify, checked: () => current?.checked }
 }

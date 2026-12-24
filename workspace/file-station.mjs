@@ -37,7 +37,7 @@ export function fileStation(call) {
   const tabs = new WeakMap()
   const additional = ['size', 'time', 'mount_point_type']
   let downloading = false, cameras = 0
-  return async function files({ action, id, kind, offset = 0, filter = '' }, tab, job) {
+  return async function files({ action, id, kind, offset = 0, filter = '' }, tab, job, review) {
     if (!tabs.has(tab)) tabs.set(tab, new Map())
     const refs = tabs.get(tab)
     const ref = refs.get(id)
@@ -105,19 +105,36 @@ export function fileStation(call) {
     const rows = ref ? data?.files : data?.shares
     if (!Array.isArray(rows) || !integer(data.total) || data.offset !== offset) return { error: 'unsupported' }
     const parent = ref?.path ?? ''
+    // Keep the current folder and its live ancestors usable for the next
+    // page and Back, even on walks longer than the bounded handle table.
+    if (ref) {
+      if (refs.get(id) !== ref) return stale
+      for (let key = id; refs.has(key);) {
+        const entry = refs.get(key)
+        refs.delete(key)
+        refs.set(key, entry)
+        key = entry.parentId
+      }
+    }
+    // A folder and its own listing share one identity, even as contents change.
+    const folderReview = path => review?.('file-station.folder', path)
     const items = []
     for (const row of rows.slice(0, pageSize)) {
       const item = entry(row, parent)
       if (!item) continue
       const key = randomUUID()
       if (refs.size >= 2048) refs.delete(refs.keys().next().value)
-      const record = { ...item, path: row.path, parent }
+      const record = { ...item, path: row.path, parent, parentId: id }
       refs.set(key, record)
       items.push({
         ...item, id: key, renderable: renderable(record), camera: camera(record),
         downloadable: !item.folder && item.bytes <= downloadLimit && integer(item.modified),
+        ...(item.folder ? folderReview(row.path) : review?.('file-station.file', row.path, item.bytes, item.modified)),
       })
     }
-    return { items, total: data.total, pageSize, more: offset + pageSize < data.total, skipped: rows.length - items.length }
+    return {
+      items, total: data.total, pageSize, more: offset + pageSize < data.total, skipped: rows.length - items.length,
+      ...folderReview(parent),
+    }
   }
 }

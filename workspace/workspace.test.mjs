@@ -83,6 +83,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/lake.js'), await fetch(origin + '/nas.js'),
     await fetch(origin + '/photo-sample.css'), await fetch(origin + '/photo-sample.js'),
     await fetch(origin + '/photo-gather.css'), await fetch(origin + '/photo-gather.js'),
+    await fetch(origin + '/photo-review.css'), await fetch(origin + '/photo-review.js'),
+    await fetch(origin + '/photo-progress.js'), await fetch(origin + '/review-sources.js'),
     await fetch(origin + '/photo-formats.js'),
     await fetch(origin + '/photo-files.js'), await fetch(origin + '/photo-inventory.js'), await fetch(origin + '/photo-metadata.js'),
     await fetch(origin + '/feeds.js'), await fetch(origin + '/photos.js'), await fetch(origin + '/photos.css'),
@@ -103,6 +105,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
     '/network-devices', '/network-devices.mjs', '/route-health', '/route-health.mjs', '/gatus/config/config.yaml', '/wireshark-summary.mjs',
     '/clusters.mjs', '/universe', '/universe.json', '/universe.mjs', '/preview/Roots.html', '/preview/comparison.png',
+    '/mac-images.mjs', '/mac-images.test.mjs', '/photo-progress.test.mjs', '/Photo-review.html', '/preview/Photo-review.html',
     '/mac-locations.mjs', '/locations-sample.mjs', '/preview/Locations.html', '/mailbox-check.mjs', '/connect-mailbox.sh',
     '/trending', '/trending.mjs', '/canon-ranges.mjs', '/canon-ranges.test.mjs', '/canon-stream.mjs', '/canon-fixture.mjs',
     '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
@@ -1999,13 +2002,15 @@ test('Locations: saved lists, fresh Gather and Mac checks, grouping, private sea
     assert.doesNotMatch(history, sensitive)
     assert.doesNotMatch(calls.join('\n'), sensitive)
     assert.ok(calls.every(call => !call.includes(digest)))
-    await page.locator('#locations > .loc-line a').click()
+    const locationLinks = page.locator('#locations > .loc-line')
+    assert.equal(await locationLinks.getByRole('link', { name: 'Photo review' }).getAttribute('href'), '#photos=review')
+    await locationLinks.getByRole('link', { name: 'Gather photos' }).click()
     await click('Clear all')
     await click('Clear view')
     await page.locator('#gather-locations').click()
     await page.locator('.loc-matrix').waitFor()
     assert.doesNotMatch(await page.content(), sensitive)
-    await page.locator('#locations > .loc-line a').click()
+    await locationLinks.getByRole('link', { name: 'Gather photos' }).click()
     await page.locator('#gather-start').waitFor()
     await page.setInputFiles('#gather-ledger', saved)
     await page.locator('#gather-grid button').waitFor()
@@ -4988,7 +4993,7 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
 
 // Exercise the complete grant → DSM adapter → signed-in tab flow with a
 // disposable DSM root. Watch every outgoing request for local selection data.
-async function gatheredPage(t, reply, sources = {}) {
+async function gatheredPage(t, reply, { remember = false, ...sources } = {}) {
   const nas = 'https://gather.local/'
   const calls = [], requests = []
   const ok = data => Response.json({ success: true, data })
@@ -5004,6 +5009,7 @@ async function gatheredPage(t, reply, sources = {}) {
   writeFileSync(join(dirname(launcher), '.env'), `SYNOLOGY_DSM_URL=${nas}\nSYNOLOGY_DSM_ACCOUNT=x\nSYNOLOGY_DSM_PASSWORD=y\n`, { mode: 0o600 })
   assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas, revision: 0 })).status, 200)
   await click('Lock')
+  if (remember) await page.locator('#remember').check()
   const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
   await click('Unlock with passkey')
   const current = await (await signed).json()
@@ -5032,6 +5038,365 @@ async function gatheredPage(t, reply, sources = {}) {
   }
   return { ...setup, grant: current.grant, calls, requests, tiles, local }
 }
+
+test('Photo review: a passive Mac listing uses private temporary IDs and retires the contact sheet on rescan',
+  browserOptions, async t => {
+    const { library, write } = sampleMac(t)
+    write('Pictures/Poppy.png', samplePNG)
+    write('Pictures/Unsupported.raf')
+    write('Pictures/Poppy.mov')
+    const { origin, grant, page, click } = await homePage(t, { library })
+    await page.locator('#recent-files button').first().waitFor()
+    const list = { view: 'images', grant }
+    assert.equal((await post(origin, '/library', { view: 'images' })).status, 403)
+    assert.equal((await post(origin, '/library', { ...list, refresh: true })).status, 404)
+    const first = await (await post(origin, '/library', list)).json()
+    const row = first.items.find(row => row.name === 'Poppy.png')
+    assert.ok(row.preview)
+    assert.equal((await post(origin, '/library/preview', { grant, id: row.reviewKey, thumbnail: true })).status, 404)
+    const seen = []
+    page.on('request', req => {
+      if (req.url().startsWith(origin + '/library')) seen.push(req.postDataJSON())
+    })
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Photo review')
+    await page.locator('#jump').press('Enter')
+    await page.waitForURL(origin + '/#photos=review')
+    const grid = page.locator('#review-grid'), detail = page.locator('#review-detail')
+    await grid.getByText('Poppy.png').waitFor()
+    assert.equal(await grid.getByText('Poppy.mov').count(), 0)
+    await page.locator('#review-places button').filter({ hasText: 'Mac · Pictures' }).click()
+    assert.equal(await grid.locator('button').count(), 2)
+    await grid.getByText('Unsupported.raf').click()
+    assert.match(await detail.innerText(), /No Mac thumbnail/)
+    await grid.getByText('Poppy.png').click()
+    await click('Open Poppy.png')
+    await page.locator('#review-body small').getByText(/1 × 1 displayed/).waitFor()
+    await click('Close photo review dialog')
+    assert.match(await detail.innerText(), /Pictures\/Poppy.png[\s\S]*Dimensions[\s\S]*1 × 1/)
+    await click('Mark reviewed')
+    await click('Mark integrated')
+    assert.deepEqual(seen.filter(req => req.view), [{ ...list, offset: 0 }])
+    assert.ok(seen.filter(req => req.id).every(req => first.items.some(i => i.preview && i.id === req.id)))
+    assert.equal(library.checked(), first.checked)
+    await library.list({ view: 'coverage', refresh: true })
+    await visibility(page, false)
+    await page.locator('#review-index-info').getByText(/expired or replaced/).waitFor()
+    assert.equal(await grid.locator('button').count(), 0)
+    assert.match(await page.locator('#review-total').innerText(), /^1 of /)
+    await click('Read Mac index')
+    await grid.getByText('Poppy.png').waitFor()
+    assert.match(await grid.locator('button').filter({ hasText: 'Poppy.png' }).innerText(), /Integrated/)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Poppy\.png|Unsupported.raf/)
+  })
+
+test('Photo review: search a large catalog locally, keep previews bounded and discard a pending batch on replacement',
+  { ...browserOptions, timeout: 60000 }, async t => {
+    const total = 50_003
+    let checked = 50, calls = 0, reads = 0
+    const library = {
+      ...sampleMac(t).library,
+      checked: () => checked,
+      images({ offset }) {
+        calls++
+        const available = checked !== 51
+        const rows = checked === 50 ? total : available ? 1 : 0
+        const size = Math.min(1000, rows - offset)
+        const items = Array.from({ length: size }, (_, i) => {
+          const id = String(i + offset)
+          const name = `Frame ${id}.png`
+          return { id, name, path: `Pictures/${name}`, reviewKey: id.padStart(64, '0'), preview: true,
+            size: 128, modified: 1782321875142 }
+        })
+        return { checked, items, total: rows, roots: [{ name: 'Pictures', available, errors: 0 }],
+          next: offset + size < rows ? offset + size : null }
+      },
+      preview({ thumbnail }) {
+        assert.ok(thumbnail)
+        reads++
+        return { type: 'image/png', pages: 1, content: samplePNG }
+      },
+    }
+    const { page, origin, click } = await homePage(t, { library })
+    page.setDefaultTimeout(20000)
+    await page.locator('#open-review').click()
+    const grid = page.locator('#review-grid')
+    await grid.locator('img').nth(11).waitFor()
+    assert.equal(calls, 51)
+    assert.equal(reads, 12)
+    assert.equal(await grid.locator('button').count(), 12)
+    await page.locator('#review-query').fill('50002.png')
+    await grid.getByText('Frame 50002.png').waitFor()
+    await grid.locator('img').waitFor()
+    assert.equal(calls, 51)
+    assert.equal(reads, 13)
+    const ready = Promise.withResolvers(), resume = Promise.withResolvers()
+    await page.route(origin + '/library', async route => {
+      ready.resolve()
+      await resume.promise
+      await route.continue()
+    })
+    await page.locator('#review-all').check()
+    checked++
+    await click('Read Mac index')
+    await ready.promise
+    await click('Review selected')
+    await page.getByRole('button', { name: 'Confirm selection' }).waitFor()
+    resume.resolve()
+    await page.locator('#review-index-info').getByText(/unavailable: Pictures/).waitFor()
+    assert.ok(await page.locator('#review-dialog').isHidden())
+    assert.equal(await grid.locator('button').count(), 0)
+    assert.match(await page.locator('#review-places').innerText(), /Earlier listing/)
+    assert.equal(await page.locator('#review-stages [data-stage="1"]').textContent(), 'Reviewed · 0')
+
+    // A newer passive check followed by an older check cannot bring
+    // back a snapshot which was superseded while its page was in flight.
+    checked = 52
+    const pending = Promise.withResolvers(), release = Promise.withResolvers()
+    await page.route(origin + '/library', async route => {
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    }, { times: 1 })
+    await click('Read Mac index')
+    await pending.promise
+    for (checked of [53, 52]) {
+      const check = page.waitForResponse(r => r.url() === origin + '/check')
+      await visibility(page, false)
+      await (await check).finished()
+    }
+    release.resolve()
+    await page.locator('#review-index-info').getByText(/No current index/).waitFor()
+    assert.equal(await grid.locator('button').count(), 0)
+    assert.equal(reads, 13)
+    await click('Lock')
+  })
+
+test('Photo review: local selections, offline inventories and Synology share one view and keep decisions separate',
+  browserOptions, async t => {
+    let deny = false
+    const { page, click, local, requests, calls, origin } = await gatheredPage(t, ({ api, method, limit, offset, size }, ok) => {
+      if (method === 'count') return ok({ count: 25 })
+      if (method === 'get_exif') return ok({ list: [{ id: 0, exif: { camera: 'Fixture camera' } }] })
+      if (api.endsWith('.Thumbnail')) return deny && size === '"xl"'
+        ? Response.json({ success: false, error: { code: 105 } }) : new Response(fixtureJpeg())
+      if (method !== 'list' || limit === '3') return
+      return ok({ list: Array.from({ length: 25 - Number(offset) }, (_, i) => {
+        const id = i + Number(offset)
+        return { id, filename: id === 24 ? 'Clip.mov' : `NAS picture ${id}.jpg`, type: id === 24 ? 'video' : 'photo',
+          additional: { thumbnail: { cache_key: 'hidden-cache' }, tag: [{ name: 'Secret tag' }] } }
+      }) })
+    }, { library: sampleMac(t).library })
+    await local()
+    await click('Save inventory')
+    const download = page.waitForEvent('download')
+    await click('Download list')
+    const inventory = readFileSync(await (await download).path())
+    await click('Add source')
+    await click('Personal')
+    await page.locator('#gather-grid').getByText('NAS picture 0.jpg').waitFor()
+    requests.length = 0
+    await page.locator('#gather-review').click()
+    const grid = page.locator('#review-grid')
+    const detail = page.locator('#review-detail')
+    await grid.getByText('NAS picture 0.jpg').waitFor()
+    assert.match(await page.locator('#review-coverage').innerText(), /1 partial/)
+    await grid.getByText('private-local.png').click()
+    await click('Mark reviewed')
+    await click('Mark integrated')
+    await page.locator('#review-query').fill('private-query')
+    await page.locator('#review-results').getByText(/0 images here/).waitFor()
+    await click('Clear filters')
+    assert.equal(requests.filter(([url]) => url.startsWith(origin + '/library')).length, 0)
+    await click('List Personal')
+    await page.locator('#review-notice').getByText(/End of timeline/).waitFor()
+    assert.doesNotMatch(await page.locator('#review-coverage').innerText(), /partial/)
+    assert.equal(await page.locator('#review-total').textContent(), '1 of 25 images integrated')
+    assert.ok(calls.some(row => row.offset === '24' && row.limit === '25'))
+    await grid.locator('img').nth(11).waitFor()
+    await grid.getByText('NAS picture 0.jpg').click()
+    await click('Read camera details')
+    await detail.getByText('Fixture camera').waitFor()
+    const urls = await grid.locator('img').evaluateAll(images => images.map(img => img.src))
+    deny = true
+    await click('Open NAS picture 0.jpg')
+    await page.locator('#review-notice').getByText(/access changed/).waitFor()
+    assert.doesNotMatch(await page.content(), /NAS picture|Secret tag|Fixture camera/)
+    assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), urls))
+    await click('Clear filters')
+    await grid.getByText('private-local.png').waitFor()
+    await click('Read Mac index')
+    await grid.getByText('Camera.png').waitFor()
+    await click('Save progress')
+    const progress = page.waitForEvent('download')
+    await click('Download progress')
+    const buffer = readFileSync(await (await progress).path())
+    assert.doesNotMatch(buffer.toString(), /private-local|NAS picture|hidden-|\.png|Secret tag|Fixture camera|gather\.local/)
+    await click('Lock')
+    await click('Unlock with passkey')
+    await page.locator('#open-gather').click()
+    await page.locator('#gather-start').waitFor()
+    await page.setInputFiles('#gather-ledger', { name: 'test.jsonl', mimeType: 'text/plain', buffer: inventory })
+    await page.locator('#gather-grid').getByText('private-local.png').waitFor()
+    await page.locator('#gather-review').click()
+    await grid.getByText('private-local.png').waitFor()
+    assert.equal(await page.locator('#review-total').textContent(), '0 of 1 image integrated')
+    await page.setInputFiles('#review-file', { name: 'test.json', mimeType: 'application/json', buffer })
+    await click('Use this progress')
+    assert.match(await detail.innerText(), /Integrated[\s\S]*Saved only/)
+    assert.equal(await grid.locator('img').count(), 0)
+    assert.match(await page.locator('#review-coverage').innerText(), /earlier records/)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /private-roll|private-local|NAS picture/)
+  })
+
+test('Photo review: changed Gather counts stay partial and a session check retires cached NAS images after sign-out',
+  browserOptions, async t => {
+    let callsForListing = 0
+    const { page, click, origin, grant, calls } = await gatheredPage(t, ({ method, api, limit, offset }, ok) => {
+      if (method === 'count') return ok({ count: callsForListing === 1 ? 26 : 25 })
+      if (api.endsWith('.Thumbnail')) return new Response(fixtureJpeg())
+      if (method !== 'list' || limit === '3') return
+      callsForListing++
+      return ok({ list: Array.from({ length: 25 - Number(offset) }, (_, n) => ({
+        id: n + Number(offset), type: 'photo', filename: `Different ${n + Number(offset)}.jpg`, additional: { thumbnail: {} },
+      })) })
+    })
+    await click('Personal')
+    await page.locator('#gather-grid').getByText('Different 23.jpg').waitFor()
+    await click('Add source')
+    await click('Personal · Next page')
+    await page.locator('#gather-grid').getByText('Different 24.jpg').waitFor()
+    await page.locator('#gather-review').click()
+    const grid = page.locator('#review-grid')
+    await grid.locator('img').nth(11).waitFor()
+    assert.match(await page.locator('#review-coverage').innerText(), /1 partial/)
+    await click('Mark reviewed')
+    await click('Mark integrated')
+    await page.locator('#review-total').getByText('1 of 25 images integrated').waitFor()
+    const { connection } = await (await post(origin, '/photos', { grant, action: 'status' })).json()
+    await post(origin, '/photos', { grant, action: 'disconnect', connection })
+    const before = calls.length
+    await visibility(page, false)
+    await page.locator('#review-notice').getByText(/access changed/).waitFor()
+    assert.equal(await grid.locator('img').count(), 0)
+    assert.equal(await page.getByText('Different 0.jpg', { exact: true }).count(), 0)
+    assert.equal(calls.length, before)
+    assert.match(await page.locator('#review-total').innerText(), /^1 of 25/)
+    await click('Lock')
+  })
+
+test('Photo review: continue a 481-item timeline, preserve counts and reopen the first batch',
+  browserOptions, async t => {
+    const { page, click, calls } = await gatheredPage(t, ({ method, api, offset, limit }, ok) => {
+      if (method === 'count') return ok({ count: 481 })
+      if (api.endsWith('.Thumbnail')) return new Response(fixtureJpeg())
+      if (method !== 'list' || limit === '3') return
+      return ok({ list: Array.from({ length: Math.min(Number(limit), 481 - Number(offset)) }, (_, n) => ({
+        id: n + Number(offset), filename: `Frame ${n + Number(offset)}.jpg`, type: 'photo', additional: { thumbnail: {} },
+      })) })
+    })
+    const grid = page.locator('#review-grid')
+    await page.locator('#gather-review').click()
+    await click('List Shared')
+    await grid.locator('img').nth(11).waitFor()
+    assert.match(await page.locator('#review-coverage').innerText(), /1 partial/)
+    assert.equal(calls.filter(c => c.limit === '25').length, 20)
+    await click('Mark reviewed')
+    await click('Mark integrated')
+    await page.locator('#review-total').getByText('1 of 480 images integrated').waitFor()
+    await click('More shared · from 481')
+    await grid.getByText('Frame 480.jpg').waitFor()
+    assert.equal(await grid.locator('button').count(), 1)
+    assert.equal(await page.locator('#review-total').textContent(), '1 of 481 images integrated')
+    const coverage = await page.locator('#review-coverage').innerText()
+    assert.doesNotMatch(coverage, /partial/)
+    assert.match(coverage, /480 earlier records/)
+    await click('Reload shared')
+    await grid.getByText('Frame 0.jpg').waitFor()
+    assert.match(await grid.locator('button').first().innerText(), /Integrated/)
+    assert.equal(await page.locator('#review-total').textContent(), '1 of 481 images integrated')
+    await click('Lock')
+  })
+
+test('Photo review: a cancelled Synology listing cannot replace another source or restore it after lock',
+  browserOptions, async t => {
+    const delayed = Promise.withResolvers()
+    const { page, click, local } = await gatheredPage(t, ({ method, limit }, ok) => {
+      if (method === 'list' && limit !== '3') return delayed.promise
+    })
+    await local()
+    await page.locator('#gather-review').click()
+    await page.locator('#review-grid').getByText('private-local.png').waitFor()
+    await click('List Shared')
+    await click('Cancel listing')
+    delayed.resolve(Response.json({ success: true, data: { list: [{ id: 1, filename: 'Interrupted.jpg', type: 'photo' }] } }))
+    await click('Mark reviewed')
+    assert.equal(await page.locator('#review-grid button').count(), 1)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /private-local|Interrupted\.jpg/)
+  })
+
+test('Photo review: filtered Studio previews stay on the page and a second tab can retire the cached inspection',
+  { ...browserOptions, skip: browserOptions.skip || process.platform !== 'darwin', timeout: 60000 }, async t => {
+    const share = { name: 'Private roll', isdir: true, path: '/Private roll' }
+    const files = ['First.png', 'Second.png', 'Damaged.png'].map(name => ({
+      name, path: `${share.path}/${name}`, isdir: false,
+      additional: { size: name === 'Damaged.png' ? 3 : samplePNG.length, time: { mtime: 42 } },
+    }))
+    const { page, origin, click, grant, calls } = await gatheredPage(t, ({ api, method, path }, ok) => {
+      if (!api.startsWith('SYNO.FileStation')) return
+      if (method === 'list_share') return ok({ shares: [share], offset: 0, total: 1 })
+      if (method === 'list') return ok({ files, offset: 0, total: files.length })
+      const file = files.find(f => f.path === JSON.parse(path)[0])
+      if (method === 'getinfo') return ok({ files: [file] })
+      if (method === 'download') return new Response(file === files[2] ? 'bad' : samplePNG, { headers: {
+        'content-type': 'application/octet-stream', 'content-disposition': 'attachment',
+      } })
+    }, { remember: true })
+    await page.locator('#gather-review').click()
+    await click('NAS folders')
+    await click('Private roll')
+    await click('List images from this page')
+    await click('Needs review · 3')
+    const grid = page.locator('#review-grid')
+    const downloads = () => calls.filter(p => p.method === 'download')
+    assert.equal(downloads().length, 0)
+    await click('Preview 3 NAS images on this page')
+    assert.match(await page.locator('#review-body').innerText(), /3 whole files/)
+    await click('Create page previews')
+    await grid.getByText('Preview unavailable').waitFor()
+    assert.equal(await grid.locator('img').count(), 2)
+    await click('Mark reviewed')
+    assert.equal(await grid.locator('img').count(), 1)
+    await grid.getByText('Damaged.png').click()
+    await page.getByRole('button', { name: 'Retry preview' }).waitFor()
+    await grid.getByText('Second.png').click()
+    await click('Open Second.png')
+    await page.locator('#review-body small').getByText(/displayed/).waitFor()
+    await click('Close photo review dialog')
+    assert.equal(downloads().length, 3)
+    const other = await page.context().newPage()
+    other.setDefaultTimeout(8000)
+    const resumed = other.waitForResponse(r => r.url() === origin + '/auth/finish')
+    await other.goto(origin + '/#photos=review')
+    const { grant: second } = await (await resumed).json()
+    assert.ok(second && second !== grant)
+    const { connection } = await (await post(origin, '/photos', { grant: second, action: 'status' })).json()
+    assert.ok(connection)
+    await post(origin, '/photos', { grant: second, action: 'disconnect', connection })
+    const before = calls.length
+    await click('Open Second.png')
+    await page.locator('#review-notice').getByText(/access changed/).waitFor()
+    assert.equal(calls.length, before)
+    assert.ok(await page.locator('#review-dialog').isHidden())
+    assert.doesNotMatch(await page.content(), /First\.png|Second\.png|Damaged\.png|Private roll/)
+    assert.equal(await page.locator('#review-stages [data-stage="1"]').textContent(), 'Reviewed · 1')
+    await other.close()
+    await click('Lock')
+  })
 
 test('Gather combines a private local file with paged Synology previews and drops NAS data on denial or navigation',
   browserOptions, async t => {
@@ -5271,6 +5636,52 @@ async function gatheredCanons(t, files, { withLocal = false, sources } = {}) {
   checkReads()
   return { ...setup, checkReads }
 }
+
+test('Photo review: File Station lists without downloading, then requests only the selected Canon previews',
+  canonBrowser, async t => {
+    const data = Buffer.alloc(80 * 1024)
+    canonFixture().data.copy(data)
+    const file = { name: 'Private-NAS.CR2', size: 60 * 1024 * 1024, data, ranges: [] }
+    const { page, click, requests, origin } = await gatheredCanons(t, [file])
+    file.ranges.length = 0
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.locator('#gather-review').click()
+    await page.locator('#review-grid').getByText(file.name).waitFor()
+    assert.match(await page.locator('#review-coverage').innerText(), /1 partial/)
+    await click('NAS folders')
+    await click('Camera roll')
+    await click('List images from this page')
+    await page.locator('#review-notice').getByText(/Subfolders are separate/).waitFor()
+    assert.doesNotMatch(await page.locator('#review-coverage').innerText(), /partial/)
+    assert.deepEqual(file.ranges, [])
+    await click('Create preview')
+    await page.locator('#review-detail').getByText('Embedded camera JPEG').waitFor()
+    assert.deepEqual(file.ranges, ['bytes=0-81919'])
+    await click(`Open ${file.name}`)
+    await page.locator('#review-body small').getByText(/displayed/).waitFor()
+    assert.deepEqual(file.ranges, ['bytes=0-81919', `bytes=0-${canonOffset + fixtureJpeg().length - 1}`])
+    assert.ok(requests.every(([, body]) => !/Camera roll|\.cr2|"action":"download"/i.test(body)))
+    await click('Close photo review dialog')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.locator('#review-folders').click()
+    await click('Camera roll')
+    await click('List images from this page')
+    await click('Preview 1 NAS image on this page')
+    await click('Cancel')
+    assert.equal(file.ranges.length, 2)
+    await click('Preview 1 NAS image on this page')
+    await click('Create page previews')
+    await page.locator('#review-grid img').waitFor()
+    assert.equal(file.ranges[2], 'bytes=0-81919')
+    await click('Save progress')
+    const progress = page.waitForEvent('download')
+    await click('Download progress')
+    assert.doesNotMatch(readFileSync(await (await progress).path(), 'utf8'), /Camera roll|Private-NAS|\.cr2|hidden-/i)
+    await page.locator('#review-gather').click()
+    await page.waitForURL(origin + '/#photos=gather')
+    await page.locator('#gather-start').waitFor()
+    assert.deepEqual((await page.content()).match(/.{0,50}(?:Private-NAS\.CR2|Camera roll).{0,50}/g), null)
+  })
 
 test('Gather Canon: a full selection uses twelve partial reads and opens only the chosen frame',
   canonBrowser, async t => {

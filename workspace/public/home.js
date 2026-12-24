@@ -357,6 +357,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
         return { name: `${panel.dataset.section} · Home`, goal: id === 'trending-panel' ? 'Python monthly rankings' : '', run: () => jumpTo(panel) }
       }),
     { name: 'Gather photos · Files, folders and videos', goal: 'Canon RAW CR2', run: () => go('#photos=gather') },
+    { name: 'Photo review', goal: 'All photos · Image library · Progress by location · Integrated', run: () => go('#photos=review') },
     { name: 'Photos · Sample library', run: () => go('#photos=sample') },
     ...Object.entries({ cabin: 'Cabin', house: 'Home' }).map(([key, title]) => ({
       name: `${title} · ${places[key].name}`, run: () => openPlace(key),
