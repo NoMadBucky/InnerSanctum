@@ -25,7 +25,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   const remove = $('#remove-reference')
   const dateFilter = $('#date-filter')
   const hideOthers = $('#own-dates')
-  let current = '', project, state, loading, saving
+  let current = '', project, state, loading, saving, onChange
   const onDates = () => current === 'ahead' || current === 'review'
   let steps = new Map(), plans = new Map()
   const items = () => tasks?.current?.()?.items.filter(visible) ?? []
@@ -68,7 +68,10 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
       if (!signal.aborted) accept(result)
     } catch {
       if (!signal.aborted) status.textContent = 'Saved notes or plans unavailable. Check the Mac and reload.'
-    } finally { loading = refresh.disabled = false }
+    } finally {
+      loading = refresh.disabled = false
+      if (!state && !signal.aborted) onChange?.()
+    }
   }
   async function save(change, revision) {
     if (saving) return
@@ -321,6 +324,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   dateFilter.onchange = hideOthers.onchange = schedule
   function draw() {
     if (signal.aborted) return
+    onChange?.()
     if (onDates()) schedule()
     if (current === 'reading') reading.draw()
     if (!state) return
@@ -375,7 +379,13 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     dialog.close()
   })
   const planner = {
-    show, draw, editStep, step, available: () => !!state,
+    show, draw, editStep, editPlan, step, available: () => !!state,
+    observe(callback) { onChange = callback },
+    project(alias) {
+      const plan = plans.get(alias)
+      const task = lead(plan)
+      return { plan, task, step: task && step(task.id), loading: !!loading && !state }
+    },
     read: reading.open,
     home(visible) {
       feeds.show(visible)

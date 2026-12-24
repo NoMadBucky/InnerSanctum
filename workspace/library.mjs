@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { hash, randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
+import { branches } from './clusters.mjs'
 
 const roots = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Movies', 'Music', 'GitHub']
 // Reviewed component boundaries. A new registry row or URL never grants file
@@ -76,6 +77,7 @@ function snapshot({ seen, rows, errors }) {
   const totals = Object.fromEntries([...projects].map(([alias, paths]) =>
     [alias, { available: paths.every(path => seen.includes(`GitHub/${path}`)), assets: 0, files: 0 }]))
   const byID = new Map()
+  const latest = {}
   const files = []
   let assets = 0
   for (const [path, size, modified, stamp] of rows) {
@@ -88,6 +90,7 @@ function snapshot({ seen, rows, errors }) {
     const asset = !!alias && !!format?.asset
     if (alias) {
       totals[alias].files++
+      latest[alias] = Math.max(latest[alias] ?? modified, modified)
       if (asset) {
         totals[alias].assets++
         assets++
@@ -97,23 +100,27 @@ function snapshot({ seen, rows, errors }) {
     const type = format?.type ?? ''
     const item = { id, name, path, size, modified, kind, alias, type, tooLarge: !!type && size > format.limit,
       pages: format?.mode === 'pdf', extract: format?.mode === 'office' }
-    byID.set(id, { path, stamp, format, size })
+    byID.set(id, { item, path, stamp, format, size })
     files.push({ item, asset, search: path.normalize().toLowerCase(), work: path.startsWith('GitHub/MuskyTheory/LocalData/') })
   }
   files.sort((a, b) => b.item.modified - a.item.modified || a.search.localeCompare(b.search))
-  return { checked: Date.now(), folders, totals, assets, files, byID }
+  return { checked: Date.now(), folders, totals, assets, files, byID, latest }
 }
 
 const pageSize = 24
 const kinds = new Set(['', ...[...formats.values()].map(format => format.kind), 'other'])
 const sorts = ['recent', 'name', 'largest', 'source']
-function valid({ view, alias = '', kind = '', folder = '', query = '', order = 'recent', page = 0 }) {
+function valid({ view, alias = '', kind = '', folder = '', query = '', order = 'recent', page = 0,
+  map = false, direct = false, groupPage = 0, level = 0 }) {
   return ['assets', 'files'].includes(view) && (alias === '' || projects.has(alias)) && kinds.has(kind)
+    && typeof map === 'boolean' && (!map || !!alias) && typeof direct === 'boolean'
+    && Number.isSafeInteger(groupPage) && groupPage >= 0 && Number.isSafeInteger(level) && level >= 0 && level <= 12
     && typeof folder === 'string' && folder.length <= 4096 && typeof query === 'string' && query.length <= 512
     && sorts.includes(order) && Number.isSafeInteger(page) && page >= 0
 }
 
-function search(index, { view, alias, kind, folder, query = '', order, page = 0, week, hideWorking }) {
+function search(index, { view, alias, kind, folder, query = '', order, page = 0, week, hideWorking,
+  map, direct, groupPage, level }) {
   const terms = query.trim().normalize().toLowerCase().split(/\s+/).filter(Boolean)
   const cutoff = week === true ? Date.now() - 7 * 86400_000 : 0
   // Folder is a filter over known records, never an input to filesystem I/O.
@@ -130,12 +137,13 @@ function search(index, { view, alias, kind, folder, query = '', order, page = 0,
     if ((view === 'assets' && !asset) || (alias && alias !== item.alias) || (kind && kind !== item.kind)
         || (cutoff && item.modified < cutoff) || !item.path.startsWith(prefix)) continue
     if (terms.length && !terms.every(term => search.includes(term))) continue
+    const end = item.path.indexOf('/', prefix.length)
+    if (direct && end !== -1) continue
     if (record.work) {
       working++
       if (hideWorking === true) continue
     }
-    const end = item.path.indexOf('/', prefix.length)
-    if (end !== -1) {
+    if (!map && end !== -1) {
       const child = item.path.slice(prefix.length, end)
       children.set(child, (children.get(child) ?? 0) + 1)
     }
@@ -150,10 +158,12 @@ function search(index, { view, alias, kind, folder, query = '', order, page = 0,
   }
   if (order === 'largest') matches.sort((a, b) => b.item.size - a.item.size)
   if (order === 'name') matches.sort((a, b) => a.item.name.localeCompare(b.item.name))
-  const pages = Math.max(1, Math.ceil(matches.length / pageSize))
+  const limit = map ? 12 : pageSize
+  const pages = Math.max(1, Math.ceil(matches.length / limit))
   page = Math.min(page, pages - 1)
-  const items = matches.slice(page * pageSize, (page + 1) * pageSize).map(record => record.item)
+  const items = matches.slice(page * limit, (page + 1) * limit).map(record => record.item)
   return {
+    ...(map ? branches(matches, prefix, page, groupPage, level) : {}),
     checked: index.checked, roots: index.folders, totals: index.totals, files: index.files.length,
     assets: index.assets, count: matches.length, matchingAssets, working, items, page, pages,
     folders: [...children].sort(([a], [b]) => a.localeCompare(b)),
@@ -164,7 +174,7 @@ function search(index, { view, alias, kind, folder, query = '', order, page = 0,
 // listeners; neither the paths nor the per-snapshot IDs are saved to disk.
 export function createLibrary(home = homedir()) {
   let current, pending, expiry
-  let reading = 0
+  let reading = 0, lastChecked = 0
   function retain() {
     clearTimeout(expiry)
     expiry = setTimeout(() => { current = undefined }, 15 * 60_000).unref()
@@ -172,13 +182,21 @@ export function createLibrary(home = homedir()) {
   async function scan() {
     const output = await worker({ home, roots, watch, mode: 'scan' }, undefined, 128 * MB)
     current = snapshot(JSON.parse(output.toString()))
+    // Responses can arrive out of order. Keep the scan stamps strictly
+    // increasing for the life of this reader, even across a clock correction.
+    lastChecked = current.checked = Math.max(lastChecked + 1, current.checked)
     retain()
   }
   async function list(input) {
-    if (!valid(input)) return null
+    const coverage = input.view === 'coverage'
+    if (!coverage && !valid(input)) return null
     if (!current || input.refresh === true) pending ??= scan().finally(() => { pending = undefined })
     await pending
     retain()
+    if (coverage) {
+      const { checked, folders: roots, totals, files, assets, latest } = current
+      return { checked, roots, totals, files: files.length, assets, latest }
+    }
     return search(current, input)
   }
   async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal) {
@@ -213,5 +231,34 @@ export function createLibrary(home = homedir()) {
       reading--
     }
   }
-  return { list, preview }
+  // Private annotations refer to a specific occurrence at one path, never
+  // to a filename or to a guessed equivalent. This is NOT a content digest.
+  const keyOf = record => hash('sha256', `${record.path}\0${record.stamp}`)
+  function resolve(id) {
+    const record = current?.byID.get(id)
+    if (record) return { key: keyOf(record), item: { ...record.item, checked: current.checked } }
+  }
+  function lookup(key) {
+    if (!current) return
+    if (!current.byKey) {
+      current.byKey = new Map()
+      for (const record of current.byID.values()) current.byKey.set(keyOf(record), record.item.id)
+    }
+    return resolve(current.byKey.get(key))
+  }
+  async function verify(ids, signal) {
+    const index = current
+    if (!index || !ids.length || ids.length > 9) return false
+    const records = []
+    for (const id of ids) {
+      const record = index.byID.get(id)
+      if (!record) return false
+      records.push({ path: record.path, stamp: record.stamp, limit: record.size })
+    }
+    try {
+      await worker({ home, roots, mode: 'verify', records }, signal, 1024)
+      return current === index
+    } catch { return false }
+  }
+  return { list, preview, resolve, lookup, verify, checked: () => current?.checked }
 }

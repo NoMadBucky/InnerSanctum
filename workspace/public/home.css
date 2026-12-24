@@ -1,65 +1,157 @@
-/* The masthead: one fixed observing point, from any page. */
+/* The lake is an illustration. Local time sets the light without a location. */
 body:has(#workspace) { overflow-x: clip }
 header {
-  position: relative; isolation: isolate; color: #fff9ea;
-  --edge: calc(50% - 50vw);
+  position: relative; isolation: isolate; color: #fffaf0; text-shadow: 0 1px 6px #00151a;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-rows: 1.6fr 1fr; gap: .28rem 1rem; padding: 1.55rem 0 1.85rem;
 }
-header::before, .sky {
-  position: absolute; inset: 0 var(--edge); width: 100vw; height: 100%;
+.lake, header::after {
+  content: ''; position: absolute; inset: 0 calc(50% - 50vw);
   z-index: -1; pointer-events: none;
 }
-header::before, #compass {
+.lake { overflow: clip; background: #092329 }
+.lake picture, .lake img { display: block; width: 100%; height: 100% }
+.lake canvas {
+  position: absolute; top: 0; left: 50%; translate: -50% 0; width: min(54%, 66rem); height: 100%;
+  mask-image: linear-gradient(90deg, transparent, black 15% 85%, transparent);
+}
+header[data-light=evening] .lake { filter: sepia(.17) saturate(1.45) hue-rotate(-12deg) }
+header[data-light=night] .lake { filter: saturate(.65) brightness(.69) }
+header::after {
+  background: linear-gradient(90deg, #061c2080 17%, transparent 39% 61%, #061c2080 83%),
+    linear-gradient(0deg, #061f27b3, transparent 21%);
+}
+#compass {
   background:
     radial-gradient(ellipse 32% 155% at 50% 95%, #24625955, transparent),
     radial-gradient(ellipse at top, #1a5147, #0d3534 60%, #0a2d30);
 }
-header::before {
-  content: ''; border-bottom: 2px solid #b39761; box-shadow: 0 2px 0 #ede3cc;
-}
-.sky {
-  stroke: #dbbc7f62; stroke-width: .7;
-  mask-image: linear-gradient(90deg, transparent 16%, #0002 28%, #000 42% 58%, #0002 72%, transparent 84%);
-}
-.sky .stars { fill: #ffda99; stroke: none }
+.brand { align-self: end }
+#go-home { font-weight: 420; letter-spacing: -.045em; line-height: 1 }
 #today {
-  display: block; color: #e4c792; margin-top: .22rem;
-  font-size: .78rem; font-weight: 570; letter-spacing: .15em; text-transform: uppercase;
+  display: block; color: #ffdfa0; margin-bottom: .7rem; font-variant-numeric: tabular-nums;
+  font-size: clamp(.73rem, 1vw, .82rem); font-weight: 560; letter-spacing: .115em; text-transform: uppercase;
 }
-.session-actions { display: grid; grid-template-columns: auto auto; gap: .62rem }
-.session-actions .local { grid-column: 1/-1; grid-row: 2; justify-self: end; color: #c2d6cf; font-size: .81rem }
-#quick-layout { display: none }
-@media (min-width: 961px) {
-  #workspace:has(.at-home:not([hidden])) .session-actions:has(#quick-layout:not([hidden])) {
-    grid-template-columns: 1fr auto auto; gap: .85rem .55rem;
-  }
-  #workspace:has(.at-home:not([hidden])) .session-actions:has(#quick-layout:not([hidden])) .local {
-    grid-area: 1 / 1; margin-right: .5rem;
-  }
-  #workspace:has(.at-home:not([hidden])) #quick-layout {
-    display: flex; justify-self: end; grid-column: 1/-1; gap: .2rem; padding: .2rem;
-    background: #011e2360; border-radius: .75rem; border: 1px solid #ffffff2b;
-  }
-  #quick-layout button { padding: .42rem .8rem; font-size: .87rem; gap: .43rem; border-radius: .52rem }
-  #quick-layout button:hover { background: #ffffff12 }
-  #quick-layout [aria-pressed=true] { background: #f5e7c9; color: #153630 }
+#day-link, #trail, #trail a, #home-tools, #quick-layout {
+  display: flex; align-items: center; gap: .55rem; min-width: 0;
 }
-#open-chat, #relock { border-color: #dedec852; font-weight: 510 }
-#open-chat { background: #fff7e611 }
-#open-chat:hover, #relock:hover { background: #fff7e626; border-color: #e3d0a3 }
-#palantir {
-  box-shadow: 0 0 0 1px #f0d09f99, 0 0 0 6px #0d2c2b66, 0 0 0 7px #c6b77b77,
-    0 .7rem 1rem #00181788, 0 0 2.5rem #c3d58c33;
+#day-link, #trail, #home-tools {
+  grid-area: 2 / 1; align-self: start; justify-self: start; min-height: 2.75rem; font-size: .94rem;
 }
+#day-link, #trail { max-width: min(100%, 32vw); color: #ebf1ed }
+#day-link strong { font-weight: 610; white-space: nowrap; color: #ffdfaa }
+#day-link bdi, #trail span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#day-link bdi:empty { display: none }
+#trail a { min-height: 2.75rem; font-weight: 590 }
+header svg { flex: none }
+#day-link svg, #trail > svg { color: #fcda91 }
+#day-link:hover bdi, #day-link:hover strong, #trail a:hover { text-decoration: underline; text-underline-offset: .22em }
+.session-actions {
+  align-self: end; gap: clamp(.95rem, 1.7vw, 1.9rem); margin-bottom: .65rem;
+}
+.session-actions .local { color: #c2d8d5; font-size: .81rem }
+#open-chat, #relock, #open-inbox {
+  position: relative; border: 0; font-weight: 540; font-size: .98rem; min-height: 2.75rem;
+  gap: .45rem; padding: 0; border-radius: .22rem; text-shadow: inherit; justify-content: center;
+}
+#open-inbox b {
+  background: #ffdb92; color: #0c2932; border-radius: 1em; text-shadow: none;
+  min-width: 1.45rem; padding: .13rem .38rem; font-size: .78rem; font-weight: 710;
+}
+#home-tools { grid-column: 3; justify-self: end; gap: clamp(.65rem, 1.35vw, 1.35rem) }
+#quick-layout { gap: clamp(.65rem, 1.35vw, 1.35rem); border-bottom: 1px solid #fff4d657 }
+#quick-layout button, #home-sections {
+  gap: .4rem; font-weight: 510; color: #e1ebe9; min-height: 2.75rem;
+  font-size: clamp(.85rem, 1.2vw, .94rem); text-shadow: inherit;
+}
+#quick-layout button { border-bottom: 2px solid transparent; margin-bottom: -1px }
+#quick-layout button[aria-pressed=true] { color: #ffdf9e; border-color: currentColor }
+#home-sections { color: #fff9e9 }
+#home-sections::before { content: ''; height: 1.2rem; width: 1px; background: #fff4d657; margin-right: .55rem }
+#open-inbox:hover, #open-chat:hover, #relock:hover, #quick-layout button:hover, #home-sections:hover { color: #ffdb92 }
+@media (max-width: 1100px) {
+  #quick-layout svg { display: none }
+  #home-sections::before { margin-right: .16rem }
+  #day-link, #trail { font-size: .86rem; gap: .4rem }
+  .session-actions .local { display: none }
+  header::after {
+    background: linear-gradient(90deg, #03181edb 20%, transparent 42% 58%, #03181edb 80%),
+      linear-gradient(0deg, #061f27bf, transparent 24%);
+  }
+}
+header .emblem { grid-row: 1 / 3; box-shadow: none; isolation: isolate }
+/* The front of the waterline curves towards us. Keep the glass seated in
+   the same place as the film takes over from the still. */
+#palantir :is(img:first-child, video, .inset) {
+  translate: 0 5.5%;
+  mask-image: radial-gradient(circle closest-side, black 88%, #000e 95%, #000b 99%, transparent),
+    linear-gradient(black 70.5%, transparent 71.5%),
+    radial-gradient(ellipse 45% 6.5% at 50% 71.5%, black 93%, transparent 105%);
+  mask-composite: intersect, add;
+}
+#palantir .inset {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+}
+#palantir .wake {
+  position: absolute; inset: 67% auto auto -70%; width: 240%; height: 46%; pointer-events: none; z-index: 1;
+}
+/* The offline photo samples embed the artwork without a canvas or film. */
+.lake:not(.painted) ~ #palantir .wake {
+  background: radial-gradient(ellipse 11% 34% at 52% 60%, #ffb648ed 12%, transparent),
+    radial-gradient(ellipse 21% 33% at 50% 55%, #179b68ce 55%, transparent);
+}
+/* Leave a narrow wet rim over the glass; the canvas moves the outer ripples. */
+.lake.painted ~ #palantir .wake {
+  mask-image: radial-gradient(ellipse 21% 17% at 50% 21.74%, black 96%, transparent 116%);
+}
+#palantir:has(video:not([hidden])) img:first-child { visibility: hidden }
 #palantir span {
-  position: absolute; inset: auto auto -.8rem 50%; translate: -50% 0; z-index: 1;
-  background: #0d3432; border: 1px solid #cead6e; box-shadow: 0 .2rem .5rem #001d1b44;
-  padding: .35rem .8rem; border-radius: 2rem; display: flex; align-items: center; gap: .45rem;
-  font-size: .78rem; line-height: 1.4; font-weight: 570;
+  visibility: hidden; position: absolute; inset: auto auto -.8rem 50%; translate: -50% 0; z-index: 2;
+  background: #081f26eb; box-shadow: 0 .18rem .6rem #06191d52; border: 1px solid #fff1ce57;
+  padding: .34rem .8rem; border-radius: 2rem; display: flex; align-items: center; gap: .55rem;
+  font-size: .82rem; line-height: 1.4; font-weight: 550;
 }
 #palantir kbd { color: #efd297; font: inherit; font-size: .71rem; white-space: nowrap }
-#palantir:is(:hover, :focus-visible) span { background: #f5d7a2; color: #143933 }
-#palantir:is(:hover, :focus-visible) kbd { color: inherit }
+@media (hover: hover) {
+  #palantir:hover:not(.dismissed) span { visibility: visible }
+}
+#palantir:focus-visible:not(.dismissed) span { visibility: visible }
 #workspace :is(header, #hub, #compass, .place-view) :focus-visible { outline-color: #ffcd76 }
+
+/* A short way out of a long Home page. No duplicate panels or data. */
+html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
+#home-rail { position: sticky; top: 0; z-index: 5; height: 0 }
+#home-rail > div {
+  display: flex; align-items: center; justify-content: center; gap: clamp(.4rem, 3vw, 2rem);
+  background: #f8f6effa; box-shadow: 0 1px 0 #c9cbbb, 0 .3rem 1rem #0e302610;
+  margin-inline: calc(50% - 50vw);
+}
+#home-rail button { font-size: .9rem; gap: .4rem; padding-inline: .45rem; min-height: 2.8rem }
+#home-rail button:hover { color: var(--brass) }
+#section-index { width: min(27rem, 94vw); overscroll-behavior: contain; scroll-padding-block: 4.2rem }
+#section-index .dialog-top, #section-index > .split {
+  position: sticky; background: var(--paper); padding: .65rem 1.25rem; z-index: 1;
+}
+#section-index .dialog-top { top: 0 }
+#section-index h2 { font-size: 1.75rem }
+#section-index > .split { bottom: 0; border-top: 1px solid var(--line) }
+#section-list { padding: .5rem 1.2rem; background: #fffefa }
+#section-list > div { display: flex; align-items: center }
+#section-list button { justify-content: start; flex: 1; gap: .7rem; min-height: 2.83rem; font-size: .98rem }
+#section-list button svg:first-child { color: var(--brass) }
+#section-list button svg:last-child { margin-left: auto; color: var(--muted) }
+#section-list button:hover, #show-everything:hover { color: var(--brass); text-decoration: underline }
+#section-list h3 {
+  margin: .65rem 0 0; padding-bottom: .35rem; border-bottom: 1px solid var(--line);
+  font: 640 .75rem/1.4 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+}
+#section-list label { display: grid; place-items: center; width: 2.9rem; min-height: 2.8rem; cursor: pointer }
+#section-list input { width: 1.18rem; height: 1.18rem; margin: 0; accent-color: var(--ink); cursor: pointer }
+#section-list button:disabled { opacity: .55; cursor: default; text-decoration: none }
+#section-list > div:has(label) button svg:last-child { display: none }
+#show-everything:disabled { cursor: default }
+#collection .tucked { display: none }
+#collection [data-section]:focus-visible { outline-offset: .28rem }
 
 /* Keep navigation still when typing a query. */
 .library-tools { display: flex; flex-direction: column }
@@ -271,11 +363,17 @@ header::before {
 #headline-interests[aria-pressed=true] { color: white; background: var(--ink) }
 #headline-list .matched { font-size: .8rem; color: var(--brass); font-weight: 550 }
 .at-home:has(#daybook:not([hidden])) #scope { display: none }
-.at-home #home-feeds { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: start }
-.at-home #headlines-panel { grid-column: auto }
-.at-home #home-feeds:has(> [hidden]) { grid-template-columns: minmax(0, 1fr) }
-.at-home #home-feeds:has(#bluesky-panel[hidden]):has(#headlines-panel[hidden]) { display: none }
-.at-home #bluesky-posts { max-height: 27rem }
+.at-home #home-feeds { align-items: start; gap: 1.3rem; margin-top: 1.5rem }
+.at-home #home-feeds:not(:has(> section:not([hidden], .tucked))) { display: none }
+@media (min-width: 961px) {
+  .at-home #home-feeds:has(> :is(#bluesky-panel, #inbox-panel):is([hidden], .tucked)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  }
+  .at-home #home-feeds:has(> :is(#bluesky-panel, #inbox-panel):is([hidden], .tucked)) #headlines-panel { grid-column: auto }
+  .at-home #home-feeds:not(:has(> section:not([hidden], .tucked) ~ section:not([hidden], .tucked))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 #daybook:has(> #photos-row:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center }
 #daybook #photos-row { margin: 0 }
 #daybook:has(> #photos-row) #expand-place:not(.pending) { min-height: clamp(16rem, 20vw, 20rem) }
@@ -321,6 +419,7 @@ header::before {
 #orbit #sunset { inset: 26%; text-shadow: 0 1px 4px #000; font: 490 clamp(1.1rem, 2.4vw, 1.55rem)/1.04 var(--serif) }
 #sunset img { position: absolute; width: 174%; top: -47%; left: -42%; z-index: -1 }
 #sunset span { position: absolute; inset: 47% 0 0; padding: 9% 8% 0; background: linear-gradient(transparent, #041e27dc 47%); overflow-wrap: anywhere }
+#sunset:not(.named) span { top: 65% }
 .layout-picker { display: flex; border: 1px solid #ffdea455; padding: .25rem; border-radius: .7rem; margin-bottom: 1.25rem; gap: .25rem }
 .layout-picker button { font-size: .9rem; flex: 1; padding: .65rem .12rem; gap: .45rem; border-radius: .45rem; font-weight: 530 }
 .layout-picker button:hover { background: #fff1 }
@@ -345,7 +444,7 @@ header::before {
   #collection.at-home :is(#daybook, #home-library, #project-shelf) { animation: focus-in .24s ease-out }
   #expand-place img { transition: transform .7s cubic-bezier(.17,.67,.28,1) }
   #expand-place:hover img { transform: scale(1.025) }
-  #palantir span, #orbit button { transition: box-shadow .18s, color .18s, background-color .18s }
+  #orbit button { transition: box-shadow .18s, color .18s, background-color .18s }
   #compass[open], #place[open] { animation: focus-in .24s cubic-bezier(.16,.75,.25,1) }
   @keyframes focus-in { from { opacity: 0; transform: translateY(.5rem) scale(.985) } }
 }
@@ -426,13 +525,35 @@ header::before {
   .compass-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 1rem; gap: 1rem }
 }
 @media (max-width: 760px) {
-  header { padding: .75rem 0 1.45rem }
-  .session-actions { display: flex }
-  #today { font-size: clamp(.62rem, 2.6vw, .72rem); letter-spacing: .07em; margin-top: .12rem }
-  #go-home { font-size: clamp(1.6rem, 7.5vw, 2.2rem) }
-  .sky { height: 78%; top: 22%; mask-image: none }
-  #palantir kbd { display: none }
+  header { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; padding: .9rem 0 .45rem; gap: .32rem .2rem }
+  .lake canvas { width: 100% }
+  header:has(#home-tools:not([hidden])) .lake { bottom: 3.25rem }
+  header::after { background: linear-gradient(#041a22f5, #041a2299 21%, transparent 40% 56%, #061e27e8 76%, #061e27 85%) }
+  .session-actions { align-self: center; margin: 0; gap: .15rem }
+  #today { font-size: clamp(.63rem, 2.6vw, .73rem); letter-spacing: .04em; margin-bottom: .3rem }
+  #go-home { font-size: clamp(1.53rem, 7.35vw, 2.2rem) }
+  #open-inbox, #open-chat, #relock { min-width: 2.75rem; font-size: 1.06rem }
+  #open-inbox span, #open-chat span, #relock span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  #open-inbox b { position: absolute; top: -.06rem; right: -.22rem; font-size: .68rem; min-width: 1.16rem; padding: .05rem .26rem }
+  #open-chat svg, #relock svg { display: block }
+  header .emblem { grid-area: 2 / 1 / 3 / -1; margin-bottom: 1rem }
   #palantir span { padding: .26rem .86rem }
+  #day-link, #trail, #home-tools { grid-column: 1/-1; justify-self: center; max-width: 100%; min-height: 2.55rem }
+  #day-link, #trail { grid-row: 3; font-size: .88rem }
+  #home-tools {
+    grid-row: 4; width: 100%; justify-content: space-between; gap: .5rem; border-top: 1px solid #fff2d736;
+  }
+  #quick-layout { gap: clamp(.75rem, 4vw, 2.1rem); border: none }
+  #quick-layout button, #home-sections { font-size: clamp(.83rem, 3.6vw, .95rem); gap: .35rem }
+  #home-sections::before { display: none }
+  #home-rail button { font-size: .83rem; gap: .3rem }
+  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) header::after {
+    background: linear-gradient(90deg, #061e27dd 18%, transparent 50%, #061e27dd 82%);
+  }
+  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) :is(#trail, #today) { display: none }
+  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) header .emblem { margin-bottom: 0 }
+  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) :is(.session-actions, .brand) { align-self: center }
+  #workspace:has(:is(#photo-gather, #photo-sample):not([hidden])) #open-inbox { display: none }
   #daybook, #home-library, .briefs { grid-template-columns: minmax(0, 1fr); gap: 1rem }
   .photo-shortcuts { flex-direction: column; gap: 0 }
   .library-tools nav .photo-shortcuts a, .at-home .library-tools nav .photo-shortcuts a { min-height: 1.62rem; padding-block: 0 }
@@ -506,6 +627,8 @@ header::before {
   #all-projects { justify-self: start; grid-column: 1; font-size: .8rem }
 }
 @media (max-width: 374px) {
+  #open-inbox, #open-chat, #relock { min-width: 2.55rem }
+  #today { letter-spacing: .01em }
   .layout-picker svg { display: none }
   .at-home .library-tools .search input { padding-left: 2.25rem; padding-right: .4rem }
   .at-home .library-tools .search svg { left: .72rem }

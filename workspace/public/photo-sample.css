@@ -255,9 +255,6 @@ body:has(#sample-viewer[open]) { overflow: hidden }
   #workspace:has(#photo-sample:not([hidden])) header .emblem { grid-area: 1 / 2; width: clamp(3.6rem, 16vw, 4.5rem) }
   #workspace:has(#photo-sample:not([hidden])) #palantir span { font-size: .72rem; padding: .18rem .6rem }
   #workspace:has(#photo-sample:not([hidden])) .session-actions { grid-area: 1 / 3 }
-  #workspace:has(#photo-sample:not([hidden])) .sky {
-    height: 100%; top: 0; mask-image: linear-gradient(90deg, transparent 8%, #000 50%, transparent 92%);
-  }
   #workspace:has(#photo-sample:not([hidden])) #go-home { font-size: clamp(1.45rem, 6vw, 2rem); white-space: normal; text-align: left }
   #photo-sample { padding-top: .45rem }
   #sample-views { gap: .16rem; margin-block: .3rem .85rem }
@@ -316,7 +313,6 @@ body:has(#sample-viewer[open]) { overflow: hidden }
   #workspace:has(#photo-sample:not([hidden])) :is(#open-chat, #relock) {
     padding-inline: clamp(.38rem, 4vw - .42rem, .85rem); min-height: 2.75rem;
   }
-  #workspace:has(#photo-sample:not([hidden])) :is(#open-chat, #relock) svg { display: none }
 }
 @media (max-height: 520px) {
   .viewer-top { padding-block: .12rem }

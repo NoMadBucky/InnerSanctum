@@ -25,7 +25,10 @@ function section(text, start, end) {
 }
 const page = read('../public/index.html')
 const symbols = section(page, '<svg class="symbols"', '<main id="gate">')
-const sky = section(page, '<svg class="sky"', '<div class="brand">')
+const art = markup => markup.replace(/\/(?:boreal(-small)?|waterline|sanctum)\.webp/g,
+  path => 'data:image/webp;base64,' + read(`../public${path}`, 'base64'))
+const lake = art(section(page, '<div class="lake"', '<div class="brand">')).replace('<canvas></canvas>', '')
+const orb = art(section(page, '<img src="/sanctum.webp" alt=""', '<span role="tooltip">'))
 const dialog = '<dialog id="sample-viewer"'
 const content = (gather ? section(page, '<section id="photo-gather"', '<section id="photo-sample"')
   : section(page, '<section id="photo-sample"', dialog)) + section(page, dialog, '<section id="photo-library"')
@@ -103,10 +106,11 @@ const html = `<!doctype html>
 <style>${css}
 #help { border: 1px solid #ede1bc78; border-radius: 2rem; padding: .6rem 1rem; min-height: 2.75rem }
 #help:hover { background: #ffffff21 }
-.session-actions { display: flex }
+.session-actions, .brand { align-self: center; grid-row: 1; margin: 0 }
 #palantir { cursor: default }
 header .emblem { align-self: center }
-header { padding-block: 1rem }
+header { padding-block: 1rem; grid-template-rows: auto }
+header .emblem { grid-row: 1 }
 #tips { width: min(34rem, 94vw); overscroll-behavior: contain }
 #tips .dialog-top { position: sticky; top: 0; background: var(--paper) }
 .notes { padding: 1.4rem }
@@ -118,9 +122,9 @@ header { padding-block: 1rem }
 </style></head><body>
 ${symbols}
 <div id="workspace">
-<header>${sky}
+<header>${lake}
 <div class="brand"><button id="go-home" title="Reload and reset this view">Inner Sanctum</button><span id="today">${gather ? 'Photos · Offline' : 'Offline preview'}</span></div>
-<div class="emblem" id="palantir"><img src="data:image/webp;base64,${read('../public/sanctum.webp', 'base64')}" alt="" width="1120" height="1120"></div>
+<div class="emblem" id="palantir">${orb}</div>
 <div class="session-actions"><button id="help"><svg aria-hidden="true"><use href="#info"/></svg>Guide</button></div>
 </header><main>${markup}</main>
 <footer>${gather ? 'Offline · No uploads. Save an inventory to keep a list.' : 'Offline sample · No changes are saved.'}<span>National Park Service · U.S. Geological Survey</span></footer>

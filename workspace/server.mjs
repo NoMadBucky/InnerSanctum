@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { blueskyLinks, blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
+import { mailboxSource } from './mailbox.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat, projectPage } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
@@ -18,8 +19,10 @@ import { preferences, privateFile, privateJSON, updatePreferences } from './pref
 import { readPreview } from './previews.mjs'
 import { photoSample } from './photo-samples/catalog.mjs'
 import { readingSource, suggestions } from './reading.mjs'
+import { trendingSource } from './trending.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
+import { universe } from './universe.mjs'
 import { taskSource } from './tasks.mjs'
 import { TrustedBrowsers } from './trusted.mjs'
 
@@ -29,6 +32,7 @@ const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
   ['/home.js', ['text/javascript', read('public/home.js')]],
+  ['/lake.js', ['text/javascript', read('public/lake.js')]],
   ['/home.css', ['text/css', read('public/home.css')]],
   ['/photo-sample.js', ['text/javascript', read('public/photo-sample.js')]],
   ['/photo-sample.css', ['text/css', read('public/photo-sample.css')]],
@@ -40,6 +44,15 @@ const assets = new Map([
   ['/photo-metadata.js', ['text/javascript', read('public/photo-metadata.js')]],
   ['/connections.js', ['text/javascript', read('public/connections.js')]],
   ['/files.js', ['text/javascript', read('public/files.js')]],
+  ['/explore.js', ['text/javascript', read('public/explore.js')]],
+  ['/camera.js', ['text/javascript', read('public/camera.js')]],
+  ['/roots.js', ['text/javascript', read('public/roots.js')]],
+  ['/bridges.js', ['text/javascript', read('public/bridges.js')]],
+  ['/universe.js', ['text/javascript', read('public/universe.js')]],
+  ['/universe.css', ['text/css', read('public/universe.css')]],
+  ['/explore.css', ['text/css', read('public/explore.css')]],
+  ['/xray.js', ['text/javascript', read('public/xray.js')]],
+  ['/xray.css', ['text/css', read('public/xray.css')]],
   ['/tasks.js', ['text/javascript', read('public/tasks.js')]],
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
   ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
@@ -47,6 +60,8 @@ const assets = new Map([
   ['/planning.js', ['text/javascript', read('public/planning.js')]],
   ['/feeds.js', ['text/javascript', read('public/feeds.js')]],
   ['/reading.js', ['text/javascript', read('public/reading.js')]],
+  ['/trending.js', ['text/javascript', read('public/trending.js')]],
+  ['/trending.css', ['text/css', read('public/trending.css')]],
   ['/planning.css', ['text/css', read('public/planning.css')]],
   ['/photos.js', ['text/javascript', read('public/photos.js')]],
   ['/nas.js', ['text/javascript', read('public/nas.js')]],
@@ -58,6 +73,9 @@ const assets = new Map([
   ['/favicon.ico', ['image/x-icon', read('public/favicon.ico')]],
   ['/sunset.svg', ['image/svg+xml', read('public/sunset.svg')]],
   ['/sanctum.webp', ['image/webp', read('public/sanctum.webp')]],
+  ['/boreal.webp', ['image/webp', read('public/boreal.webp')]],
+  ['/boreal-small.webp', ['image/webp', read('public/boreal-small.webp')]],
+  ['/waterline.webp', ['image/webp', read('public/waterline.webp')]],
   ['/sanctum.mp4', ['video/mp4', read('public/sanctum.mp4')]],
   ['/touch.png', ['image/png', read('public/touch.png')]],
   ['/passkeys.js', ['text/javascript', read('node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')]],
@@ -82,8 +100,8 @@ async function body(request) {
 const idle = 15 * 60_000
 const privateRoutes = new Set([
   '/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
-  '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks',
-  '/planning', '/reading', '/bluesky', '/calendar', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
+  '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks', '/universe',
+  '/planning', '/reading', '/trending', '/bluesky', '/calendar', '/inbox', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
 const localChat = createChat()
 const listeners = new Set()
@@ -147,7 +165,7 @@ function placeArtwork(directory) {
 }
 
 async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers,
-  cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }) {
+  cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -193,8 +211,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading',
-      '/bluesky', '/calendar', '/library', '/library/preview'].includes(url)) {
+    if (['/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
+      '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -204,18 +222,54 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       const job = AbortSignal.any([signal, controller.signal])
       let result
       try {
+        if (url === '/universe') {
+          const ids = []
+          if (input.action === 'file' || input.action === 'reset-file') ids.push(input.id)
+          if (input.action === 'file' && Array.isArray(input.display?.relations)) {
+            for (const edge of input.display.relations) ids.push(edge?.to)
+          }
+          const cover = input.action === 'project' && input.display?.cover
+          if (cover) {
+            const item = library?.resolve?.(cover)?.item
+            if (!session.pages.has(input.alias) || item?.alias !== input.alias || item.kind !== 'image'
+                || item.type === 'image/svg+xml' || item.tooLarge) return response.writeHead(400).end()
+            if (!await library.preview({ id: cover, thumbnail: true }, job)) {
+              check()
+              return response.writeHead(400).end()
+            }
+            ids.push(cover)
+          }
+          if (ids.length && !await library?.verify?.(ids, job)) {
+            check()
+            return response.writeHead(409).end()
+          }
+          check()
+          if (job.aborted) return
+          const reply = universe(directory, input, new Set(session.pages.keys()), library)
+          // Label the exact in-memory inventory used to resolve the response.
+          // Reading this stamp neither starts a scan nor extends its lifetime.
+          if (reply.status === 200) response.setHeader('X-Library-Checked', library?.checked?.() ?? 0)
+          return response.writeHead(reply.status).end(JSON.stringify(reply.result))
+        }
         if (url === '/tasks' || url === '/planning') {
           if (url === '/tasks' && !tasks) return response.writeHead(404).end()
           const reply = url === '/planning' ? planning(directory, input, session) : await tasks(input, session, job)
           check()
           return response.writeHead(reply.status).end(JSON.stringify(reply.result))
         } else if (url === '/reading') result = await reading?.(input.action, session)
-        else if (url === '/bluesky') {
+        else if (url === '/trending') {
+          if (input.action !== 'load' || Object.keys(input).length !== 2) return response.writeHead(400).end()
+          result = await trending?.(input.action)
+        } else if (url === '/bluesky') {
           if (!['list', 'refresh'].includes(input.action)) return response.writeHead(400).end()
-          result = await bluesky?.(input.action)
+          if (![undefined, 'following', 'discover'].includes(input.feed)) return response.writeHead(400).end()
+          result = await bluesky?.(input.action, input.feed)
         } else if (url === '/calendar') {
           if (input.action !== 'load') return response.writeHead(400).end()
           result = await calendar?.(job)
+        } else if (url === '/inbox') {
+          if (input.action !== 'load' || Object.keys(input).length !== 2) return response.writeHead(400).end()
+          result = await mailbox?.(job)
         } else if (url === '/containers') result = await containers()
         else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
@@ -228,6 +282,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       }
       check()
       if (!result) return response.writeHead(404).end()
+      if (url === '/library' && Number.isSafeInteger(result.checked)) response.setHeader('X-Library-Checked', result.checked)
       if (url === '/nas' && result.type === 'application/octet-stream') {
         return response.writeHead(200, { 'Content-Type': result.type, 'Content-Disposition': 'attachment' }).end(result.content)
       }
@@ -311,13 +366,16 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     project.chatText = projectPage(project)
     pages.set(project.alias, project.chatText)
   }
+  // Project settings are available before any Mac index exists. Resolve
+  // private file associations only once the tab has a current file listing.
+  snapshot.universe = universe(directory, { action: 'list' }, new Set(pages.keys())).result ?? null
   // A signed browser challenge and a passkey assertion grant the same access.
   // Each tab still gets its own revocable token, preview history and task list.
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
     macFiles: !!library, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces, tasks: !!tasks, calendar: !!calendar,
-    bluesky: !!bluesky, reading: !!reading, blueskyLinks, suggestions,
+    bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
     verified: true })) // Compatibility for tabs running the previous dashboard during a restart.
 }
 
@@ -329,7 +387,7 @@ function tailnetOrigin(name) {
 }
 
 export async function start(directory, port = 8765, { tailnet, redirectTo, artworkDirectory, chat = localChat, containers, cloudflare, photos, spaces,
-  library, tasks, reading = readingSource(), bluesky, calendar } = {}) {
+  library, tasks, reading = readingSource(), trending, bluesky, calendar, mailbox } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -346,7 +404,7 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, artwo
     const grants = new Map()
     const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory,
       artwork: placeArtwork(artworkDirectory), chat, containers,
-      cloudflare, photos, spaces, library, tasks, reading, bluesky, calendar }
+      cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }
     listeners.add(workspace)
     server.once('close', () => {
       listeners.delete(workspace)
@@ -378,7 +436,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
     photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),
-    tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource() }
+    tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource(),
+    mailbox: mailboxSource(), trending: trendingSource() }
   if (name) {
     const proxy = await start(directory, 18765, { tailnet: name, ...sources })
     console.log(`Loopback backend for ${proxy.origin}/ ready on 127.0.0.1:18765.`)

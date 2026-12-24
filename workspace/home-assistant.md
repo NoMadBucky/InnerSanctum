@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Home Assistant
-description: Home Hub plans for room readings, home network management and TV control at independent properties.
+description: Home Hub plans for room readings, network management, TV control and possible support for the Aura frame and Oasis side table.
 tags: [integration, home-assistant, home-hub, networking, tv, planning, privacy]
 sources:
   - resource: /docs/home-design.md
@@ -64,6 +64,20 @@ especially for settings that could cut off remote access or the archive.
 Verify the result on the device, report uncertain state and never replay
 an old command after reconnection. Switching properties or locking cancels
 unsubmitted commands. Keep administrator credentials out of Inner Sanctum.
+
+## Aura frame and Oasis side table
+
+The owner wants both devices in Home Hub. Confirm the exact model, setup
+and location of each device with the owner. Check Home Assistant support:
+which features work locally, which require cloud access and what data
+would leave the property? Get explicit consent before linking an account
+or using a cloud service.
+
+Start with read-only status if available. Keep photos, thumbnails, album
+details and sharing permissions out of Home Hub. Consider optional controls
+such as putting the frame to sleep or dimming the table lights only if
+supported and separately approved. Leave any motion controls to the
+person at the table.
 
 ## What someone could see
 

@@ -2,6 +2,37 @@
 
 ## 2026-12-23
 
+* **[Private dashboard release](workspace/README.md#project-map) · 18:15 CST.**
+  Published the Project map, File X-Ray, recursive Orb, Home and feed
+  updates, optional Inbox and [Gather photos](workspace/README.md#gather-photos)
+  on the Mac Studio. Only `local.innersanctum.workspace` restarted.
+  All 203 workspace tests passed on source snapshot `f1280149c2885b01`.
+  The entry page and 52 assets matched on localhost, the loopback backend
+  and private HTTPS. A fresh browser stayed at the passkey screen.
+  Private files and requests without a grant remained blocked. Tailscale
+  routes, Docker containers and Unsloth were unchanged. The previous
+  release was retained; rollback was unnecessary. Signed-in tests used
+  disposable data. No mailbox setup, NAS trial or media migration.
+* **[Project map](workspace/library-design.md):** Connected the Orb to
+  project activity, progress, next steps and [source coverage](workspace/data-sources.md).
+  Added grouped file browsing, File X-Ray, private covers and owner links.
+  **Between projects** shows the role and evidence at each end. Verified
+  navigation with fictional projects and disposable files. The map uses
+  the existing reader permissions.
+* **[Home](docs/home-design.md):** Reflected the lake and floating Orb
+  inside the sunset marble. Added the schedule shortcut, section controls,
+  public Bluesky Following, 12-headline pages, Hacker News Top/New and
+  on-demand GitHub Trending for Python this month. Tested the optional
+  [Inbox](workspace/mailbox.md) with simulated mail and Keychain services.
+* **Research:** Added [graph tools](workspace/graph-research.md),
+  [Finance Plan](workspace/finance.md) and [Airspace and Colibri](workspace/atproto-spaces.md#airspace-and-colibri)
+  to searchable briefs. Included the Aura frame and Oasis side table in
+  [Home Hub planning](workspace/home-assistant.md).
+* **[NAS rehearsal](workspace/immich/README.md#nas-trial-approval):**
+  Verified guest storage checks with isolated Samba. Paused before mounting
+  Synology. Both trial accounts remained disabled and both shares empty.
+  Existing share permissions matched the baseline. Resuming or removing
+  trial resources requires separate approval.
 * **[Home design approved](docs/home-design.md):** Set Daily as the
   starting layout. Gallery opens the poster shelf and Agenda leads with
   tasks and appointments. Added layout search in the Palantir and kept

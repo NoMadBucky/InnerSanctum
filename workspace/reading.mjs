@@ -86,11 +86,12 @@ export function parseFeed(xml, source) {
   return items
 }
 
-async function topStories(get, signal) {
+async function hackerStories(get, signal, list) {
   const json = async path => JSON.parse(await download(get, `${firebase}${path}.json`, signal, 256_000))
-  const ids = (await json('topstories')).slice(0, 30)
+  const ids = (await json(list)).slice(0, 30)
   if (!ids.length || !ids.every(id => Number.isSafeInteger(id) && id > 0)) throw new Error()
-  const items = []
+  // Keep the first ranked discussion for a URL, including when saving it.
+  const items = new Map()
   for (let i = 0; i < ids.length; i += 6) {
     const group = await Promise.allSettled(ids.slice(i, i + 6).map(async (id, offset) => {
       const story = await json(`item/${id}`)
@@ -100,35 +101,44 @@ async function topStories(get, signal) {
       return { source: hn, rank: i + offset + 1, title, url: webLink(story.url) ?? discussion, discussion, published: story.time * 1000,
         comments: Number.isSafeInteger(story.descendants) ? story.descendants : 0 }
     }))
-    for (const item of group) if (item.status === 'fulfilled') items.push(item.value)
+    for (const { status, value } of group) {
+      if (status === 'fulfilled' && !items.has(value.url)) items.set(value.url, value)
+    }
   }
-  if (!items.length) throw new Error()
-  return items
+  if (!items.size) throw new Error()
+  return [...items.values()]
 }
 
 // Public responses only. Retain the last successful snapshot for each
 // publisher independently and coalesce clicks across the two listeners.
 export function readingSource(get = fetch, now = Date.now) {
   const cache = new Map(), pending = new Map()
-  const sources = [...feeds, [hn]]
   const opml = readFileSync(new URL('./barry-feeds.opml', import.meta.url), 'utf8')
-  async function refresh([source, url], automatic) {
-    if (pending.has(source)) return pending.get(source)
-    const previous = cache.get(source)
+  async function refresh([source, key], automatic) {
+    if (pending.has(key)) return pending.get(key)
+    const previous = cache.get(key)
     if (previous && now() - previous.attempted < (automatic && !previous.failed ? 300_000 : 30_000)) return
     const signal = AbortSignal.timeout(15_000)
-    const job = url ? download(get, url, signal, 5_000_000).then(xml => parseFeed(xml, source)) : topStories(get, signal)
-    const request = job.then(items => cache.set(source, { items, checked: now(), attempted: now() }))
-      .catch(() => cache.set(source, { ...cache.get(source), failed: true, attempted: now() }))
-      .finally(() => pending.delete(source))
-    pending.set(source, request)
+    const job = source === hn ? hackerStories(get, signal, key)
+      : download(get, key, signal, 5_000_000).then(xml => parseFeed(xml, source))
+    const request = job.then(items => cache.set(key, { items, checked: now(), attempted: now() }))
+      .catch(() => cache.set(key, { ...previous, failed: true, attempted: now() }))
+      .finally(() => pending.delete(key))
+    pending.set(key, request)
     return request
   }
   return async (action, session) => {
-    if (!['list', 'home', 'feeds', 'hn', 'all'].includes(action)) return
-    const requested = { list: [], home: feeds, feeds, hn: [[hn]], all: sources }[action]
+    if (!['list', 'home', 'feeds', 'hn', 'hn-new', 'all'].includes(action)) return
+    // Share the public caches, but keep one selected list per signed-in tab.
+    // The same URL can have different discussions on Top and New.
+    const order = action === 'hn' ? 'top' : action === 'hn-new' ? 'new' : session.hnOrder ?? 'top'
+    const hacker = [hn, order === 'new' ? 'newstories' : 'topstories']
+    const sources = [...feeds, hacker]
+    const requested = { list: [], home: feeds, feeds, all: sources }[action] ?? [hacker]
     await Promise.all(requested.map(source => refresh(source, action === 'home')))
-    const groups = sources.map(([source]) => ({ source, items: [], ...cache.get(source) }))
+    const groups = sources.map(([source, key]) => ({ source, items: [], ...cache.get(key) }))
+    session.hnOrder = order
+    groups.at(-1).order = order
     // Keep alternate publisher entries for the same URL. A filtered view
     // may save a different title or discussion from the combined list.
     session.stories = groups.flatMap(group => group.items).sort((a, b) => b.published - a.published)

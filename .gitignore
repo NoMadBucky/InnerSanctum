@@ -23,6 +23,7 @@ workspace/spaces/node_modules/
 /workspace/photo-samples/Photos-offline.html
 /workspace/photo-samples/Gather-photos.html
 /workspace/photo-samples/Canon-comparison.html
+/workspace/preview/
 /workspace/.env
 /workspace/.env.*
 /.env

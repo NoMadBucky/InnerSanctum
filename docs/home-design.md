@@ -4,13 +4,25 @@ title: Designing Home
 description: A place to start the day, move between projects and return to the house or cabin.
 tags: [workspace, design, home-hub, planning, accessibility]
 sources:
+  - resource: /workspace/public/index.html
+  - resource: /workspace/public/app.js
   - resource: /workspace/public/home.js
+  - resource: /workspace/public/lake.js
+  - resource: /workspace/public/explore.js
+  - resource: /workspace/public/universe.js
   - resource: /workspace/public/home.css
   - resource: /workspace/public/photo-sample.js
   - resource: /workspace/public/photo-sample.css
   - resource: /workspace/public/feeds.js
   - resource: /workspace/public/reading.js
+  - resource: /workspace/bluesky.mjs
+  - resource: /workspace/reading.mjs
+  - resource: /workspace/trending.mjs
+  - resource: /workspace/server.mjs
+  - resource: /workspace/mailbox.mjs
+  - resource: /workspace/mailbox.py
   - resource: /workspace/workspace.test.mjs
+  - resource: /workspace/mailbox.test.mjs
   - id: dialog
     resource: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
   - id: motion
@@ -22,10 +34,54 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
 
 # Designing Home
 
-**Approved design · December 23, 2026.** Home opens in **Daily** so you
+**Layouts approved December 23, 2026.** Home opens in **Daily** so you
 can see your priorities, next appointment and current projects together.
 Choose **Gallery** to browse by sight or **Agenda** to put commitments
 first. A busy calendar never changes the layout automatically.
+
+The banner, Project map, section navigation, feeds and optional Inbox
+preview are available after sign-in. Tests use fictional personal data.
+Public Bluesky, GitHub and Hacker News checks used no account credentials. The mailbox
+and Keychain tests use simulated services.
+
+## The Orb of the Secret Fire
+
+The Orb floats on a level lake in the signed-in banner. The waterline
+stays fixed as the Orb rises and settles. The clock and the light use
+the device's local time, without a location request. The lake takes on
+warmer light from 05:00 to 08:00 and 17:00 to 21:00, daylight in between
+and night lighting from 21:00 to 05:00.
+
+Click or tap the Orb to open a still map. Hover or give the Orb keyboard
+focus to see the **Explore** tooltip and shortcut. **Ctrl+K** or
+**Command+K** toggles the map from any page when no other dialog is open.
+The central sunset returns home. Eleven projects and Home Hub form the
+ring. Project marbles open their maps. Names in the list open project
+details. **Project map** shows all projects together.
+
+Type to find a place, section, guide, brief or active interest. Interests
+appear by name, even beyond Home's first four highlights. Selecting one
+focuses it in **Areas**. Enter opens the first match. Down and Up move
+through results; Escape closes the dialog and restores focus.[^dialog]
+
+The [project map](../workspace/library-design.md#each-marble-is-a-world)
+carries the selected artwork into the project, its groups and files.
+Choose **Progress** to compare plans and next actions or **Sources**
+to review reader coverage. **Between projects** explains the evidence
+at both ends of a connection. From **File X-Ray**, an eligible local
+image can become a private cover across the shelf, Orb and map.
+
+At sign-in, the Orb controls playback. After sign-in, use **Pause emblem
+animation** or **Play emblem animation** in the footer. The silent public
+30-second loop contains the sunset and twelve smaller marbles. The
+[lake](../workspace/public/lake.js) follows that loop: ripples spread
+from the Orb, reflections shift and two groups of birds cross the sky.
+The sunset marble repeats the banner shore, floating Orb and its reflection.
+A second miniature sits inside the first. The stationary navigation image
+uses the opening frame of that scene, even when playback is paused.
+Pause holds the scene still. The lake stops drawing when the banner
+scrolls out of view or the tab is hidden. Reduce Motion starts with a
+still image and disables the water, flight and floating effects.[^motion]
 
 ## Three ways to arrange the same material
 
@@ -40,10 +96,8 @@ with the calendar. The sections move in the document so keyboard order
 follows the layout. Empty sections give back their space. Changing layout
 reuses the signed-in views and leaves the saved plans and highlights alone.
 
-The desktop header offers a layout switcher. From any page, open the
-Palantir and choose a layout, or type its name and press Enter. Your
-choice stays in this tab as you browse or resize the window. New tabs,
-reloads and fresh unlocks start in Daily, even with a remembered sign-in.
+Choose a layout in the Home banner on desktop or phone. From any page,
+open the Orb and choose a layout, or type its name and press Enter.
 On small phones the cube beside Connections opens Containers, leaving
 the six main destinations together in one row.
 
@@ -61,20 +115,24 @@ captures; its sample link opens the separate trial. With no DSM root, a
 sample landscape occupies that space. The Gallery layout and project
 Media assets browser retain their own navigation.
 
-## A purpose for the Palantir
+## Finding a section
 
-Choose the centered emerald globe after sign-in, or press **⌘ K** or
-**Ctrl K**, to open a still map. The sunset returns home. Eleven project
-posters and Home Hub form the ring. The list offers the same destinations
-by name. Type to find a place, section, guide, brief or active interest.
-Interests appear by name, even beyond Home's first four highlights.
-Selecting one focuses it in **Areas**. Enter opens the first match.
-Down and Up move through results; Escape closes the dialog
-and restores focus.[^dialog] Choose a layout here for the current tab.
+**Sections** lists the available panels in layout order within two groups.
+**Jump to** moves focus to a main section such as the calendar or project
+shelf. Under **Show on Home**, check or uncheck Recent files, Inbox,
+Bluesky, Headlines, Active areas & connections, Project plans or Cloudflare.
+Select a name to reveal that panel and move focus to it. **Show all**
+restores the available panels without changing the layout or credentials.
+Hiding Inbox also clears the preview.
 
-The public 30-second loop uses the sunset and twelve smaller marbles.
-Playback controls stay independent of navigation. Reduce Motion starts
-with the still emblem and removes the extra transitions.[^motion]
+Once the banner scrolls out of view, **Top**, **Explore** and **Sections**
+stay at the top of Home. The Orb can take you directly to Inbox, Bluesky
+or Headlines from another page. A project or search results page shows
+a **Home** link beside the current page name.
+
+Layout and visibility choices stay in this tab as you browse or resize
+the window. New tabs, reloads and fresh unlocks start in Daily with all
+available sections shown, even with remembered sign-in.
 
 ## A place, even before the sensors
 
@@ -86,6 +144,13 @@ network administration and TV controls remain [future work](../workspace/home-as
 
 ## Reading the day
 
+The banner links to **Looking ahead**. A complete calendar gives the
+current timed event (**Now**) or today's next timed event (**Next**),
+even if all-day entries fill the five rows on Home. With no such event,
+a partial calendar, a failed check or cleared events, the link reads
+**View schedule**. The tab updates the banner as events start and end
+and at midnight without polling Google.
+
 The start time has its own column. The date and end time follow the event
 name. **Overlapping times** flags intersecting timed events. It says nothing
 about who needs to attend. All-day entries, reminders with no duration
@@ -93,24 +158,69 @@ and appointments that touch at their endpoints are excluded. Home checks
 the full list of loaded events for overlaps, even when only the first five
 are visible. It updates the labels locally as events end.
 
-**My interests** filters the current publisher selection or Hacker News
-in the browser. A headline can match several active interests. Pausing
-one removes its matches from Home. Original Hacker News ranks survive
-filtering and missing stories. No private phrase goes to a publisher.
+### Inbox and public feeds
+
+The banner envelope jumps to the optional [mailbox.org preview](../workspace/mailbox.md).
+The first visible Home visit in a signed-in tab, including a remembered
+sign-in, can load a protected, read-only **INBOX** summary. It shows the
+total, unread count when available and up to eight recent arrivals with
+sender, subject, date and unread status. The badge counts unread mail
+across INBOX. The Mac keeps the credential in Keychain and preserves
+unread flags. No bodies or attachments are requested. Headers stay out
+of search, Chat and the knowledge stores. **Clear inbox view**, hiding
+Inbox, going offline or locking clears the rows and badge. Use **Refresh**
+to read again in the same unlocked tab.
+
+**Bluesky** starts with **Following**. The Mac checks up to 200 public
+follows, requests eight entries per eligible author and shows up to 12
+original posts with text, newest first. It flags incomplete checks.
+**Discover** has its own public order and cache. Neither feed uses
+Bluesky credentials or the private Spaces connection.
+
+**Headlines** starts with eight public feeds, newest first, 12 headlines
+per page. Choose a publisher or **Hacker News**. **Top** requests the
+first 30 front-page stories; **New** requests the 30 newest submissions.
+**My interests** filters the selected list in the browser.
+Pausing an interest removes its matches. Original ranks and discussion
+links survive filtering and gaps. No private phrase goes to a publisher.
+
+**Open in Reading** carries the selected source and Hacker News order.
+Home and Reading share the order in this tab. A new tab, reload or fresh
+unlock restores Following, Feeds and the default Hacker News order, Top.
+See [Home feeds](../workspace/README.md#home-feeds) for limits and refresh
+behavior.
+
+**GitHub Trending** waits for **Load rankings**. The Mac checks the
+public Python ranking for this month, keeps GitHub's order and labels
+monthly and total stars separately. A shared 15-minute interval limits
+requests, including retries. A failed check leaves old results marked stale.
 
 ## What to review
+
+Use synthetic fixtures and simulated providers only.
 
 1. At an ordinary desk and on a phone, find the first priority, the next
    event, a recent photo and a project. Repeat with long titles, no stars
    and a missing provider. Note any place where content jumps or gets lost.
-2. Try the map with touch, keyboard and Reduce Motion. Search for Agenda
-   from a project, return to Gallery from Updates and check that a second
-   tab opens in Daily. Does Escape return you to your work?
+2. Try the Orb with touch, keyboard and Reduce Motion. Check the tooltip
+   and focus after Escape. Search for Agenda from a project, return to
+   Gallery from Updates and hide a section. Verify that a second tab
+   opens in Daily with all available sections shown.
 3. Compare the angled and top-down views with the source silhouette.
    Can you identify the deck and walkout with the exterior faded?
-4. Lock from another tab. Check that the title, snapshots and private
-   entries disappear. No invitation, household location, sensor state or
-   model belongs in the public page or an external preview service.
+4. Simulate an incomplete calendar and a late Discover reply. Switch
+   between Top and New, then choose **Open in Reading**. Check the ranks
+   and discussion links. Returning to Home should preserve the order.
+5. Hide Inbox during a read and reveal it again. Verify that a late reply
+   cannot restore the rows or badge. Choose **Lock all browsers** in
+   another tab and check that the title, snapshots and private entries
+   disappear. No invitation, household location, sensor state or model
+   belongs in the public page or an external preview service.
+6. Choose a project image as a cover, follow a recorded file relationship
+   and return to the same page. Replace the image with an identical copy
+   in the disposable folder. Refresh the index and check that the reviewed
+   artwork returns. Test **Trace between projects** and **Close** by touch
+   with marbles behind the evidence panel.
 
 [^carousel]: W3C, [Carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/).
 [^dialog]: W3C, [Modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).

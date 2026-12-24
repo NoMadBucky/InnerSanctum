@@ -113,8 +113,8 @@ def test_startup_checks_precede_compose_and_cannot_enable_setup():
 
 
 MOUNTS = """1 0 8:1 / / rw,relatime - ext4 /dev/vda1 rw
-2 1 0:13 / /srv/photos/library ro,nosuid,nodev,noexec shared:3 - cifs //nas.test/Album ro,vers=3.1.1,cache=none,seal
-3 1 0:14 / /srv/photos/service rw,nosuid,nodev,noexec - cifs //nas.test/Gallery rw,vers=3.1.1,cache=none,seal
+2 1 0:13 / /srv/photos/library ro,nosuid,nodev,noexec shared:3 - cifs //nas.test/Album rw,vers=3.1.1,cache=none,seal,nosharesock,nodfs,actimeo=0,username=reader
+3 1 0:14 / /srv/photos/service rw,nosuid,nodev,noexec - cifs //nas.test/Gallery rw,vers=3.1.1,cache=none,seal,nosharesock,nodfs,actimeo=0,username=writer
 """
 EXPECTED = {
     "library": {"source": "//nas.test/Album", "id": "1" * 32},
@@ -122,10 +122,46 @@ EXPECTED = {
 }
 
 
-def test_mount_id_changes_on_reconnect():
+def test_changed_mountinfo_id_is_detected():
     before = guard.check_mounts(MOUNTS, EXPECTED)
     after = guard.check_mounts(MOUNTS.replace("2 1 0:13", "5 1 0:13"), EXPECTED)
     assert before != after
+
+
+def test_recycled_mountinfo_ids_cannot_mask_a_replacement(tmp_path, monkeypatch):
+    ids = {"library": 2**32 + 1, "service": 2**32 + 2}
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", lambda self: MOUNTS)
+        patch.setitem(guard.read_mounts.__globals__, "mount_instance", lambda path: ids[path.name])
+        before = guard.read_mounts(EXPECTED)
+        ids["library"] += 2
+        after = guard.read_mounts(EXPECTED)
+    assert before[0] == after[0] and before[1] != after[1]
+    snapshot = tmp_path / "mounts"
+    guard.verify_session(before, {}, snapshot, True)
+    with pytest.raises(guard.Stop, match="Storage changed"):
+        guard.verify_session(after, {}, snapshot, False)
+
+
+def test_statx_requires_the_extended_mount_id(monkeypatch):
+    def statx(fd, path, flags, mask, result):
+        assert mask == 0x4000
+        guard.struct.pack_into("=I", result, 0, returned)
+        guard.struct.pack_into("=Q", result, 0x90, 2**32 + 7)
+        return 0
+
+    monkeypatch.setattr(guard.ctypes, "CDLL", lambda _: SimpleNamespace(statx=statx))
+    returned = 0x1000
+    with pytest.raises(guard.Stop, match="Unique mount ID unavailable"):
+        guard.mount_instance(guard.ROOT / "library")
+    returned = 0x4000
+    assert guard.mount_instance(guard.ROOT / "library") == 2**32 + 7
+
+
+def test_read_only_cifs_view_accepts_either_superblock_mode():
+    # The Ubuntu guest reported ro before the separator and rw after it.
+    assert guard.check_mounts(MOUNTS, EXPECTED) == guard.check_mounts(
+        MOUNTS.replace("Album rw,", "Album ro,"), EXPECTED)
 
 
 def test_running_service_must_keep_startup_mount_and_directory_identities(tmp_path):
@@ -145,6 +181,9 @@ def test_running_service_must_keep_startup_mount_and_directory_identities(tmp_pa
     ("0:14", "0:13"), ("library ro,", "library rw,"), ("Gallery rw,", "Gallery ro,"),
     ("//nas.test/Album", "//nas.test/Other"), ("//nas.test/Gallery", "//other.test/Gallery"),
     ("cifs", "nfs"), ("ext4", "virtiofs"), ("cache=none", "cache=loose"),
+    ("Album rw,", "Album ro,rw,"), ("service rw,", "service ro,"),
+    (",nosharesock", ""), (",nodfs", ""), ("actimeo=0", "actimeo=10"),
+    ("username=writer", "username=READER"), (",username=reader", ""), (",seal", ",seal,multiuser"),
     ("/dev/vda1 rw", "/dev/vda1 ro"), ("/ / rw", "/ / ro"),
     (",seal", ""), (",noexec", ""), ("/srv/photos/service", "/mnt/missing"),
     ("/srv/photos/library", "/srv/photos/local/postgres"), ("0:13 / ", "0:13 /subdir "),

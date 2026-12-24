@@ -73,7 +73,7 @@ rehearsal. No full copy of the library needs to fit on the Studio.
 
 **Available now.** The [album sample](README.md#try-the-photos-sample)
 demonstrates six albums, covers, search, comparison and video. Its RAW
-labels and storage records are fictional. The separate [Gather checkout](README.md#gather-photos)
+labels and storage records are fictional. [Gather photos](README.md#gather-photos)
 can show actual selected files. Try its [offline collection](README.md#try-gather-offline)
 without a server. See the [Canon editor trial](#canon-raw-editor-trial).
 Keep Lightroom and Apple Photos available. Connecting the NAS, trying
@@ -82,12 +82,12 @@ separate approval.
 
 ## What Gather can show
 
-In the checkout, choose **Photos** on [Home](../docs/home-design.md)
+After signing in, choose **Photos** on [Home](../docs/home-design.md)
 or open `/#photos=gather`. Name each source, compare frames, open **Photo
 info** and check **Needs review**. Local selections survive internal
 navigation until lock or reload. Save a [private inventory](photo-inventory.md#gather-inventories)
-before leaving if needed. The earlier dashboard release included the
-sample; Gather and the Studio renderer have only been tested locally.
+before leaving if needed. Tests of Gather and the Studio renderer used
+public examples and disposable files.
 
 | Choice | What appears | What still needs verification |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ sample; Gather and the Studio renderer have only been tested locally.
 | Synology Photos · Personal or Shared | Up to 24 existing timeline previews at a time. Movies have stills. | The index can omit files and has separate IDs. Check every native resource and movie independently. |
 | [NAS files · Mac Studio](file-station.md#mac-studio-previews-in-gather) | With permission, **Create previews** reads up to 12 checked stills per page sequentially, 24 per view. The Mac returns a temporary JPEG up to 2,048 px and selected metadata. | The 32 MiB input cap excludes many RAWs. ImageIO can use an embedded preview. A live NAS transfer and render still need a separately approved test. |
 
-The NAS choices require the signed-in checkout and clear when leaving
+The NAS choices require the signed-in dashboard and clear when leaving
 Gather. They never enter inventory downloads. **Immich formats** checks
 the current filtered view against the [v4.0.1 filename extensions](https://github.com/immich-app/immich/blob/v4.0.1/server/src/utils/mime-types.ts)
 offline. XMP and unlisted files have separate counts. Use the report to
@@ -395,9 +395,32 @@ can be a useful display copy; [obtain originals separately](media-archive.md#fam
 
 ## First trial and rollout
 
-Repeat the [Studio rehearsal](immich/README.md#public-media-rehearsal)
-with public files on isolated NAS shares after approval. Review the
-[capture time exceptions](immich/README.md#capture-times) before indexing.
+**December 23, 2026:** the [Studio pilot](immich/README.md#studio-results)
+ran Immich on local storage. A separate [guest-only Samba rehearsal](immich/README.md#isolated-smb-rehearsal)
+verified encrypted sessions, write restrictions, all 16 public file
+hashes and two listings of 301 folders. Both VMs stopped. No NAS shares
+were mounted and no media went to the NAS. DSM confirmed that all three
+[Btrfs volumes](immich/README.md#choosing-the-test-volume) use the same
+two-disk SHR pool. Keep recovery copies outside this NAS.
+
+**NAS trial paused.** With owner approval, two empty shares were created
+on `/volume3` and both trial accounts were left disabled. The owner accepted
+inherited access to other resources. Existing permissions stayed unchanged.
+The owner confirmed [no existing backup or snapshot coverage](immich/README.md#backup-and-snapshot-choices)
+for the new shares or any automatic trial home directories on `/volume1`.
+
+**Account enablement and cleanup are on hold.** Both require a fresh
+administrator sign-in and [explicit owner approval of the rollback plan](immich/README.md#accounts-and-rollback),
+including how to disable accounts and remove credentials if the session
+expires. Verify SMB permissions and quota enforcement before the
+[public rehearsal](immich/README.md#public-media-rehearsal)
+with Immich over SMB, reviewing [capture times](immich/README.md#capture-times)
+before indexing. Verify that systemd stops the stack on disconnect and
+prove [independent recovery](immich/README.md#private-access-and-recovery).
+Choose [permanent protection](immich/README.md#choosing-permanent-protection)
+after sizing the complete archive. The rehearsal commits no personal files
+to a volume or a backup provider.
+
 The first trial with personal media requires separate approval. A WebP
 preview with an example RAW or HEIC label does not test the native file.
 The sample clip tests short MP4 or WebM playback. Keep original video codecs, HDR, seeking

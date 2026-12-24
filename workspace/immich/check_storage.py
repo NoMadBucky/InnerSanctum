@@ -1,11 +1,13 @@
 """Read-only checks for the two Synology mounts inside the Linux guest."""
 
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import struct
 import sys
 
 
@@ -42,6 +44,7 @@ def check_mounts(info, expected):
     require(len({s.split("/")[2] for s in sources}) == 1, "Expected one NAS")
 
     found = {}
+    accounts = set()
     for line in info.splitlines():
         left, right = line.split(" - ", 1)
         mount_id, _, device, root, target, flags, *_ = left.split()
@@ -59,12 +62,40 @@ def check_mounts(info, expected):
                 f"Unexpected {role} share")
         vfs, smb = set(flags.split(",")), set(options.split(","))
         access = {"ro", "rw"}
-        require(vfs & access == smb & access == {ROLES[role]}, f"Wrong {role} access")
+        # Linux can mount a read-only CIFS view of a writable superblock.
+        # The per-mount flags govern this path; neither field proves NAS ACLs.
+        require(vfs & access == {ROLES[role]} and len(smb & access) == 1
+                and (role == "library" or "rw" in smb), f"Wrong {role} access")
         require({"noexec", "nosuid", "nodev"} <= vfs, f"Unsafe {role} mount")
-        require({"vers=3.1.1", "seal", "cache=none"} <= smb, f"Unexpected {role} SMB options")
+        require({"vers=3.1.1", "seal", "cache=none", "nosharesock", "nodfs", "actimeo=0"} <= smb,
+                f"Unexpected {role} SMB options")
+        users = [flag.removeprefix("username=") for flag in smb if flag.startswith("username=")]
+        require(len(users) == 1 and users[0] and "multiuser" not in smb, f"Unexpected {role} account")
+        accounts.add(users[0].casefold())
         found[role] = (mount_id, device)
     require(len({device for _, device in found.values()}) == 3, "Missing or overlapping filesystems")
+    require(len(accounts) == 2, "Expected separate SMB accounts")
     return found
+
+
+def mount_instance(path):
+    """A Linux 6.8+ mount ID that cannot be recycled during this boot."""
+    # linux/stat.h: struct statx is 256 bytes, with stx_mask at 0 and
+    # stx_mnt_id at 0x90. Python 3.12 has no os.statx wrapper.
+    unique = 0x4000  # STATX_MNT_ID_UNIQUE
+    result = ctypes.create_string_buffer(256)
+    statx = getattr(ctypes.CDLL(None), "statx", None)
+    require(statx is not None and statx(-100, os.fsencode(path), 0, unique, result) == 0
+            and struct.unpack_from("=I", result)[0] & unique, "Unique mount ID unavailable")
+    return struct.unpack_from("=Q", result, 0x90)[0]
+
+
+def read_mounts(expected):
+    # A quick unmount/remount can reuse both the mountinfo ID and device.
+    # Sample the unique IDs around the mount table and directory checks.
+    instances = {role: mount_instance(ROOT / role) for role in ROLES}
+    mounts = check_mounts(Path("/proc/self/mountinfo").read_text(), expected)
+    return mounts, instances
 
 
 def matches_file(path, content):
@@ -134,11 +165,10 @@ def main():
     args = parser.parse_args()
     try:
         expected = json.loads(Path("/etc/studio-photos/mounts.json").read_text())
-        info = Path("/proc/self/mountinfo")
-        before = check_mounts(info.read_text(), expected)
+        before = read_mounts(expected)
         folders = check_directories(ROOT, expected, args.initial)
         check_space(ROOT)
-        require(check_mounts(info.read_text(), expected) == before, "Mounts changed during check")
+        require(read_mounts(expected) == before, "Mounts changed during check")
         if args.remember or args.running:
             verify_session(before, folders, SNAPSHOT, args.remember)
     except Stop as error:

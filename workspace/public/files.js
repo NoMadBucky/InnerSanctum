@@ -1,3 +1,5 @@
+import { fileXRay } from './xray.js'
+
 const $ = selector => document.querySelector(selector)
 const count = value => value.toLocaleString()
 const itemCount = (view, n) => `${count(n)} ${view === 'assets' ? 'media asset' : 'file'}${n === 1 ? '' : 's'}`
@@ -243,7 +245,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         samples.append(node)
         batches.push(batch)
       }
-      displayItems(node, result.items, lifetime.signal, enqueue)
+      displayItems(node, result, lifetime.signal, enqueue)
       for (const button of node.children) button.tabIndex = -1
       let shift = prepend ? node.getBoundingClientRect().width : 0
       if (batches.length > 3) {
@@ -355,7 +357,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         button.title = `~/${item.path}`
         button.append(element('strong', item.name), element('small', projects.get(item.alias)?.name
           ?? item.path.split('/').at(-2)), stamp, icon('right'))
-        button.onclick = () => show({ ...item, local: true })
+        button.onclick = () => show({ ...item, local: true, checked: result.checked })
         li.append(button)
         list.append(li)
       }
@@ -386,7 +388,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         for (const item of result.items.slice(0, 3)) {
           const button = element('button', item.name)
           button.title = `~/${item.path}`
-          button.onclick = () => show({ ...item, local: true })
+          button.onclick = () => show({ ...item, local: true, checked: result.checked })
           highlights.append(button)
         }
       } catch { /* The link still leads to the full Files view and retry controls. */ }
@@ -403,7 +405,10 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   function addText(parent, text, token, label, active) {
     if (active.aborted) return
     const body = element('pre', text || 'No readable text found.')
-    if (!token || !text.trim()) return parent.append(body)
+    if (!token || !text.trim()) {
+      parent.append(body)
+      return body
+    }
     const controls = element('div')
     controls.className = 'excerpt-controls'
     const share = element('button', 'Review in Chat')
@@ -430,43 +435,34 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     parent.append(controls, body)
     document.addEventListener('selectionchange', selection, { signal: active })
     selection()
+    return controls
   }
 
   async function preview(item, detail, close) {
-    const tools = element('div')
-    tools.className = 'preview-tools'
-    const copy = element('button', 'Copy Mac path')
-    copy.className = 'text-button'
-    copy.prepend(icon('copy'))
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(`~/${item.path}`)
-        copy.textContent = 'Copied'
-      } catch { copy.textContent = 'Select the path above to copy it.' }
+    const xray = fileXRay({ item, detail, project: projects.get(item.alias), element, icon, size })
+    const { content } = xray
+    function unavailable(reason, hint) {
+      xray.status(reason, 'Status')
+      const message = element('p')
+      message.role = 'status'
+      message.append(icon('folder'), element('strong', reason), hint)
+      content.replaceChildren(message)
     }
-    tools.append(element('small', `${size(item.size)} · ${date(item.modified)}`), copy)
-    if (item.alias && projects.has(item.alias)) {
-      const link = element('a', projects.get(item.alias).name)
-      link.href = `#project=${item.alias}`
-      link.append(icon('right'))
-      tools.append(link)
-    }
-    const content = element('div')
-    content.className = 'local-preview'
-    detail.append(tools, content)
     if (item.tooLarge || !item.type) {
-      content.append(element('p', `${item.tooLarge ? 'This file exceeds the preview limit.' : 'No browser preview for this format.'} Copy the path and paste it into Finder’s Go to Folder (⇧⌘G) on the Mac.`))
-      return
+      return unavailable(item.tooLarge ? 'This file exceeds the preview limit.' : 'No browser preview for this format.',
+        'Copy the path and paste it into Finder’s Go to Folder (⇧⌘G) on the Mac.')
     }
     let current
-    async function load(page) {
+    async function load(page, direction) {
       current?.abort()
       current = new AbortController()
       const active = AbortSignal.any([close, current.signal])
+      if (direction) content.focus()
+      xray.status('Loading…', 'Status')
       content.replaceChildren(element('p', 'Loading preview…'))
       const failed = () => {
-        if (!active.aborted) content.replaceChildren(element('p',
-          'Preview unavailable. Refresh the file list if the original has changed, or open it in Finder on the Mac.'))
+        if (!active.aborted) unavailable('Preview unavailable.',
+          'Refresh the file list if the original has changed, or open it in Finder on the Mac.')
       }
       try {
         const { blob, pages, token } = await read(item, active, page)
@@ -475,58 +471,69 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
         if (item.extract) content.append(element('small', 'Extracted text · formatting and graphics omitted'))
         if (item.type === 'text/plain') {
           const text = await blob.text()
+          if (active.aborted) return
+          xray.status(item.extract ? 'Extracted text' : 'Original as plain text')
+          xray.textCount(text)
           addText(content, text, token, item.name, active)
         } else if (item.kind === 'font') {
           await loadFont(blob, 'LibrarySample', active)
           if (active.aborted) return
+          xray.status('Sample of original font')
           const sample = element('p', 'The quick brown fox jumps over the lazy dog. 0123456789')
           sample.className = 'font-sample'
           content.append(sample)
         } else {
-          if (pages > 1) {
-            const chooser = element('div')
-            chooser.className = 'preview-tools'
-            const prev = element('button', 'Previous')
-            const next = element('button', 'Next')
-            prev.onclick = () => load(page - 1)
-            next.onclick = () => load(page + 1)
-            prev.disabled = page === 1
-            next.disabled = page === pages
-            chooser.append(prev, element('span', `Page ${page} of ${pages}`), next)
-            content.append(chooser)
-          }
+          const url = await imageURL(blob, active)
+          if (active.aborted) return
           const playable = ['video', 'audio'].includes(item.kind)
           const media = element(playable ? item.kind : 'img')
           media.setAttribute('aria-label', item.name)
           media.onerror = failed
+          const describe = () => {
+            if (!active.aborted && media.isConnected) xray.media(media, page, pages)
+          }
           if (playable) {
             media.controls = true
             media.playsInline = true
             media.disablePictureInPicture = true
             media.disableRemotePlayback = true
+            media.onloadedmetadata = media.ondurationchange = describe
             active.addEventListener('abort', () => { media.pause(); media.removeAttribute('src') }, { once: true })
-          } else {
-            media.alt = item.name
-            media.onclick = () => media.classList.toggle('zoom')
+            content.append(media)
+            media.src = url
+            return
           }
-          media.src = await imageURL(blob, active)
-          if (!active.aborted) content.append(media)
-          if (item.pages && !active.aborted) {
+          media.alt = item.name
+          const controls = xray.image(media, page, pages, direction, load)
+          media.onload = describe
+          if (item.pages) {
             const extract = element('button', 'Show page text')
             extract.className = 'text-button'
-            content.append(extract)
+            extract.disabled = true
+            media.addEventListener('load', () => { extract.disabled = false }, { once: true, signal: active })
+            controls.append(extract)
             extract.onclick = async () => {
+              content.focus({ preventScroll: true })
               extract.disabled = true
               extract.textContent = 'Reading this page…'
               try {
                 const result = await read(item, active, page, true)
-                addText(content, await result.blob.text(), result.token, `${item.name} · Page ${page}`, active)
+                const text = await result.blob.text()
+                if (active.aborted) return
+                xray.textCount(text)
+                const start = addText(content, text, result.token, `${item.name} · Page ${page}`, active)
                 extract.remove()
+                if (document.activeElement === content) {
+                  start.tabIndex = -1
+                  start.focus({ preventScroll: true })
+                  start.scrollIntoView({ block: 'start' })
+                }
               } catch {
                 extract.textContent = 'No selectable text available for this page.'
               }
             }
           }
+          media.src = url
         }
       } catch { failed() }
     }
@@ -572,7 +579,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
       ? 'A project folder is missing or inaccessible. Results may be incomplete.'
       : unavailable.length ? `Missing or partially accessible: ${unavailable.join(', ')}. Check access on the Mac.` : ''
     items.className = gallery ? 'grid' : 'file-list'
-    displayItems(items, result.items, active, gallery && thumbnailQueue(active))
+    displayItems(items, result, active, gallery && thumbnailQueue(active))
     if (!result.items.length) {
       const total = result.totals[selected]
       if (gallery && total?.available && !total.assets && total.files) {
@@ -591,11 +598,11 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     $('#file-pages span').textContent = count(result.pages)
   }
 
-  function displayItems(container, records, active, enqueue) {
+  function displayItems(container, { items: records, checked }, active, enqueue) {
     const gallery = !!enqueue
     for (const item of records) {
       const button = element('button')
-      button.onclick = () => show({ ...item, local: true })
+      button.onclick = () => show({ ...item, local: true, checked })
       const ext = item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : 'File'
       const info = element('span')
       const title = element('strong', item.name)
@@ -755,5 +762,5 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
     pinned.open = false
     reset()
   }
-  return { render, enter, leave, preview, forProject, assetLink, home }
+  return { render, enter, leave, preview, forProject, assetLink, home, thumbnailQueue }
 }

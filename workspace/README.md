@@ -1,7 +1,7 @@
 # Inner Sanctum local workspace
 
 The workspace is a single-owner dashboard at <http://localhost:8765/>.
-The project library is read-only. After unlocking, the owner can manage
+The library reads originals in place. After unlocking, the owner can manage
 research areas, browse Synology Photos and File Station, connect a read-only Cloudflare
 inventory and chat with a local model. The app binds only to `127.0.0.1`.
 Tailscale Serve can add a private HTTPS address.
@@ -9,21 +9,50 @@ Each address has its own WebAuthn relying party and passkey.
 Signing in with a passkey or a [remembered browser](#stay-signed-in-on-a-personal-browser)
 opens the entire dashboard. There are no additional dashboard passkey prompts.
 
-## Home and the Palantir
+## Home and the Orb of the Secret Fire
 
-This guide describes the checkout. [Home](../docs/home-design.md) starts
-in **Daily** on desktop and phone, including after a remembered sign-in.
-Choose the globe or press **⌘ K** or **Ctrl K**.
-The Palantir has twelve stationary destinations: Home Hub and eleven
-projects. Use a marble or its name, or type to find sections, places,
-active interests, guides and project briefs. Try `Media assets`, `USB drives`
-or `Logic Pro`.
-Enter opens the first match. Use the arrow keys to choose another result.
-Escape closes the map. The central sunset returns home.
+After unlocking, use the [Home](../docs/home-design.md) banner to open
+the [Project map](#project-map), inspect a file in File X-Ray or browse
+the [feeds](#home-feeds). The optional [mailbox.org preview](mailbox.md)
+requires separate setup. Inbox and Keychain checks used synthetic data.
 
-Choose a layout for this tab in the desktop header or the Palantir.
-You can also type the layout name in the Palantir and press Enter from
-any page:
+After sign-in, click or tap the **Orb of the Secret Fire** to explore.
+Hover over the Orb or give it keyboard focus to see the **Explore**
+tooltip with the shortcut. **Ctrl+K** or **Command+K** opens or closes
+the map from any page when no other dialog is open.
+
+The twelve stationary marbles lead to Home Hub and eleven projects.
+Choose a project marble to explore its map or its name to read project
+details. **Project map** opens all projects together. Type to find sections, places, active
+interests, guides and project briefs. Try `Inbox`, `Bluesky`, `Headlines`,
+`Media assets` or `USB drives`. Enter opens the first match. Use the
+arrow keys to choose another result. Escape closes the map. The central
+sunset returns home.
+
+The Orb floats on a level lake in the banner. The light changes with
+your device's local time, without using your location. The silent
+30-second loop shows twelve scenes orbiting the sunset. In the banner,
+look inside the sunset for the same shore, a floating Orb and its reflection.
+The stationary Orb in navigation and on the map shares that view. The
+public artwork contains no private project names or files.
+At sign-in, select the Orb to pause
+or play. Once inside, use **Pause emblem animation** or **Play emblem
+animation** in the footer. Pause holds the Orb, ripples, shifting
+reflections and flying birds still. Reduce Motion starts with a still
+image and disables the lake effects.
+
+### Find your way around Home
+
+The banner shows your local date and time. The schedule link shows
+**Now** for a timed event in progress or **Next** with today's next
+start time and title. If there is no such event or the calendar is
+incomplete, unavailable or cleared, the link reads **View schedule**.
+Select it to open **Looking ahead**. On projects and search results,
+the trail shows the page name and a **Home** link. **Inner Sanctum**
+also returns home.
+
+Choose a layout in the Home banner on desktop or phone, or in the Orb.
+You can also type its name in the Orb and press Enter:
 
 - **Daily** starts with the building, highlighted tasks and, on wide
   desktops, the calendar. Recent photos and the project shelf follow.
@@ -31,17 +60,21 @@ any page:
   it switches the project shelf back from Updates to posters.
 - **Agenda** puts tasks and calendar events first.
 
-Your choice stays in this tab as you browse. Reloading or locking and
-unlocking starts in Daily. These views share the same information. On the
-project shelf, swipe or use the arrows to browse. Choose **Updates** for
-the latest dated registry entry per project, newest first. Choose it again
-for posters. **View all projects** opens the full grid.
+Open **Sections** and choose a name under **Jump to** to move directly
+to a panel. Under **Show on Home**, use the checkboxes to hide or show
+optional panels. Selecting a panel's name reveals it and moves focus
+there. **Show all** restores the available panels. Hiding a panel leaves
+its connection settings alone. Hiding Inbox also clears its preview.
+Scroll past the banner to keep **Top**, **Explore** and **Sections**
+within reach.
 
-The centered globe runs on a 30-second loop at sign-in and above the
-library. The sunset represents Inner Sanctum. Twelve smaller scenes orbit
-behind it. The public animation contains no private project files or names.
-Reduce Motion starts with a still image. Select the globe at sign-in or
-use the workspace footer to pause or play the animation.
+Layout and section choices stay in this tab as you browse. A new tab,
+reload or fresh unlock starts in **Daily** with all available sections
+shown, including after remembered sign-in.
+
+On the project shelf, swipe or use the arrows to browse. Choose **Updates**
+for the latest dated registry entry per project, newest first. Choose it
+again for posters. **View all projects** opens the full grid.
 
 ### Home Hub
 
@@ -58,6 +91,72 @@ Keep this directory owner-only (`0700`) and the files private (`0600`).
 The server checks both projections and all three levels at startup.
 Missing, unsafe or changed images leave the study pending. The owner
 can still read the plans. Labels and previews require a signed-in tab.
+
+## Project map
+
+Choose **Project map** on the shelf, in the Orb or in Connections.
+The [exploration guide](library-design.md) covers camera controls, group
+counts, evidence, file details and keyboard navigation. Try these paths:
+
+1. At `/#explore`, switch between **Activity** (dated registry updates),
+   **Next steps** and **Projects**. Open **Progress** to compare each
+   plan's state, current milestone, goal, next action and dates. **Sources**
+   shows Mac coverage and links to the other enabled readers.
+2. Select a strand or choose **Key** for the list of visible connections.
+   **Between projects → Mac session** shows why Family Nest requires a
+   logged-in Mac and when Milestones used one. A shared host or checkout
+   establishes a location only. Use **Back to map** to resume your view.
+3. Open a project, for example `/#explore=bijou`. **Files** and **Media
+   assets** share a searchable list and gallery. Open a folder, file type
+   or numbered range to narrow the selection. **Map this page** shows
+   the exact list page of up to 12 files. **Connections** shows components,
+   featured files and recorded links. With the Mac reader disabled, use
+   **Highlights** for pinned items.
+4. Select a file to open **File X-Ray**. Compare original and preview
+   details, copy the location or follow a related file. On a phone,
+   switch between **Preview** and **File X-Ray** to keep your zoom or page.
+   Choose **Edit file details** to record its role, version and uses.
+   **Use as project cover** opens a review form for a supported image
+   from that project. Save to use its private thumbnail on the shelf,
+   Orb, project page and map. Reviewed artwork fills in when unavailable.
+
+**Edit map** sets purpose, accent lighting, opening tab and project
+relationships. Each link needs a reason. **Reset details** asks before
+removing the selected record and its outgoing links. Other records keep
+their own links. [Private map details](data-sources.md#private-map-details)
+stay separate from original files, knowledge stores, permissions and Chat.
+
+**Focus** or **F** centers a branch and highlights its neighbors; **Return**
+restores the camera. Drag to orbit, Shift-drag or use the arrow keys to
+pan. Activate the map to zoom toward the pointer or use **+ / −**. The
+list also works without gestures. Escape closes one layer at a time.
+Filters, branch, selection and camera stay in the unlocked tab. Bookmark
+`/#explore/progress`, `/#explore/sources` or a project view such as
+`/#explore=bijou/progress`. URLs can retain project aliases.
+
+### Offline illustration
+
+The private review copy at `workspace/preview/Roots.html` runs from
+one local file. Choose **Between projects → Inspect file → See album proof**
+to compare the Blonien Cove shirt with the opening pages of the Kauaʻi album.
+Close the preview and choose **Next** to trace the proof back to the eagle
+print. **Back to map → Shirts → Front prints** opens 768 examples grouped
+into ranges.
+
+All six projects and 6,889 file records are fictional. The illustration
+uses sample stills, local fonts and the dashboard's map controls. It has
+no account, network access, original file contents or persistent edits.
+`workspace/preview/` is Git-ignored, excluded from the checkout's Mac
+inventory and absent from fresh clones. The dashboard does not serve it.
+
+The same private directory holds `Inner Sanctum Study.app`, a separate
+SwiftUI and Metal experiment for Apple Silicon on macOS 26 or newer. Try
+**Blonien Cove → Shirt artwork.ai → File X-Ray**, then follow the design
+to Family Nest. This study uses its own 12 fictional projects, 25 files
+and a bundled 30-second Orb film. It never connects to dashboard accounts.
+`Snapshots/` and `Verification.txt` show offscreen checks. Window gestures,
+live playback and end-to-end performance still need a hands-on test.
+`Dashboard/` shows the web checkout with sample files and simulated services.
 
 ## Browse the library
 
@@ -76,9 +175,14 @@ Search the briefs by title, goal or status. **Overview** also lists them.
 Each opens a guide with expandable **Sources and metadata**. Briefs create
 no project routes, deadlines or Chat permissions. Start with the
 [Global photos plan](global-photos.md) and [archive register](archive-catalog.md).
-In the Palantir, try `HEIC RAW`, `Photo inventory` or `Lightroom bulk export`.
+In the Orb, try `HEIC RAW`, `Photo inventory` or `Lightroom bulk export`.
+In this checkout, search `graph zoom` for [Exploring projects and files](library-design.md)
+or `source boundaries` for [Data sources and access](data-sources.md).
+The guides distinguish the working map from proposed cross-source catalogs.
+Try `Graphiti Gephi` for the [graph research](graph-research.md) or
+`Sure budget` for the [Finance Plan comparison](finance.md).
 The [future development list](index.md#future-development)
-includes Notion, Logseq, Obsidian, mailbox.org, Logic Pro and Home Hub.
+includes Notion, Logseq, Obsidian, Logic Pro and Home Hub.
 
 Choose a project's poster to see its purpose, source location, guide paths
 and dated registry update. Select the media asset count by the title to open
@@ -275,9 +379,9 @@ Use **Add area** to save a topic, an optional question or note, phrases to
 match in Reading, a review date and links to zero or more registered projects.
 Home shows the first four highlighted active areas. Use the stars and arrows
 in **Areas** to choose and order them independently of task highlights.
-In the Palantir, type `Interest` to see all active areas or search by name.
+In the Orb, type `Interest` to see all active areas or search by name.
 Selecting a result opens **Areas** at that entry. Notes and matching phrases
-stay out of the Palantir and the browser address.
+stay out of the Orb and the browser address.
 **Areas** searches all topics, including paused ones. Edit, pause, resume or
 remove an area there. Removing an area leaves the projects and originals intact.
 The list starts empty. **ATProto Spaces**, **Atmosphere & ATProto** and
@@ -316,13 +420,12 @@ Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
 
 ## Gather photos
 
-In this checkout, unlock the dashboard and choose **Photos** on Home,
-search for `Gather photos` in the Palantir or open `/#photos=gather`.
+Unlock the dashboard and choose **Photos** on Home,
+search for `Gather photos` in the Orb or open `/#photos=gather`.
 **Sample** opens the [original album demonstration](#try-the-photos-sample)
-at `/#photos=sample`. The earlier deployment covered that sample. Gather
-and its NAS picker are checkout features. Any rollout, service restart or
-trial with personal media or live NAS data needs separate approval for
-the exact target, action, verification and rollback.
+at `/#photos=sample`. Gather opens without importing anything.
+Testing the NAS picker with live files or trying personal media requires
+separate approval of the exact target, action, verification and rollback.
 
 ### Try Gather offline
 
@@ -440,7 +543,7 @@ deleted or written to originals.
 
 ### Add NAS previews
 
-With a DSM root saved, the signed-in checkout offers two choices at the
+With a DSM root saved, the signed-in dashboard offers two choices at the
 start or under **Add source**. Both use the [Mac's DSM session](#dsm-sign-in-on-the-mac)
 and require the corresponding account rights. For a fresh code, reconnect
 in **NAS files** or **Synology Photos** first.
@@ -474,7 +577,7 @@ Home. The builder writes an owner-only file in a new temporary directory.
 Run it again to recreate the sample.
 
 In the checkout, sign in and choose **Sample** beside **Photos** on Home, search
-for `sample library` in the Palantir, or open `/#photos=sample`. The
+for `sample library` in the Orb, or open `/#photos=sample`. The
 [22 photographs and eight-second clip](photo-samples/README.md) are bundled
 with the app. You can try this without a NAS connection. Here is a short
 review sequence:
@@ -595,38 +698,99 @@ the reader, end the session and remove the DSM entries on the Mac.
 
 ## Home feeds
 
-Home loads these panels as soon as the signed-in tab is visible, including
-after automatic sign-in. No additional passkey check is needed to read them.
+The first visible Home visit in a signed-in tab loads the available panels,
+including after automatic sign-in. GitHub Trending waits for a request.
+There is no extra dashboard passkey
+check. Returning from another page leaves the loaded feeds in place.
+[Cloudflare](#cloudflare-on-home) checks the connected account's inventory
+every 30 seconds while Home is visible. These panels supply no data to Chat.
 
-- **Google Calendar** shows the next five ongoing or upcoming personal events.
-  **Overlapping times** marks intersecting timed events, including overlaps
-  with a later row outside the five shown. It makes no assumption about
-  attendance. All-day entries and zero-duration reminders do not count.
-  Open **Looking ahead** for the full 90 days. **Refresh calendar** checks
-  Google again. **Clear events** clears all three views in this tab until
-  you load the calendar again, reload the page or sign in again.
-- **Bluesky** shows up to 12 text posts in public Discover order. Select a
-  post to open the original on Bluesky. **Following & my posts** opens the
-  account shortcuts. Your personalized timeline stays on Bluesky.
-- **Headlines** combines the eight [recovered feeds](#reading-sources),
-  newest first. Filter by publisher or page through six headlines at a time.
-  **My interests** appears when an active area matches a title or source.
-  It filters the current selection locally, including all matching areas
-  and excluding paused ones. Short uppercase acronyms match whole words.
-  **Hacker News** requests the top 30 in front-page order with discussion
-  links and retains original ranks when filtering. **Feeds** returns to
-  your publisher selection. Select a headline
-  to open the original in a separate tab, **Open in Reading** to work with
-  the selected source, or **Saved & notes** to revisit your research.
-- **Cloudflare** shows the connected account's inventory and checks it every
-  30 seconds while Home is visible.
+**Google Calendar** shows up to five ongoing or upcoming personal events.
+**Overlapping times** marks intersecting timed events, including overlaps
+with a later row outside the five shown. All-day entries and zero-duration
+reminders do not count. Open **Looking ahead** for the full 90 days.
+**Refresh calendar** checks Google again. **Clear events** removes calendar
+entries from the banner, Home, Looking ahead and Weekly review in this tab
+until you load the calendar again, reload or sign in again.
 
-The Mac requests [public Discover](bluesky.mjs) without account credentials.
-It omits replies, reposts, labeled posts and authors, and media embeds.
-The browser renders plain text and sends no requests to Bluesky until you
-open an external link. The Mac shares public results for five minutes;
-**Refresh** can request new posts after 30 seconds. If a check fails,
-the panel dates any retained posts. None of these panels feed Chat.
+### Inbox
+
+Choose the envelope in the banner to jump to **Inbox**. The optional
+[mailbox.org reader](mailbox.md) checks **INBOX only**. The panel shows
+the total, the unread count when available and up to eight messages,
+newest arrival first. Each row shows sender, subject, date and unread
+status. A dot marks unread mail. The banner badge shows the whole
+folder's unread count, capped at **99+**. A missing badge can mean zero
+or an unavailable count. **Open webmail** opens mailbox.org separately.
+
+The protected `POST /inbox` accepts only a load request from a signed-in
+tab. The Mac reads a dedicated IMAP app password from its login Keychain.
+Without that item, Home makes no IMAP connection. If setup is missing
+or sign-in fails, see **Setup guide**. The [reader](mailbox.py) opens
+INBOX read-only and requests just flags and selected headers, preserving
+unread status. The password itself may allow broader access. No bodies,
+attachments or remote images are fetched. The workspace keeps the preview
+in memory and out of search, Chat and the knowledge stores.
+
+Use **Refresh** for another check. There is no polling. **Clear inbox view**,
+hiding Inbox in **Sections**, going offline or locking cancels a pending
+read and clears the rows and badge. Showing Inbox again in the same
+unlocked tab leaves it clear until **Refresh**. A new signed-in Home visit
+after reload or unlock can read it again. Setup and any account trial
+require separate approval.
+
+### Bluesky
+
+**Following** is the default. It shows up to 12 public posts, newest first.
+The [Mac reader](bluesky.mjs) uses the owner's fixed account identifier
+(DID) to check up to two pages of 100 public follows. It requests eight
+recent entries per eligible author and verifies authorship. The panel
+flags incomplete coverage. Choose **Discover** for up to 12 posts in
+Bluesky's public Discover order. Select a post to open the original, or
+**Account & my posts** for the profile and signed-in timeline shortcuts.
+
+Both feeds use public requests without account credentials or Spaces
+authorization. Home displays plain text, omitting replies, reposts,
+labeled posts and authors, and media embeds. The browser contacts Bluesky
+only when you open a link. The Mac caches the two feeds separately for
+five minutes. **Refresh** and retries after incomplete or failed checks
+can request new posts after 30 seconds. If a check fails, the panel shows
+the time of any retained results. Following never falls back to Discover.
+
+### Headlines and Hacker News
+
+**Feeds** starts with all eight [publishers](#reading-sources), newest
+first. Filter by publisher and use **Previous** and **Next** to browse
+12 headlines per page. **My interests** appears when a title or source
+matches an active area. It filters the current selection locally, includes
+all matching areas and excludes paused ones. Short uppercase acronyms
+match whole words.
+
+Choose **Hacker News** for **Top** (front-page order) or **New** (newest
+submissions). Each list requests the first 30 stories and shows up to
+12 per page on Home. The ranks refer to the original list, so filtering,
+unavailable stories and duplicate links can leave gaps. Open the comment
+count for the discussion. **Feeds** returns to your publisher selection.
+
+Select a headline to open the original in a separate tab. Choose
+**Open in Reading** to continue with the selected source or **Saved & notes**
+to revisit your research. Home and Reading share the Hacker News order in
+this tab. A new tab, reload or fresh unlock restores the defaults:
+Bluesky **Following**, Headlines **Feeds** and Hacker News **Top**.
+
+### GitHub Trending
+
+On Home, choose **GitHub Trending → Load rankings**. You can also open
+the panel from **Sections**, **Sources** or the Orb. The [reader](trending.mjs)
+requests GitHub's public [Python · This month](https://github.com/trending/python?since=monthly)
+page anonymously from the Mac. It keeps GitHub's order, shows up to 25
+repositories six at a time and separates monthly stars from total stars.
+Repository links open GitHub in a separate tab.
+
+**Refresh** reuses the server's in-memory result for 15 minutes after each
+attempt, including a failure. Page markup can change. If a check fails,
+the panel labels any retained rankings as stale and shows their check time.
+The request carries no dashboard credentials, interests or project data.
 
 ## Planning and reading
 
@@ -654,13 +818,16 @@ and both enabled task sources. Reload to pick up area edits from another tab.
   reviewed more than seven days ago. **Hide others’ tasks** filters both
   date views. Paused projects can retain a return date.
 - **Reading** (`/#reading`) shares Home's headlines and includes saved items
-  and notes. **Refresh all** requests the eight public feeds and Hacker
-  News. Choose **Hacker News** for the front-page order, **Feeds** or a
-  publisher for the feed list, or **Saved** to revisit your references.
-  **Sources and last checks** shows timestamps and an OPML download.
+  and notes. **Refresh all** requests the eight public feeds and the selected
+  Hacker News list. Choose **Hacker News** to switch between **Top** and
+  **New** or refresh just that list. Choose **Feeds** or a publisher for
+  the feed list, or **Saved** to revisit your references. Reading starts
+  with up to 30 items. **Show more** adds up to 30 more. **Sources and
+  last checks** shows timestamps and an OPML download.
 - **Account & Spaces** (`/#account`) has a [read-only Spaces browser](#at-protocol-spaces).
-  The Bluesky, Leaflet and Reading Room shortcuts still open in their own
-  tabs. Following, personal feeds and subscriptions remain in those apps.
+  The Bluesky, Leaflet and Reading Room shortcuts open in their own tabs.
+  Use those apps for the full signed-in timeline, personal feeds and
+  subscriptions.
 
 Select **Read** on an interest to match its name or any comma-separated
 phrase against headlines and source names in this tab. **Save to research**
@@ -676,9 +843,11 @@ reference always includes its store and ID. The [reader](reading.mjs) fetches
 only fixed HTTPS endpoints. On the first visible Home visit in a signed-in
 tab, it checks the eight feeds, reusing successful checks for five minutes.
 Hacker News waits for selection or an explicit refresh. The Mac keeps the
-last good public responses in memory, shares concurrent requests and waits
-30 seconds between manual checks or retries. Each feed supplies up to 30
-dated entries. The combined list keeps the newest entry for each URL. Interest
+last good public response for each publisher and each Hacker News list
+separately in memory, shares concurrent requests and waits 30 seconds
+between manual checks or retries. Each feed supplies up to 30 dated
+entries. The combined list keeps the newest entry for each URL. A Hacker
+News list keeps the first ranked discussion for each URL. Interest
 matching, plans, saved items, tasks and calendar events stay outside Chat.
 
 ### Sample preview
@@ -701,17 +870,17 @@ keeps the `/deeplinks/` filter on the broader EFF Updates feed. An OPML
 import carries the feed URL; other readers may show all EFF updates.
 
 The archive also covered Hacker News Top Stories and Bluesky Following.
-The preview starts with a dated snapshot. Refresh requests the top 30
-from the [official API](https://github.com/HackerNews/API) in front-page
-order, with links to the stories and comments.
+The standalone preview starts with a dated snapshot. **Refresh top 30**
+requests front-page stories from the [official API](https://github.com/HackerNews/API).
+The dashboard also offers [New](#headlines-and-hacker-news).
 
-**Account & Spaces** links to the original apps. Account controls, private
-Spaces and relationships in the preview use examples. For live access:
+Account controls, private Spaces and relationships in the standalone
+preview use examples. The dashboard's [public Following view](#bluesky)
+needs no Bluesky sign-in. For future account features:
 
-- Connect the owner's account using [AT Protocol OAuth](https://atproto.com/guides/auth)
-  and verify its stable account identifier (DID). Use the signed-in
-  [timeline and author feed](https://bsky.network/docs/bluesky-api/viewing-feeds/)
-  for Following and My posts. Check authorship so a repost keeps its credit.
+- A signed-in [Bluesky timeline](https://bsky.network/docs/bluesky-api/viewing-feeds/)
+  would require a separate [AT Protocol OAuth](https://atproto.com/guides/auth)
+  review. Verify the owner's DID and preserve authorship on reposts.
 - Use [Leaflet's shared account](https://lab.leaflet.pub/3mtz2mbkozs2c)
   to show the owner's published writing, authors followed on Bluesky and
   [publication subscriptions](https://standard.site/docs/lexicons/subscription/)
@@ -878,16 +1047,23 @@ and the macOS SDK. The container view uses `/usr/local/bin/docker` and
 `~/.docker/run/docker.sock`.
 
 Keep the checkout complete. [server.mjs](server.mjs) loads the following
-at startup, even without a configured NAS. Missing files can prevent
-either listener from starting:
+at startup, even without a configured NAS or mailbox. Missing files can
+prevent either listener from starting:
 
+- `mailbox.mjs` and the banner files in `public/`: `lake.js`,
+  `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
+- `clusters.mjs`, `universe.mjs` and `trending.mjs`. Keep the `explore`,
+  `universe`, `xray` and `trending` JavaScript and CSS files in `public/`
+  alongside `bridges.js`, `roots.js` and `camera.js`.
 - `photo-samples/catalog.mjs`, `file-station.mjs` and `studio-preview.mjs`.
 - The `photo-sample` and `photo-gather` JavaScript and CSS files in
   `public/`, plus `photo-files.js`, `photo-formats.js`, `photo-inventory.js`
   and `photo-metadata.js` there.
 
 The [catalog](catalog.mjs) reads the pinned guides at sign-in, including
-`immich/README.md`. The dashboard needs only that guide from `immich/`.
+`mailbox.md`, `library-design.md`, `data-sources.md`, `graph-research.md`,
+`finance.md` and `immich/README.md`. Inbox checks use `mailbox.py` with
+`/usr/bin/python3`. The dashboard needs only the guide from `immich/`.
 Keep `photo-samples/` for the protected examples and offline builds. The
 [Studio worker](studio-preview.swift) runs on demand and needs macOS 14.2+,
 Swift, the macOS SDK and a suitable ImageIO decoder.
@@ -919,8 +1095,9 @@ Select **Keep me signed in on this browser** before unlocking with a passkey.
 That browser profile can reopen the same address after refreshes, browser
 quits and Mac restarts, with no fixed expiry. **Anyone using the profile
 has full dashboard access** until you lock it. This includes opening files,
-viewing the personal calendar, changing plans, tasks and research notes,
-and managing connections. Shared Work edits, deletions and disconnecting
+viewing the personal calendar and configured [Inbox preview](#inbox),
+changing plans, tasks and research notes, and managing connections.
+Shared Work edits, deletions and disconnecting
 Cloudflare still ask for confirmation. External services can require their
 own sign-in, and macOS can prompt for access. Leave the box unchecked on shared devices.
 Ordinary tabs lock on reload, close or 15 minutes of inactivity.
@@ -1023,7 +1200,17 @@ before the change. The following example uses a placeholder hostname.
   item, service `local.innersanctum.workspace.unsloth`, account `studio`.
   The optional Cloudflare account ID and token use a different Keychain
   item, service `local.innersanctum.workspace.cloudflare`, account `inventory`.
+  The [mailbox.org setup helper](mailbox.md) stores the primary address and
+  dedicated IMAP app password together in a separate, non-syncing login
+  Keychain item, service `local.innersanctum.workspace.mailbox`, account
+  `personal-imap`.
   The server never returns saved secrets to clients.
+- The owner-only `universe.json` (mode `0600`) contains versioned map
+  settings and owner annotations in plain JSON. An occurrence key is a
+  hash of path and filesystem metadata. A move, edit or replacement can
+  detach a record. See [private map details](data-sources.md#private-map-details)
+  for limits, conflict checks and retention. **Refresh Mac inventory** can
+  invalidate file IDs in other tabs. Reload to pick up another tab's edits.
 - The [snapshot](catalog.mjs) includes `project-registry.md`, `README.md`,
   `docs/roadmap.md`, `docs/operator-guide.md`, the reviewed
   [guides and briefs](index.md), the knowledge plan and Subkey storage
@@ -1058,6 +1245,20 @@ from the repository root for the Personal writer tests and the
 [offline Studio storage checks](../tests/test_studio_photos.py).
 Run `npm --prefix workspace/spaces test` under the newer Node for the
 SDK and OAuth tests. These use simulated providers and a loopback callback.
+
+The [workspace tests](workspace.test.mjs) check the animated lake, keyboard
+and section navigation, Inbox cancellation and privacy, Following and
+Discover, headline paging, Hacker News order and on-demand Trending.
+They also exercise grouped inventories, cross-project evidence, File X-Ray,
+editing during a refresh, delayed saves, cover replacement, preview
+cancellation and lock cleanup. See the tests
+for [grouping](clusters.test.mjs), [project links](bridges.test.mjs),
+[map persistence](universe-http.test.mjs) and [Trending](trending.test.mjs).
+The [Inbox tests](mailbox.test.mjs)
+use a simulated Keychain and [mock IMAP replies](mailbox_tests.py).
+See the [mailbox.org guide](mailbox.md) for the separate setup helper
+checks. Any rollout or account trial needs approval of the exact target,
+action, verification and rollback.
 
 The workspace suite includes [picker](photo-files.test.mjs),
 [metadata](photo-metadata.test.mjs), [inventory](photo-inventory.test.mjs)

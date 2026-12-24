@@ -2,14 +2,22 @@
 type: Reference
 title: AT Protocol Spaces
 description: Private group discovery, verified records, permissions and CRUD across providers.
-tags: [integration, atproto, spaces, oauth, hawaii]
+tags: [integration, atproto, spaces, oauth, airspace, colibri, hawaii]
 sources:
+  - resource: /workspace/reading.mjs
+  - resource: /workspace/spaces.mjs
   - resource: /workspace/spaces/provider.mjs
   - resource: /workspace/spaces/provider.spec.mjs
+  - resource: /experiments/atmosphere-groups/README.md
   - resource: https://atproto.com/guides/spaces-data
   - resource: https://atproto.com/specs/permission
   - resource: https://atproto.com/guides/space-sync
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-22" }
+  - resource: https://www.atmospheregroups.org/spec/
+  - resource: https://github.com/danielroe/airspace/tree/260a3adfb1e743d74fc665d76ac13fe665484585
+  - resource: https://colibri.social/docs/developers/architecture/spaces/
+  - resource: https://github.com/colibri-social/colibri.social/tree/9013d46879d2dc45823b80ba96f0d7fbc11ecd58
+  - resource: https://github.com/colibri-social/api/tree/9d7166045c05aafcac9ee21ad6dc38e073ddabe1
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
 ---
 
 # AT Protocol Spaces: read access and CRUD reference
@@ -69,6 +77,65 @@ Opening each selection checks current access again. An inaccessible
 Space has no public-record fallback. Leaving Account & Spaces or locking
 clears the displayed data. Spaces use access control; they do not promise
 end-to-end encryption. Anyone already able to view a file can keep a copy.
+
+## Airspace and Colibri
+
+**Public source review · 2026-12-23.** In [Areas](reading.mjs), use
+**ATProto Spaces** for permissioned records and groups. Keep identities,
+public feeds and the wider network under **Atmosphere & ATProto**.
+Neither area grants access. This review used no account or live group data.
+
+**[danielroe/airspace](https://github.com/danielroe/airspace)** is an
+[MIT-licensed](https://github.com/danielroe/airspace/blob/260a3adfb1e743d74fc665d76ac13fe665484585/LICENCE)
+TypeScript client for public PDS collections and private drafts. Its
+[Space backend](https://github.com/danielroe/airspace/blob/260a3adfb1e743d74fc665d76ac13fe665484585/src/space.ts)
+calls `com.atproto.space.listRecords` for one repo and collection at a time.
+Borrow its [`defineSpace` model](https://getair.space/docs/model) to label
+known record types after Inner Sanctum's SDK verifies them. Airspace's
+[Spaces guide](https://getair.space/docs/spaces) still describes the alpha;
+check compatibility against the [public beta](https://atproto.com/blog/the-spaces-public-beta-is-now-live).
+`publish()` copies a draft to the public repo by default.
+[`scopesFor`](https://github.com/danielroe/airspace/blob/260a3adfb1e743d74fc665d76ac13fe665484585/src/scopes.ts)
+defaults to `manage=create` for the user's own Spaces and omits `action`,
+so even disabling management leaves record writes in the request.
+
+**[Colibri](https://colibri.social/)** licenses its [chat client](https://github.com/colibri-social/colibri.social/blob/9013d46879d2dc45823b80ba96f0d7fbc11ecd58/LICENSE)
+and [AppView](https://github.com/colibri-social/api/blob/9d7166045c05aafcac9ee21ad6dc38e073ddabe1/LICENSE) under MIT.
+One community DID controls several [Space types](https://github.com/colibri-social/api/tree/9d7166045c05aafcac9ee21ad6dc38e073ddabe1/packages/lexicons/lexicons/social/colibri/beta):
+
+- The public `social.colibri.beta.community.host` record names the
+  managing AppView. An [invitation preview](https://colibri.social/docs/developers/architecture/spaces/#policies)
+  can show the community name. The [provisioning code](https://github.com/colibri-social/api/blob/9d7166045c05aafcac9ee21ad6dc38e073ddabe1/packages/community/src/provisioning.ts#L135-L142)
+  enables public reads of `community.profile` only for discoverable communities.
+- `community.members` holds members and roles. The AppView answers
+  `com.atproto.managedspace.checkAccess` [separately for each channel and thread](https://github.com/colibri-social/api/blob/9d7166045c05aafcac9ee21ad6dc38e073ddabe1/packages/community/src/access.ts).
+  Members write `social.colibri.beta.message` in their own channel repos.
+  The AppView can [host those repos](https://colibri.social/docs/developers/architecture/hosting/)
+  when a PDS lacks Spaces. A raw record browser cannot reproduce Colibri's
+  [moderated history](https://colibri.social/docs/developers/architecture/moderation/).
+
+[Atmosphere Groups](https://www.atmospheregroups.org/spec/) uses separate
+Lexicons. An optional public `org.atgrp.declaration` identifies a group.
+[Reading Room](../experiments/atmosphere-groups/README.md#private-from-the-first-write)
+restricts both `org.atgrp.meta/self` and `org.atgrp.members/self` to members.
+Its [bookmarks](spaces.mjs) confer no rights in either system.
+
+**Evaluate offline first.** Mock one read-only channel at
+`at:space/{communityDID}/social.colibri.beta.channel.text/{tid}` with two
+writers sharing a record key. Match the full record URI and CID. A changed
+CID, removed writer, denied read or uncertain moderation must leave the
+message hidden. Keep private data out of Reading, Chat and persistent
+storage. Leave conversation history in Colibri.
+
+Before any live trial, the [provider](spaces/provider.mjs) would need
+separate support for `action=read` restricted to one authority DID, Space
+type and `skey`. It currently accepts only the wildcard read grant above.
+`collection` limits writes; a read covers the whole permitted Space.
+Get owner approval for the exact target, read, verification and revocation.
+Skip Colibri's [messaging permission set](https://github.com/colibri-social/api/blob/9d7166045c05aafcac9ee21ad6dc38e073ddabe1/packages/lexicons/lexicons/social/colibri/beta/permissionMessaging.json):
+it includes writes. A [Colibri bridge](https://colibri.social/docs/developers/bridges/building-a-bridge/)
+requires its own identity and admin registration, can relay private messages
+and writes incoming messages as the community. No bridge is configured here.
 
 ## Create, read, update and delete in another application
 

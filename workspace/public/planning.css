@@ -103,8 +103,7 @@
 #home-feeds {
   display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: .85rem; margin-top: .85rem;
 }
-#home-feeds:has(> #calendar-panel[hidden], > #bluesky-panel[hidden]) { grid-template-columns: minmax(0, 1fr) }
-#calendar-panel, #bluesky-panel, #headlines-panel {
+#calendar-panel, #bluesky-panel, #inbox-panel, #headlines-panel {
   border: 1px solid var(--line); background: #fffdf8; border-radius: .85rem;
   padding: .85rem 1.35rem; overflow-wrap: anywhere;
 }
@@ -114,21 +113,38 @@
 #calendar-panel .hint, #home-feeds .hint { font-size: .86rem; margin-bottom: .55rem }
 #calendar-panel .split:last-child { margin-top: auto }
 #calendar-panel .map-link { padding-left: 0; border: none }
-#calendar-list, #bluesky-posts { padding: 0; margin: 0; list-style: none }
+#calendar-list, #bluesky-posts, #inbox-list { padding: 0; margin: 0; list-style: none }
 #calendar-list li, #bluesky-posts li { padding: .6rem 0; border-top: 1px solid var(--line); font-size: .94rem }
 #calendar-list small, #bluesky-posts a { display: block }
 #calendar-list strong { font-weight: 550 }
-#bluesky-posts { max-height: 21rem; overflow-y: auto; padding-right: .45rem }
+#bluesky-posts, #inbox-list { max-height: 24rem; overflow-y: auto; padding-right: .45rem; scrollbar-width: thin }
+#inbox-heading { display: flex; gap: .55rem; align-items: center }
+#inbox-heading svg { width: 1.3rem; height: 1.3rem; color: var(--brass) }
+#inbox-list li {
+  border-top: 1px solid var(--line); padding: .72rem 0; display: grid; align-items: baseline;
+  grid-template-columns: .95rem minmax(0, 1fr) auto; font-size: .96rem; row-gap: .1rem;
+}
+#inbox-list strong { grid-column: 2; font-weight: 520; margin-right: .55rem }
+#inbox-list time { grid-column: 3; color: var(--muted); font-size: .82rem; white-space: nowrap }
+#inbox-list li > span:last-child { grid-column: 2/-1; font-size: .91rem; color: var(--muted) }
+#inbox-list .unread strong { font-weight: 730 }
+#inbox-list .unread > span:last-child { color: var(--ink) }
+#inbox-list [role=img] { width: .45rem; height: .45rem; background: #0c7865; border-radius: 50%; margin-block: auto }
+#inbox-panel .split:last-child { margin-top: .5rem }
+#inbox-panel .text-button, #bluesky-panel .text-button { min-height: 2.75rem; display: inline-flex; align-items: center }
 #bluesky-posts a:hover strong { text-decoration: underline; color: var(--brass) }
+#bluesky-posts a:focus-visible { outline-offset: -2px }
+#bluesky-modes { margin-block: .4rem .6rem }
+#bluesky-modes button { flex: 1; min-height: 2.1rem }
 #bluesky-posts strong { margin-right: .4rem }
 #bluesky-posts p { white-space: pre-wrap; margin: .18rem 0 }
 #bluesky-posts small, #calendar-list small { font-size: .83rem }
 #headlines-panel { grid-column: 1/-1; min-width: 0; padding-bottom: .4rem }
-#headline-modes { display: flex; background: #e9ede3; padding: .2rem; border-radius: .65rem }
-#headline-modes button {
+.reading-switch { display: flex; background: #e9ede3; padding: .2rem; border-radius: .65rem }
+.reading-switch button {
   padding: .35rem .85rem; border-radius: .5rem; font-size: .87rem; white-space: nowrap;
 }
-#headline-modes button[aria-pressed=true] { color: white; background: var(--ink) }
+.reading-switch button[aria-pressed=true] { color: white; background: var(--ink) }
 #headline-publisher {
   min-width: 0; max-width: 100%; padding: .47rem .65rem; background: #fffdf8;
   border: 1px solid #c3cec5; border-radius: .55rem; font-size: .9rem;
@@ -191,7 +207,7 @@
   #plan-nav a:last-child { grid-column: 1/-1 }
   .date-entry { grid-template-columns: auto 1fr; gap: .25rem }
   .date-entry > span:nth-child(2) { grid-column: 1/-1; grid-row: 2 }
-  #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #headlines-panel { padding: 1rem }
+  #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #inbox-panel, #headlines-panel { padding: 1rem }
   #calendar-panel h2, #home-feeds h2 { font-size: 1.5rem }
   #calendar-panel .text-button, #home-feeds .text-button { font-size: .84rem }
   #headline-list { grid-template-columns: minmax(0, 1fr) }
@@ -204,7 +220,8 @@
   #home-plans .split { flex-wrap: wrap }
 }
 @media (max-width: 560px) {
-  #headline-modes { order: 1; flex: 1 1 100%; margin-bottom: .5rem }
-  #headline-modes button { flex: 1 }
+  #headline-modes, #headline-order { order: 1; flex: 1 1 100%; margin-bottom: .5rem }
+  #reading-order { flex-basis: 100% }
+  .reading-switch button { flex: 1 }
   #headline-publisher { order: 2; flex-basis: 100%; margin-bottom: .5rem }
 }

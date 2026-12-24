@@ -13,11 +13,13 @@ description: A local-first personal knowledge bundle for collecting notes and fi
 * [Operator guide](docs/operator-guide.md) - CLI workflows, recovery, and format maintenance.
 * [Keeping and finding knowledge](docs/knowledge.md) - Where to file a decision, how to find a guide and when to revisit it.
 * [Integration guides](workspace/index.md) - Synology, Lightroom, AT Protocol Spaces, local AI and future integrations.
+* [Exploring projects and files](workspace/library-design.md) - Project map, progress, relationships and File X-Ray in the checkout. See [data sources and access](workspace/data-sources.md) and [graph research](workspace/graph-research.md).
+* [Finance Plan](workspace/finance.md) - Compare open-source tools for budgeting and investments, including Sure.
 * [Archive catalog](workspace/archive-catalog.md) - Old USB drives, backups, physical collections and how to track gaps.
 * [Global photos plan](workspace/global-photos.md) - Access, organization, albums, HEIC, RAW and video playback across the whole collection.
 * [Photo inventory and Synology copies](workspace/photo-inventory.md) - Coverage, [Lightroom bulk export](workspace/lightroom.md#bulk-export), recovery and [storage and sharing options](workspace/media-archive.md).
 * [Designing Home](docs/home-design.md) - Desktop and phone layouts, navigation and the [building study](docs/3d-home.md).
-* [Future workspace integrations](workspace/index.md#future-development) - Notion, Logseq, Obsidian, mailbox.org, Logic Pro and Home Hub.
+* [Future workspace integrations](workspace/index.md#future-development) - Notion, Logseq, Obsidian, Logic Pro and Home Hub.
 * [Subkey storage review](docs/subkey-storage.md) - Data ownership, device recovery and options for scaling the pilot.
 * [Project registry](project-registry.md) - Sites and services, source checkouts, runbooks, and dated status.
 * [Change log](log.md) - History of changes to the project.

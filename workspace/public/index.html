@@ -10,8 +10,12 @@
   <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/planning.css">
+  <link rel="stylesheet" href="/trending.css">
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/explore.css">
+  <link rel="stylesheet" href="/xray.css">
+  <link rel="stylesheet" href="/universe.css">
   <link rel="stylesheet" href="/photo-sample.css">
   <link rel="stylesheet" href="/photo-gather.css">
   <script defer src="/passkeys.js"></script>
@@ -53,6 +57,9 @@
     <symbol id="compare" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="4" width="8" height="16" rx="1.5"/></symbol>
     <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
     <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2"/></symbol>
+    <symbol id="envelope" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2.4"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-7-7v16"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
   <main id="gate">
@@ -88,37 +95,47 @@
   <template id="library">
     <div id="workspace">
       <header>
-        <svg class="sky" aria-hidden="true" viewBox="-600 -110 1200 220" preserveAspectRatio="xMidYMid slice">
-          <g id="meridian">
-            <ellipse rx="256" ry="112" transform="rotate(16)"/>
-            <ellipse rx="356" ry="75" transform="rotate(-12)"/>
-            <path d="M-600 73Q-275 -158 0 0T600 -73"/>
-          </g>
-          <use href="#meridian" transform="scale(-1 1)"/>
-          <circle r="118" stroke-dasharray="1 7.238" stroke-width="5"/>
-          <circle r="109"/><circle r="99"/>
-          <g class="stars">
-            <path d="m-157 -43 2 8 7 2-7 2-2 8-2-8-7-2 7-2Zm320 70 2 9 8 2-8 2-2 9-2-9-8-2 8-2Z"/>
-            <circle cx="-255" cy="2" r="3"/><circle cx="257" cy="-4" r="3"/>
-            <circle cx="-201" cy="50" r="2"/><circle cx="192" cy="-61" r="2"/>
-            <circle cx="-133" cy="31" r="1.5"/><circle cx="137" cy="-46" r="1.5"/>
-          </g>
-        </svg>
-        <div class="brand">
-          <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">Inner Sanctum</a>
-          <time id="today"></time>
+        <div class="lake" aria-hidden="true">
+          <picture>
+            <source media="(max-width: 760px)" srcset="/boreal-small.webp">
+            <img src="/boreal.webp" alt="">
+          </picture>
+          <canvas></canvas>
         </div>
-        <button class="emblem" id="palantir" aria-label="Explore with Palantir" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k">
+        <div class="brand">
+          <time id="today"></time>
+          <a id="go-home" href="/" aria-label="Inner Sanctum home" title="Home">Inner Sanctum</a>
+        </div>
+        <button class="emblem" id="palantir" aria-label="Explore with the Orb of the Secret Fire" aria-haspopup="dialog" aria-controls="compass" aria-keyshortcuts="Meta+k Control+k">
           <img src="/sanctum.webp" alt="" width="1120" height="1120">
-          <span>Explore <kbd>⌘ K</kbd></span>
+          <img class="wake" src="/waterline.webp" alt="" width="960" height="184">
+          <span role="tooltip">Explore <kbd>⌘ K</kbd></span>
         </button>
         <div class="session-actions">
           <div class="local"><svg aria-hidden="true"><use href="#mac"/></svg> @@CONNECTION@@</div>
-          <a id="open-chat" href="#chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Chat</a>
-          <button id="relock"><svg aria-hidden="true"><use href="#lock"/></svg>Lock</button>
+          <button id="open-inbox" title="Inbox" hidden><svg aria-hidden="true"><use href="#envelope"/></svg><span>Inbox</span><b hidden></b></button>
+          <a id="open-chat" href="#chat" title="Chat"><svg aria-hidden="true"><use href="#bubble"/></svg><span>Chat</span></a>
+          <button id="relock" title="Lock"><svg aria-hidden="true"><use href="#lock"/></svg><span>Lock</span></button>
+        </div>
+        <a id="day-link" href="#ahead" hidden>
+          <svg aria-hidden="true"><use href="#calendar"/></svg><strong></strong><bdi></bdi><svg aria-hidden="true"><use href="#right"/></svg>
+        </a>
+        <div id="trail" hidden>
+          <a href="/" aria-label="Back to Home"><svg aria-hidden="true"><use href="#home"/></svg>Home</a>
+          <svg aria-hidden="true"><use href="#right"/></svg><span aria-current="page"></span>
+        </div>
+        <div id="home-tools" hidden>
           <div id="quick-layout" role="group" aria-label="Home layout" hidden></div>
+          <button id="home-sections" aria-haspopup="dialog" aria-controls="section-index"><svg aria-hidden="true"><use href="#list"/></svg>Sections</button>
         </div>
       </header>
+      <div id="home-rail" hidden>
+        <div role="navigation" aria-label="Home shortcuts">
+          <button id="scroll-top" aria-label="Back to top"><svg aria-hidden="true"><use href="#up"/></svg>Top</button>
+          <button id="scroll-explore" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#find"/></svg>Explore</button>
+          <button id="scroll-sections" aria-haspopup="dialog" aria-controls="section-index"><svg aria-hidden="true"><use href="#list"/></svg>Sections</button>
+        </div>
+      </div>
       <main>
         <section id="collection" aria-label="Library" data-layout="daily">
           <div class="library-tools">
@@ -216,6 +233,7 @@
           <section id="project-shelf" aria-label="Project posters" hidden>
             <div class="split">
               <h2>Project shelf</h2>
+              <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
               <button id="show-updates" class="text-button" aria-pressed="false" aria-controls="project-updates">Updates</button>
               <button id="all-projects" class="text-button">View all projects<svg aria-hidden="true"><use href="#right"/></svg></button>
               <button id="previous-posters" aria-label="Previous projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
@@ -248,21 +266,42 @@
                 <button class="text-button" id="clear-calendar" hidden>Clear events</button>
               </div>
             </section>
+            <section id="inbox-panel" aria-labelledby="inbox-heading" hidden>
+              <div class="split">
+                <h2 id="inbox-heading"><svg aria-hidden="true"><use href="#envelope"/></svg>Inbox</h2>
+                <button id="inbox-refresh" class="text-button" aria-label="Refresh inbox"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              </div>
+              <p id="inbox-status" class="hint" role="status"></p>
+              <ol id="inbox-list" tabindex="0" aria-label="Recent inbox messages" hidden></ol>
+              <div class="split">
+                <a class="text-button" id="inbox-web" rel="noreferrer noopener" target="_blank">Open webmail<svg aria-hidden="true"><use href="#out"/></svg></a>
+                <button id="inbox-guide" class="text-button" hidden>Setup guide</button>
+                <button id="inbox-clear" class="text-button" hidden>Clear inbox view</button>
+              </div>
+            </section>
             <section id="bluesky-panel" aria-labelledby="bluesky-heading" hidden>
               <div class="split">
                 <h2 id="bluesky-heading">Bluesky</h2>
-                <a class="text-button" href="#account">Following &amp; my posts<svg aria-hidden="true"><use href="#right"/></svg></a>
-                <button class="text-button" id="bluesky-refresh"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+                <button class="text-button" id="bluesky-refresh" aria-label="Refresh Bluesky"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+              </div>
+              <div id="bluesky-modes" class="reading-switch" role="group" aria-label="Bluesky feed">
+                <button data-feed="following" aria-pressed="true">Following</button>
+                <button data-feed="discover" aria-pressed="false">Discover</button>
               </div>
               <p id="bluesky-status" class="hint" role="status"></p>
-              <ol id="bluesky-posts" aria-label="Top posts from Bluesky Discover" tabindex="0"></ol>
+              <ol id="bluesky-posts" aria-label="Posts from accounts you follow" tabindex="0"></ol>
+              <a class="text-button" href="#account">Account &amp; my posts<svg aria-hidden="true"><use href="#right"/></svg></a>
             </section>
             <section id="headlines-panel" aria-labelledby="headlines-heading" hidden>
               <div class="split">
                 <h2 id="headlines-heading">Headlines</h2>
-                <div id="headline-modes" role="group" aria-label="Headline source">
+                <div id="headline-modes" class="reading-switch" role="group" aria-label="Headline source">
                   <button id="headline-feeds" aria-pressed="true">Feeds</button>
                   <button id="headline-hn" aria-pressed="false">Hacker News</button>
+                </div>
+                <div id="headline-order" class="reading-switch" role="group" aria-label="Hacker News order" hidden>
+                  <button value="hn" aria-pressed="true">Top</button>
+                  <button value="hn-new" aria-pressed="false">New</button>
                 </div>
                 <button id="headline-interests" aria-pressed="false" hidden></button>
                 <select id="headline-publisher" aria-label="Filter by publisher">
@@ -284,6 +323,7 @@
                 </div>
               </div>
             </section>
+            <section id="trending-panel" aria-labelledby="trending-heading" hidden></section>
           </div>
           <section id="desk" aria-label="Overview">
             <div>
@@ -623,6 +663,10 @@
                 <option value="feeds">Feeds</option>
                 <option value="saved">Saved</option>
               </select>
+              <div id="reading-order" class="reading-switch" role="group" aria-label="Hacker News order" hidden>
+                <button value="hn" aria-pressed="true">Top</button>
+                <button value="hn-new" aria-pressed="false">New</button>
+              </div>
               <select id="reading-area" aria-label="Filter by interest"></select>
               <button id="refresh-reading" class="primary compact">Refresh all</button>
               <a href="#account" class="map-link">Bluesky, Leaflet &amp; Spaces</a>
@@ -735,9 +779,103 @@
             </section>
           </div>
         </section>
+        <section id="explorer" aria-labelledby="explore-title" hidden>
+          <div class="explore-bar">
+            <div class="explore-title">
+              <a id="explore-out" href="#explore"><svg aria-hidden="true"><use href="#arrow-left"/></svg>All projects</a>
+              <h1 id="explore-title" tabindex="-1">Project map</h1>
+            </div>
+            <div class="explore-views" role="navigation" aria-label="Explore projects">
+              <a data-lens="map"><svg aria-hidden="true"><use href="#nodes"/></svg>Map</a>
+              <a data-lens="progress"><svg aria-hidden="true"><use href="#list"/></svg>Progress</a>
+              <a data-lens="sources"><svg aria-hidden="true"><use href="#storage"/></svg>Sources</a>
+            </div>
+          </div>
+          <div id="explore-map">
+            <div class="map-board">
+              <div id="map-scenery" aria-hidden="true"></div>
+              <div id="map-camera" tabindex="0" role="group" aria-label="Project graph" aria-describedby="map-help">
+                <div id="map-plane"></div>
+              </div>
+              <div id="map-controls" role="group" aria-label="Map controls">
+                <button data-camera="minus" aria-label="Zoom out">−</button>
+                <output id="map-scale" aria-label="Map scale" aria-live="off">100%</output>
+                <button data-camera="plus" aria-label="Zoom in">+</button>
+                <button data-camera="left" aria-label="Orbit left" title="Orbit left">↶</button>
+                <button data-camera="right" aria-label="Orbit right" title="Orbit right">↷</button>
+                <button data-camera="tilt" aria-description="Current view: 3D">Overhead</button>
+                <button data-camera="reset" aria-label="Reset view">Reset</button>
+              </div>
+              <div class="map-foot">
+                <button id="map-focus" title="Center a branch and highlight its neighbors"><svg aria-hidden="true"><use href="#find"/></svg><span>Focus</span></button>
+                <div id="map-caption"></div>
+                <button id="map-key" aria-haspopup="dialog" aria-controls="map-lines" title="How to read the connections">Key</button>
+                <button id="map-expand" aria-label="Expand graph" title="Expand graph"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+              </div>
+              <aside id="map-evidence" hidden>
+                <div role="status"></div>
+                <button aria-label="Close connection details"><svg aria-hidden="true"><use href="#close"/></svg></button>
+              </aside>
+              <dialog id="map-lines" aria-labelledby="map-lines-title">
+                <div class="dialog-top">
+                  <h2 id="map-lines-title">Reading the map</h2>
+                  <button aria-label="Close map key"><svg aria-hidden="true"><use href="#close"/></svg></button>
+                </div>
+                <div id="map-weights"></div>
+                <p>Green strands show membership. Each tenfold increase adds width and brightness, up to 10,000. Dots sample up to 96 members. The number on a group is exact.</p>
+                <p>Gold marks a requirement. Blue marks use or a reference. Violet connects versions and companions. Dotted gray marks shared locations. An arrow points to the item used or referenced. Focus dims unrelated lines.</p>
+                <h3>Connections in this view</h3>
+                <div id="map-line-list"></div>
+              </dialog>
+            </div>
+            <div class="map-panel">
+              <div id="map-brief"></div>
+              <div class="map-tabs" id="map-tabs" role="group" aria-label="Show on map"></div>
+              <div id="map-inventory" hidden>
+                <div id="map-trail" hidden></div>
+                <div class="map-search">
+                  <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                    <input type="search" id="map-filter" autocomplete="off" maxlength="512" placeholder="Search names and paths" aria-label="Search this project">
+                  </label>
+                  <button id="map-layout" aria-label="Gallery view" title="Gallery view"><svg aria-hidden="true"><use href="#squares"/></svg></button>
+                  <button id="map-refresh" aria-label="Refresh Mac inventory" title="Refresh Mac inventory"><svg aria-hidden="true"><use href="#reload"/></svg></button>
+                </div>
+                <div class="map-sort">
+                  <select id="map-kind" aria-label="File type">
+                    <option value="">All types</option><option value="image">Images</option><option value="design">Design</option>
+                    <option value="video">Video</option><option value="audio">Audio</option><option value="font">Fonts</option>
+                    <option value="document">Documents</option><option value="code">Code</option><option value="other">Other</option>
+                  </select>
+                  <select id="map-order" aria-label="File order">
+                    <option value="recent">Recent first</option><option value="name">Name</option>
+                    <option value="largest">Largest first</option><option value="source">Source first</option>
+                  </select>
+                  <button id="map-clear">Clear filters</button>
+                </div>
+              </div>
+              <div id="map-groups" hidden></div>
+              <p id="map-status" role="status"></p>
+              <div id="map-items" role="region" aria-label="Map list" tabindex="0"></div>
+              <div id="map-pages" hidden>
+                <button aria-label="Previous page"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+                <label>Page <input type="number" aria-label="Map page" min="1"> of <span></span></label>
+                <button aria-label="Next page"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <details id="map-help">
+            <summary>Using the map</summary>
+            <p>Open a marble to follow its contents. The project sits behind the open branch, with its contents closest. Choose the open branch to go back or a neighboring marble to switch groups. Folder symbols on the overview identify shared checkouts.</p>
+            <p>Choose Focus, then an item to center it, its path and its direct links. Rotate around that item or choose Return to restore the camera. You can also focus a map item with F. Expand graph gives the map the whole window.</p>
+            <p>Select a line to see its meaning or open Key to inspect all visible connections and their weights. Only the labeled items are selectable records. Project colors change ambient lighting.</p>
+            <p>Drag empty space to rotate in 3D. Shift-drag or use the arrow keys to pan. In Overhead, drag to pan. Once the map is active, zoom with the wheel, pinch or use + and −. Shift and the left or right arrow turns the view. Escape releases the map. Reset fits the current level. The list works without gestures.</p>
+          </details>
+          <div id="explore-alternative" hidden></div>
+        </section>
         <section id="connections" aria-labelledby="connections-title" hidden>
           <div class="split">
             <a class="back" id="connections-back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+            <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
             <button id="read-registry" class="text-button"><svg aria-hidden="true"><use href="#book"/></svg>View registry</button>
           </div>
           <div class="overview">
@@ -757,7 +895,10 @@
           <div id="connection-results"></div>
         </section>
         <article id="project" hidden>
-          <a id="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+          <div class="split">
+            <a id="back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
+            <a class="map-door" id="project-map"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
+          </div>
           <div class="hero">
             <div>
               <div class="eyebrow" id="project-kind"></div>
@@ -774,6 +915,7 @@
             <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
           </div>
           <section id="project-plan" hidden></section>
+          <section id="project-metadata" aria-label="Project metadata" hidden></section>
           <section id="project-gallery" aria-labelledby="project-gallery-title" hidden>
             <div class="split">
               <h2 id="project-gallery-title">Media assets</h2>
@@ -865,10 +1007,35 @@
         <button data-motion class="text-button">Play emblem animation</button>
         <button id="lock-all" class="text-button">Lock all browsers</button>
       </footer>
+      <dialog id="metadata-editor" aria-labelledby="metadata-title">
+        <div class="dialog-top">
+          <h2 id="metadata-title"></h2>
+          <button aria-label="Close metadata editor"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <form autocomplete="off">
+          <div id="metadata-fields"></div>
+          <p id="metadata-warning" role="alert"></p>
+          <div class="split">
+            <button type="button" class="text-button" id="reset-metadata">Reset details</button>
+            <button type="submit" class="primary compact">Save details</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="section-index" aria-labelledby="section-title">
+        <div class="dialog-top">
+          <h2 id="section-title">Home sections</h2>
+          <button aria-label="Close sections"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div id="section-list"></div>
+        <div class="split">
+          <small>Choose what to show in this tab.</small>
+          <button id="show-everything" class="text-button">Show all</button>
+        </div>
+      </dialog>
       <dialog id="compass" aria-labelledby="compass-title">
         <div class="dialog-top">
-          <h2 id="compass-title">Palantir</h2>
-          <button aria-label="Close Palantir"><svg aria-hidden="true"><use href="#close"/></svg></button>
+          <h2 id="compass-title">Orb of the Secret Fire</h2>
+          <button aria-label="Close Orb of the Secret Fire"><svg aria-hidden="true"><use href="#close"/></svg></button>
         </div>
         <div class="compass-body">
           <div id="orbit" role="group" aria-label="Project marbles">
@@ -890,6 +1057,7 @@
               <input id="jump" type="search" aria-label="Find a destination" placeholder="Find a destination" autocomplete="off" maxlength="128">
             </label>
             <div id="jump-list"></div>
+            <a href="#explore" class="map-door"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map<svg aria-hidden="true"><use href="#right"/></svg></a>
             <p role="status"></p>
           </div>
         </div>

@@ -12,8 +12,12 @@ approval for live operations are separate decisions.
    uses public-domain media. Store originals and viewing copies on
    Synology. Use the Studio for native LightCraft editing and
    [Immich via Lima and Docker Compose](../workspace/immich/README.md).
-   Repeat the [public Studio test](../workspace/immich/README.md#studio-results)
-   on isolated NAS shares after approval. With separate approval, check HEIC,
+   The [public Studio test](../workspace/immich/README.md#studio-results)
+   used guest-local storage. The [NAS rehearsal](../workspace/immich/README.md#nas-trial-approval)
+   is paused: both accounts are disabled and both trial shares are empty.
+   Before resuming, verify how to deactivate the accounts and remove trial
+   credentials if DSM signs out, then obtain fresh operational approval.
+   With separate approval, check HEIC,
    RAW and video in one familiar album on desktop and phone. Test search,
    album reconstruction, independent recovery and new imports. Use the
    [inventory and NAS procedure](../workspace/photo-inventory.md) and
@@ -22,20 +26,45 @@ approval for live operations are separate decisions.
    [archive catalog](../workspace/archive-catalog.md).
 2. **[Home layouts](home-design.md) · Design approved December 23.**
    Daily is the starting layout. Choose Gallery for photos and project
-   posters or Agenda for priorities and appointments. The checkout
-   supports all three through the desktop header and the Palantir.
-   Publishing the dashboard requires separate approval.
+   posters or Agenda for priorities and appointments. The desktop and
+   phone banner shows today's schedule and offers layout and section
+   controls. Open the Orb of the Secret Fire to navigate from any page.
+   Layout and section choices last for the current unlocked tab.
+3. **[Home feeds](../workspace/README.md#home-feeds).** Start with public
+   Bluesky Following or switch to Discover. Browse 12 headlines per page.
+   Home and Reading share the tab's choice of Hacker News Top or New,
+   each with up to 30 stories. Load GitHub Trending on demand for Python
+   this month. Compare monthly stars and total stars separately.
+4. **[mailbox.org](../workspace/mailbox.md) · Optional.** Preview up to
+   eight recent INBOX headers and check unread counts without changing
+   flags. Review the Mac Keychain setup and what remembered browsers
+   can see before considering an account trial.
+5. **[Explore projects and files in place](../workspace/library-design.md).**
+   Move from the Orb to **Map**, **Progress** and **Sources**. Trace a
+   relationship between projects, open a folder or range, inspect a file
+   and choose a cover. The owner can record typed links, reasons and
+   version labels independently of originals. Review navigation on a
+   physical phone before extending the inventory. A wider [source register](../workspace/data-sources.md#one-record-per-scope),
+   project-by-location table, offline copies and milestone history still
+   need design and separate approval for additional access.
+
+See the [change log](../log.md#2026-12-23) for dashboard release checks.
+Public feed checks used no credentials. Inbox tests used simulated mail and Keychain
+responses. Deployment and live account trials each require approval of
+the exact target, action, verification and rollback.
 
 ### Future development
 
 | Area | First question to answer |
 | --- | --- |
 | [Notion, Logseq and Obsidian](../workspace/knowledge-sources.md) | Can I find a page, block, database row or vault note and follow its links back to the right source? |
-| [mailbox.org](../workspace/mailbox.md) | Can I check selected folders with a dedicated Keychain credential while preserving unread status? |
 | [Logic Pro](../workspace/logic-pro.md) | Can I listen to a mix, locate the session on an offline drive and restore an editable copy? |
+| [Finance Plan](../workspace/finance.md) | How does Sure compare with Actual Budget and Portfolio Performance for a fictional household's spending and investments? |
+| [AT Protocol Spaces](../workspace/atproto-spaces.md#airspace-and-colibri) | Can a read-only channel view retain group boundaries and authorship with synthetic Colibri records? |
+| [Graph research](../workspace/graph-research.md) | Can a corrected link keep its earlier evidence and effective date without sending private data off the Mac? |
 | [Family contributions and sharing](../workspace/media-archive.md#remote-family-access) | Can family members submit originals directly to private NAS storage and browse selected albums securely from elsewhere? |
 | [Local LLM](../workspace/local-llm.md) | Can Unsloth answer accurately from just the sources the owner chose? |
-| [Home Hub](../workspace/home-assistant.md) | Which room readings, network administration and TV controls work locally at each property? [Room modeling](3d-home.md) is on hold. |
+| [Home Hub](../workspace/home-assistant.md) | Which room readings, network administration and TV controls work locally at each property? Can Home Hub show local status for the Aura frame and Oasis side table while keeping photos private? [Room modeling](3d-home.md) is on hold. |
 
 The [guide directory](../workspace/index.md) records the proposals.
 New connections, vault or drive scans, exports and device control each

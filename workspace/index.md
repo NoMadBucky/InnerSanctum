@@ -3,24 +3,29 @@
 ## Directory Listing
 
 * [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. [Try the sample library](README.md#try-the-photos-sample) or review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
+* [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and proposed storage views.
+* [Graph research](graph-research.md) - Compare approaches to navigation, evidence, local queries and change history.
+* [Choosing financial apps](finance.md) - Finance Plan research on Sure, Actual Budget, Portfolio Performance, GnuCash and Firefly III.
+* [Data sources and access](data-sources.md) - What each reader can see, the credentials it requires and how to account for disconnected sources.
 * [Immich on the Mac Studio](immich/README.md) - Keep media on Synology, process it on the Studio and publish LightCraft edits to the private viewer. Includes the public rehearsal and storage checks.
-* [Gather photos](README.md#gather-photos) - Try the checkout or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
+* [Gather photos](README.md#gather-photos) - Try the dashboard or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
 * [Photo inventory and Synology copies](photo-inventory.md) - Account for every source, preserve relationships, verify NAS copies and keep up with new arrivals.
 * [Lightroom bulk export and recovery](lightroom.md) - Rehearse one album, download every part, preserve versions and resolve missing originals.
 * [Photo archive recovery, storage and access](media-archive.md) - Compare organizers, hosting, family uploads, privacy and APIs.
 * [Cataloging drives and other archives](archive-catalog.md) - Track old USB drives, offline files, physical collections and coverage gaps with a [blank register](archive-register.csv).
-* [Designing Home](../docs/home-design.md) - Start in Daily, switch to Gallery or Agenda and navigate with the Palantir.
+* [Designing Home](../docs/home-design.md) - Explore with the Orb of the Secret Fire, check today's schedule and choose a layout and visible sections for this tab.
+* [Home feeds](README.md#home-feeds) - Public Bluesky Following and Discover, 12 headlines per page, Hacker News Top or New and on-demand [GitHub Trending](README.md#github-trending) for Python this month.
+* [mailbox.org](mailbox.md) - Review the optional, read-only INBOX preview, the eight-message limit, Mac Keychain setup and how to clear private headers.
 * [Synology Photos](synology-photos.md) - Media, albums, sharing roles, read tests and candidate write methods.
 * [Synology File Station](file-station.md) - Folder browsing, [Mac Studio previews in Gather](file-station.md#mac-studio-previews-in-gather), file transfers and the contract for a separate writer.
-* [AT Protocol Spaces](atproto-spaces.md) - Private group discovery, verified records, permissions and CRUD across providers.
+* [AT Protocol Spaces](atproto-spaces.md) - Private group discovery, verified records, permissions and [Airspace and Colibri](atproto-spaces.md#airspace-and-colibri) research.
 
 ## Future development
 
 * [Notion, Logseq and Obsidian](knowledge-sources.md) - Approved pages, databases, graphs, vaults and attachments.
-* [mailbox.org](mailbox.md) - Private Keychain credentials and read-only access to selected folders.
 * [Logic Pro](logic-pro.md) - Session recovery, linked media assets and listening to mixes.
 * [Local LLM](local-llm.md) - Evaluate source selection, local inference and proposal review.
-* [Home Assistant](home-assistant.md) - Separate room readings, network administration and TV controls at each property.
+* [Home Assistant](home-assistant.md) - Plan room readings, network administration and TV controls by property. Check support for the Aura frame and Oasis side table.
 * [3D home model](../docs/3d-home.md) - Current exterior study and deferred room navigation.
 
 ## Related decisions
@@ -29,6 +34,9 @@
 * [Keeping and finding knowledge](../docs/knowledge.md) - How to maintain these records and separate project, Personal and Work knowledge.
 * [Workspace operator instructions](README.md) - Setup, sign-in, private configuration, running and testing the dashboard.
 
+See the [change log](../log.md#2026-12-23) for dashboard release checks.
+Browser tests used disposable data. Public feed checks used no credentials.
+Inbox and Keychain checks used simulated services.
 The guides describe the source checkout and dated evidence. Check the
 [project registry](../project-registry.md) for supported site routes and
 recorded status. A method in a reference grants no authority to run it.

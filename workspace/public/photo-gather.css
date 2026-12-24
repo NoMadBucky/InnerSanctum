@@ -233,7 +233,7 @@
   #gather-grid h2 { margin: 1rem 0 .65rem }
 }
 @media (max-width: 520px) {
-  #workspace:has(#photo-gather:not([hidden])) #today, #workspace:has(#photo-gather:not([hidden])) :is(#open-chat, #relock) svg { display: none }
+  #workspace:has(#photo-gather:not([hidden])) #today { display: none }
   #workspace:has(#photo-gather:not([hidden])) :is(#open-chat, #relock) { padding-inline: clamp(.38rem, 4vw - .42rem, .85rem); min-height: 2.75rem }
   .gather-section h2 { font-size: 1.55rem }
   #gather-library { margin-top: 0 }

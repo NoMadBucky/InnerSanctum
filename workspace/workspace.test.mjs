@@ -67,9 +67,14 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
+    await fetch(origin + '/explore.js'), await fetch(origin + '/camera.js'), await fetch(origin + '/roots.js'),
+    await fetch(origin + '/bridges.js'),
+    await fetch(origin + '/explore.css'), await fetch(origin + '/xray.css'), await fetch(origin + '/xray.js'),
+    await fetch(origin + '/universe.js'), await fetch(origin + '/universe.css'),
+    await fetch(origin + '/trending.js'), await fetch(origin + '/trending.css'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
     await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
-    await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/nas.js'),
+    await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/lake.js'), await fetch(origin + '/nas.js'),
     await fetch(origin + '/photo-sample.css'), await fetch(origin + '/photo-sample.js'),
     await fetch(origin + '/photo-gather.css'), await fetch(origin + '/photo-gather.js'),
     await fetch(origin + '/photo-formats.js'),
@@ -81,6 +86,7 @@ test('the locked server exposes only the entry and public assets', async t => {
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com|house\.json|place:(?:yard|water)|\.webp\?place|sunbeams|gibbon-river|Tetons/i)
   }
   for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
+    ['/boreal.webp', 'image/webp'], ['/boreal-small.webp', 'image/webp'], ['/waterline.webp', 'image/webp'],
     ['/sunset.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon']]) {
     const response = await fetch(origin + path)
     assert.equal(response.headers.get('content-type'), type)
@@ -89,6 +95,8 @@ test('the locked server exposes only the entry and public assets', async t => {
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
+    '/clusters.mjs', '/universe', '/universe.json', '/universe.mjs', '/preview/Roots.html', '/preview/comparison.png',
+    '/trending', '/trending.mjs',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/house.json', '/angle-outer.webp', '/plan-lower.webp', '/home-assistant.md', '/media-archive.md',
@@ -99,9 +107,12 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/photo-samples/Gather-photos.html', '/photo-samples/Canon-comparison.html',
     '/photo-samples/sunbeams.webp', '/photo-samples/gibbon-river.mp4',
     '/workspace/photo-samples/gibbon-river.webm', '/preview?id=sample:sunbeams',
-    '/archive-catalog.md', '/archive-register.csv', '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
+    '/archive-catalog.md', '/archive-register.csv', '/library-design.md', '/data-sources.md',
+    '/graph-research.md', '/finance.md', '/atproto-spaces.md',
+    '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
     '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
+    '/inbox', '/mailbox.mjs', '/mailbox.py', '/MailboxSetup.swift',
     '/bluesky', '/bluesky.mjs', '/calendar.mjs', '/.env', '/workspace/.env', '/photos', '/nas', '/synology.mjs', '/file-station.mjs',
     '/spaces', '/spaces/worker.mjs', '/spaces/provider.mjs', '/spaces.mjs',
     '/preferences.json', '/preferences', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
@@ -110,8 +121,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
-    '/tasks', '/planning', '/reading', '/calendar', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview',
-    '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
+    '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
+    '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
   for (const path of ['/library/begin', '/library/verify']) {
@@ -225,6 +236,8 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
     'docs/knowledge.md', 'workspace/synology-photos.md', 'workspace/file-station.md', 'workspace/atproto-spaces.md',
     'workspace/global-photos.md', 'workspace/immich/README.md', 'workspace/photo-inventory.md', 'workspace/lightroom.md',
     'workspace/media-archive.md', 'workspace/archive-catalog.md',
+    'workspace/library-design.md', 'workspace/data-sources.md',
+    'workspace/graph-research.md', 'workspace/finance.md',
     'workspace/knowledge-sources.md', 'workspace/mailbox.md', 'workspace/logic-pro.md',
     'workspace/local-llm.md', 'workspace/home-assistant.md',
     'docs/3d-home.md', 'docs/home-design.md', 'docs/subkey-storage.md',
@@ -317,7 +330,7 @@ test('Mac library lists originals once, keeps component boundaries, and rechecks
     'Login Data', 'Session Storage/file', 'OAuth.json', '~$Draft.docx', 'Signing-key.txt']) {
     write(`Desktop/${name}`)
   }
-  for (const name of ['OKF', 'SourceFiles', 'okf-before-migration', '.git', 'node_modules', 'workspace/photo-samples']) {
+  for (const name of ['OKF', 'SourceFiles', 'okf-before-migration', '.git', 'node_modules', 'workspace/photo-samples', 'workspace/preview']) {
     write(`GitHub/InnerSanctum/${name}/Sample.md`)
   }
   write('GitHub/InnerSanctum/workspace/photo-samples/sunbeams.webp')
@@ -750,6 +763,162 @@ function homeOrder(page) {
     .evaluateAll(nodes => nodes.map(node => node.id))
 }
 
+function visibility(page, hidden) {
+  return page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}
+
+test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, reduced motion and lock',
+  browserOptions, async t => {
+    const { page, click } = await enrolledPage(t)
+    const orb = page.locator('#palantir')
+    const tip = orb.getByRole('tooltip', { includeHidden: true })
+    await page.locator('.lake.painted').waitFor()
+    assert.ok(await tip.isHidden())
+    await orb.hover()
+    await tip.waitFor()
+    assert.match(await tip.textContent(), /Explore (?:Ctrl|⌘) K/)
+    await page.keyboard.press('Escape')
+    assert.ok(await tip.isHidden())
+    await page.mouse.move(1, 1)
+    await page.locator('#go-home').focus()
+    await page.keyboard.press('Tab')
+    await tip.waitFor()
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog', { name: 'Orb of the Secret Fire' }).waitFor()
+    await page.waitForFunction(() => document.querySelector('#sunset img').naturalWidth === 720)
+    const sunset = await page.locator('#sunset img').getAttribute('src')
+    assert.ok(sunset.startsWith('blob:'))
+    await page.keyboard.press('Escape')
+    await page.locator('#palantir:focus').waitFor()
+
+    // Inspect real canvas pixels above and below the fixed horizon. Keep
+    // the header in view when operating the playback button in the footer.
+    await page.evaluate(() => {
+      const canvas = document.querySelector('.lake canvas')
+      const ctx = canvas.getContext('2d')
+      const line = Math.ceil(canvas.height * .605)
+      window.scene = () => {
+        const sky = ctx.getImageData(0, 0, canvas.width, line).data
+        let birds = 0
+        for (let i = 3; i < sky.length; i += 4) birds += sky[i] * i
+        const water = ctx.getImageData(0, line, canvas.width, canvas.height - line).data
+        let waves = 0
+        for (let i = 0; i < water.length; i += 16) waves += water[i] * i
+        return { birds, waves }
+      }
+    })
+    const moving = async () => {
+      const sample = await page.evaluate(() => window.scene())
+      await page.waitForFunction(({ birds, waves }) => {
+        const frame = window.scene()
+        return frame.birds && frame.birds !== birds && frame.waves !== waves
+      }, sample)
+    }
+    const still = async () => {
+      const frames = await page.evaluate(async () => {
+        const before = window.scene()
+        for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame)
+        return [before, window.scene()]
+      })
+      assert.deepEqual(...frames)
+    }
+    const toggle = () => page.locator('footer [data-motion]').evaluate(button => button.click())
+    await moving()
+    await toggle()
+    await page.locator('header video:not(.playing)').waitFor()
+    await still()
+    await toggle()
+    await moving()
+    await visibility(page, true)
+    await page.waitForFunction(() => document.querySelector('header video').paused)
+    await still()
+    await visibility(page, false)
+    await moving()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForFunction(() => document.querySelector('.lake img').currentSrc.endsWith('/boreal-small.webp'))
+    await page.waitForFunction(prior => {
+      const image = document.querySelector('#sunset img')
+      return image.src !== prior && image.naturalWidth === 720
+    }, sunset)
+    await moving()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.waitForFunction(() => document.querySelector('header video').paused)
+    await still()
+    assert.ok(await orb.locator('.inset').evaluate(canvas => {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+      const opaque = pixels.filter((v, i) => i % 4 === 3 && v > 128).length
+      return opaque > canvas.width * canvas.height * .05 && opaque < canvas.width * canvas.height * .3
+    }))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await moving()
+    await click('Lock')
+    await page.locator('#gate video.playing').waitFor()
+    await still()
+    assert.equal(await page.locator('.lake').count(), 0)
+  })
+
+test('Home: Sections follows layout order, restores focus and reflows only the selected panels',
+  browserOptions, async t => {
+    const reading = readingSource(async () => sampleFeed(3))
+    const bluesky = () => ({ posts: [], checked: Date.now() })
+    const mailbox = () => ({ error: 'setup' })
+    const { page, click } = await homePage(t, { calendar: () => ({ events: [] }), reading, bluesky, mailbox })
+    await page.locator('#headline-list li').first().waitFor()
+    await page.setViewportSize({ width: 1440, height: 800 })
+    const dialog = page.locator('#section-index')
+    const order = () => dialog.locator('#section-list button').allTextContents()
+    const choose = name => dialog.getByRole('button', { name, exact: true }).click()
+    await page.locator('#home-sections').click()
+    assert.ok((await order()).indexOf('Calendar') < (await order()).indexOf('Project shelf'))
+    await page.keyboard.press('Escape')
+    await page.locator('#home-sections:focus').waitFor()
+    await click('Show Gallery layout')
+    await page.locator('#home-sections').click()
+    assert.ok((await order()).indexOf('Calendar') > (await order()).indexOf('Project shelf'))
+    await dialog.getByLabel('Show Bluesky on Home').uncheck()
+    await dialog.getByLabel('Show Active areas & connections on Home').uncheck()
+    await choose('Headlines')
+    await page.locator('#headlines-panel:focus').waitFor()
+    await page.locator('#scroll-sections').waitFor()
+    assert.ok(await page.locator('#bluesky-panel').isHidden())
+    assert.ok(await page.locator('#desk').isHidden())
+    assert.ok(await page.locator('#headlines-panel').evaluate(node => {
+      const inbox = document.querySelector('#inbox-panel').getBoundingClientRect()
+      const bounds = node.getBoundingClientRect()
+      return bounds.x >= inbox.right && bounds.top >= document.querySelector('#scroll-top').getBoundingClientRect().bottom
+    }))
+    await page.locator('#scroll-explore').click()
+    await page.locator('#jump').fill('Bluesky · Home')
+    await page.keyboard.press('Enter')
+    await page.locator('#bluesky-panel:focus').waitFor()
+    assert.ok(await page.locator('#desk').isHidden())
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.locator('#scroll-sections').click()
+    assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth))
+    await choose('Show all')
+    assert.equal(await dialog.locator('input:not(:checked)').count(), 0)
+    await choose('Close sections')
+    assert.ok(await page.locator('#desk').isVisible())
+    await page.locator('#scroll-top').click()
+    await page.locator('#go-home:focus').waitFor()
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    assert.ok(await page.locator('#home-rail').isHidden())
+    assert.equal(await page.locator('#collection').getAttribute('data-layout'), 'gallery')
+    await page.locator('#day-link').click()
+    await page.locator('#planner-title:focus').waitFor()
+    assert.equal(await page.locator('#trail span').textContent(), 'Looking ahead')
+    await page.locator('#trail a').click()
+    await page.locator('#daybook').waitFor()
+    await page.locator('.library-tools input').fill('Nothing matches this phrase')
+    assert.equal(await page.locator('#trail span').textContent(), 'Search results')
+    await page.locator('#open-inbox').click()
+    await page.locator('#inbox-panel:focus').waitFor()
+    assert.equal(await page.locator('.library-tools input').inputValue(), '')
+  })
+
 test('Home: Daily reflows at 1340px and Gallery and Agenda reorder the same sources', browserOptions, async t => {
   const task = { id: 'personal:1234567', title: 'First priority', status: 'Pending' }
   const tasks = () => ({ status: 200, result: { items: [task], order: { ids: [task.id] }, unavailable: [], writable: [] } })
@@ -796,7 +965,7 @@ test('Home: Daily reflows at 1340px and Gallery and Agenda reorder the same sour
   await page.locator('#quick-layout [aria-pressed=true]').filter({ hasText: 'Gallery' }).waitFor()
 })
 
-test('Home: header and Palantir select the same layout and Gallery returns to posters', browserOptions, async t => {
+test('Home: header and Orb select the same layout and Gallery returns to posters', browserOptions, async t => {
   let reads = 0
   const calendar = () => { reads++; return { events: [] } }
   const { page, click, origin } = await homePage(t, { calendar })
@@ -883,7 +1052,7 @@ test('Home: phone layouts keep plans and posters usable without providers or art
   assert.equal(await page.locator('#place :is(.projection, .place-view, .level-picker, #xray):visible').count(), 0)
 })
 
-test('Home: Palantir mirrors all twelve destinations, restores focus and returns home from a project', browserOptions, async t => {
+test('Home: Orb mirrors all twelve destinations, restores focus and returns home from a project', browserOptions, async t => {
   const { page, click, origin } = await homePage(t)
   const search = page.getByRole('searchbox', { name: /Search projects/ })
   await search.press('Control+k')
@@ -899,13 +1068,14 @@ test('Home: Palantir mirrors all twelve destinations, restores focus and returns
   await page.keyboard.press('Enter')
   await page.locator('#project-title').waitFor()
   assert.equal(page.url(), origin + '/#project=bijou')
-  await page.getByRole('button', { name: /Palantir/ }).click()
+  await page.getByRole('button', { name: 'Explore with the Orb of the Secret Fire' }).click()
+  await page.getByRole('dialog', { name: 'Orb of the Secret Fire' }).waitFor()
   await click('Return home')
   await page.locator('#hub').waitFor()
   assert.equal(page.url(), origin + '/')
 })
 
-test('Home: Palantir opens Media assets and searchable briefs without creating project routes', browserOptions, async t => {
+test('Home: Orb opens Media assets and searchable briefs without creating project routes', browserOptions, async t => {
   const { page, origin, click } = await homePage(t)
   await page.setViewportSize({ width: 320, height: 720 })
   async function jump(query) {
@@ -929,13 +1099,17 @@ test('Home: Palantir opens Media assets and searchable briefs without creating p
   await page.locator('[data-view=projects]').click()
   const search = page.getByRole('searchbox', { name: /Search projects/ })
   const matches = page.locator('#project-briefs button:visible')
-  for (const [query, file] of [
-    ['Obsidian Logseq', 'knowledge-sources'], ['mailbox.org credentials', 'mailbox'],
+  for (const [query, file, status = 'Future'] of [
+    ['Obsidian Logseq', 'knowledge-sources'], ['mailbox.org credentials', 'mailbox', 'Optional'],
+    ['graph zoom', 'library-design', 'Guide'], ['source boundaries', 'data-sources', 'Guide'],
+    ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Proposed'],
+    ['Airspace Colibri', 'atproto-spaces', 'Research'],
     ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
+    ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
   ]) {
     await search.fill(query)
     assert.equal(await matches.count(), 1)
-    assert.match(await matches.textContent(), /Future/)
+    assert.ok((await matches.textContent()).includes(status))
     assert.equal(await page.locator('#cards a, #results li').count(), 0)
     await matches.click()
     assert.equal(await page.locator('#detail code').textContent(), `workspace/${file}.md`)
@@ -951,7 +1125,7 @@ test('Home: Palantir opens Media assets and searchable briefs without creating p
   await page.locator('#plan-briefs').getByText('Logic Pro projects and recordings').waitFor()
   assert.equal(await page.locator('#plan-briefs button').count(), await page.locator('#project-briefs button').count())
   await click('Lock')
-  assert.doesNotMatch(await page.content(), /USB-001|Obsidian|mailbox\.org|Logic Pro/)
+  assert.doesNotMatch(await page.content(), /USB-001|Obsidian|mailbox\.org|Logic Pro|Exploring projects and files|Data sources and access/)
 })
 
 test('Home: the global photos plan and its guides open without a connected library', browserOptions, async t => {
@@ -970,6 +1144,10 @@ test('Home: the global photos plan and its guides open without a connected libra
     ['Immich Mac Studio', 'immich/README', 'Storage and processing'],
     ['Photo inventory', 'photo-inventory', 'Portable records'],
     ['Lightroom bulk export', 'lightroom', 'Bulk export'],
+    ['graph zoom', 'library-design', 'Movement and framing'],
+    ['source boundaries', 'data-sources', 'Existing readers and limits'],
+    ['Graphiti Gephi', 'graph-research', 'Gephi: keep the map recognizable'],
+    ['Sure budget', 'finance', 'What Sure offers'], ['Airspace Colibri', 'atproto-spaces', 'Airspace and Colibri'],
   ]) {
     await page.keyboard.press('Control+k')
     await page.locator('#jump').fill(search)
@@ -1226,7 +1404,7 @@ test('sample photos: narrow screens keep the grid, filters, viewer and info shee
   assert.ok(await grid.locator('button:focus').isVisible())
 })
 
-test('Home: Palantir finds interests beyond the first four by current name and focuses the selected area', browserOptions, async t => {
+test('Home: Orb finds interests beyond the first four by current name and focuses the selected area', browserOptions, async t => {
   const { page, origin, click, launcher } = await homePage(t)
   await click('Lock')
   const names = ['Coastal geology', 'Drawing', 'Orchards', 'Drums', 'Film history']
@@ -1439,6 +1617,619 @@ test('all containers are searchable, grouped and refreshable independently of re
   assert.doesNotMatch(await page.content(), /demo-web|example-db/)
 })
 
+test('Project map: trace registry evidence and switch shared locations without a Mac inventory', browserOptions, async t => {
+  const { page, click, origin } = await homePage(t)
+  await page.locator('#palantir').click()
+  await page.locator('#compass .map-door').click()
+  await page.locator('#map-plane.wide-orbit .map-junction').first().waitFor()
+  await page.waitForFunction(() => {
+    const orb = document.querySelector('#map-plane .map-core > img')
+    return orb?.naturalWidth === 720 && orb.src === document.querySelector('#sunset img').src
+  })
+  assert.equal(page.url(), origin + '/#explore')
+  assert.equal(await page.locator('#map-items > a').count(), 11)
+  const projection = page.locator('[data-camera=tilt]')
+  assert.equal(await projection.getAttribute('aria-description'), 'Current view: 3D')
+  await click('Overhead')
+  await page.getByRole('button', { name: '3D view', exact: true }).waitFor()
+  assert.equal(await projection.getAttribute('aria-description'), 'Current view: overhead')
+  await click('3D view')
+  await click('Next steps')
+  await click('Zoom in')
+  await page.getByText('120%', { exact: true }).waitFor()
+  await page.locator('[data-tab=activity]').click()
+  await click('Next steps')
+  await page.getByText('120%', { exact: true }).waitFor()
+  await click('Key')
+  await page.locator('#map-line-list button').filter({ hasText: /Requires.*Mac session/ }).click()
+  await page.locator('.map-endpoint').first().waitFor()
+  assert.equal(await page.locator('.map-endpoint').count(), 2)
+  assert.match(await page.locator('#map-evidence').innerText(), /2026-12-23.*logged-in/)
+  await page.setViewportSize({ width: 320, height: 650 })
+  await page.locator('.map-board').evaluate(node => node.scrollIntoView({ block: 'center' }))
+  assert.ok(await page.locator('#map-evidence').evaluate(panel => {
+    if (panel.getBoundingClientRect().top < document.querySelector('#map-camera').getBoundingClientRect().bottom) return false
+    if (panel.firstElementChild.getBoundingClientRect().top < panel.getBoundingClientRect().top) return false
+    return [...panel.querySelectorAll('button')].every(button => {
+      const { left, top, width, height } = button.getBoundingClientRect()
+      return button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+    })
+  }))
+  await click('Trace between projects')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const facts = page.locator('.bridge-facts')
+  assert.match(await facts.textContent(), /Family Nest · Requires.*Milestones · Recorded use.*2026-12-22.*playtest/)
+  // A pointer can select the actual spine of the gold ribbon, without its text button.
+  const a = await page.locator('.map-world').first().boundingBox()
+  const b = await page.locator('.map-object').boundingBox()
+  const dx = b.x + b.width / 2 - (a.x + a.width / 2), dy = b.y + b.height / 2 - (a.y + a.height / 2)
+  const distance = Math.hypot(dx, dy)
+  const gap = distance - (a.width + b.width) / 2
+  const mid = (a.width + gap) / 2, bend = Math.min(gap * .39, 82) * .63
+  await page.mouse.click(a.x + a.width / 2 + (dx * mid - dy * bend) / distance,
+    a.y + a.height / 2 + (dy * mid + dx * bend) / distance)
+  await page.locator('#map-evidence').waitFor()
+  assert.match(await page.locator('#map-evidence').textContent(), /Requires.*Family Nest → Mac session/)
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#map-evidence').isHidden())
+  await page.locator('#map-brief').getByText('Next').click()
+  assert.match(await facts.textContent(), /Notes Save.*Personal notes.*BHO Notes/)
+  await page.locator('#map-items button').filter({ hasText: /matterkeep\.com/ }).click()
+  assert.match(await facts.innerText(), /shared location alone establishes no dependency or access/)
+  const second = facts.getByLabel('Second project')
+  const other = await second.locator('option').last().textContent()
+  await second.selectOption({ label: other })
+  assert.equal(await page.locator('.map-world').last().getAttribute('aria-label'), other)
+  assert.ok(await second.evaluate(node => node === document.activeElement))
+  await page.locator('#map-items button').filter({ hasText: /InnerSanctumShared checkout/ }).click()
+  assert.match(await facts.textContent(), /Shared checkout/)
+  await click('Back to map')
+  await page.getByText('120%', { exact: true }).waitFor()
+  assert.equal(await page.locator('#map-tabs [aria-pressed=true]').textContent(), 'Next steps')
+  await page.locator('#map-items a[href="#explore=bijou"]').click()
+  await page.getByText(/Pinned items only/).waitFor()
+  assert.ok(await page.locator('#map-inventory').isHidden())
+  await page.locator('#map-items button').first().click()
+  await page.locator('#detail img, #detail pre').first().waitFor()
+  await click('Close')
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Family Nest → Mac session|playtest|Notes Save/)
+})
+
+test('Project map: filter and refresh nested groups, keep the correct branch and restore the camera', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let n = 0; n < 29; n++) write(`${journal}/Tables/Lake ${n}.csv`, `Sample ${n}`)
+  const { page, click, origin } = await homePage(t, { library })
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await page.locator('#map-status').getByText(/32 files/).waitFor()
+  const tables = page.locator('.map-node[aria-label^="Tables ·"]')
+  const trail = page.locator('#map-trail')
+  const mapPage = page.getByLabel('Map page', { exact: true })
+  await tables.focus()
+  await page.keyboard.press('f')
+  await page.locator('.map-pivot').waitFor()
+  assert.equal(await page.locator('#map-scale').textContent(), '146%')
+  await click('Expand graph')
+  assert.ok(await page.locator('.map-panel').evaluate(el => el.inert))
+  await page.keyboard.press('Escape')
+  await page.locator('.map-pivot').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('.map-panel').evaluate(el => !el.inert))
+  await click('Zoom in')
+  await page.getByText('120%', { exact: true }).waitFor()
+  await tables.click()
+  const range = page.locator('[data-group=range]')
+  await range.first().waitFor()
+  assert.deepEqual(await range.locator('.map-count').allTextContents(), ['12', '12', '5'])
+  await range.last().click()
+  await page.locator('#map-items button').first().waitFor()
+  assert.equal(await mapPage.inputValue(), '3')
+  assert.equal(await page.locator('#map-items button').count(), 5)
+  await page.locator('#map-items button').first().click()
+  await page.locator('#file-preview pre').waitFor()
+  await page.locator('.xray-heading a').click()
+  await page.locator('#preview').waitFor({ state: 'hidden' })
+  const selected = page.locator('#map-items [aria-current=true]')
+  const id = await selected.getAttribute('data-record')
+  await page.locator('[data-lens=progress]').click()
+  await page.locator('.progress-row.current').waitFor()
+  const projects = page.locator('.progress-row a')
+  assert.equal(await projects.first().getAttribute('href'), '#explore=bijou')
+  assert.equal(await projects.first().getAttribute('aria-current'), 'true')
+  const paths = await projects.evaluateAll(links => links.map(link => link.hash))
+  assert.equal(new Set(paths).size, 11)
+  assert.equal(paths.length, 11)
+  await page.locator('[data-lens=sources]').click()
+  await page.locator('.source-cards').getByText(/Latest file change/).waitFor()
+  await page.locator('[data-lens=map]').click()
+  assert.equal(await selected.getAttribute('data-record'), id)
+  await page.locator('[data-tab=links]').click()
+  await page.locator('[data-tab=files]').click()
+  assert.equal(await selected.getAttribute('data-record'), id)
+  assert.equal(await mapPage.inputValue(), '3')
+  write(`${journal}/Tables/Lake 29.csv`)
+  await click('Refresh Mac inventory')
+  await range.first().waitFor()
+  assert.deepEqual(await range.locator('.map-count').allTextContents(), ['12', '12', '6'])
+  assert.equal(await selected.count(), 0)
+  assert.doesNotMatch(await page.content(), new RegExp(`data-record="${id}"`))
+  assert.doesNotMatch(await trail.innerText(), /25–29/)
+  await page.locator('#map-filter').fill('Lake 28')
+  await page.locator('#map-status').getByText(/1 file ·/).waitFor()
+  assert.equal(await page.locator('.map-peer').count(), 0)
+  assert.equal(await page.locator('#map-items strong').textContent(), 'Lake 28.csv')
+  assert.equal(page.url(), origin + '/#explore=bijou')
+  await trail.getByText('Back').click()
+  await page.getByText('120%', { exact: true }).waitFor()
+  assert.equal(await page.locator('#map-filter').inputValue(), '')
+  await tables.click()
+  await range.first().waitFor()
+  await page.locator('[data-tab=links]').click()
+  await page.locator('[data-tab=assets]').click()
+  await page.locator('#map-status').getByText(/31 media assets/).waitFor()
+  assert.ok(await trail.isHidden())
+  await mapPage.fill('3')
+  await mapPage.press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('#map-items button').length === 7)
+  assert.deepEqual(await page.locator('#map-plane [data-record]').evaluateAll(xs => xs.map(x => x.dataset.record)),
+    await page.locator('#map-items button').evaluateAll(xs => xs.map(x => x.dataset.record)))
+  await page.locator('#explore-out').click()
+  await page.locator('#map-items a[href="#explore=gallery"]').click()
+  await page.locator('#map-status').getByText(/missing or partially accessible/).waitFor()
+  assert.equal(await page.locator('#map-items button').count(), 0)
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Lake 28|Camera\.png|Tables\/Lake/)
+})
+
+test('Project map: leaving or locking cancels all active thumbnails and discards the queue', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let n = 1; n <= 11; n++) write(`${journal}/Design/Frame ${n}.png`, samplePNG)
+  let batch
+  function watch() {
+    const started = Promise.withResolvers(), aborted = Promise.withResolvers()
+    batch = { started, aborted, jobs: [], stopped: 0 }
+    return batch
+  }
+  const { page, click } = await homePage(t, { library: {
+    ...library,
+    preview(input, signal) {
+      if (!batch) return library.preview(input, signal)
+      const current = batch
+      current.jobs.push(input.id)
+      if (current.jobs.length === 3) current.started.resolve()
+      return new Promise(resolve => signal.addEventListener('abort', () => {
+        if (++current.stopped === 3) current.aborted.resolve()
+        resolve(null)
+      }, { once: true }))
+    },
+  } })
+  const first = watch()
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await first.started.promise
+  await page.locator('[data-lens=progress]').click()
+  await first.aborted.promise
+  assert.equal(first.jobs.length, 3)
+  assert.equal(new Set(first.jobs).size, 3)
+  const second = watch()
+  await page.locator('[data-lens=map]').click()
+  await second.started.promise
+  await click('Lock')
+  await second.aborted.promise
+  await page.locator('#gate').waitFor()
+  assert.equal(second.jobs.length, 3)
+  assert.doesNotMatch(await page.content(), /Frame \d+\.png|Camera\.png|barrys-bijou/)
+})
+
+test('Project map: every shared file is reachable across connection pages without losing the inventory page', browserOptions, async t => {
+  const { library, write, journal } = sampleMac(t)
+  for (let n = 1; n <= 14; n++) write(`${journal}/Notes/Print ${n}.md`)
+  const { page, origin, grant } = await homePage(t, { library })
+  const result = await post(origin, '/library', { grant, view: 'files', alias: 'bijou', query: 'Print' })
+  const { items } = await result.json()
+  assert.equal(items.length, 14)
+  for (const [revision, { id, name }] of items.entries()) {
+    const response = await post(origin, '/universe', { grant, revision, action: 'file', id, display: {
+      role: 'guide', version: '', note: '', featured: true, relations: [],
+      projects: [{ to: 'subkey', kind: 'uses', reason: `Read ${name} before the screening` }],
+    } })
+    assert.equal(response.status, 200)
+  }
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await page.locator('#map-refresh:enabled').click()
+  await page.locator('#map-between').filter({ hasText: /1[4-9]/ }).waitFor()
+  const input = page.getByLabel('Map page', { exact: true })
+  const next = page.locator('#map-pages').getByLabel('Next page')
+  await next.click()
+  await page.locator('#map-status').getByText(/17 files/).waitFor()
+  const expected = await page.locator('#map-items strong').allTextContents()
+  assert.equal(expected.length, 5)
+  await page.locator('#map-between').click()
+  assert.equal(await input.inputValue(), '1')
+  const first = await page.locator('#map-items strong').allTextContents()
+  await next.click()
+  await page.locator('#map-status').getByText(/Connection 13 of/).waitFor()
+  const last = await page.locator('#map-items strong').allTextContents()
+  assert.deepEqual([...first, ...last].slice(0, 14), items.map(item => item.name))
+  await page.locator('#map-items button').nth(1).click()
+  await page.locator('.bridge-facts').getByText(`Read ${items[13].name} before the screening`, { exact: false }).waitFor()
+  await page.locator('#map-between').click()
+  await page.locator('#map-status').getByText(/17 files/).waitFor()
+  assert.equal(await input.inputValue(), '2')
+  assert.deepEqual(await page.locator('#map-items strong').allTextContents(), expected)
+  await page.locator('[data-tab=links]').click()
+  await next.click()
+  assert.equal(await input.inputValue(), '2')
+  assert.match(await page.locator('#map-groups').innerText(), /Bijou · Print .*Featured file/s)
+  await page.locator('#explore-out').click()
+  await page.locator('#map-items a[href="#explore=subkey"]').click()
+  await page.locator('[data-tab=links]').click()
+  await next.click()
+  assert.match(await page.locator('#map-groups').innerText(), /Subkey → Print .*Uses · Read .*before the screening/s)
+})
+
+test('Project map: File X-Ray waits for a rescan to restore existing notes and links before editing', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, click, origin, grant } = await homePage(t, { library })
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  const row = page.locator('#map-items button').filter({ hasText: 'Camera.png' })
+  await row.click()
+  await page.getByText('Edit file details', { exact: true }).waitFor()
+  await click('Close')
+  const { items } = await library.list({ view: 'files', alias: 'bijou' })
+  const id = name => items.find(item => item.name === name).id
+  const display = {
+    role: 'proof', note: 'Selected by the family', version: 'v2', featured: true,
+    projects: [{ to: 'subkey', kind: 'requires', reason: 'Print invitation' }],
+    relations: [{ to: id('Manual.md'), kind: 'references', reason: 'Printing instructions' }],
+  }
+  const write = await post(origin, '/universe', { grant, action: 'file', revision: 0, id: id('Camera.png'), display })
+  assert.equal(write.status, 200)
+  const held = Promise.withResolvers()
+  await page.route('**/universe', route => held.resolve(route), { times: 1 })
+  await click('Refresh Mac inventory')
+  const read = await held.promise
+  assert.equal(read.request().postDataJSON().action, 'list')
+  await row.click()
+  const details = page.locator('#file-metadata')
+  await details.getByText(/Checking the latest map details/).waitFor()
+  assert.equal(await details.locator('button').count(), 0)
+  await read.continue()
+  await click('Edit file details')
+  assert.equal(await page.getByLabel('How this file is used').inputValue(), display.note)
+  await page.getByLabel('Version label').fill('v3')
+  await click('Save details')
+  await details.getByText('Proof · v3 · Featured').waitFor()
+  const saved = await (await post(origin, '/universe', { grant, action: 'list' })).json()
+  const guide = saved.targets.find(target => target.item.name === 'Manual.md').item
+  assert.notEqual(guide.id, id('Manual.md'))
+  assert.notEqual(saved.files[0].item.id, id('Camera.png'))
+  assert.deepEqual(saved.files[0].display, { ...display, version: 'v3', relations: [{ ...display.relations[0], to: guide.id }] })
+})
+
+test('Project map: a rescan retires the old cover immediately and cancels an obsolete thumbnail', browserOptions, async t => {
+  const { library, home, journal } = sampleMac(t)
+  const started = Promise.withResolvers(), stopped = Promise.withResolvers()
+  const cover = readFileSync(new URL('./public/touch.png', import.meta.url))
+  let hold = false
+  const { page, click, origin, grant } = await homePage(t, { library: {
+    ...library,
+    preview(input, signal) {
+      if (!input.thumbnail) return library.preview(input, signal)
+      if (!hold) return { type: 'image/png', pages: 1, content: cover }
+      started.resolve()
+      return new Promise(resolve => signal.addEventListener('abort', () => {
+        stopped.resolve()
+        resolve(null)
+      }, { once: true }))
+    },
+  } })
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await page.locator('#map-refresh:enabled').waitFor()
+  const { items: [item] } = await (await post(origin, '/library', { grant, view: 'files', query: 'Camera.png' })).json()
+  const saved = await post(origin, '/universe', { grant, action: 'project', revision: 0, alias: 'bijou',
+    display: { accent: 'amber', start: 'files', purpose: 'Invitation', cover: item.id, relations: [] } })
+  assert.equal(saved.status, 200)
+  await click('Refresh Mac inventory')
+  const loaded = () => page.waitForFunction(() => document.querySelector('#orbit img[data-poster=bijou]')?.naturalWidth > 1)
+  await loaded()
+  const first = await page.locator('#orbit img[data-poster=bijou]').getAttribute('src')
+  const pending = Promise.withResolvers()
+  await page.route('**/universe', route => pending.resolve(route), { times: 1 })
+  await click('Refresh Mac inventory')
+  const read = await pending.promise
+  assert.equal(read.request().postDataJSON().action, 'list')
+  assert.equal(await page.evaluate(src => [...document.images].some(img => img.src === src), first), false)
+  hold = true
+  await read.continue()
+  await started.promise
+  hold = false
+  await click('Refresh Mac inventory')
+  await stopped.promise
+  await loaded()
+  assert.notEqual(await page.locator('#orbit img[data-poster=bijou]').getAttribute('src'), first)
+  await click('Edit map')
+  await page.getByLabel('Purpose in the larger project').fill('Invitation artwork')
+  await click('Save details')
+  await page.locator('#map-brief').getByText('Invitation artwork').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'edit-map')
+  // Leave Files after the service has replaced the index, but before the tab
+  // gets its response. Connections must drop the retired IDs and receive the
+  // new ones without another click on Refresh.
+  const guide = (await library.list({ view: 'files', query: 'Manual.md' })).items[0]
+  const file = await post(origin, '/universe', { grant, action: 'file', id: guide.id, revision: 2,
+    display: { role: 'guide', note: '', version: '', projects: [], relations: [], featured: true } })
+  assert.equal(file.status, 200)
+  rmSync(join(home, journal, 'Design', 'Camera.png'))
+  const delayed = Promise.withResolvers()
+  await page.route('**/library', async route => {
+    if (!route.request().postDataJSON().refresh) return route.continue()
+    delayed.resolve({ route, response: await route.fetch() })
+  })
+  await click('Refresh Mac inventory')
+  const { route, response } = await delayed.promise
+  const fresh = (await response.json()).items.find(item => item.name === 'Manual.md')
+  assert.notEqual(fresh.id, guide.id)
+  await page.locator('[data-tab=links]').click()
+  assert.doesNotMatch(await page.locator('#map-items').innerText(), /Camera.png|Manual.md/)
+  await click('Edit map')
+  assert.deepEqual(await page.getByLabel('Project cover', { exact: true }).locator('option').allTextContents(), ['Reviewed artwork'])
+  await page.keyboard.press('Escape')
+  await route.fulfill({ response })
+  await page.locator(`#map-items [data-record="${fresh.id}"]`).waitFor()
+  assert.doesNotMatch(await page.locator('#map-items').innerText(), /Camera.png/)
+  assert.equal(await page.locator('#orbit img[data-poster=bijou]').evaluate(node => node.naturalWidth), 1)
+})
+
+test('Project map: a delayed save cannot restore a cover removed by a newer revision', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, click, origin, grant } = await homePage(t, { library: {
+    ...library,
+    preview: () => ({ type: 'image/png', pages: 1, content: readFileSync(new URL('./public/touch.png', import.meta.url)) }),
+  } })
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await page.locator('#map-refresh:enabled').waitFor()
+  const [image] = (await library.list({ view: 'files', query: 'Camera.png' })).items
+  const project = { grant, alias: 'bijou' }
+  const save = await post(origin, '/universe', { ...project, action: 'project', revision: 0,
+    display: { accent: 'amber', start: 'files', purpose: 'First description', cover: image.id, relations: [] } })
+  assert.equal(save.status, 200)
+  await click('Refresh Mac inventory')
+  await page.locator('#map-brief').getByText('First description').waitFor()
+  const held = Promise.withResolvers(), delayed = Promise.withResolvers()
+  await page.route('**/universe', async route => {
+    if (route.request().postDataJSON().action === 'list') return held.resolve(route)
+    delayed.resolve({ route, response: await route.fetch() })
+  })
+  await click('Refresh Mac inventory')
+  const list = await held.promise
+  await click('Edit map')
+  await page.getByLabel('Purpose in the larger project').fill('Obsolete save')
+  await click('Save details')
+  const { route, response } = await delayed.promise
+  const older = await response.json()
+  assert.equal(older.revision, 2)
+  assert.ok(older.projects[0].display.cover)
+  const reset = await post(origin, '/universe', { ...project, action: 'reset-project', revision: 2 })
+  assert.equal((await reset.json()).revision, 3)
+  await list.continue()
+  await page.locator('#map-brief').getByText('First description').waitFor({ state: 'detached' })
+  await route.fulfill({ response })
+  await page.locator('#metadata-editor').waitFor({ state: 'hidden' })
+  assert.doesNotMatch(await page.locator('#map-brief').innerText(), /Obsolete save/)
+  await click('Edit map')
+  assert.equal(await page.getByLabel('Purpose in the larger project').inputValue(), '')
+  assert.equal(await page.getByLabel('Project cover', { exact: true }).inputValue(), '')
+})
+
+test('Project map: a cover saved during navigation must resolve against the latest inventory', browserOptions, async t => {
+  const { library, home, journal } = sampleMac(t)
+  const png = readFileSync(new URL('./public/touch.png', import.meta.url))
+  const thumbnails = []
+  const { page, click, origin } = await homePage(t, { library: {
+    ...library,
+    preview(input, signal) {
+      if (!input.thumbnail) return library.preview(input, signal)
+      thumbnails.push(input.id)
+      return { type: 'image/png', pages: 1, content: png }
+    },
+  } })
+  await page.locator('#palantir').click()
+  await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+  await page.locator('#map-items button').filter({ hasText: 'Camera.png' }).click()
+  await click('Use as project cover')
+  await page.getByLabel('Purpose in the larger project').fill('Reviewed during refresh')
+  const delay = Promise.withResolvers(), list = Promise.withResolvers()
+  await page.route('**/universe', async route => {
+    if (route.request().postDataJSON().action === 'list') return list.resolve(route)
+    delay.resolve({ route, response: await route.fetch() })
+  })
+  await click('Save details')
+  const { route, response } = await delay.promise
+  const saved = await response.json()
+  assert.equal(saved.revision, 1)
+  const id = saved.projects[0].display.cover
+  assert.deepEqual(thumbnails, [id]) // server-side check before saving
+  await page.evaluate(() => { location.hash = '#files=bijou' })
+  await page.locator('#refresh-files:enabled').waitFor()
+  rmSync(join(home, journal, 'Design', 'Camera.png'))
+  const refreshed = page.waitForResponse(r => r.url() === origin + '/library' && r.request().postDataJSON().refresh === true)
+  await page.locator('#refresh-files').click()
+  const newest = await refreshed
+  await page.locator('#refresh-files:enabled').waitFor()
+  assert.ok(Number(newest.headers()['x-library-checked']) > Number(response.headers()['x-library-checked']))
+  assert.equal(library.resolve(id), undefined)
+  await route.fulfill({ response })
+  await (await list.promise).continue()
+  await page.evaluate(() => { location.hash = '#project=bijou' })
+  await page.locator('#project-metadata').getByText('Reviewed during refresh').waitFor()
+  assert.match(await page.locator('#project-metadata').innerText(), /Cover: Reviewed artwork/)
+  assert.deepEqual(thumbnails, [id])
+})
+
+test('Project map: File X-Ray saves a private cover, project uses and exact file lineage, then invalidates replacements',
+  { ...browserOptions, timeout: 60_000, skip: browserOptions.skip || process.platform !== 'darwin' }, async t => {
+    const { library, write, journal } = sampleMac(t)
+    const content = readFileSync(new URL('./public/touch.png', import.meta.url))
+    const original = write(`${journal}/Design/Proof.png`, content)
+    write('GitHub/InnerSanctum/experiments/lounge/party/Source.png', content)
+    const { page, click, origin, grant } = await homePage(t, { library })
+    const urls = []
+    page.on('request', req => { if (/^https?:/.test(req.url())) urls.push(req.url()) })
+    await page.locator('#palantir').click()
+    await page.locator('#orbit .marble:has(img[data-asset^="bijou:"])').click()
+    const record = page.locator('#map-items button').filter({ hasText: 'Proof.png' })
+    await record.click()
+    await page.locator('#file-preview img').waitFor()
+    const field = label => page.locator('#metadata-editor').getByLabel(label, { exact: true })
+    const save = async () => {
+      const saved = page.waitForResponse(res => res.url() === origin + '/universe' && res.request().postDataJSON().action !== 'list')
+      await click('Save details')
+      assert.equal((await saved).status(), 200)
+      await page.locator('#metadata-editor').waitFor({ state: 'hidden' })
+    }
+    await click('Edit file details')
+    await field('File role').selectOption('proof')
+    await field('Version label').fill('v3')
+    await field('How this file is used').fill('Lake illustration <b>private</b>')
+    await page.getByLabel('Feature on the project map').check()
+    await click('Link a project')
+    await field('Relationship').selectOption('requires')
+    await field('Related project').selectOption('subkey')
+    await field('Why are they connected?').fill('Needed for the invitation')
+    await click('Link a file')
+    await field('Find a Mac file').fill('Source.png')
+    await field('Related file').selectOption({ label: 'GitHub/InnerSanctum/experiments/lounge/party/Source.png' })
+    await field('Why are they connected?').last().fill('Cropped for print')
+    await save()
+    const details = page.locator('#file-metadata')
+    await details.getByText('Proof · v3 · Featured').waitFor()
+    assert.equal(await details.locator('button:focus').textContent(), 'Edit file details')
+    assert.equal(await details.locator('b').count(), 0)
+    await click('Use as project cover')
+    await field('Purpose in the larger project').fill('The illustrated journal')
+    await field('Map color').selectOption('blue')
+    await field('Open project with').selectOption('assets')
+    await click('Link a project')
+    await field('Relationship').selectOption('uses')
+    await field('Related project').selectOption('subkey')
+    await field('Why are they connected?').fill('Private screening invitation')
+    await save()
+    await details.getByText(/Cover of/).waitFor()
+    assert.equal(await details.locator('button:focus').textContent(), 'Edit file details')
+    await page.waitForFunction(() => ['#map-plane', '#cards', '#orbit'].every(root =>
+      document.querySelector(`${root} img[data-poster=bijou]`)?.naturalWidth > 1))
+    const covers = await page.locator('img[data-poster=bijou]').evaluateAll(nodes => nodes.map(node => node.src))
+    assert.equal(new Set(covers).size, 1)
+    assert.ok(covers[0].startsWith('blob:'))
+    await details.getByRole('button', { name: /Derived from Source\.png/ }).click()
+    await page.locator('#detail-title').getByText('Source.png').waitFor()
+    assert.equal(await page.locator('#preview :focus').getAttribute('aria-label'), 'Close')
+    await details.getByRole('button', { name: /Source for Proof\.png/ }).click()
+    await page.locator('#detail-title').getByText('Proof.png').waitFor()
+    await click('Close')
+    await page.waitForFunction(() => !document.querySelector('#file-xray'))
+    assert.deepEqual(await page.evaluate(() => ({
+      focus: document.activeElement.closest('#map-items,#map-camera,dialog')?.id ?? document.activeElement.tagName,
+      selected: document.querySelector('#map-items [aria-current=true] strong')?.textContent,
+      restored: document.activeElement.getAttribute('aria-current'),
+    })), { focus: 'map-items', selected: 'Proof.png', restored: 'true' })
+    assert.equal(await page.locator('#map-plane').getAttribute('data-accent'), 'blue')
+    await page.locator('#map-between').click()
+    await page.locator('.bridge-facts').getByText(/Needed for the invitation/).waitFor()
+    await page.locator('#map-brief').getByText('Next').click()
+    await page.locator('.bridge-facts').getByText(/Cropped for print/).waitFor()
+    assert.equal(await page.locator('.map-object').count(), 2)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const labelsFit = () => {
+      const names = [...document.querySelectorAll('.between .map-tag')]
+      return names.length === 4 && names.every((node, i) => {
+        const label = node.getBoundingClientRect()
+        return getComputedStyle(node).visibility === 'visible' && names.slice(0, i).every(other => {
+          const box = other.getBoundingClientRect()
+          return label.right <= box.left || label.left >= box.right || label.bottom <= box.top || label.top >= box.bottom
+        })
+      })
+    }
+    await page.waitForFunction(labelsFit)
+    const labelPositions = () => page.locator('.between .map-tag').evaluateAll(tags => tags.map(tag => {
+      const { x, y } = tag.getBoundingClientRect()
+      const origin = tag.closest('#map-plane').getBoundingClientRect()
+      return [x - origin.x, y - origin.y]
+    }))
+    const beforeFocus = await labelPositions()
+    await page.locator('#map-focus').click()
+    await page.locator('.map-object').first().click()
+    await page.locator('.map-pivot .map-tag small').waitFor()
+    await page.locator('#map-focus').click()
+    await page.locator('.map-pivot').waitFor({ state: 'detached' })
+    await page.waitForFunction(labelsFit)
+    assert.deepEqual(await labelPositions(), beforeFocus)
+    await click('Key')
+    await page.locator('#map-line-list button').filter({ hasText: 'Cropped for print' }).click()
+    const evidenceVisible = () => {
+      const graph = document.querySelector('#map-camera').getBoundingClientRect()
+      const card = document.querySelector('#map-evidence').getBoundingClientRect()
+      return card.width && card.top >= 0 && card.bottom <= innerHeight + 1 && (card.top >= graph.bottom || card.left >= graph.right)
+    }
+    await page.waitForFunction(evidenceVisible)
+    assert.deepEqual(await labelPositions(), beforeFocus)
+    await click('Expand graph')
+    await page.waitForFunction(evidenceVisible)
+    await page.setViewportSize({ width: 812, height: 375 })
+    await page.waitForFunction(evidenceVisible)
+    await page.keyboard.press('Escape')
+    await page.locator('#map-evidence').waitFor({ state: 'hidden' })
+    await page.keyboard.press('Escape')
+    await page.locator('.map-board.expanded').waitFor({ state: 'detached' })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.waitForFunction(labelsFit)
+    await page.locator('.bridge-facts button').last().click()
+    await page.locator('#file-preview img').waitFor()
+    await page.locator('#file-preview').getByText('Zoom in').click()
+    await click('File X-Ray')
+    await details.getByText(/Source for Proof/).waitFor()
+    await click('Edit file details')
+    await field('Version label').fill('Original')
+    await save()
+    await details.getByText('Other · Original').waitFor()
+    await click('Preview')
+    await page.locator('#file-preview img.zoom').waitFor()
+    await click('Close')
+    await page.locator('.bridge-facts button:focus').filter({ hasText: 'Source.png' }).waitFor()
+    await page.locator('#map-brief').getByText('Next').click()
+    await page.locator('.bridge-facts').getByText(/Private screening invitation/).waitFor()
+    await click('Back to map')
+    await page.locator('#map-brief').getByText('Project details').click()
+    await click('View Proof.png')
+    await page.locator('#detail-title').getByText('Proof.png').waitFor()
+    await click('Close')
+    assert.deepEqual(readFileSync(original), content)
+    await page.locator('#project-map').click()
+    await record.waitFor()
+    rmSync(original)
+    write(`${journal}/Design/Proof.png`, content)
+    await click('Refresh Mac inventory')
+    await page.waitForFunction(url => ![...document.querySelectorAll('img')].some(img => img.src === url), covers[0])
+    await record.click()
+    await click('File X-Ray')
+    assert.doesNotMatch(await details.textContent(), /Cover of|private|v3|Derived from/)
+    assert.equal(page.url(), origin + '/#explore=bijou')
+    assert.deepEqual(urls.filter(url => new URL(url).origin !== origin || /Proof|Source\.png|illustrated/.test(url)), [])
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state])),
+      /Proof\.png|Source\.png|Cropped for print|The illustrated journal/)
+    await click('Close')
+    await click('Lock')
+    assert.equal((await post(origin, '/universe', { action: 'list', grant })).status, 403)
+    assert.doesNotMatch(await page.content(), /Proof\.png|Source\.png|illustrated journal|Cropped for print/)
+  })
+
 test('Files and Media assets browse folders, filter, page and open project originals in a narrow tab', browserOptions, async t => {
   const { library, write, journal } = sampleMac(t)
   for (let i = 0; i < 26; i++) write(`${journal}/Design/Study ${i}.csv`)
@@ -1472,7 +2263,7 @@ test('Files and Media assets browse folders, filter, page and open project origi
   assert.ok(await fits())
   await click('Next')
   await page.waitForFunction(() => document.querySelectorAll('#file-items button').length === 3)
-  await page.getByLabel('File type').selectOption('image')
+  await page.getByRole('combobox', { name: 'File type', exact: true }).selectOption('image')
   await page.waitForFunction(() => document.querySelector('#file-items img')?.naturalWidth === 1)
   assert.equal(await page.locator('#file-items button').count(), 1)
   await page.locator('#file-project-link').click()
@@ -1502,7 +2293,8 @@ test('project posters link to complete galleries; the embedded sample and counts
   assert.equal(await page.locator('#results a').count(), 0)
   await page.locator('#cards a[href="#assets=bijou"]').click()
   await page.getByText(/27 media assets · Checked/).waitFor()
-  await page.getByLabel('File type').selectOption('document')
+  const type = page.getByRole('combobox', { name: 'File type', exact: true })
+  await type.selectOption('document')
   await page.getByText(/1 media asset · Checked/).waitFor()
   await page.locator('#file-project-link').click()
   await page.locator('#project-samples img').first().waitFor()
@@ -1514,7 +2306,7 @@ test('project posters link to complete galleries; the embedded sample and counts
   await click('Close')
   await page.locator('#browse-assets').click()
   await page.getByText(/27 media assets · Checked/).waitFor()
-  assert.equal(await page.getByLabel('File type').inputValue(), '')
+  assert.equal(await type.inputValue(), '')
   await page.locator('#go-home').click()
   assert.equal(await page.locator('#cards a[href="#files=barry"]').textContent(), '1 file')
   await page.locator('#cards a[href="#project=barry"]').click()
@@ -1753,7 +2545,7 @@ test('the centered globe keeps clear of the wordmark and actions; Home resets fi
   assert.equal(page.url(), origin + '/')
   await page.locator('[data-view=files]').click()
   await page.getByText(/10 files · Checked/).waitFor()
-  assert.equal(await page.getByLabel('File type').inputValue(), '')
+  assert.equal(await page.getByRole('combobox', { name: 'File type', exact: true }).inputValue(), '')
   assert.equal(await page.getByLabel('Project filter').inputValue(), '')
   await home.click()
   await page.getByRole('link', { name: /Bijou/ }).click()
@@ -1903,6 +2695,46 @@ test('the reader uses fixed public sources, filters EFF, rejects unsafe XML and 
   assert.equal(offline.groups.at(-1).checked, 100_000)
 })
 
+test('Hacker News shares requests per order and keeps each tab’s selected list on refresh and failure', async () => {
+  const base = 'https://hacker-news.firebaseio.com/v0/'
+  const calls = []
+  let now = 100_000
+  const read = readingSource(async url => {
+    calls.push(url)
+    if (url === base + 'topstories.json') return Response.json([7, 9])
+    if (url === base + 'newstories.json') {
+      if (now > 100_000) throw new Error('offline')
+      return Response.json(Array.from({ length: 35 }, (_, i) => i + 101))
+    }
+    if (!url.startsWith(base)) return sampleFeed(1)
+    const id = Number(url.match(/item\/(\d+)\.json/)[1])
+    return Response.json({ id, time: id, title: `Story ${id}`, deleted: id === 102,
+      url: id < 100 ? 'https://example.org/repeated' : undefined })
+  }, () => now)
+  const first = {}, second = {}
+  const [top] = await Promise.all([read('hn', first), read('hn', second)])
+  assert.deepEqual(calls, [base + 'topstories.json', base + 'item/7.json', base + 'item/9.json'])
+  assert.equal(top.groups.at(-1).order, 'top')
+  assert.equal(first.stories[0].discussion, 'https://news.ycombinator.com/item?id=7')
+  calls.length = 0
+  const [recent] = await Promise.all([read('hn-new', second), read('hn-new', {})])
+  const list = recent.groups.at(-1)
+  assert.equal(list.order, 'new')
+  assert.equal(list.items.length, 29)
+  assert.deepEqual(list.items.slice(0, 2).map(item => item.rank), [1, 3])
+  assert.equal(list.items.at(-1).title, 'Story 130')
+  assert.deepEqual((await read('list', first)).groups.at(-1), top.groups.at(-1))
+  assert.deepEqual((await read('hn-new', second)).groups.at(-1), list)
+  assert.equal(calls.length, 1 + 30)
+  calls.length = 0
+  now += 31_000
+  const stale = await read('all', second)
+  assert.deepEqual(calls, [...feeds.map(([, url]) => url), base + 'newstories.json'])
+  assert.equal(stale.groups.at(-1).failed, true)
+  assert.deepEqual(stale.groups.at(-1).items, list.items)
+  assert.deepEqual((await read('list', first)).groups.at(-1), top.groups.at(-1))
+})
+
 function sampleFeed(index) {
   const id = index === 7 ? 0 : index // Two publishers link to the same article.
   const title = `Publisher story ${index}` + (index === 7 ? ' <img src="https://bad.invalid">' : '')
@@ -1943,10 +2775,11 @@ test('Home shares feed requests, retries failed publishers and separates automat
 })
 
 const skyDid = 'did:plc:' + 'a'.repeat(24)
-function skyPost(key, text) {
+const skyOwner = 'did:plc:h265xwbc5m2suv5ne65yvujl'
+function skyPost(key, text, did = skyDid) {
   return {
-    uri: `at://${skyDid}/app.bsky.feed.post/${key}`,
-    author: { did: skyDid, handle: 'writer.example', displayName: 'Writer', avatar: 'https://bad.invalid/avatar' },
+    uri: `at://${did}/app.bsky.feed.post/${key}`,
+    author: { did, handle: 'writer.example', displayName: 'Writer', avatar: 'https://bad.invalid/avatar' },
     record: { $type: 'app.bsky.feed.post', text, createdAt: '2026-12-19T10:00:00Z' },
     likeCount: 12, replyCount: 1, embed: { uri: 'https://bad.invalid/embed' },
   }
@@ -1999,6 +2832,85 @@ test('Bluesky uses public Discover order, fixed destinations, bounded text and a
     new Response('{"feed":[]}', { headers: { 'content-length': '2000001' } })]) {
     assert.deepEqual(await blueskySource(async () => response)('list'), { posts: [], failed: true })
   }
+})
+
+test('Bluesky Following reads only public follows, checks authorship, and never substitutes Discover', async () => {
+  const other = 'did:web:other.example'
+  const hidden = 'did:web:hidden.example'
+  const subject = { did: skyOwner }
+  const recent = skyPost('two', 'Most recent', other)
+  recent.record.createdAt = '2026-12-20T12:00:00Z'
+  const calls = []
+  let now = 100_000, wrongOwner = false
+  const read = blueskySource(async (url, options) => {
+    const { origin, pathname, searchParams } = new URL(url)
+    calls.push([origin, pathname, Object.fromEntries(searchParams), options])
+    if (pathname.endsWith('.getFeed')) return Response.json({ feed: [{ post: skyPost('three', 'Discover only', hidden) }] })
+    if (pathname.endsWith('.getFollows')) {
+      if (wrongOwner) return Response.json({ subject: { did: other }, follows: [{ did: hidden }] })
+      return Response.json(searchParams.has('cursor') ? { subject, follows: [{ did: other }, { did: skyDid }] }
+        : { subject, follows: [{ did: skyDid }, subject, { did: hidden, labels: [{}] }, { did: 'https://bad.invalid' }],
+          cursor: 'next&page' })
+    }
+    if (searchParams.get('actor') === other) return Response.json({ feed: [{ post: recent }, { post: recent }] })
+    return Response.json({ feed: [
+      { post: skyPost('one', 'From a follow') }, { post: skyPost('repost', 'Unwanted'), reason: {} },
+      { post: skyPost('reply', 'Unwanted'), reply: {} }, { post: skyPost('unrelated', 'Unwanted', hidden) },
+      { post: { ...skyPost('wrong', 'Unwanted', hidden), author: { did: skyDid, handle: 'looks.real' } } },
+      { post: { ...skyPost('label', 'Unwanted'), labels: [{}] } },
+    ] })
+  }, () => now)
+  const discover = await read('list', 'discover')
+  const [a, b] = await Promise.all([read('list', 'following'), read('refresh', 'following')])
+  assert.equal(a, b)
+  assert.equal(a.partial, false)
+  assert.deepEqual(a.posts.map(p => p.text), ['Most recent', 'From a follow'])
+  assert.doesNotMatch(JSON.stringify(a), /Unwanted|Discover|hidden|bad.invalid/)
+  assert.deepEqual(calls.slice(1).map(([, path, params]) => [path, params]), [
+    ['/xrpc/app.bsky.graph.getFollows', { actor: skyOwner, limit: '100' }],
+    ['/xrpc/app.bsky.graph.getFollows', { actor: skyOwner, limit: '100', cursor: 'next&page' }],
+    ...[skyDid, other].map(actor => ['/xrpc/app.bsky.feed.getAuthorFeed', { actor, filter: 'posts_no_replies', limit: '8' }]),
+  ])
+  for (const [origin, , , options] of calls) {
+    assert.equal(origin, 'https://public.api.bsky.app')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.headers, undefined)
+    assert.equal(options.redirect, 'error')
+  }
+  now += 31_000
+  wrongOwner = true
+  assert.equal(await read('list', 'following'), a)
+  assert.deepEqual(await read('refresh', 'following'), { ...a, failed: true })
+  assert.equal(await read('list', 'discover'), discover)
+  assert.equal(calls.length, 6)
+  assert.equal(read('list', 'invalid'), undefined)
+})
+
+test('Bluesky Following bounds pages, parallel requests and output, and flags incomplete checks', async () => {
+  let active = 0, peak = 0, pages = 0, feeds = 0
+  const read = blueskySource(async url => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname.endsWith('.getFollows')) {
+      const follows = Array.from({ length: 10 }, (_, i) => ({ did: `did:web:${pages}-${i}.example` }))
+      return Response.json({ subject: { did: skyOwner }, follows, cursor: `page${++pages}` })
+    }
+    feeds++
+    peak = Math.max(++active, peak)
+    await new Promise(resolve => setImmediate(resolve))
+    active--
+    const actor = searchParams.get('actor')
+    if (actor === 'did:web:0-0.example') throw new Error('Private diagnostic')
+    return Response.json({ feed: [{ post: skyPost('one', 'Followed post', actor) }] })
+  })
+  const result = await read('list', 'following')
+  assert.equal(pages, 2)
+  assert.equal(feeds, 20)
+  assert.equal(peak, 6)
+  assert.equal(result.posts.length, 12)
+  assert.ok(result.partial)
+  assert.doesNotMatch(JSON.stringify(result), /0-0\.example|diagnostic/)
+  const empty = blueskySource(async () => Response.json({ subject: { did: skyOwner }, follows: [] }))
+  assert.deepEqual((await empty('list', 'following')).posts, [])
 })
 
 test('personal calendar bounds dates, isolates exceptions by UID and omits metadata and cancelled occurrences', () => {
@@ -2105,9 +3017,128 @@ test('Home: Agenda clears an overlap when an event outside the displayed five en
   assert.equal(reads, 1)
 })
 
+const exampleInbox = {
+  total: 360, unread: 105,
+  messages: Array.from({ length: 8 }, (_, i) => ({
+    sender: `Sender ${i}`, subject: `Sailcloth receipt ${i}`, date: i ? Date.UTC(2026, 11, 4) : null, unread: i < 2,
+  })),
+}
+
+test('Inbox: only a signed-in load works; a late provider result cannot cross a lock', browserOptions, async t => {
+  const started = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  let reads = 0
+  const mailbox = signal => {
+    if (++reads === 1) return { error: 'setup' }
+    started.resolve(signal)
+    return pending.promise
+  }
+  const { page, origin, grant, click } = await enrolledPage(t, { mailbox })
+  await page.locator('#inbox-status').getByText(/Set up mailbox.org/).waitFor()
+  const load = { action: 'load', grant }
+  for (const extra of [{ action: 'send' }, { action: 'delete' }, { folder: 'Sent' }, { body: true }, { password: 'fake' }]) {
+    assert.equal((await post(origin, '/inbox', { ...load, ...extra })).status, 400)
+  }
+  assert.equal((await post(origin, '/inbox', load, 'https://wrong.invalid')).status, 403)
+  assert.equal((await post(origin, '/inbox', { action: 'load' })).status, 403)
+  assert.equal(reads, 1)
+  const result = post(origin, '/inbox', load)
+  const job = await started.promise
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  await locked
+  assert.ok(job.aborted)
+  pending.resolve(exampleInbox)
+  const reply = await result
+  assert.equal(reply.status, 403)
+  assert.equal(reply.headers.get('cache-control'), 'no-store')
+  assert.doesNotMatch(await reply.text(), /Sailcloth|Sender/)
+  assert.equal((await post(origin, '/inbox', load)).status, 403)
+  assert.equal(reads, 2)
+})
+
+test('Inbox: setup, refresh, cancellation, offline and hidden panels remove headers and unread counts',
+  browserOptions, async t => {
+    let next = { error: 'setup' }, reads = 0
+    const mailbox = signal => {
+      reads++
+      return typeof next === 'function' ? next(signal) : next
+    }
+    const { page, click } = await enrolledPage(t, { mailbox })
+    const panel = page.locator('#inbox-panel')
+    const badge = page.locator('#open-inbox b')
+    const rows = panel.locator('li')
+    const empty = async () => {
+      assert.equal(await rows.count(), 0)
+      assert.ok(await badge.isHidden())
+      assert.equal(await badge.textContent(), '')
+      assert.equal(await page.locator('#open-inbox').getAttribute('aria-label'), null)
+      assert.doesNotMatch(await page.content(), /Sailcloth|Provider detail/)
+    }
+    await click('Setup guide')
+    await page.locator('#detail .guide-body').filter({ hasText: 'Set up on the host Mac' }).waitFor()
+    await click('Close')
+    for (const [value, text] of [[{ error: 'auth' }, /Sign-in failed/],
+      [() => { throw new Error('Provider detail') }, /Inbox unavailable/],
+      [{ total: 0, unread: 0, messages: [] }, /Inbox empty/]]) {
+      next = value
+      await click('Refresh inbox')
+      await panel.getByText(text).waitFor()
+      await empty()
+    }
+    next = { ...exampleInbox, partial: true, unread: null }
+    await click('Refresh inbox')
+    await panel.getByText(/Some headers are missing/).waitFor()
+    assert.ok(await badge.isHidden())
+    assert.doesNotMatch(await panel.locator('#inbox-status').textContent(), /unread/)
+    await click('Clear inbox view')
+    await empty()
+
+    const started = Promise.withResolvers(), cancelled = Promise.withResolvers()
+    next = signal => new Promise(resolve => {
+      signal.addEventListener('abort', () => { cancelled.resolve(); resolve(exampleInbox) }, { once: true })
+      started.resolve()
+    })
+    await click('Refresh inbox')
+    await started.promise
+    await click('Clear inbox view')
+    await cancelled.promise
+    await empty()
+    next = exampleInbox
+    await click('Refresh inbox')
+    await rows.nth(7).waitFor()
+    assert.equal(await badge.innerText(), '99+')
+    assert.equal(await page.locator('#open-inbox').getAttribute('aria-label'), 'Inbox, 105 unread')
+    assert.match(await panel.innerText(), /8 of 360 · 105 unread/)
+    assert.equal(await rows.getByRole('img', { name: 'Unread' }).count(), 2)
+    assert.equal(await rows.first().locator('time').innerText(), 'Undated')
+    const before = reads
+    await page.locator('#home-sections').click()
+    await page.getByLabel('Show Inbox on Home').uncheck()
+    await click('Close sections')
+    assert.ok(await panel.isHidden())
+    await empty()
+    await page.locator('#open-inbox').click()
+    await panel.getByText(/Inbox cleared/).waitFor()
+    assert.equal(reads, before)
+    await click('Refresh inbox')
+    await rows.first().waitFor()
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+    await empty()
+    await click('Lock')
+    await visibility(page, true)
+    await click('Unlock with passkey')
+    await panel.waitFor()
+    assert.equal(reads, before + 1)
+    await visibility(page, false)
+    await rows.first().waitFor()
+    assert.equal(reads, before + 2)
+  })
+
 test('Home feeds open on remembered sign-in without extra prompts or contacting third parties from the browser',
   browserOptions, async t => {
-    let calendarReads = 0, postReads = 0, fail = false
+    let calendarReads = 0, postReads = 0, inboxReads = 0, fail = false
+    const mailbox = () => { inboxReads++; return exampleInbox }
     const time = hours => new Date(Date.now() + hours * 3_600_000).toISOString()
     const events = Array.from({ length: 6 }, (_, i) => ({
       title: `Appointment ${i + 1}`, start: time(2 * i + 1), end: time(2 * i + 2),
@@ -2116,7 +3147,8 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
       calendarReads++
       return fail ? { error: 'unavailable' } : { events: [...events, { title: 'Already ended', start: time(-2), end: time(-1) }] }
     }
-    const bluesky = blueskySource(async () => {
+    const bluesky = blueskySource(async url => {
+      if (url.includes('.getFollows?')) return Response.json({ subject: { did: skyOwner }, follows: [{ did: skyDid }] })
       postReads++
       return Response.json({ feed: [{ post: skyPost('one', 'First post <img src="https://bad.invalid">') }] })
     })
@@ -2127,17 +3159,20 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
     const { library } = sampleMac(t)
     const reading = readingSource(async () => sampleFeed(1))
     const { page, click, origin, grant } = await enrolledPage(t, {
-      calendar, bluesky, library, reading, cloudflare: cloud.cloudflare, chat: studio.chat,
+      calendar, bluesky, library, reading, mailbox, cloudflare: cloud.cloudflare, chat: studio.chat,
     })
     await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
     await page.locator('#bluesky-posts a').waitFor()
+    await page.locator('#inbox-list li').first().waitFor()
     assert.equal(await page.locator('#calendar-list li').count(), 5)
     assert.doesNotMatch(await page.locator('#calendar-list').textContent(), /Already ended|Appointment 6/)
     assert.equal((await post(origin, '/bluesky', { grant, action: 'post' })).status, 400)
+    assert.equal((await post(origin, '/bluesky', { grant, action: 'list', feed: 'other' })).status, 400)
     await click('Lock')
     await page.locator('#remember').check()
     await click('Unlock with passkey')
     await page.locator('#calendar-list li').first().waitFor()
+    await page.locator('#inbox-list li').first().waitFor()
     const outgoing = []
     await page.context().route('**/*', route => {
       const r = route.request()
@@ -2148,10 +3183,17 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
     const requests = []
     page.on('request', req => requests.push(new URL(req.url()).pathname))
     const resume = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    const inbox = page.waitForResponse(res => res.url() === origin + '/inbox')
     await page.reload()
     const session = await (await resume).json()
     assert.ok(session.remembered)
-    assert.doesNotMatch(JSON.stringify(session), /Appointment|First post|zone1\.example|Publisher story/)
+    assert.doesNotMatch(JSON.stringify(session), /Appointment|First post|zone1\.example|Publisher story|Sailcloth/)
+    assert.equal(session.mailbox, true)
+    const reply = await inbox
+    assert.equal(reply.headers()['cache-control'], 'no-store')
+    assert.deepEqual(reply.request().postDataJSON(), { action: 'load', grant: session.grant })
+    assert.deepEqual(await reply.json(), exampleInbox)
+    await page.locator('#inbox-list').getByText('Sailcloth receipt 0').waitFor()
     const listed = page.locator('#bluesky-posts')
     await listed.getByText(/First post <img/).waitFor()
     await page.locator('#calendar-list').getByText('Appointment 1').waitFor()
@@ -2163,11 +3205,26 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
     assert.equal(await listed.locator('a').getAttribute('rel'), 'noopener noreferrer')
     assert.match(await listed.textContent(), /12 likes · 1 reply/)
     assert.equal(calendarReads, 3)
+    assert.equal(inboxReads, 3)
     assert.equal(postReads, 1)
-    for (const width of [320, 390, 860, 1250]) {
+    for (const width of [320, 390, 760, 761, 860, 961, 1101, 1250, 1440]) {
       await page.setViewportSize({ width, height: 780 })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      assert.ok(await page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect()
+        const orb = rect('#palantir'), actions = rect('.session-actions')
+        return rect('#go-home').right < actions.left && (actions.bottom <= orb.top || actions.left >= orb.right)
+      }), `Inbox header at ${width}px`)
     }
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Sailcloth')
+    assert.equal(await page.locator('#jump-list button').count(), 0)
+    await page.keyboard.press('Escape')
+    await page.locator('.library-tools input').fill('Sailcloth')
+    assert.equal(await page.locator('#cards a, #guide-matches button').count(), 0)
+    await page.locator('#open-inbox').click()
+    await page.locator('#inbox-panel:focus').waitFor()
+    assert.equal(inboxReads, 3)
     await page.locator('#bluesky-panel a[href="#account"]').click()
     await page.locator('#account-links').getByText(/Bluesky Following/).waitFor()
     await page.locator('#account-links').getByText(/Leaflet Reader/).waitFor()
@@ -2195,7 +3252,7 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
     assert.deepEqual(outgoing, [])
     assert.deepEqual(requests.filter(p => ['/library/begin', '/library/verify'].includes(p)), [])
     assert.ok(requests.includes('/planning') && requests.includes('/library'))
-    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'list'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
+    for (const [path, action] of [['/calendar', 'load'], ['/inbox', 'load'], ['/bluesky', 'list'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
       assert.equal((await post(origin, path, { grant: session.grant, action }, 'https://bad.invalid')).status, 403)
     }
     const opened = page.context().waitForEvent('page')
@@ -2204,17 +3261,64 @@ test('Home feeds open on remembered sign-in without extra prompts or contacting 
     await external.waitForLoadState()
     assert.deepEqual(outgoing, [[`https://bsky.app/profile/${skyDid}/post/one`, undefined, null]])
     await external.close()
+    const webmail = page.context().waitForEvent('page')
+    await page.locator('#inbox-web').click()
+    const web = await webmail
+    await web.waitForLoadState()
+    assert.deepEqual(outgoing.at(-1), ['https://app.mailbox.org/', undefined, null])
+    await web.close()
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage])), /Sailcloth/)
     await page.locator('#open-chat').click()
     await page.locator('#prompt').fill('Hello')
     await click('Send')
     await page.getByText('A local answer.').waitFor()
-    assert.doesNotMatch(studio.requests.at(-1).body, /Appointment|First post|writer\.example|zone1\.example|Publisher story|deeplinks/i)
+    assert.doesNotMatch(studio.requests.at(-1).body, /Sailcloth|Appointment|First post|writer\.example|zone1\.example|Publisher story|deeplinks/i)
     await click('Lock')
-    assert.doesNotMatch(await page.content(), /Appointment|First post|writer\.example|zone1\.example|badgernomad\.lounge|Publisher story/i)
-    for (const [path, action] of [['/calendar', 'load'], ['/bluesky', 'refresh'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
+    assert.doesNotMatch(await page.content(), /Sailcloth|Appointment|First post|writer\.example|zone1\.example|badgernomad\.lounge|Publisher story/i)
+    for (const [path, action] of [['/calendar', 'load'], ['/inbox', 'load'], ['/bluesky', 'refresh'], ['/cloudflare', 'list'], ['/reading', 'home']]) {
       assert.equal((await post(origin, path, { grant: session.grant, action })).status, 403)
     }
   })
+
+test('Home opens on Following, isolates a late Discover response and resets on lock', browserOptions, async t => {
+  let finish, discoverCalls = 0
+  const now = Date.now()
+  const actions = []
+  const bluesky = async (action, feed) => {
+    actions.push([action, feed])
+    if (feed === 'discover' && ++discoverCalls === 2) await new Promise(resolve => { finish = resolve })
+    const item = { text: feed === 'following' ? 'Followed text' : 'Discovery text',
+      url: `https://bsky.app/profile/${skyDid}/post/${feed}`, published: now, likes: 1, replies: 0, handle: 'writer.example' }
+    return { checked: now, posts: [item], partial: feed === 'following' }
+  }
+  const { page, click } = await homePage(t, { bluesky })
+  const panel = page.locator('#bluesky-panel')
+  const posts = panel.locator('ol')
+  await posts.getByText('Followed text').waitFor()
+  assert.deepEqual(actions, [['list', 'following']])
+  assert.equal(await panel.locator('button[aria-pressed=true]').textContent(), 'Following')
+  assert.match(await panel.innerText(), /Some accounts/)
+  await click('Discover')
+  await posts.getByText('Discovery text').waitFor()
+  assert.doesNotMatch(await panel.innerText(), /Followed text|Some accounts/)
+  const checking = page.waitForRequest(req => req.url().endsWith('/bluesky') && req.postDataJSON().action === 'refresh')
+  await click('Refresh Bluesky')
+  await checking
+  await panel.getByText('Checking Bluesky Discover…').waitFor()
+  await click('Following')
+  await posts.getByText('Followed text').waitFor()
+  finish()
+  await panel.locator('#bluesky-refresh:enabled').waitFor()
+  assert.doesNotMatch(await posts.innerText(), /Discovery text/)
+  assert.deepEqual(actions, [['list', 'following'], ['list', 'discover'], ['refresh', 'discover'], ['list', 'following']])
+  await click('Discover')
+  await posts.getByText('Discovery text').waitFor()
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Discovery text|Followed text/)
+  await click('Unlock with passkey')
+  await posts.getByText('Followed text').waitFor()
+  assert.equal(await panel.locator('button[aria-pressed=true]').textContent(), 'Following')
+})
 
 test('Home feeds wait for a visible view, recover independently and advance the local agenda without polling Google',
   browserOptions, async t => {
@@ -2237,20 +3341,17 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     }
     // Use the same clock for both visits, including the very first calendar load.
     const { page, click } = await enrolledPage(t, { calendar, bluesky, reading }, page => page.clock.install({ time: now }))
-    await page.getByText('Brief meeting').waitFor()
-    await page.getByText(/Bluesky Discover unavailable/).waitFor()
+    await page.locator('#calendar-list').getByText('Brief meeting').waitFor()
+    assert.match(await page.locator('#day-link').textContent(), /NowBrief meeting/)
+    await page.getByText(/Bluesky Following unavailable/).waitFor()
     await page.locator('#headline-list li').waitFor()
     await click('Lock')
-    const visibility = hidden => page.evaluate(hidden => {
-      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }, hidden)
-    await visibility(true)
+    await visibility(page, true)
     await click('Unlock with passkey')
     await page.locator('#home-feeds').waitFor()
     await page.locator('#plan-nav a[href="#account"]').click()
     await page.locator('#account-links').getByText(/Reading Room/).waitFor()
-    await visibility(false)
+    await visibility(page, false)
     assert.equal(reads, 1)
     assert.deepEqual(actions, ['list'])
     await page.locator('#plan-nav a[href="#ahead"]').click()
@@ -2260,14 +3361,76 @@ test('Home feeds wait for a visible view, recover independently and advance the 
     assert.deepEqual(headlines, ['home', 'list'])
     await page.locator('#go-home').click()
     await page.locator('#calendar-list').getByText('Brief meeting').waitFor()
-    await page.getByText(/Bluesky Discover unavailable/).waitFor()
+    await page.getByText(/Bluesky Following unavailable/).waitFor()
     await page.locator('#bluesky-refresh').click()
     await page.getByText(/No public posts/).waitFor()
     await page.clock.fastForward(61_000)
     await page.locator('#calendar-list').getByText(/No upcoming events/).waitFor()
+    assert.equal(await page.locator('#day-link strong').textContent(), 'View schedule')
     assert.equal(reads, 2)
     assert.deepEqual(actions, ['list', 'list', 'refresh'])
     assert.deepEqual(headlines, ['home', 'list', 'home'])
+  })
+
+test('Home: GitHub Trending waits for an explicit load through Sections and the Orb, then preserves rank and star counts',
+  browserOptions, async t => {
+    const actions = [], outgoing = []
+    const items = [['demo/zenith', 1, 37], ['demo/atlas', 23, 612]].map(([name, starsThisMonth, stars]) =>
+      ({ name, url: `https://github.com/${name}`, language: 'Python', starsThisMonth, stars }))
+    const trending = action => {
+      actions.push(action)
+      return { checked: Date.now(), items }
+    }
+    const { page, click, origin, grant } = await homePage(t, { trending })
+    page.context().on('request', req => {
+      if (new URL(req.url()).origin !== origin) outgoing.push(req.url())
+    })
+    const panel = page.getByRole('region', { name: 'GitHub Trending' })
+    const list = panel.locator('ol')
+    await panel.waitFor()
+    await page.locator('#home-sections').click()
+    await click('GitHub Trending')
+    await page.locator('#trending-panel:focus').waitFor()
+    await page.locator('#home-sections').click()
+    await page.getByLabel('Show GitHub Trending on Home').uncheck()
+    await click('Close sections')
+    assert.ok(await panel.isHidden())
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Python monthly rankings')
+    await click('GitHub Trending · Home')
+    await page.locator('#trending-panel:focus').waitFor()
+    assert.ok(await list.isHidden())
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Data sources')
+    await page.locator('#jump').press('Enter')
+    await page.locator('.source-cards').getByRole('button', { name: 'GitHub Trending' }).click()
+    await page.locator('#trending-panel:focus').waitFor()
+    assert.ok(await list.isHidden())
+
+    const load = { grant, action: 'load' }
+    for (const body of [{ grant }, { grant, action: 'refresh' }, { ...load, url: 'https://wrong.invalid/' }]) {
+      assert.equal((await post(origin, '/trending', body)).status, 400)
+    }
+    assert.equal((await post(origin, '/trending', load, 'https://wrong.invalid')).status, 403)
+    assert.deepEqual(actions, [])
+    const loaded = page.waitForResponse(res => res.url() === origin + '/trending')
+    await click('Load rankings')
+    const reply = await loaded
+    assert.deepEqual(reply.request().postDataJSON(), load)
+    assert.equal(reply.headers()['cache-control'], 'no-store')
+    await list.waitFor()
+    assert.equal(await list.getAttribute('start'), '1')
+    assert.deepEqual(await list.getByRole('link').allTextContents(), ['demo/zenith', 'demo/atlas'])
+    assert.deepEqual(await list.getByText(/stars? this month/).allTextContents(), ['1 star this month', '23 stars this month'])
+    assert.deepEqual(await list.getByText(/total stars/).allTextContents(), ['37 total stars', '612 total stars'])
+
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    await locked
+    assert.doesNotMatch(await page.content(), /demo\/zenith|demo\/atlas/)
+    assert.equal((await post(origin, '/trending', load)).status, 403)
+    assert.deepEqual(actions, ['load'])
+    assert.deepEqual(outgoing, [])
   })
 
 test('Home: interest matches follow edits and pauses locally and retain the original Hacker News ranks',
@@ -2276,6 +3439,7 @@ test('Home: interest matches follow edits and pauses locally and retain the orig
     const reading = readingSource(async url => {
       requests.push(url)
       if (url.endsWith('/topstories.json')) return Response.json([8, 6, 4, 2])
+      if (url.endsWith('/newstories.json')) return Response.json([6, 2, 8, 4])
       if (url.includes('/item/')) {
         const id = Number(url.match(/(\d+)\.json/)[1])
         if (id === 8) throw new Error('unavailable')
@@ -2325,25 +3489,45 @@ test('Home: interest matches follow edits and pauses locally and retain the orig
     assert.deepEqual(await titles.allTextContents(), ['OKF news'])
     assert.match(await page.locator('#headline-list small').textContent(), /^#4 ·/)
     assert.equal(requests.length, feeds.length + 5)
+    await page.locator('#headline-order').getByText('New').click()
+    await page.locator('#headline-order button[aria-pressed=true]').getByText('New').waitFor()
+    assert.deepEqual(await titles.allTextContents(), ['OKF news'])
+    assert.match(await page.locator('#headline-list small').textContent(), /^#2 ·/)
+    await page.locator('#headline-open').click()
+    await page.locator('#reading-area').selectOption({ label: 'OKF' })
+    assert.deepEqual(await page.locator('#reading-cards h3').allTextContents(), ['OKF news'])
+    assert.match(await page.locator('#reading-cards article > small').first().textContent(), /#2 ·/)
+    await page.locator('#reading-order').getByText('Top').click()
+    await page.locator('#reading-order button[aria-pressed=true]').getByText('Top').waitFor()
+    assert.deepEqual(await page.locator('#reading-cards h3').allTextContents(), ['OKF news'])
+    assert.match(await page.locator('#reading-cards article > small').first().textContent(), /#4 ·/)
+    assert.equal(requests.length, feeds.length + 10)
   })
 
 test('Headlines links the selected publisher, saved notes and ranked Hacker News to Reading after resume',
   browserOptions, async t => {
     let now = Date.now(), offline = false
     const urls = feeds.map(([, url]) => url)
+    const older = Array.from({ length: 13 }, (_, i) => `Earlier article ${i + 1}`)
+    const storyIds = Array.from({ length: 30 }, (_, i) => i + 2)
     const calls = []
     const reading = readingSource(async url => {
       calls.push(url)
-      if (url.endsWith('/topstories.json')) return Response.json([2, 9])
+      if (url.endsWith('/topstories.json')) return Response.json(storyIds)
       if (url.includes('/item/')) {
         const id = Number(url.match(/(\d+)\.json/)[1])
         return Response.json({ id, time: 1000 + id, title: `Ranked story ${id}`, descendants: 1 })
       }
       if (offline && url === urls[0]) throw new Error('offline')
+      if (url === urls[1]) return new Response(`<rss><channel>${older.map((title, i) => `
+        <item><title>${title}</title><link>https://example.org/deeplinks/earlier-${i}</link>
+          <pubDate>2026-12-01T${23 - i}:00:00Z</pubDate></item>`).join('')}</channel></rss>`)
       return sampleFeed(urls.indexOf(url))
     }, () => now)
     const { page, click, origin, launcher } = await enrolledPage(t, { reading })
     const titles = page.locator('#headline-list li > a')
+    const count = page.locator('#headline-count')
+    const publisher = page.locator('#headline-publisher')
     await titles.first().waitFor()
     assert.deepEqual(calls, urls)
     await click('Lock')
@@ -2357,10 +3541,12 @@ test('Headlines links the selected publisher, saved notes and ranked Hacker News
     await titles.first().waitFor()
     assert.deepEqual(calls, urls)
     assert.match(await page.locator('#headline-status').textContent(), /8 feeds · Newest first/)
-    assert.equal(await page.locator('#headline-publisher option').count(), 9)
-    assert.equal(await page.locator('#headline-count').textContent(), '1–6 of 7')
+    assert.equal(await publisher.locator('option').count(), 9)
+    assert.equal(await count.textContent(), '1–12 of 19')
+    assert.ok(await page.locator('#headline-prev').isDisabled())
     assert.deepEqual(await titles.allTextContents(), [
       'Publisher story 7 <img src="https://bad.invalid">', ...[6, 5, 4, 3, 2].map(i => `Publisher story ${i}`),
+      ...older.slice(0, 6),
     ])
     assert.equal(await page.locator('#headline-list img').count(), 0)
     assert.equal(await titles.first().getAttribute('target'), '_blank')
@@ -2369,12 +3555,22 @@ test('Headlines links the selected publisher, saved notes and ranked Hacker News
     for (const width of [320, 390, 768, 1200]) {
       await page.setViewportSize({ width, height: 780 })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      assert.equal(await titles.filter({ visible: true }).count(), 12)
+      assert.ok(await page.locator('#headlines-panel, #headline-list, #headline-list li, #headline-list li > a')
+        .evaluateAll(nodes => nodes.every(node => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)))
     }
     await click('Next headlines')
-    assert.deepEqual(await titles.allTextContents(), ['Publisher story 1'])
+    assert.equal(await count.textContent(), '13–19 of 19')
+    assert.deepEqual(await titles.allTextContents(), older.slice(6))
     assert.ok(await page.locator('#headline-next').isDisabled())
     await click('Previous headlines')
-    await page.locator('#headline-publisher').selectOption(feeds[0][0])
+    assert.equal(await count.textContent(), '1–12 of 19')
+    await publisher.selectOption(feeds[1][0])
+    assert.equal(await count.textContent(), '1–12 of 13')
+    assert.deepEqual(await titles.allTextContents(), older.slice(0, 12))
+    await click('Next headlines')
+    assert.deepEqual(await titles.allTextContents(), older.slice(12))
+    await publisher.selectOption(feeds[0][0])
     assert.deepEqual(await titles.allTextContents(), ['Publisher story 0'])
     assert.ok(await page.locator('#headline-pages').isHidden())
     offline = true
@@ -2409,19 +3605,88 @@ test('Headlines links the selected publisher, saved notes and ranked Hacker News
     await page.locator('#go-home').click()
     assert.equal(calls.length, 16)
     await click('Hacker News')
-    await titles.getByText('Ranked story 2').waitFor()
-    assert.deepEqual(await titles.allTextContents(), ['Ranked story 2', 'Ranked story 9'])
+    const rankedTitles = storyIds.map(id => `Ranked story ${id}`)
+    await titles.getByText('Ranked story 2', { exact: true }).waitFor()
+    assert.equal(await count.textContent(), '1–12 of 30')
+    assert.deepEqual(await titles.allTextContents(), rankedTitles.slice(0, 12))
     assert.equal(await page.locator('#headline-list small a').first().getAttribute('href'), 'https://news.ycombinator.com/item?id=2')
     assert.match(await page.locator('#headline-status').textContent(), /Front-page order/)
+    await click('Next headlines')
+    assert.deepEqual(await titles.allTextContents(), rankedTitles.slice(12, 24))
+    await click('Next headlines')
+    assert.equal(await count.textContent(), '25–30 of 30')
+    assert.deepEqual(await titles.allTextContents(), rankedTitles.slice(24))
+    assert.ok(await page.locator('#headline-next').isDisabled())
     await page.locator('#headline-open').click()
     await page.locator('#reading-cards h3').first().waitFor()
     assert.equal(await page.locator('#reading-source').inputValue(), 'hn')
-    assert.deepEqual(await page.locator('#reading-cards h3').allTextContents(), ['Ranked story 2', 'Ranked story 9'])
+    assert.deepEqual(await page.locator('#reading-cards h3').allTextContents(), rankedTitles)
     await page.locator('#go-home').click()
     await click('Feeds')
     assert.deepEqual(await titles.allTextContents(), ['Publisher story 0'])
-    assert.equal(calls.length, 19)
+    assert.equal(calls.length, 16 + 1 + storyIds.length)
   })
+
+test('Hacker News New keeps its order, page and discussion when opened in Reading and saved', browserOptions, async t => {
+  const ids = Array.from({ length: 30 }, (_, i) => 101 + i)
+  const reading = readingSource(async url => {
+    if (url.endsWith('/topstories.json')) return Response.json([7])
+    if (url.endsWith('/newstories.json')) return Response.json(ids)
+    if (!url.includes('/item/')) return sampleFeed(1)
+    const id = Number(url.match(/(\d+)\.json/)[1])
+    // Two submissions of the same article have different discussions.
+    return Response.json({ id, time: 1000 + id, title: `Submission ${id}`, descendants: 1,
+      url: `https://example.org/article/${id === 7 ? 113 : id}` })
+  })
+  const { page, click } = await homePage(t, { reading })
+  const homeOrder = page.locator('#headline-order')
+  const readingOrder = page.locator('#reading-order')
+  const titles = page.locator('#headline-list li > a')
+  const cards = page.locator('#reading-cards article')
+  const discussion = 'https://news.ycombinator.com/item?id=113'
+  await titles.first().waitFor()
+  assert.ok(await homeOrder.isHidden())
+  await page.setViewportSize({ width: 320, height: 720 })
+  await click('Hacker News')
+  await titles.getByText('Submission 7').waitFor()
+  assert.equal(await homeOrder.locator('[aria-pressed=true]').textContent(), 'Top')
+  await homeOrder.getByText('New').click()
+  await titles.getByText('Submission 101').waitFor()
+  await click('Refresh headlines')
+  await page.locator('#headline-refresh:enabled').waitFor()
+  assert.match(await page.locator('#headline-status').textContent(), /30 stories · Newest first/)
+  assert.equal(await titles.filter({ visible: true }).count(), 12)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await click('Next headlines')
+  assert.equal(await titles.first().textContent(), 'Submission 113')
+  const { y } = await titles.first().boundingBox()
+  assert.ok(y >= 0 && y < 720)
+  assert.match(await page.locator('#headline-list small').first().textContent(), /^#13 ·/)
+  assert.equal(await page.locator('#headline-list small a').first().getAttribute('href'), discussion)
+  await page.locator('#headline-open').click()
+  await cards.nth(12).waitFor()
+  await click('Refresh newest 30')
+  await page.locator('#refresh-reading:enabled').waitFor()
+  assert.equal(await readingOrder.locator('[aria-pressed=true]').textContent(), 'New')
+  assert.deepEqual(await cards.locator('h3').allTextContents(), ids.map(id => `Submission ${id}`))
+  assert.equal(await cards.nth(12).getByText('1 comment ↗').getAttribute('href'), discussion)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await cards.nth(12).getByText('Save to research').click()
+  await page.locator('#plan-form button[type=submit]').click()
+  await page.locator('#plan-editor').waitFor({ state: 'hidden' })
+  await page.locator('#go-home').click()
+  assert.equal(await page.locator('#headline-count').textContent(), '13–24 of 30')
+  await page.locator('#headline-open').click()
+  await readingOrder.getByText('Top').click()
+  await cards.getByText('Submission 7').waitFor()
+  await page.locator('#reading-source').selectOption('saved')
+  assert.ok(await readingOrder.isHidden())
+  assert.equal(await cards.locator('h3').textContent(), 'Submission 113')
+  assert.equal(await cards.getByText('Discussion ↗').getAttribute('href'), discussion)
+  await page.locator('#go-home').click()
+  assert.equal(await homeOrder.locator('[aria-pressed=true]').textContent(), 'Top')
+  assert.deepEqual(await titles.allTextContents(), ['Submission 7'])
+})
 
 test('saved notes open during a slow feed check and locking blocks its late response', browserOptions, async t => {
   const reader = readingSource(async () => sampleFeed(1))
@@ -3821,16 +5086,12 @@ test('Cloudflare refreshes on Home, confirms disconnection after resume and stay
   await page.getByText('degraded', { exact: true }).waitFor()
   assert.equal(state.calls.length, 12)
   assert.match(await page.locator('#cloud-alerts').textContent(), /1 tunnel: degraded/)
-  const visibility = hidden => page.evaluate(hidden => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }, hidden)
-  await visibility(true)
+  await visibility(page, true)
   state.now += 32_000
   state.tunnelStatus = 'down'
   await page.clock.fastForward(32_000)
   assert.equal(state.calls.length, 12)
-  await visibility(false)
+  await visibility(page, false)
   await page.getByText('down', { exact: true }).waitFor()
   assert.equal(state.calls.length, 18)
   state.offline = true
@@ -4438,7 +5699,7 @@ test('a trusted profile reopens after browser and app restarts; a separate HTTPS
   await independent.getByRole('button', { name: 'Lock all browsers' }).click()
   assert.equal((await locked).status(), 204)
   assert.equal((await post(origin, '/check', { grant })).status, 403)
-  for (const path of ['/reading', '/planning', '/tasks', '/library', '/library/preview', '/cloudflare']) {
+  for (const path of ['/reading', '/planning', '/tasks', '/library', '/library/preview', '/cloudflare', '/inbox']) {
     assert.equal((await post(origin, path, { grant, action: 'list' })).status, 403)
   }
   assert.equal((await post(origin, '/auth/begin', { action: 'resume', id })).status, 403)

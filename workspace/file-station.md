@@ -28,7 +28,7 @@ Use File Station for files and folders on an existing share. Use
 library permissions. Creating a shared folder at the DSM administration
 level, changing ACLs and granting external links require separate authority.
 Inner Sanctum provides a read-only [browser](public/nas.js) at `/#nas`.
-The checkout also uses File Station for [Mac Studio previews in Gather](#mac-studio-previews-in-gather).
+The dashboard also uses File Station for [Mac Studio previews in Gather](#mac-studio-previews-in-gather).
 
 For a [media archive](media-archive.md#nas-folder-ownership), keep each
 uploader in its own inbox. Verify the native RAW, JPEG, motion file and
@@ -60,12 +60,12 @@ capabilities for another application, untested here.[^api]
 
 ## Mac Studio previews in Gather
 
-In the signed-in checkout, [Gather photos](README.md#gather-photos)
+In the signed-in dashboard, [Gather photos](README.md#gather-photos)
 (`/#photos=gather`) offers **NAS files · Mac Studio** with a saved DSM
 root. It works independently of the Photos index. **Personal** and
 **Shared** use existing Synology Photos previews, up to 24 timeline
 items per page, including stills for videos. The offline build has
-neither NAS option. The earlier sample deployment covered the album demo.
+neither NAS option.
 
 On **Create previews**, the Mac reads each selected file in full.
 Permission to list names alone is insufficient. Any live trial needs

@@ -1,4 +1,6 @@
 const $ = selector => document.querySelector(selector)
+const hnAction = groups => groups?.at(-1)?.order === 'new' ? 'hn-new' : 'hn'
+const comments = count => count == null ? 'Discussion' : `${count} comment${count === 1 ? '' : 's'}`
 
 function sources(groups, mode) {
   return groups.filter(group => mode === 'all' || group.source === mode
@@ -30,11 +32,12 @@ function bindHeadlines({ element, external, load, open, desk }) {
   const refresh = $('#headline-refresh')
   const feeds = $('#headline-feeds')
   const hacker = $('#headline-hn')
+  const order = $('#headline-order')
   const interests = $('#headline-interests')
   const list = $('#headline-list')
   const back = $('#headline-prev')
   const next = $('#headline-next')
-  const size = 6
+  const size = 12
   let groups, hn = false, offset = 0, started = false, error = ''
   let areas = [], filtered = false
   const selection = () => hn ? 'hn' : publisher.value
@@ -42,6 +45,7 @@ function bindHeadlines({ element, external, load, open, desk }) {
     feeds.setAttribute('aria-pressed', String(!hn))
     hacker.setAttribute('aria-pressed', String(hn))
     publisher.hidden = hn
+    order.hidden = !hn
     const mode = selection()
     const selected = sources(groups ?? [], mode)
     const ranked = [...stories(selected, mode).values()].map(story => {
@@ -50,7 +54,7 @@ function bindHeadlines({ element, external, load, open, desk }) {
       return { story, topics }
     })
     const related = ranked.filter(item => item.topics.length)
-    if (!related.length) filtered = false
+    if (!related.length && !refresh.disabled) filtered = false
     interests.hidden = !related.length
     interests.textContent = `My interests · ${related.length}`
     interests.setAttribute('aria-pressed', String(filtered))
@@ -63,10 +67,7 @@ function bindHeadlines({ element, external, load, open, desk }) {
       })
       const label = hn && story.rank ? `#${story.rank}` : story.source
       const meta = element('small', `${label} · ${date}`)
-      if (story.discussion) {
-        const count = story.comments
-        meta.append(' · ', external(count == null ? 'Discussion' : `${count} comment${count === 1 ? '' : 's'}`, story.discussion))
-      }
+      if (story.discussion) meta.append(' · ', external(comments(story.comments), story.discussion))
       const title = external(story.title, story.url)
       title.dir = 'auto'
       row.append(meta, title)
@@ -84,7 +85,7 @@ function bindHeadlines({ element, external, load, open, desk }) {
     if (refresh.disabled) return
     const failed = selected.filter(group => group.failed)
     const last = Math.max(0, ...selected.map(group => group.checked || 0))
-    const summary = hn ? `${items.length} stories · Front-page order`
+    const summary = hn ? `${items.length} stories · ${hnAction(groups) === 'hn' ? 'Front-page order' : 'Newest first'}`
       : `${selected.length} ${selected.length === 1 ? 'feed' : 'feeds'} · Newest first`
     status.textContent = error || (failed.length
       ? `Couldn’t refresh: ${failed.map(group => group.source).join(', ')}. `
@@ -92,8 +93,16 @@ function bindHeadlines({ element, external, load, open, desk }) {
       : last ? `${summary} · Checked ${new Date(last).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
       : 'No headlines yet. Try Refresh.')
   }
-  back.onclick = () => { offset -= size; draw() }
-  next.onclick = () => { offset += size; draw() }
+  function turn(step) {
+    offset += step
+    draw()
+    if (list.getBoundingClientRect().top < 0) {
+      list.scrollIntoView()
+      list.querySelector('li > a')?.focus({ preventScroll: true })
+    }
+  }
+  back.onclick = () => turn(-size)
+  next.onclick = () => turn(size)
   publisher.onchange = () => { offset = 0; draw() }
   interests.onclick = () => { filtered = !filtered; offset = 0; draw() }
   feeds.onclick = () => { hn = false; offset = 0; draw() }
@@ -101,10 +110,10 @@ function bindHeadlines({ element, external, load, open, desk }) {
     if (hn) return
     hn = true
     offset = 0
+    load(hnAction(groups))
     draw()
-    load('hn')
   }
-  refresh.onclick = () => { offset = 0; load(hn ? 'hn' : 'feeds') }
+  refresh.onclick = () => { offset = 0; load(hn ? hnAction(groups) : 'feeds') }
   $('#headline-open').onclick = () => open(selection())
   $('#headline-saved').onclick = () => open('saved')
   return {
@@ -120,14 +129,15 @@ function bindHeadlines({ element, external, load, open, desk }) {
       $('#headlines-panel').hidden = false
       load('home')
     },
-    busy(mode) {
+    busy(message) {
       refresh.disabled = feeds.disabled = hacker.disabled = true
-      status.textContent = mode === 'hn' ? 'Checking Hacker News…' : 'Checking headlines…'
+      status.textContent = message
     },
     update(result, failure) {
       if (result && !groups) {
         for (const group of sources(result, 'feeds')) publisher.add(new Option(group.source, group.source))
       }
+      if (hn && hnAction(result) !== hnAction(groups)) offset = 0
       groups = result
       refresh.disabled = feeds.disabled = hacker.disabled = false
       error = failure
@@ -143,6 +153,7 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
   const status = $('#reading-status')
   const cards = $('#reading-cards')
   const more = $('#reading-more')
+  const orders = document.querySelectorAll('#headline-order button, #reading-order button')
   let groups, topic = '', limit = 30, pending
 
   function external(label, url) {
@@ -164,6 +175,11 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     limit = 30
     source.value = mode
   } })
+  for (const button of orders) {
+    button.onclick = () => {
+      if (button.value !== hnAction(groups)) load(button.value)
+    }
+  }
 
   async function load(mode = 'list') {
     // A user may open Reading while the initial Home request is in flight.
@@ -176,8 +192,11 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
   async function fetchSources(mode) {
     let failure = ''
     refresh.disabled = true
-    home.busy(mode)
-    status.textContent = mode === 'list' ? 'Opening sources…' : 'Checking public headlines…'
+    for (const button of orders) button.disabled = true
+    const checking = mode === 'hn' ? 'Checking Hacker News · Top…'
+      : mode === 'hn-new' ? 'Checking Hacker News · New…' : 'Checking public headlines…'
+    home.busy(checking)
+    status.textContent = mode === 'list' ? 'Opening sources…' : checking
     try {
       const response = await request('/reading', { action: mode })
       if (!response.ok) throw new Error()
@@ -193,7 +212,8 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
       groups = result.groups
       $('#source-times div').replaceChildren(...groups.map(group => {
         const checked = group.checked ? new Date(group.checked).toLocaleString() : 'Not checked yet'
-        return element('p', `${group.source} · ${checked}${group.failed ? ' · Refresh failed' : ''}`)
+        const label = group.order ? `Hacker News · ${group.order === 'new' ? 'New' : 'Top'}` : group.source
+        return element('p', `${label} · ${checked}${group.failed ? ' · Refresh failed' : ''}`)
       }))
       const failed = groups.filter(group => group.failed).map(group => group.source)
       const hn = groups.at(-1)
@@ -208,6 +228,10 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     } finally {
       refresh.disabled = false
       if (!signal.aborted) {
+        for (const button of orders) {
+          button.disabled = false
+          button.setAttribute('aria-pressed', String(button.value === hnAction(groups)))
+        }
         home.update(groups, failure)
         draw()
       }
@@ -217,13 +241,12 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
   function storyCard(story, bookmark, area, phrase) {
     const box = element('article')
     const date = story.published ? new Date(story.published).toLocaleDateString() : ''
-    box.append(element('small', [story.source, date].filter(Boolean).join(' · ')))
+    const rank = source.value === 'hn' && story.rank ? `#${story.rank}` : ''
+    box.append(element('small', [story.source, rank, date].filter(Boolean).join(' · ')))
     const title = element('h3')
     title.append(external(story.title, story.url))
     box.append(title)
-    if (story.discussion) {
-      box.append(external(story.comments == null ? 'Discussion ↗' : `${story.comments} comments ↗`, story.discussion))
-    }
+    if (story.discussion) box.append(external(`${comments(story.comments)} ↗`, story.discussion))
     if (phrase) box.append(element('small', `Matched “${phrase}”`))
     if (bookmark) {
       const topics = desk.areas().filter(item => bookmark.areas.includes(item.id)).map(item => item.name)
@@ -247,8 +270,10 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
     $('#edit-reading-area').hidden = !area
     $('#edit-reading-area').onclick = () => desk.edit(area)
     const mode = source.value
+    $('#reading-order').hidden = mode !== 'hn'
     refresh.hidden = mode === 'saved'
-    refresh.textContent = mode === 'hn' ? 'Refresh top 30' : mode === 'all' ? 'Refresh all' : 'Refresh feeds'
+    refresh.textContent = mode === 'hn' ? (hnAction(groups) === 'hn' ? 'Refresh top 30' : 'Refresh newest 30')
+      : mode === 'all' ? 'Refresh all' : 'Refresh feeds'
     const bookmarks = new Map((saved() ?? []).map(item => [item.url, item]))
     const records = stories(sources(groups ?? [], mode), mode)
     if (mode === 'all' || mode === 'saved') {
@@ -272,11 +297,11 @@ export function bindReading({ element, request, desk, signal, saved, editReferen
   source.onchange = () => {
     limit = 30
     draw()
-    if (source.value === 'hn') load('hn')
+    if (source.value === 'hn') load(hnAction(groups))
   }
   filter.onchange = () => { topic = filter.value; limit = 30; draw() }
   more.onclick = () => { limit += 30; draw() }
-  refresh.onclick = () => load(['all', 'hn'].includes(source.value) ? source.value : 'feeds')
+  refresh.onclick = () => load(source.value === 'hn' ? hnAction(groups) : source.value === 'all' ? 'all' : 'feeds')
   return {
     load, draw, headlines: home.start,
     open(id) {

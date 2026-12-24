@@ -1,0 +1,34 @@
+#project-metadata, #file-metadata { overflow-wrap: anywhere }
+#project-metadata { border-block: 1px solid var(--line); padding: 1.25rem 0; margin: 1.6rem 0 }
+#project-metadata .split { flex-wrap: wrap }
+#project-metadata h2 { font-size: 1.9rem }
+#project-metadata p, #file-metadata p { margin-block: .5rem }
+#file-metadata { padding-bottom: .75rem; border-bottom: 1px solid var(--line) }
+#file-metadata > strong { display: block; margin-bottom: .5rem }
+:is(#file-metadata, #project-metadata) :is(button,a) {
+  display: block; text-align: left; color: var(--brass); font-weight: 600; font-size: .9rem;
+  min-height: 2.75rem; padding: .65rem 0; line-height: 1.35;
+}
+:is(#file-metadata, #project-metadata) :is(a,button):hover { text-decoration: underline }
+:is(#file-metadata, #project-metadata) small {
+  display: block; font-weight: 420; font-size: .84rem; color: var(--muted); margin-block: .28rem;
+}
+#file-metadata > div { display: flex; gap: 0 1rem; flex-wrap: wrap }
+#metadata-editor { width: min(36rem, 96vw); max-height: 92svh; overflow-y: auto; overscroll-behavior: contain }
+#metadata-editor .dialog-top { position: sticky; top: 0; z-index: 1; background: var(--paper) }
+#metadata-title { font-size: clamp(1.4rem, 5vw, 2rem); min-width: 0 }
+#metadata-editor form { padding: .9rem clamp(.9rem, 3.5vw, 1.6rem) 1.5rem; overflow-wrap: anywhere }
+#metadata-fields p, #metadata-fields small { color: var(--muted); font-size: .88rem; display: block; margin: .5rem 0 }
+#metadata-fields label { font-size: .89rem; font-weight: 610; margin-top: .84rem; display: block }
+#metadata-fields :is(select,textarea,input:not([type=checkbox])) {
+  display: block; padding: .58rem; margin-top: .25rem; min-height: 2.75rem; font-size: 1rem;
+  width: 100%; min-width: 0; max-width: 100%; font-weight: 450; background-color: #fffefa;
+  border: 1px solid #a9bcb3; border-radius: .6rem;
+}
+#metadata-fields fieldset { min-inline-size: 0; padding: .2rem 1rem; margin: 1.25rem 0; border-radius: .8rem; border: 1px solid #b5c9be }
+#metadata-fields legend { font-size: .93rem; font-weight: 620; padding: 0 .3rem }
+#metadata-fields button { min-height: 2.75rem; color: var(--brass); font-size: .9rem; font-weight: 610 }
+.metadata-link { border-bottom: 1px solid var(--line); margin-bottom: .5rem }
+#metadata-warning { color: #843723; font-size: .9rem; margin: .8rem 0 }
+#metadata-editor form > .split { justify-content: end; flex-wrap: wrap }
+#reset-metadata { margin-right: auto }

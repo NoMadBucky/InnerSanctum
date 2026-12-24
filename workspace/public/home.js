@@ -1,8 +1,8 @@
 const $ = selector => document.querySelector(selector)
 
-// Open the same project routes and previews used in the library. All names
+// Use the same project identities and previews as the library. All names
 // and artwork come from this signed-in tab. Nothing is persisted on lock.
-export function bindHome({ data, briefs, desk, element, icon, image, show, signal }) {
+export function bindHome({ data, briefs, desk, element, icon, image, show, signal, enterMap, universe }) {
   const { places } = data
   const scene = $('#place')
   const compass = $('#compass')
@@ -49,25 +49,42 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   let selected = 'cabin'
   let level = 'outer'
   let projection = 'angle'
-  let midnight
+  const header = $('#workspace header')
+  const trail = $('#trail')
+  const tools = $('#home-tools')
+  const dayLink = $('#day-link')
+  const rail = $('#home-rail')
+  const sections = $('#section-index')
+  const index = $('#section-list')
+  const reset = $('#show-everything')
+  const small = matchMedia('(max-width: 760px)')
+  let minute
   function today() {
-    clearTimeout(midnight)
+    clearTimeout(minute)
+    if (document.hidden) return
     const now = new Date()
-    $('#today').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-    midnight = setTimeout(today, new Date(now).setHours(24, 0, 0, 0) - now)
+    const style = small.matches ? 'short' : 'long'
+    const date = now.toLocaleDateString(undefined, { weekday: style, month: style, day: 'numeric' })
+    const time = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    $('#today').dateTime = now.toISOString()
+    $('#today').textContent = `${date} · ${time}`
+    const hour = now.getHours()
+    header.dataset.light = hour < 5 || hour >= 21 ? 'night' : hour >= 17 || hour < 8 ? 'evening' : 'day'
+    minute = setTimeout(today, 60_000 - now.getTime() % 60_000)
   }
   today()
+  small.addEventListener('change', today, { signal })
   document.addEventListener('visibilitychange', today, { signal })
 
   // A slow image must never appear under a different property's name.
-  function paint(img, asset) {
+  function paint(img, asset, alias) {
     if (img.dataset.asset === asset?.id) return
     img.removeAttribute('src')
     delete img.dataset.asset
     if (!asset) return
     img.dataset.asset = asset.id
     image(asset).then(url => {
-      if (!signal.aborted && img.dataset.asset === asset.id) img.src = url
+      if (!signal.aborted && img.dataset.asset === asset.id) universe.paint(img, alias, url)
     }).catch(() => {
       if (signal.aborted || img.dataset.asset !== asset.id) return
       delete img.dataset.asset
@@ -171,6 +188,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   function close() {
     scene.close()
     compass.close()
+    sections.close()
   }
   function go(hash) {
     if (location.hash === hash) window.scrollTo(0, 0)
@@ -178,7 +196,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   }
   // Relocate the real sections so tab order follows the page. Each source
   // keeps its own listeners, loading state, access checks and refresh policy.
-  // Each sign-in clones a fresh Daily layout. The header, Palantir and
+  // Each sign-in clones a fresh Daily layout. The header, Orb and
   // search shortcuts share one choice for the lifetime of this tab.
   const switcher = $('#quick-layout')
   const layouts = Array.from(compass.querySelectorAll('button[data-layout]'), button => {
@@ -232,15 +250,111 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   wide.addEventListener('change', () => {
     if (collection.dataset.layout === 'daily') arrange()
   }, { signal })
+
+  // Use the actual panels in their current layout order. A display choice
+  // never overwrites a provider's hidden state or affects another tab.
+  const panels = [
+    ['hub', 'Home Hub', 'home'], ['home-tasks', 'Highlighted tasks', 'star'],
+    ['home-calendar', 'Calendar', 'calendar'], ['photos-row', 'Synology Photos', 'photos'],
+    ['sample-spot', 'Sample photos', 'photos'], ['project-shelf', 'Project shelf', 'albums'],
+    ['home-planning', 'Planning', 'list'],
+    ['file-shortcuts', 'Recent files', 'folder', true], ['inbox-panel', 'Inbox', 'envelope', true],
+    ['bluesky-panel', 'Bluesky', 'bubble', true], ['headlines-panel', 'Headlines', 'book', true],
+    ['trending-panel', 'GitHub Trending', 'star', true],
+    ['desk', 'Active areas & connections', 'nodes', true], ['home-plans', 'Project plans', 'levels', true],
+    ['cloud-panel', 'Cloudflare', 'storage', true],
+  ]
+  for (const [id, name, glyph, optional] of panels) {
+    const target = document.getElementById(id)
+    target.dataset.section = name
+    target.dataset.glyph = glyph
+    if (optional) target.dataset.optional = ''
+    if (!target.matches('a')) target.tabIndex = -1
+  }
+  const inbox = $('#inbox-panel')
+  const mailGuide = briefs.find(item => item.path === 'workspace/mailbox.md')?.guide
+  if (mailGuide) $('#inbox-guide').onclick = () => show(mailGuide)
+  $('#open-inbox').hidden = !data.mailbox
+  $('#open-inbox').onclick = () => jumpTo(inbox)
+  function display(target, visible) {
+    target.classList.toggle('tucked', !visible)
+    if (!visible && target === inbox) $('#inbox-clear').click()
+    reset.disabled = !collection.querySelector('.tucked')
+  }
+  function jumpTo(target) {
+    close()
+    if (tools.hidden) $('#go-home').click()
+    display(target, true)
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'start' })
+  }
+  function showSections() {
+    index.replaceChildren()
+    const targets = [...collection.querySelectorAll('[data-section]:not([hidden])')]
+    for (const optional of [false, true]) {
+      const group = targets.filter(target => target.hasAttribute('data-optional') === optional)
+      if (!group.length) continue
+      index.append(element('h3', optional ? 'Show on Home' : 'Jump to'))
+      for (const target of group) {
+        const { section, glyph } = target.dataset
+        const row = element('div')
+        const button = element('button', section)
+        button.prepend(icon(glyph))
+        button.append(icon('right'))
+        button.onclick = () => jumpTo(target)
+        row.append(button)
+        if (optional) {
+          const label = element('label')
+          const check = element('input')
+          check.type = 'checkbox'
+          check.checked = !target.classList.contains('tucked')
+          check.setAttribute('aria-label', `Show ${section} on Home`)
+          check.onchange = () => display(target, check.checked)
+          label.append(check)
+          row.append(label)
+        }
+        index.append(row)
+      }
+    }
+    reset.disabled = !collection.querySelector('.tucked')
+    sections.showModal()
+    sections.scrollTop = 0
+  }
+  reset.onclick = () => {
+    for (const panel of collection.querySelectorAll('.tucked')) display(panel, true)
+    for (const input of index.querySelectorAll('input')) input.checked = true
+    sections.querySelector('button').focus({ preventScroll: true })
+  }
+  sections.querySelector('.dialog-top button').onclick = () => sections.close()
+  sections.onclose = () => { if (!sections.open) index.replaceChildren() }
+  $('#home-sections').onclick = $('#scroll-sections').onclick = showSections
+  $('#scroll-top').onclick = () => {
+    $('#go-home').focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }
+  $('#scroll-explore').onclick = explore
+  const edge = new IntersectionObserver(([entry]) => {
+    rail.hidden = tools.hidden || entry.boundingClientRect.bottom >= 0
+  })
+  edge.observe(header)
   const destinations = [
     { name: 'Home Hub', run: () => openPlace(selected) },
     ...data.projects.map(project => ({
-      name: project.name, artwork: project.poster.fallback ?? project.poster,
+      name: project.name, artwork: project.poster.fallback ?? project.poster, alias: project.alias,
       run: () => go(`#project=${project.alias}`),
     })),
   ]
   const shortcuts = [
+    { name: 'Project map', run: () => go('#explore') },
+    { name: 'Project progress', run: () => go('#explore/progress') },
+    { name: 'Data sources', run: () => go('#explore/sources') },
     ...layouts,
+    ...[['inbox-panel', data.mailbox], ['bluesky-panel', data.bluesky], ['headlines-panel', data.reading],
+      ['trending-panel', data.trending]]
+      .filter(([, enabled]) => enabled).map(([id]) => {
+        const panel = document.getElementById(id)
+        return { name: `${panel.dataset.section} · Home`, goal: id === 'trending-panel' ? 'Python monthly rankings' : '', run: () => jumpTo(panel) }
+      }),
     { name: 'Gather photos · Files, folders and videos', run: () => go('#photos=gather') },
     { name: 'Photos · Sample library', run: () => go('#photos=sample') },
     ...Object.entries({ cabin: 'Cabin', house: 'Home' }).map(([key, title]) => ({
@@ -266,6 +380,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
       target.row?.classList.toggle('lit', target === item)
     }
     $('#sunset span').textContent = item?.marble ? item.name : 'Home'
+    $('#sunset').classList.toggle('named', !!item?.marble)
   }
   function choice(item) {
     const row = element('button', item.name)
@@ -290,8 +405,9 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
     list.scrollTop = 0
     const first = results[0]
     $('.destinations p').textContent = !first ? 'No destinations found.' : query
-      ? `Enter opens ${first.name}.` : 'Choose a marble or search for a project, guide or interest. The sunset takes you home.'
-    highlight(query ? first : null)
+      ? `Enter opens ${first.name}.` : 'Marbles open the map. Names open project details. The sunset takes you home.'
+    const here = location.hash.match(/^#(?:project|explore|assets|files)=([a-z0-9-]+)/)?.[1]
+    highlight(query ? first : here && destinations.find(item => item.alias === here))
   }
   function explore(event) {
     if (document.querySelector('dialog[open]')) return
@@ -307,10 +423,13 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
         if (item.artwork) {
           const img = element('img')
           img.alt = ''
-          paint(img, item.artwork)
+          paint(img, item.artwork, item.alias)
           marble.append(img)
         } else marble.append(icon('home'))
-        marble.onclick = item.row.onclick
+        marble.onclick = item.alias ? () => {
+          enterMap(item.alias, marble)
+          compass.close()
+        } : item.row.onclick
         marble.onfocus = marble.onmouseenter = item.row.onfocus
         marble.onmouseleave = () => highlight(null)
         item.marble = marble
@@ -324,8 +443,11 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
     if (event.type === 'keydown' || matchMedia('(pointer: fine)').matches) jump.focus({ preventScroll: true })
   }
   $('#sunset').onclick = () => { compass.close(); $('#go-home').click() }
+  compass.querySelector('.map-door').onclick = () => compass.close()
   $('#sunset').onfocus = $('#sunset').onmouseenter = () => highlight(null)
-  $('#palantir').onclick = explore
+  const orb = $('#palantir')
+  orb.onclick = explore
+  orb.onpointerenter = orb.onfocus = () => orb.classList.remove('dismissed')
   compass.querySelector('.dialog-top button').onclick = () => compass.close()
   compass.onclose = () => {
     if (compass.open || signal.aborted) return
@@ -358,6 +480,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
     target.focus()
   }
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') orb.classList.add('dismissed')
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
     if (event.isComposing || (!compass.open && document.querySelector('dialog[open]'))) return
     event.preventDefault()
@@ -400,14 +523,20 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   $('#all-projects').onclick = () => go('#projects')
   signal.addEventListener('abort', () => {
     resize.disconnect()
-    clearTimeout(midnight)
+    edge.disconnect()
+    clearTimeout(minute)
     close()
   }, { once: true })
   return {
-    close,
+    close, jumpTo,
+    location(name) {
+      trail.hidden = !name
+      trail.querySelector('span').textContent = name || ''
+      tools.hidden = dayLink.hidden = switcher.hidden = !!name
+      rail.hidden = !!name || header.getBoundingClientRect().bottom >= 0
+    },
     render(home, projectsOnly, filter) {
       daybook.hidden = shelf.hidden = library.hidden = !home
-      switcher.hidden = !home
       feature.hidden = !home || !photos.hidden
       if (!feature.hidden) paint(feature.querySelector('img'), { id: `sample:${data.photoSample.cover}`, type: 'image/webp' })
       if (projectsOnly) {

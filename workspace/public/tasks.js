@@ -198,6 +198,9 @@ export function bindTasks({ projects, request, element, icon, signal }) {
   async function load(message = '') {
     if (loading) return
     loading = true
+    // Home may have drawn these rows before the board opened. Keep the
+    // previous revision from accepting a click that ready() would discard.
+    highlights.inert = list.inert = true
     refresh.disabled = add.disabled = true
     notice.textContent = 'Reading tasks…'
     try {
@@ -213,6 +216,7 @@ export function bindTasks({ projects, request, element, icon, signal }) {
       warning.textContent = 'Couldn’t refresh tasks. Check the Mac and refresh before making changes.'
     } finally {
       loading = false
+      highlights.inert = list.inert = false
       refresh.disabled = false
       add.disabled = stale
       plans?.draw()

@@ -6,6 +6,12 @@ tags: [photography, video, synology, immich, lightcraft, docker, lima, recovery]
 sources:
   - resource: Owner's Synology, Mac Studio, Lima and Docker Compose decisions, 2026-12-23
   - resource: Isolated Mac Studio pilot with public media on guest-local ext4 storage, 2026-12-23
+  - resource: Guest-only Samba and CIFS rehearsal, DSM preflight and owner-approved trial provisioning, 2026-12-23
+  - resource: https://kb.synology.com/DSM/tutorial/How_to_manage_ACL_settings_on_your_Synology_NAS
+  - resource: https://kb.synology.com/en-us/DSM/help/DSM/StorageManager/volume_create_volume?version=7
+  - resource: https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/file_share_create?version=7
+  - resource: https://kb.synology.com/en-us/DSM/help/HyperBackup/data_backup_source?version=7
+  - resource: https://kb.synology.com/en-us/DSM/help/SnapshotReplication/snapshots?version=7
   - resource: /workspace/global-photos.md
   - resource: /workspace/photo-inventory.md
   - resource: https://docs.immich.app/install/requirements/
@@ -29,10 +35,12 @@ viewing copy is approved, verified and indexed. Keep the existing Mac
 sources, Synology Photos, Lightroom and Apple Photos intact.
 
 **Status, December 23, 2026:** the [Studio pilot](#studio-results) ran
-with public files on local guest storage. The stack and VM are stopped.
-There is no live Immich route in the project registry. NAS access,
-persistent startup, personal media, migration and remote access require
-separate approval.
+Immich on local ext4. The [guest-only SMB rehearsal](#isolated-smb-rehearsal)
+passed with Samba on loopback. Both VMs stopped. The [NAS trial](#nas-trial-approval)
+paused with two empty shares and both accounts disabled. No NAS shares
+were mounted and no media went to the NAS. There is no live Immich route
+in the project registry. Persistent startup, personal media, migration and
+remote access each require separate approval.
 
 ## Storage and processing
 
@@ -166,14 +174,14 @@ Use fresh test locations, individual credentials and public fixtures only.
 1. **Studio.** Check the disk reserve, current workloads, virtualization,
    free port and the absence of a conflicting VM. Use a short, private
    Lima home such as `~/.lima-photos` without default or override files.
-   Validate the template with Lima 2.3.1. Create only `studio-photos-pilot`
-   if approved. Install [Docker Engine and its Compose plugin](https://docs.docker.com/engine/install/ubuntu/)
+   Validate the template with Lima 2.3.1. Reserve `studio-photos-pilot`
+   for the local trial. Install [Docker Engine and its Compose plugin](https://docs.docker.com/engine/install/ubuntu/)
    in the guest. Require Engine 28 or newer for [loopback publishing](https://docs.docker.com/engine/network/port-publishing/).
    No Mac folders, Docker sockets or SSH agent forwarding. Keep the guest
    daemon's live restore off and use only the guest CLI.
 2. **Storage.** For a Studio-only smoke test, simulate the two roots with
    local test folders in a disposable guest. Leave the NAS service units
-   off. For the actual NAS rehearsal use a **fresh** guest and the
+   off. With [fresh approval](#accounts-and-rollback), use a **fresh** guest and the
    [two test mounts](#nas-mounts-and-startup). Never cover local test data
    with a mount. Do not use personal files in either test.
 3. **Fixtures.** The December 23 rehearsal set has 11 public inputs
@@ -204,9 +212,10 @@ Use fresh test locations, individual credentials and public fixtures only.
    editing round trip, playback, seeking, download hashes and a guest restart.
 6. **Roll back.** Stop only the guest's test project and VM. Verify the
    test listener disappears and existing Docker workloads, Unsloth,
-   dashboard, NAS sources and network routes are unchanged. If enabled,
-   withdraw only the trial route, grants and autostart entry. Preserve
-   failed batches and evidence. No volume pruning or source deletion.
+    dashboard, NAS sources and network routes are unchanged. Under the
+    [approved rollback plan](#accounts-and-rollback), withdraw only the
+    trial route, grants and autostart entry if enabled. Preserve failed
+    batches and evidence. No volume pruning or source deletion.
 
 **Before accepting a new deployment:** compare the paths listed by the
 source, guest and server with the manifest. Check every digest too.
@@ -215,8 +224,8 @@ spaces. Confirm it appears once and prior album memberships survive.
 Include a separate test tree with over 300 subfolders before scaling.
 There are reports of [external scans failing on Immich 4.0.1](https://github.com/immich-app/immich/issues/34372)
 and [incomplete SMB listings in a particular Apple container image](https://github.com/apple/container/issues/1732).
-The Studio test used local storage. Repeat these checks over SMB.
-Any mismatch blocks the personal trial.
+Repeat the Immich scans on the approved DSM shares.
+Any mismatch blocks the [personal trial](../global-photos.md#first-trial-and-rollout).
 
 ### Studio results
 
@@ -251,7 +260,38 @@ pilot directory occupied about 8.4 GiB including the cache and evidence.
 No host autostart, NAS, personal media or routing changes were made.
 The NAS checker refused startup without its configuration. The three
 systemd units passed dependency and syntax checks with temporary mount
-definitions only. They were never enabled. Use a fresh guest for SMB.
+definitions only. They were never enabled.
+
+### Isolated SMB rehearsal
+
+On December 23, 2026 the fresh `studio-photos-nas` Lima guest ran ARM64
+Linux `6.8.0-155-generic` on ext4, Docker Engine 29.10.2 and Compose 5.8.1.
+The three pinned images were present. No Immich stack containers started.
+Samba 4.19.5 ran entirely on guest loopback in private PID, mount and
+network namespaces. Both [SMB 3.1.1 sessions](#nas-mounts-and-startup)
+were encrypted and used separate accounts.
+
+- **Permissions.** Samba denied each account the other share. A library
+  write failed at the server (`EACCES`) even with a writable client mount,
+  and at the client (`EROFS`) with `ro`. The service account could not
+  write at the share root (`EACCES`). Inside `Immich`, writing a test file,
+  `fsync`, read-back in both directions and deletion all succeeded.
+- **Contents.** All [16 public SHA-256 digests](public.sha256) matched
+  over CIFS and again after recovery. Both directory listings returned
+  all 301 numbered subfolders with spaces in their names.
+- **Mount identity.** Linux reported a read-only VFS mount over a writable
+  CIFS superblock. This is normal. A remount immediately reused both the
+  `mountinfo` ID and device number. The revised [checker](check_storage.py)
+  detected the replacement using `statx` with `STATX_MNT_ID_UNIQUE`. It
+  also rejected a missing share, wrong marker, empty `Originals` and a
+  simulated low-space condition.
+- **Disconnect.** The external `timeout` returned 124 after 20.02 seconds
+  in isolation. Actual NAS timeout behavior and a systemd stop of the
+  running stack remain unverified.
+
+Shutdown was clean. No test mounts remained. All 21 Docker Desktop
+container IDs, the Tailscale Serve configuration and the listeners for
+the dashboard and Unsloth were unchanged.
 
 ### Capture times
 
@@ -290,15 +330,134 @@ that photo imported the caption and rating. The offset remained correct
 and search found the rating. Check the files, metadata and search results
 again after processing. Exclude private fields from any shared edition.
 
+## NAS trial approval
+
+The read-only DSM preflight on December 23, 2026 found SMB 3.1.1 encryption
+available for negotiation, three healthy Btrfs volumes on SHR and no
+explicit grants to the default `users` group on the eight shares checked.
+**User Home is enabled:** each new user would get a `home` outside the
+two test shares. Both proposed share names and both local usernames were
+available. The preflight session signed out without making changes.
+
+With the owner's approval, two empty shares and two disabled accounts
+were then created for the public rehearsal. The eight original shares and
+the recorded administrator, default and access settings matched the
+baseline. No existing accounts, shares, groups, application permissions
+or homes were changed. The temporary DSM administrator signed out and the
+browser closed. See [Accounts and rollback](#accounts-and-rollback) for
+the limits on further work.
+
+### Choosing the test volume
+
+**Both trial shares were created on `/volume3`.**
+The owner confirmed availability and [exclusion from existing backups](#backup-and-snapshot-choices)
+for this trial. The 318 Studio test downloads totaled about 301 MiB.
+
+| DSM path | Total GiB | Free GiB | Shares at preflight | Use in the trial |
+| --- | ---: | ---: | ---: | --- |
+| `/volume1` | 4,941 | 3,736 | 5 | Leave room for `homes` and `photo`. Check the effects of account creation here even if the test files go elsewhere. |
+| `/volume2` | 4,800 | 4,008 | 2 | Most free space. Outside this trial. |
+| `/volume3` | 983 | 980 | 1 | Least occupied at preflight. Keep the existing share untouched. Check both new quotas and cleanup in one place. |
+
+These are rounded-down DSM readings from December 23. Recheck before use.
+All three [volumes share one storage pool](https://kb.synology.com/en-us/DSM/help/DSM/StorageManager/volume_create_volume?version=7)
+on two disks with one-disk fault tolerance. Splitting shares between
+volumes can separate capacity limits and schedules. It gives no independent
+copy or protection against loss of the pool. While isolation or retention
+is uncertain, keep the trial on the Studio. Leave the pool, existing
+shares and protection jobs intact.
+
+The [shared folder quotas](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/file_share_create?version=7)
+are [recorded below](#accounts-and-rollback). Enforcement remains untested.
+Stop with at least 1 GiB unused in the service quota and on its volume.
+Check both: SMB may report volume space even when a share is nearly full.
+Leave room for snapshots separately.
+Keep WriteOnce locks, indexing, sync and the recycle bin off for the trial.
+For future shares, review creation-only options such as data checksums
+and any scrub impact before creation.
+Keep the public fixtures and checksums on the Studio.
+
+### Backup and snapshot choices
+
+The owner confirmed that existing backups, scheduled scripts, snapshots,
+replication and sync do **not** cover these two new shares or any automatic
+home directories for the trial accounts under `homes` on `/volume1`.
+The package check alone could not establish this: none of the 29 installed
+IDs matched the tools checked. Leave protection jobs unchanged. Stop if observed coverage
+differs. Recheck job selections, external clients, destinations, encryption,
+last successful run and retention before choosing permanent storage.
+
+| Policy found | Public rehearsal | Permanent library |
+| --- | --- | --- |
+| Selected folders only | Prefer shares outside current jobs with no new scheduled backups or snapshots. Recreate fixtures from their verified sources. | Explicitly include the library, private archive and service state, and test restoring them. |
+| Whole volume or system | [Hyper Backup automatically includes new shares on a selected volume](https://kb.synology.com/en-us/DSM/help/HyperBackup/data_backup_source?version=7). Choose another volume or approve the retained copies, destination and expiry first. | Check what the job really captures. A NAS job cannot capture the live database or active catalog on the Studio. |
+| Ordinary snapshots | Optional if deliberately rehearsing file recovery. Restore a test file to an empty path and compare its hash. Record expiry and storage use. | Fast recovery from mistakes. Take a recovery point before major changes and keep versions according to the loss window. |
+| Immutable snapshots or replication | [Protected snapshots can prevent deleting a share](https://kb.synology.com/en-us/DSM/help/SnapshotReplication/snapshots?version=7). Choose a different target or explicitly accept delayed cleanup and record the earliest removal date. | Where supported, consider a 7–14 day lock after measuring storage growth and practicing recovery. Protect the independent copy too. |
+
+Leave existing schedules, permissions and retention intact. If a policy
+is unknown or conflicts with cleanup, stop. Even public test data can
+include private account records and database dumps. Never purge backup
+history to erase a trial.
+
+### Accounts and rollback
+
+**DSM configuration, December 23.** Both accounts were disabled with no
+active sessions. Their random passwords were not retained. DSM showed
+these permissions; access over SMB remains untested.
+
+| Trial share | Quota | Read-only | No access |
+| --- | ---: | --- | --- |
+| `StudioPhotosTestLibrary` | 2 GiB | `studiopilotread` | `studiopilotdata` |
+| `StudioPhotosTestService` | 5 GiB | `studiopilotdata` | `studiopilotread` |
+
+The owner accepted inherited access to other resources for these trial
+accounts. This supersedes the proposed SMB-only restrictions and individual
+`homes` denials. Keep existing permissions and User Home unchanged.
+The [ACL](https://kb.synology.com/DSM/tutorial/How_to_manage_ACL_settings_on_your_Synology_NAS)
+for writing inside the service share's `Immich` directory remains untested.
+
+**Keep both accounts disabled.** Before enabling either account or
+cleaning up trial resources, obtain fresh, explicit owner approval for
+the exact actions, verification and rollback. The plan must include a
+reliable way to disable both accounts and remove trial credentials even
+if the administrator session expires. The owner must sign in again as
+administrator in a separate local DSM window on the Studio. Keep the
+dashboard read-only.
+
+For an approved test, check each encrypted session before loading media
+without listing private content. Verify each account is denied the other
+trial share. Confirm library writes fail even with a writable client and
+the service account cannot write at its share root. Test writing,
+syncing, reading back and deleting a file inside `Immich`. Check quota
+enforcement and free space. Stop on unexpected access. Record effective
+permissions before and after without storing secrets.
+
+For rollback, stop the test stack, unmount both shares and stop the VM.
+Disable both accounts, verify their sessions are closed and remove trial
+credentials. Inventory remaining test data, homes and retained copies.
+Remove only explicitly approved trial resources. If deletion is blocked,
+leave access disabled and record the remaining retention. Compare existing
+permissions, jobs, services and routes with the baseline. Keep the evidence
+and investigate any discrepancy.
+
+Live SMB access, disconnect handling under systemd, the
+[public Immich rehearsal](#public-media-rehearsal) over SMB and an
+[independent restore](#private-access-and-recovery) remain unverified.
+
 ## NAS mounts and startup
 
-Use two isolated **guest SMB 3.1.1 mounts** on the same verified NAS.
-Verify the Ubuntu guest has `cifs-utils` and a working kernel CIFS client.
+After [fresh approval](#accounts-and-rollback), use separate sessions for
+the two **guest SMB 3.1.1 mounts** on the same verified NAS.
+Require `cifs-utils`, a working kernel CIFS client and Linux 6.8+ with
+unique mount IDs. The checker refuses to proceed if these IDs are unavailable.
 Give the library account read-only rights and a second account write
 rights only inside `Immich` on the service share. Keep both credentials
 in separate root-only guest files. Do not reuse owner or DSM admin credentials.
-Use `seal,cache=none,nodev,nosuid,noexec` with separate sessions. Validate
-support, filesystem semantics, throughput and quota on test shares first.
+
+The checker requires the [rehearsed](#isolated-smb-rehearsal) options
+`vers=3.1.1,seal,nosharesock,nodfs,actimeo=0,cache=none` and
+`nosuid,nodev,noexec`. The rehearsal also used `soft,echo_interval=5,sec=ntlmssp`.
+Validate support, filesystem semantics, throughput and quota on test shares first.
 Restrict access at the share and directory levels. The native dump was
 created with mode `0644` in the disposable guest. Test that unrelated
 accounts cannot open the service tree or backups.
@@ -376,3 +535,39 @@ Rehearse a fresh isolated restore with identical container paths, matching
 versions and no sharing. Verify hashes, edits, album membership and account
 boundaries. Before upgrades retain the previous complete state; recover
 it in isolation rather than running older code against an upgraded database.
+
+### Choosing permanent protection
+
+Size the permanent volume after the [source inventory](../photo-inventory.md).
+For example, 259 GiB of candidate Lightroom media plus 26–52 GiB of
+generated files is **285–311 GiB** before other sources, edits, versions,
+staging and growth. Count existing files in place once. Track peak free
+space during imports and how much changed data each snapshot retains.
+
+As a starting policy for review, keep daily recovery points for 30 days
+and monthly ones for a year for originals, sidecars, edited masters,
+recipes, closed catalogs, manifests and portable album records. Back up
+each accepted batch before releasing its source. Schedule a daily database
+dump and take another after major organization work. Keep writes paused
+while pairing the dump with its matching files and configuration. A day
+between backups risks up to a day of recent work. Adjust the schedule
+after measuring how much could be lost and how long a restore takes.
+
+Keep a full independent recovery set initially, including `/data`.
+Shorten retention for regenerated thumbnails and transcodes only after
+proving the rebuild time and confirming they can be reproduced. Never
+exclude uploads, profiles or dumps as if they were a cache.
+
+| Independent destination | Benefit | Obligation |
+| --- | --- | --- |
+| Rotating encrypted USB disks | Fast local restore and an unplugged copy. | Rotate, verify and keep one offsite. Budget for the whole set on each disk. |
+| A second NAS in another location | Automated versioned copies and remote recovery. | Separate credentials, retention protected from the source, maintenance and adequate bandwidth. |
+| Encrypted cloud backup | Offsite automation without another NAS. | Verify privacy, recurring storage and retrieval costs, upload time and a complete download with the recovery key. |
+
+Aim for the working copy and two independent copies, including one
+offsite and one offline or immutable. A local snapshot shares the fate of
+its volume. SHR can help with disk failure within the pool's tolerance.
+Neither protects against losing the NAS. Rehearse a restore to fresh
+storage with the original NAS unavailable. Compare the manifest, open an
+edit, play a video, recover the album and check access from a phone.
+Repeat after upgrades and on a regular schedule.

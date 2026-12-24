@@ -82,8 +82,8 @@ GALLERY_PATHS = {f"{GALLERY}/{file}" for file in GALLERY_FILES}
 # Barry now holds the reader artwork, including the former poster. The older
 # gallery checkout also contains copies and photos outside the published set.
 RETIRED = {"GitHub/BlonienCove", "GitHub/MatterKeepCove", "GitHub/InnerSanctum/workspace/posters/cove.webp"}
-# Sample captures, credits and renditions belong only in the Photos trial.
-PHOTO_SAMPLES = "GitHub/InnerSanctum/workspace/photo-samples"
+# Keep fictional captures and local design studies out of the owner's inventory.
+SAMPLES = {"GitHub/InnerSanctum/workspace/photo-samples", "GitHub/InnerSanctum/workspace/preview"}
 
 
 def allowed(name):
@@ -101,7 +101,7 @@ def visible(info, device):
 
 
 def checked_info(parent, name, path, device):
-    if path == PHOTO_SAMPLES or path in RETIRED or (path != GALLERY and not allowed(name)):
+    if path in SAMPLES or path in RETIRED or (path != GALLERY and not allowed(name)):
         return None
     gallery = path == GALLERY or path.startswith(GALLERY + "/")
     if gallery and path not in GALLERY_DIRS and path not in GALLERY_PATHS:
@@ -222,6 +222,8 @@ def preview(parent, request, device, parts, folder=""):
         raise ValueError("Not a regular file")
     if mode != "poster" and stamp(info) != request["stamp"]:
         raise ValueError("Stale record")
+    if mode == "verify":
+        return  # Metadata only. No file open, decoding or content read.
     if info.st_size > request["limit"]:
         raise ValueError("Too large")
     with child(parent, name, info, False) as fd:
@@ -260,6 +262,12 @@ def main():
         device = os.fstat(home).st_dev
         if request["mode"] == "scan":
             scan(home, request, device)
+        elif request["mode"] == "verify":
+            for record in request["records"]:
+                parts = record["path"].split("/")
+                if parts[0] not in request["roots"] or len(parts) < 2:
+                    raise ValueError("Outside library")
+                preview(home, {**record, "mode": "verify"}, device, parts)
         else:
             parts = request["path"].split("/")
             if parts[0] not in request["roots"] or len(parts) < 2:
