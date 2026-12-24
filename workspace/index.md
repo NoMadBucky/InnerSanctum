@@ -2,12 +2,12 @@
 
 ## Directory Listing
 
-* [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. [Try the sample library](README.md#try-the-photos-sample) or review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
-* [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and proposed storage views.
+* [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. Try the [sample library](README.md#try-the-photos-sample) or [offline Canon contact sheet](README.md#try-the-canon-contact-sheet-offline). Review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
+* [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and [Locations and copies](README.md#locations-and-copies).
 * [Graph research](graph-research.md) - Compare approaches to navigation, evidence, local queries and change history.
 * [Choosing financial apps](finance.md) - Finance Plan research on Sure, Actual Budget, Portfolio Performance, GnuCash and Firefly III.
 * [Data sources and access](data-sources.md) - What each reader can see, the credentials it requires and how to account for disconnected sources.
-* [Immich on the Mac Studio](immich/README.md) - Keep media on Synology, process it on the Studio and publish LightCraft edits to the private viewer. Includes the public rehearsal and storage checks.
+* [Immich on the Mac Studio](immich/README.md) - Paused trial, public media results and storage checks. See [Canon CR2 on Synology](global-photos.md#canon-cr2-on-synology) for the separate read-only viewing test.
 * [Gather photos](README.md#gather-photos) - Try the dashboard or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
 * [Photo inventory and Synology copies](photo-inventory.md) - Account for every source, preserve relationships, verify NAS copies and keep up with new arrivals.
 * [Lightroom bulk export and recovery](lightroom.md) - Rehearse one album, download every part, preserve versions and resolve missing originals.
@@ -37,7 +37,8 @@
 
 See the [change log](../log.md#2026-12-23) for dashboard release checks.
 Browser tests used disposable data. Public feed checks used no credentials.
-Inbox and Keychain checks used simulated services.
+Automated Inbox and Keychain tests used simulated services. The separately
+approved [Studio setup](mailbox.md) passed both read-only Inbox checks.
 The guides describe the source checkout and dated evidence. Check the
 [project registry](../project-registry.md) for supported site routes and
 recorded status. A method in a reference grants no authority to run it.

@@ -1,12 +1,18 @@
 ---
 type: Playbook
-title: Immich on the Mac Studio
-description: Store media on Synology and run Immich in a dedicated Linux guest on the Studio alongside native LightCraft.
+title: Immich on the Mac Studio · paused trial
+description: Public media results, storage requirements and safeguards for the paused Immich rehearsal.
 tags: [photography, video, synology, immich, lightcraft, docker, lima, recovery]
 sources:
   - resource: Owner's Synology, Mac Studio, Lima and Docker Compose decisions, 2026-12-23
+  - resource: Owner's requirement for temporary Studio use only, 2026-12-23
   - resource: Isolated Mac Studio pilot with public media on guest-local ext4 storage, 2026-12-23
   - resource: Guest-only Samba and CIFS rehearsal, DSM preflight and owner-approved trial provisioning, 2026-12-23
+  - resource: Offline review of saved trial status, sign-out and Resource Monitor checks, 2026-12-23
+  - resource: Approved DSM trial account and Resource Monitor checks, 2026-12-24
+  - resource: /workspace/immich/trial-state.mjs
+  - resource: /workspace/immich/trial-state.test.mjs
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/ResourceMonitor/rsrcmonitor_connection?version=7
   - resource: https://kb.synology.com/DSM/tutorial/How_to_manage_ACL_settings_on_your_Synology_NAS
   - resource: https://kb.synology.com/en-us/DSM/help/DSM/StorageManager/volume_create_volume?version=7
   - resource: https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/file_share_create?version=7
@@ -23,18 +29,25 @@ sources:
   - resource: https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md
   - resource: https://github.com/apple/container/blob/1.8.0/skills/container/references/docker-migration.md
   - resource: Local Apple container signature, version and CLI help checks, 2026-12-23
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
 ---
 
 # Immich on the Mac Studio
 
-**Synology stores the library. The Mac Studio does the work.** Open Immich
-on a computer or phone to browse photos and play video. Use LightCraft on
-the Studio for RAW development. A new edit appears in Immich after its
-viewing copy is approved, verified and indexed. Keep the existing Mac
+**Paused trial.** The new photo viewer must work without permanent photo
+storage on the Mac Studio. Both Studio configurations considered here
+require persistent state. The [Canon viewing test](../global-photos.md#canon-cr2-on-synology)
+used Synology File Station and temporary Studio processing. Keep the existing
 sources, Synology Photos, Lightroom and Apple Photos intact.
 
-**Status, December 23, 2026:** the [Studio pilot](#studio-results) ran
+**December 24, 2026:** the [disabled account check](#checking-the-disabled-accounts)
+stopped because DSM did not identify every user with an open file.
+Both trial accounts remained disabled. No password change was attempted.
+The owner set that exercise aside. A separate test with five public CR2s
+used the library share without activating either account or starting
+Immich. The verified copies and empty test folder were removed.
+
+**December 23, 2026:** the [Studio pilot](#studio-results) ran
 Immich on local ext4. The [guest-only SMB rehearsal](#isolated-smb-rehearsal)
 passed with Samba on loopback. Both VMs stopped. The [NAS trial](#nas-trial-approval)
 paused with two empty shares and both accounts disabled. No NAS shares
@@ -42,7 +55,25 @@ were mounted and no media went to the NAS. There is no live Immich route
 in the project registry. Persistent startup, personal media, migration and
 remote access each require separate approval.
 
+## Why the Studio trial is paused
+
+An [external library](https://docs.immich.app/features/libraries/) can
+keep originals in place. The one-share proposal would still have kept
+the database, thumbnails, previews and converted video on the Studio.
+The two-share templates move generated media to the NAS but still need
+a persistent local PostgreSQL database. Do not put its live data directory
+on an SMB share. A database dump alone cannot serve a running viewer.
+
+Reconsider Immich only if there is a suitable host for its durable state,
+with capacity, maintenance and recovery agreed separately. No NAS server
+installation is assumed. The following sections preserve the earlier
+design, its tests and the safeguards for the existing trial resources.
+Any staging, account changes, mounts or cleanup still require
+[approval and rollback](#accounts-and-rollback).
+
 ## Storage and processing
+
+**Two-share design in the current templates:**
 
 | Location | Contents | Access |
 | --- | --- | --- |
@@ -64,9 +95,8 @@ in one Lightroom area could need another **26–52 GiB** if all were indexed.
 That area is only one source. Add edits, dumps, retention, snapshots,
 growth and backups separately. Measure actual NAS and guest usage on
 the [pilot](#public-media-rehearsal) before sizing the full collection.
-Measure grid latency with the NAS over wired Ethernet. Consider a local
-thumbnail cache only if the measured experience justifies it; Immich keeps
-both thumbnail sizes together.
+Measure grid latency with the NAS over wired Ethernet. Immich keeps both
+thumbnail sizes together.
 
 ### One photograph from camera to phone
 
@@ -422,7 +452,9 @@ the exact actions, verification and rollback. The plan must include a
 reliable way to disable both accounts and remove trial credentials even
 if the administrator session expires. The owner must sign in again as
 administrator in a separate local DSM window on the Studio. Keep the
-dashboard read-only.
+dashboard read-only. The [Canon reader recovery check](../global-photos.md#dsm-recovery-after-sign-out)
+concerns one account. It leaves Immich paused. The following two-account
+test requires its own approval.
 
 For an approved test, check each encrypted session before loading media
 without listing private content. Verify each account is denied the other
@@ -443,6 +475,60 @@ and investigate any discrepancy.
 Live SMB access, disconnect handling under systemd, the
 [public Immich rehearsal](#public-media-rehearsal) over SMB and an
 [independent restore](#private-access-and-recovery) remain unverified.
+
+### Checking the disabled accounts
+
+**December 24, 2026 · verification incomplete.** The [approved reader check](../global-photos.md#dsm-recovery-after-sign-out)
+matched the private Tailscale peer, both share identities, both user IDs
+in the share permissions, all four grants and the eight original shares'
+recorded permissions. Both quotas showed zero use and both accounts were
+disabled. Two complete **Connected Users** lists included the reviewing
+administrator and neither trial name. In both **Accessed Files** lists
+some rows showed `-` for the user with no user ID. The row counts
+matched DSM's totals. We could not tell which accounts had those files open.
+
+No password change was attempted. The first window closed without a
+verified logout. DSM confirmed sign-out in the second window. No VM,
+SMB client or Immich service was started. Keep both accounts disabled.
+
+**Offline review, December 23.** The saved records matched both account
+creation records, distinct share identities, quotas and grants. The final
+check recorded two disabled accounts and zero sessions. DSM then showed
+the login screen after sign-out. The records lack a second, independent
+check of open files. They cannot establish current state.
+
+For a separately approved check, first verify the original Tailscale peer,
+route and fresh owner login in a temporary window. Use the administrator
+account separate from the dashboard. Match user IDs and share identities
+against the private records before reading the following summaries:
+
+- Confirm the eight original shares and their permissions match the
+  baseline. Check both trial accounts are disabled, both trial quotas
+  show zero use and the four [permissions](#accounts-and-rollback) match.
+  Quota use alone cannot establish that a directory is empty.
+- Refresh both **Connected Users** and **Accessed Files** in
+  [Resource Monitor → Connections](https://kb.synology.com/en-global/DSM/help/DSM/ResourceMonitor/rsrcmonitor_connection?version=7).
+  In the private window, give `trialActivity` only each unfiltered list's
+  full account names and independent total (`{ users, total }`). Never
+  use shortened display labels. Require the signed-in administrator
+  to appear in Connected Users. Count both trial names across all services,
+  including qualified names. Keep only aggregate counts outside the window.
+  Stop if either list is filtered, incomplete, ambiguous or reaches 500 rows.
+- Require zero connections and open files. Wait at least 30 seconds
+  after completing both reads, then repeat the whole check from fresh
+  data. On every exit, including a failed check, sign out if possible,
+  confirm the login screen and close the temporary window. Report any
+  unconfirmed sign-out separately. Complete the review, including the
+  offline evaluation, within five minutes of sign-in. These are local
+  review limits. A clock discrepancy or missed check leaves the observation
+  unverified.
+
+The [offline checker](trial-state.mjs) compares the two timestamped
+summaries and sign-out result. Run `node --test workspace/immich/trial-state.test.mjs`
+from the repository root for [fictional examples](trial-state.test.mjs).
+The checker has no DSM connection. It relies on the operator for the
+source, identity and freshness of each read. It cannot certify credential
+removal, rule out later reconnection or authorize account activation.
 
 ## NAS mounts and startup
 

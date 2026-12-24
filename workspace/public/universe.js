@@ -24,6 +24,9 @@ export function bindUniverse({ projects, data, request, show, element, signal })
   const originals = new WeakMap()
   let state = data.universe, reader, thumbnails, editor, saving, redraw, project, inspected
   let checked = 0, resolved = false, scans = 0
+  // Locations can see a newer revision without fetching the map or its
+  // covers. Do not assign that revision to older, still-displayed metadata.
+  let latestRevision = state?.revision ?? 0
   const currentFile = item => resolved && item.checked === checked
   const world = alias => state?.projects.find(row => row.alias === alias)
   const description = alias => world(alias)?.display ?? projectDefaults
@@ -123,6 +126,16 @@ export function bindUniverse({ projects, data, request, show, element, signal })
   function scanning() {
     if (++scans === 1) retire()
   }
+  function cachedIndex({ checked: next, revision }) {
+    if (scans || next && next < checked) return
+    if (revision > latestRevision) latestRevision = revision
+    // A passive Locations lookup can discover a replacement, an expired
+    // index or a newer map. Defer resolving its covers until a normal read.
+    if (next > checked || (reader || resolved) && (!next || revision !== state?.revision)) {
+      checked = Math.max(next, checked)
+      retire()
+    }
+  }
   function index(stamp, rescan) {
     const next = Number(stamp)
     if (next > checked) {
@@ -137,7 +150,8 @@ export function bindUniverse({ projects, data, request, show, element, signal })
     // A newer revision can arrive via a list while a write response is in
     // transit. A newer scan can also change every ID at the same revision.
     const stamp = Number(response.headers.get('X-Library-Checked'))
-    if (scans || result.revision < (state?.revision ?? 0) || stamp && stamp < checked) return
+    if (scans || result.revision < latestRevision || stamp && stamp < checked) return
+    latestRevision = result.revision
     // Zero means the Mac has no active index (for example after expiry).
     // A project-only edit can still succeed; keep the last scan watermark.
     if (stamp) checked = stamp
@@ -160,7 +174,7 @@ export function bindUniverse({ projects, data, request, show, element, signal })
     }
   }
   function ensure() {
-    if (!resolved && !reader && !scans && data.macFiles && state?.revision) {
+    if (!resolved && !reader && !scans && data.macFiles && latestRevision) {
       request('/library', { view: 'coverage' }).catch(() => {})
     }
   }
@@ -442,7 +456,8 @@ export function bindUniverse({ projects, data, request, show, element, signal })
     clearCovers()
     state = inspected = redraw = null
   }, { once: true })
-  return { paint, cover, scanning, index, inspect, describe, close, related, description, file, edit, ensure, editable: () => !!state,
+  return { paint, cover, scanning, index, cachedIndex, inspect, describe, close, related, description, file, edit, ensure, editable: () => !!state,
+    inventory: () => ({ checked, revision: latestRevision, resolved, scanning: !!scans }),
     snapshot: () => state,
     observe(callback) { redraw = callback } }
 }

@@ -14,7 +14,8 @@ opens the entire dashboard. There are no additional dashboard passkey prompts.
 After unlocking, use the [Home](../docs/home-design.md) banner to open
 the [Project map](#project-map), inspect a file in File X-Ray or browse
 the [feeds](#home-feeds). The optional [mailbox.org preview](mailbox.md)
-requires separate setup. Inbox and Keychain checks used synthetic data.
+requires separate setup. The Studio passed the approved read-only Inbox
+checks before and after saving to Keychain on December 23, 2026.
 
 After sign-in, click or tap the **Orb of the Secret Fire** to explore.
 Hover over the Orb or give it keyboard focus to see the **Explore**
@@ -25,7 +26,8 @@ The twelve stationary marbles lead to Home Hub and eleven projects.
 Choose a project marble to explore its map or its name to read project
 details. **Project map** opens all projects together. Type to find sections, places, active
 interests, guides and project briefs. Try `Inbox`, `Bluesky`, `Headlines`,
-`Media assets` or `USB drives`. Enter opens the first match. Use the
+`Media assets`, `Locations` or `USB drives`. Search `Canon RAW` to open
+Gather photos. Enter opens the first match. Use the
 arrow keys to choose another result. Escape closes the map. The central
 sunset returns home.
 
@@ -131,8 +133,45 @@ restores the camera. Drag to orbit, Shift-drag or use the arrow keys to
 pan. Activate the map to zoom toward the pointer or use **+ / −**. The
 list also works without gestures. Escape closes one layer at a time.
 Filters, branch, selection and camera stay in the unlocked tab. Bookmark
-`/#explore/progress`, `/#explore/sources` or a project view such as
+`/#explore/progress`, `/#explore/sources`, `/#explore/locations` or a project view such as
 `/#explore=bijou/progress`. URLs can retain project aliases.
+
+### Locations and copies
+
+Choose **Locations** in Explore, search
+the Orb for **Locations and copies**, or use `/#explore=bijou/locations`
+for a project. From **File X-Ray**, follow the same file into Locations.
+If the inventory has changed, choose the record again.
+
+1. Select a project and source in **Files by project**. One file can
+   belong to several projects. The **All files** row counts it once per
+   occurrence. A dash indicates incomplete coverage. Expand **Coverage
+   and access** to see when a source was observed.
+2. **This Mac** reads the existing index. **Reload view** checks that
+   index again. Neither walks the disk. Open **Files** to build or refresh
+   the index. Scans replace temporary file IDs; the server drops the
+   index after 15 idle minutes.
+3. For a disconnected drive, open a [saved inventory](#save-and-reconnect-a-private-inventory)
+   in Gather, then choose **Locations and copies → Find offline**. This
+   searches saved paths with no attached file. Select one Gather source
+   to **Group this source by project** for this tab. Reopening a list
+   starts a new selection. Gather searches and records stay in the tab;
+   Synology previews stay out of Locations.
+4. Compare **Saved match** with **Verified match**. A verified match
+   requires equal nonzero sizes and equal full SHA-256 checksums from
+   two reads this visit. Use **Check for matches** or **Reconnect files**
+   in Gather. For eligible Mac originals, **Check bytes** reads the file
+   into this tab. This view keeps up to 64 Mac checks until departure or
+   invalidation. Compare across open Gather records, the current Mac page
+   and those checks. Matching content alone establishes no independent
+   backup or successful restore.
+
+For an offline demonstration, run `node workspace/locations-sample.mjs`
+and open the printed `Locations.html` file. The 22 fictional records
+include the Blonien Cove shirt artwork, a renamed Synology copy, a
+different illustration with the same name and a saved USB inventory.
+**Find offline** narrows the list to four entries. **Reset view** starts
+over. The study uses simulated checks and has no network access.
 
 ### Offline illustration
 
@@ -175,7 +214,8 @@ Search the briefs by title, goal or status. **Overview** also lists them.
 Each opens a guide with expandable **Sources and metadata**. Briefs create
 no project routes, deadlines or Chat permissions. Start with the
 [Global photos plan](global-photos.md) and [archive register](archive-catalog.md).
-In the Orb, try `HEIC RAW`, `Photo inventory` or `Lightroom bulk export`.
+In the Orb, try `Canon CR2 Synology`, `HEIC RAW`, `SMB Canon`, `SFTP Tailscale`,
+`Photo inventory` or `Lightroom bulk export`.
 In this checkout, search `graph zoom` for [Exploring projects and files](library-design.md)
 or `source boundaries` for [Data sources and access](data-sources.md).
 The guides distinguish the working map from proposed cross-source catalogs.
@@ -484,6 +524,35 @@ should read **Embedded camera JPEG**. Try **Compare** with a bundled still.
 The collection includes no RAW files. The separate **Sample** album
 simulates RAW sources.
 
+### Try the Canon contact sheet offline
+
+Run `node workspace/photo-samples/offline.mjs --canon` from the repository
+root. Open the printed `Canon.html` file. This private development study
+has no network access, bundled camera files, sign-in or connection to the
+dashboard. Use disposable local examples. Individual files can arrive
+without their parent path, so the viewer cannot check which folder they
+came from. Selecting a cloud file can cause the provider to download it in full.
+
+1. **Choose CR2 files** opens up to 500 selected files, 12 per page.
+   Search by filename. Each visible tile requests the small JPEG stored
+   by the camera. The caption shows the original's size and how much of
+   the file the viewer requested for that tile.
+2. Open a tile, even one marked **Thumbnail unavailable**. The camera
+   may still have supplied a larger JPEG. **Photo info** shows the
+   displayed dimensions and the bytes requested for that preview.
+   The byte count excludes the tile and any extra reads by the device.
+3. Choose **Compare** to pin one frame and use the filmstrip or arrow
+   keys to change the other. **Zoom** shows the selected frame alone.
+   Closing returns to its tile. Replacing or clearing the selection,
+   reloading or leaving the page releases the file references and clears
+   favorites. The original files stay in place.
+
+The [contact sheet](photo-samples/canon.js) requests slices in the browser.
+It saves no catalog or thumbnails. In a separate [local SMB test](global-photos.md#encrypted-smb-for-canon-previews)
+the Studio read ranges over an encrypted connection and returned temporary
+JPEGs. Both show the camera's rendition. Checking the original or applying
+RAW edits requires a separate workflow.
+
 ### Review local files
 
 Use disposable exports for testing. **Choose files** or drop individual
@@ -580,14 +649,22 @@ in **NAS files** or **Synology Photos** first.
   existing Synology still previews, including for videos. Dates use your
   device's time zone. Use DSM for originals and playback.
 - **NAS files · Mac Studio** browses [File Station folders](file-station.md#mac-studio-previews-in-gather).
-  Check up to 12 eligible stills on one page, each up to 32 MiB, then
-  choose **Create previews**. This requests a full file read on the Mac
-  for each selection. The tab receives temporary JPEGs and limited capture
-  details. The Mac may use an embedded image even for RAW files. The view
+  Check up to 12 eligible stills on one page, then choose **Create previews**.
+  The tab receives temporary JPEGs and limited capture details. The view
   holds up to 24 Studio items, including failed renders.
 
-**Displayed** identifies these as **Synology still preview** or
-**Mac Studio · JPEG preview**. Neither verifies a full RAW decode.
+**Canon CR2.** Select files marked **Camera JPEG**,
+including originals over 32 MiB. The Studio reads the start of each CR2
+for the grid. Open a tile to request the larger embedded image. If the
+small thumbnail is missing, try opening the tile anyway. Choose **Compare**
+to pin a photo, then use the filmstrip or arrows to change the other one.
+**Zoom** returns to one image. The Studio reads other supported stills
+in full, up to 32 MiB each. **NAS files** also links to **Gather photos**;
+choose the folder again there. The link carries no path or selection.
+
+**Displayed** identifies the source as **Synology still preview**,
+**Mac Studio · JPEG preview** or **Embedded camera JPEG**. A preview
+cannot confirm a full RAW decode, original integrity or sidecar edits.
 Leaving Gather clears both NAS sources and their favorites. A detected
 access change can also clear them. Local selections survive navigation
 within the unlocked tab. Neither NAS source participates in checksum
@@ -661,10 +738,16 @@ has no Photos upload, edit, share or delete actions.
   See [read tests, API versions and the CRUD reference](synology-photos.md)
   for the features tested with a live library and those tested with fixtures.
 
-The [global photos plan](global-photos.md) uses Synology storage, native
-LightCraft editing and [Immich on the Studio](immich/README.md). The
-checkout contains deployment templates. The dashboard has no Immich
-connection. See the [viewing tests](global-photos.md#photos-and-video-playback)
+The [global photos plan](global-photos.md) keeps storage on Synology.
+An [isolated File Station test](global-photos.md#canon-cr2-on-synology)
+displayed all five public Canon CR2s using temporary Studio processing.
+The [encrypted SMB rehearsal](global-photos.md#encrypted-smb-for-canon-previews)
+used a local server and five public CR2s. Their thumbnails required
+120,341 file bytes. The [SFTP experiment](global-photos.md#sftp-over-tailscale)
+also ran locally. DSM reported SFTP disabled on December 23. The dashboard
+has no SMB or SFTP connection. Further live tests need separate approval.
+The [Immich trial](immich/README.md) is paused. The dashboard has no
+Immich connection. See the [viewing tests](global-photos.md#photos-and-video-playback)
 and [album organization](global-photos.md#organize-once). Home's photo counts
 cover the connected Synology spaces only. Use the [inventory procedure](photo-inventory.md)
 to plan verification of originals outside the dashboard.
@@ -763,8 +846,8 @@ Use **Refresh** for another check. There is no polling. **Clear inbox view**,
 hiding Inbox in **Sections**, going offline or locking cancels a pending
 read and clears the rows and badge. Showing Inbox again in the same
 unlocked tab leaves it clear until **Refresh**. A new signed-in Home visit
-after reload or unlock can read it again. Setup and any account trial
-require separate approval.
+after reload or unlock can read it again. For a new connection or to
+remove an existing one, see [verification and revocation](mailbox.md#verify-or-revoke-access).
 
 ### Bluesky
 
@@ -1079,7 +1162,7 @@ prevent either listener from starting:
 
 - `mailbox.mjs` and the banner files in `public/`: `lake.js`,
   `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
-- `clusters.mjs`, `universe.mjs` and `trending.mjs`. Keep the `explore`,
+- `clusters.mjs`, `mac-locations.mjs`, `universe.mjs` and `trending.mjs`. Keep the `explore`, `locations`,
   `universe`, `xray` and `trending` JavaScript and CSS files in `public/`
   alongside `bridges.js`, `roots.js` and `camera.js`.
 - `photo-samples/catalog.mjs`, `file-station.mjs` and `studio-preview.mjs`.
@@ -1144,7 +1227,7 @@ Ordinary tabs lock on reload, close or 15 minutes of inactivity.
 
 The owner-approved installation uses the user LaunchAgent
 `local.innersanctum.workspace` in `~/Library/LaunchAgents/`. It starts the
-dual-listener command below from this checkout at login and restarts it on
+dual-listener command below from the Studio checkout at login and restarts it on
 exit. Tailscale Serve runs in background mode (`--bg`) on HTTPS port 8765.
 The Mac must be awake, the user logged in and Tailscale connected. No
 terminal needs to stay open. Do not start a second copy on those ports.
@@ -1281,6 +1364,8 @@ editing during a refresh, delayed saves, cover replacement, preview
 cancellation and lock cleanup. See the tests
 for [grouping](clusters.test.mjs), [project links](bridges.test.mjs),
 [map persistence](universe-http.test.mjs) and [Trending](trending.test.mjs).
+Locations has tests for [cached Mac records](mac-locations.test.mjs),
+[Gather selections](gather-locations.test.mjs) and the [offline review](locations.test.mjs).
 The [Inbox tests](mailbox.test.mjs)
 use a simulated Keychain and [mock IMAP replies](mailbox_tests.py).
 See the [mailbox.org guide](mailbox.md) for the separate setup helper
@@ -1289,10 +1374,15 @@ action, verification and rollback.
 
 The workspace suite includes [picker](photo-files.test.mjs),
 [metadata](photo-metadata.test.mjs), [inventory](photo-inventory.test.mjs)
-and [Immich report](photo-formats.test.mjs) tests. The [offline Gather tests](photo-gather.test.mjs)
+and [Immich report](photo-formats.test.mjs) tests. The [offline photo tests](photo-gather.test.mjs)
 exercise comparison, playback, matching, downloads and reconnection with
-bundled and disposable files. A synthetic CR2 with an embedded JPEG tests
-orientation, display size and preservation of the original metadata.
+bundled and disposable files. Synthetic CR2s test all eight orientations,
+visible tile requests, preview sizes, cancellation and metadata handling.
+The [range tests](canon-ranges.test.mjs) cover read budgets, damaged
+files, concurrent reads, changes visible only after reopening, failed
+closes and lock during cleanup. [File Station tests](synology.test.mjs)
+check exact byte ranges, ignored ranges, early cancellation and access
+loss during a transfer.
 The tests check for network requests in Chromium and WebKit.
 Set `CHROMIUM` and `WEBKIT` to compatible local executables
 when needed. A missing browser skips its tests.

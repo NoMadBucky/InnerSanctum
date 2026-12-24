@@ -428,8 +428,12 @@ export function bindPhotoViewer({ signal, element, icon }) {
   const favorite = $('#sample-favorite')
   const prev = $('#viewer-prev')
   const next = $('#viewer-next')
-  let sheet, index, media, pinned
+  let sheet, index, media, pinned, pairing
   const active = () => sheet?.items[index]
+  function unpin() {
+    pairing?.abort()
+    pairing = pinned = null
+  }
   function stop() {
     media?.abort()
     frame.replaceChildren()
@@ -448,6 +452,7 @@ export function bindPhotoViewer({ signal, element, icon }) {
   function display(mode = '') {
     if (overlay.matches && !info.hidden && mode) setDetails(false)
     frame.dataset.mode = mode
+    compare.title = !sheet.canPair ? 'Compare with edit (C)' : pinned ? 'End comparison (C)' : 'Pin this photo and compare with another (C)'
     compare.setAttribute('aria-pressed', String(mode === 'compare'))
     zoom.setAttribute('aria-pressed', String(mode === 'zoom'))
     frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2
@@ -464,7 +469,7 @@ export function bindPhotoViewer({ signal, element, icon }) {
     stop()
     index = position
     const item = active()
-    if (pinned && (pinned === item || !sheet.canPair(item))) pinned = null
+    if (pinned && (pinned === item || !sheet.canPair(item))) unpin()
     $('#sample-caption').textContent = item.title
     const type = item.cameraJpeg ? 'CR2 · Camera JPEG' : item.format
     $('#sample-position').textContent = `${sheet.label} · ${index + 1} of ${sheet.items.length} · ${type}`
@@ -473,7 +478,6 @@ export function bindPhotoViewer({ signal, element, icon }) {
     favorite.setAttribute('aria-pressed', String(!!item.favorite))
     compare.hidden = zoom.hidden = !!item.video
     if (sheet.canPair) compare.hidden = !sheet.canPair(item) || !sheet.items.some(other => other !== item && sheet.canPair(other))
-    compare.title = !sheet.canPair ? 'Compare with edit (C)' : pinned ? 'End comparison (C)' : 'Pin this photo and compare with another (C)'
     compare.disabled = zoom.disabled = true
     display(pinned ? 'compare' : '')
     const rendition = sheet.drawInfo(item, info, go)
@@ -494,7 +498,7 @@ export function bindPhotoViewer({ signal, element, icon }) {
       - strip.getBoundingClientRect().left - strip.clientWidth / 2
     frame.append(element('p', 'Loading preview…'))
     media = new AbortController()
-    sheet.load(item, media.signal, rendition, { frame, zoom, compare, pinned })
+    sheet.load(item, media.signal, rendition, { frame, zoom, compare, pinned, pinSignal: pairing?.signal })
   }
   function open(options, position) {
     sheet = options
@@ -514,7 +518,8 @@ export function bindPhotoViewer({ signal, element, icon }) {
   }
   function close() {
     stop()
-    sheet = pinned = touch = null
+    unpin()
+    sheet = touch = null
     viewer.close()
     info.replaceChildren()
     strip.replaceChildren()
@@ -544,17 +549,18 @@ export function bindPhotoViewer({ signal, element, icon }) {
   compare.onclick = () => {
     if (!sheet.canPair) return display(frame.dataset.mode === 'compare' ? '' : 'compare')
     if (pinned) {
-      pinned = null
+      unpin()
       return go(index)
     }
     pinned = active()
+    pairing = new AbortController()
     const eligible = (item, i) => i !== index && sheet.canPair(item)
     const after = sheet.items.findIndex((item, i) => i > index && eligible(item, i))
     go(after < 0 ? sheet.items.findIndex(eligible) : after)
   }
   zoom.onclick = () => {
     if (pinned) {
-      pinned = null
+      unpin()
       frame.querySelector('figure')?.remove()
     }
     display(frame.dataset.mode === 'zoom' ? '' : 'zoom')

@@ -73,7 +73,7 @@ class Server(io.BytesIO):
 
 
 class MailboxTests(unittest.TestCase):
-    def read(self, server, value=None, invalid_cert=False):
+    def read(self, server, value=None, invalid_cert=False, *, args=(), status=0):
         def wrap(context, sock, server_hostname=None):
             sock.tls = (server_hostname, context.check_hostname, context.verify_mode, context.minimum_version)
             if invalid_cert:
@@ -85,14 +85,23 @@ class MailboxTests(unittest.TestCase):
         with patch("socket.create_connection", return_value=server) as connect, \
                 patch.object(ssl.SSLContext, "load_default_certs"), \
                 patch.object(ssl.SSLContext, "wrap_socket", wrap), \
+                patch("sys.argv", [READER, *args]), \
                 patch("sys.stdin", source), redirect_stdout(output), redirect_stderr(errors):
-            runpy.run_path(READER, run_name="__main__")
-        self.assertFalse(errors.getvalue())
+            code = 0
+            try:
+                runpy.run_path(READER, run_name="__main__")
+            except SystemExit as stopped:
+                code = stopped.code
+        self.assertEqual(errors.getvalue(), "")
+        self.assertEqual(code, status)
         if connect.called:
             connect.assert_called_once_with(("imap.mailbox.org", 993), 8)
             self.assertEqual(server.tls, ("imap.mailbox.org", True, ssl.CERT_REQUIRED, ssl.TLSVersion.TLSv1_2))
         else:
             self.assertIsNotNone(value)
+        if status:
+            self.assertEqual(output.getvalue(), "")
+            return None
         return json.loads(output.getvalue())
 
     def test_fixed_commands_and_newest_eight_by_arrival(self):
@@ -161,36 +170,50 @@ class MailboxTests(unittest.TestCase):
         self.assertEqual(self.read(server)["total"], 0)
         self.assertTrue(server.login_ok)
 
-    def test_tls_and_rejected_sign_in(self):
-        server = Server()
-        self.assertEqual(self.read(server, invalid_cert=True), UNAVAILABLE)
-        self.assertEqual(server.commands, [])
-        server = Server()
-        server.answers[b"LOGIN"] = (b"", b"NO [AUTHENTICATIONFAILED] private")
-        self.assertEqual(self.read(server), {"error": "auth"})
-        self.assertEqual(server.commands, [b"CAPABILITY", b"LOGIN", b"LOGOUT"])
-        self.assertTrue(server.closed)
+    def test_only_the_exact_check_flag_enables_silent_tls_failure(self):
+        for args, status, expected in [((), 0, UNAVAILABLE), (("--check", "extra"), 0, UNAVAILABLE),
+                                       (("--check",), 10, None)]:
+            with self.subTest(args=args):
+                server = Server()
+                self.assertEqual(self.read(server, invalid_cert=True, args=args, status=status), expected)
+                self.assertEqual(server.commands, [])
 
-    def test_bad_or_oversized_responses_fail_closed_before_reading_literals(self):
-        for command, reply, tag in [
-            (b"LOGIN", b"* BYE private\r\n", b"NO private"),
-            (b"LOGIN", b"", b"NO [UNAVAILABLE] private"),
-            (b"LOGIN", b"", b"BAD private"),
-            (b"EXAMINE", b"* 12345678901 EXISTS\r\n", b"OK done"),
-            (b"EXAMINE", b"* 1 EXISTS\r\n", b"OK [READ-WRITE] done"),
-            (b"EXAMINE", b"", b"NO private"),
-            (b"FETCH", b"", b"NO private"),
-            (b"FETCH", b"* 1 FETCH (FLAGS () BODY[] {9}\r\n", b"OK done"),
-            (b"FETCH", b"* 1 FETCH (FLAGS () " + SECTION + b" {90000}\r\n", b"OK done"),
-            (b"FETCH", b"* OK " + b"x" * 8193 + b"\r\n", b"OK done"),
-            (b"FETCH", b"* OK notice\r\n" * 257, b"OK done"),
-            (b"FETCH", (b"* OK " + b"x" * 8000 + b"\r\n") * 70, b"OK done"),
+    def test_auth_and_success_keep_the_same_json_in_both_modes(self):
+        for args in [(), ("--check",)]:
+            with self.subTest(args=args):
+                self.assertEqual(self.read(Server(), b"invalid", args=args), {"error": "auth"})
+                server = Server()
+                server.answers[b"LOGIN"] = (b"", b"NO [AUTHENTICATIONFAILED] private")
+                self.assertEqual(self.read(server, args=args), {"error": "auth"})
+                self.assertEqual(server.commands, [b"CAPABILITY", b"LOGIN", b"LOGOUT"])
+                self.assertTrue(server.closed)
+                self.assertEqual(self.read(Server(0, 0), args=args), {"messages": [], "total": 0, "unread": 0})
+
+    def test_bad_or_oversized_replies_report_a_phase_only_during_setup(self):
+        unexpected_header = b"To: private@example.invalid\r\nSubject: private\r\n\r\n"
+        for phase, command, reply, tag in [
+            (11, b"LOGIN", b"* BYE private\r\n", b"NO private"),
+            (11, b"LOGIN", b"", b"NO [UNAVAILABLE] private"),
+            (11, b"LOGIN", b"", b"BAD private"),
+            (12, b"STATUS", b"* BYE private\r\n", b"NO private"),
+            (13, b"EXAMINE", b"* 12345678901 EXISTS\r\n", b"OK done"),
+            (13, b"EXAMINE", b"* 1 EXISTS\r\n", b"OK [READ-WRITE] done"),
+            (13, b"EXAMINE", b"", b"NO private"),
+            (14, b"FETCH", b"", b"NO private"),
+            (14, b"FETCH", b"* OK " + b"x" * 8193 + b"\r\n", b"OK done"),
+            (14, b"FETCH", b"* OK notice\r\n" * 257, b"OK done"),
+            (14, b"FETCH", (b"* OK " + b"x" * 8000 + b"\r\n") * 70, b"OK done"),
+            (15, b"FETCH", fetch(1, unexpected_header), b"OK done"),
+            (16, b"FETCH", b"* 1 FETCH (FLAGS () BODY[] {9}\r\n", b"OK done"),
+            (17, b"FETCH", b"* 1 FETCH (FLAGS () " + SECTION + b" {90000}\r\n", b"OK done"),
         ]:
-            server = Server()
-            server.answers[command] = (reply, tag)
-            self.assertEqual(self.read(server), UNAVAILABLE)
-            self.assertTrue(server.closed)
-            self.assertEqual(server.literal_sizes, [])
+            for args, status, expected in [((), 0, UNAVAILABLE), (("--check",), phase, None)]:
+                with self.subTest(command=command, phase=phase, args=args):
+                    server = Server()
+                    server.answers[command] = (reply, tag)
+                    self.assertEqual(self.read(server, args=args, status=status), expected)
+                    self.assertTrue(server.closed)
+                    self.assertEqual(server.literal_sizes, [len(unexpected_header)] if phase == 15 else [])
 
 
 if __name__ == "__main__":

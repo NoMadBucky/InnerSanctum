@@ -65,7 +65,7 @@ function tiff(view) {
   return result
 }
 
-const fourCC = (view, at) => String.fromCharCode(...new Uint8Array(view.buffer, at, 4))
+const fourCC = (view, at) => String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + at, 4))
 const exifHeader = (view, at, length) => length >= 6 && fourCC(view, at) === 'Exif' && view.getUint16(at + 4) === 0
 
 function jpeg(view) {
@@ -137,33 +137,54 @@ export async function photoMetadata(file, signal) {
   return tiff(view)
 }
 
-function canonStrip(view, fileSize) {
-  if (view.byteLength < 16 || fourCC(view, 0) !== 'II*\0' || fourCC(view, 8) !== 'CR\x02\0') return
+// Read exactly one directory. An IFD1 window starts at the absolute offset
+// recorded after IFD0. No Exif, GPS, MakerNote or RAW pointers are followed.
+export function canonDirectory(view, fileSize, ifd1) {
+  const thumbnail = ifd1 !== undefined
+  if (thumbnail && (!Number.isSafeInteger(ifd1) || ifd1 < 16 || ifd1 % 2)) return
+  if (!thumbnail && (view.byteLength < 16 || fourCC(view, 0) !== 'II*\0' || fourCC(view, 8) !== 'CR\x02\0')) return
   const short = at => view.getUint16(at, true)
   const long = at => view.getUint32(at, true)
-  const start = long(4)
-  if (start < 16 || start % 2 || start + 2 > view.byteLength) return
+  const start = thumbnail ? 0 : long(4)
+  if ((!thumbnail && start < 16) || start % 2 || start + 2 > view.byteLength) return
   const entries = short(start)
-  const end = start + 2 + entries * 12 + 4 // Include the next-IFD pointer, but never follow it.
-  if (entries > 512 || end > view.byteLength) return
+  const end = start + 2 + entries * 12 + 4
+  if (entries > 512 || end > view.byteLength || (ifd1 ?? 0) + end > fileSize) return
 
+  const location = thumbnail ? 0x0201 : 0x0111
+  const bytes = thumbnail ? 0x0202 : 0x0117
   const fields = {}
   for (let i = 0; i < entries; i++) {
     const at = start + 2 + i * 12
     const tag = short(at), type = short(at + 2)
-    if (tag !== 0x0103 && tag !== 0x0111 && tag !== 0x0117) continue
-    // Only unambiguous, inline scalars: SHORT compression and SHORT/LONG strip fields.
+    const shortOnly = tag === 0x0103 || tag === 0x0112
+    if (!shortOnly && tag !== location && tag !== bytes) continue
+    // Only unambiguous, inline scalars. IFD1 JPEG pointers are LONGs.
     if (tag in fields || long(at + 4) !== 1) return
-    if (type !== 3 && (type !== 4 || tag === 0x0103)) return
+    if (shortOnly && type !== 3) return
+    if (!shortOnly && type !== 4 && (thumbnail || type !== 3)) return
     fields[tag] = type === 3 ? short(at + 8) : long(at + 8)
   }
-  const offset = fields[0x0111], length = fields[0x0117]
-  if (fields[0x0103] === 6 && offset >= end && length > 0 &&
-      length <= 12 * 1024 * 1024 && offset + length <= fileSize) return { offset, length }
+  const orientation = fields[0x0112]
+  if (orientation !== undefined && (orientation < 1 || orientation > 8)) return
+  const directory = { end: (ifd1 ?? 0) + end, next: long(end - 4), orientation }
+  const offset = fields[location], length = fields[bytes]
+  const limit = thumbnail ? 128 * 1024 : 12 * 1024 * 1024
+  const jpeg = fields[0x0103] === 6 || thumbnail && fields[0x0103] === undefined
+  // IFD1 and its thumbnail must precede the main image, even when that
+  // image is too large to inspect or uses an unsupported compression.
+  if (!thumbnail && offset !== undefined) {
+    if (offset < directory.end || offset >= fileSize) return
+    directory.mainOffset = offset
+  }
+  if (jpeg && offset >= directory.end && length > 0 && length <= limit && offset + length <= fileSize) {
+    directory.strip = { offset, length }
+  }
+  return directory
 }
 
 // Validate the JPEG frame itself. Exif dimensions and other embedded images don't count.
-function canonFrame(view, size) {
+export function canonFrame(view, size, edge = 65535, checkScan = false) {
   if (view.byteLength < 2 || view.getUint16(0) !== 0xffd8) return false
   let components, at = 2
   for (let i = 0; i < 512 && at < view.byteLength; i++) {
@@ -178,16 +199,50 @@ function canonFrame(view, size) {
       components = view.getUint8(at + 7)
       if ((components !== 1 && components !== 3) || length !== 8 + 3 * components) return false
       const height = view.getUint16(at + 3), width = view.getUint16(at + 5)
-      if (!width || !height || width * height > 40_000_000) return false
-    } else if (marker === 0xda) { // Start of scan; leave entropy decoding to the browser.
+      if (!width || !height || Math.max(width, height) > edge || width * height > 40_000_000) return false
+    } else if (marker === 0xda) { // Start of scan; leave entropy decoding to the image decoder.
       if (!components || length < 8 || at + length >= size - 2) return false
       const count = view.getUint8(at + 2)
-      return count >= 1 && count <= components && length === 6 + 2 * count
+      if (count < 1 || count > components || length !== 6 + 2 * count) return false
+      return !checkScan || (at + length <= 16384 && singleImage(view, at + length, size))
     } else if (marker !== 0xdb && marker !== 0xc4 && marker !== 0xdd &&
                marker !== 0xfe && (marker < 0xe0 || marker > 0xef)) return false
     at += length
   }
   return false
+}
+
+// Inspect the first packet before requesting the rest. A marker can cross
+// the packet boundary. Recheck the complete, unpadded strip before decoding.
+function singleImage(view, at, size) {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+  const partial = bytes.length < size
+  let scanning = true, markers = 0
+  while (at < bytes.length) {
+    if (scanning) at = bytes.indexOf(0xff, at)
+    if (at < 0) return partial
+    if (bytes[at] !== 0xff) return false
+    while (bytes[at] === 0xff) at++
+    if (at === bytes.length) return partial
+    const marker = bytes[at++]
+    if (scanning && (marker === 0 || marker >= 0xd0 && marker <= 0xd7)) continue
+    if (marker === 0xd9) return partial ? size - at <= 15 : at === size
+    if (++markers > 512) return false
+    if (![0xda, 0xc4, 0xdb, 0xdd, 0xfe].includes(marker) && (marker < 0xe0 || marker > 0xef)) return false
+    if (at + 2 > bytes.length) return partial
+    const length = view.getUint16(at)
+    scanning = marker === 0xda
+    if (length < (scanning ? 8 : 2) || at + length > size - 2) return false
+    at += length
+  }
+  return partial
+}
+
+// Allow up to 15 zero bytes of alignment padding after EOI.
+export function canonPadding(tail) {
+  let end = tail.byteLength
+  while (end > 2 && tail.byteLength - end < 15 && tail.getUint8(end - 1) === 0) end--
+  if (end >= 2 && tail.getUint16(end - 2) === 0xffd9) return tail.byteLength - end
 }
 
 export async function canonPreview(file, signal) {
@@ -199,14 +254,11 @@ export async function canonPreview(file, signal) {
     signal?.throwIfAborted()
     return new DataView(buffer)
   }
-  const strip = canonStrip(await read(file.slice(0, Math.min(file.size, limit))), file.size)
+  const strip = canonDirectory(await read(file.slice(0, Math.min(file.size, limit))), file.size)?.strip
   if (!strip) return
   const data = file.slice(strip.offset, strip.offset + strip.length)
-  // Allow up to 15 zero bytes of alignment padding after EOI.
-  const tail = await read(data.slice(-17))
-  let end = tail.byteLength
-  while (end > 2 && tail.getUint8(end - 1) === 0) end--
-  if (end < 2 || tail.getUint16(end - 2) !== 0xffd9) return
-  const preview = data.slice(0, strip.length - tail.byteLength + end, 'image/jpeg')
+  const padding = canonPadding(await read(data.slice(-17)))
+  if (padding === undefined) return
+  const preview = data.slice(0, strip.length - padding, 'image/jpeg')
   if (canonFrame(await read(preview.slice(0, limit)), preview.size)) return preview
 }

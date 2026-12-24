@@ -6,12 +6,22 @@ tags: [projects, data, catalog, permissions, planning]
 sources:
   - resource: Owner's project goals for visibility and in-place management, 2026-12-23
   - resource: /workspace/README.md
+  - resource: /log.md
+  - resource: /workspace/mailbox.md
   - resource: /workspace/public/explore.js
+  - resource: /workspace/public/locations.js
+  - resource: /workspace/public/photo-gather.js
+  - resource: /workspace/public/photo-inventory.js
+  - resource: /workspace/public/photo-files.js
   - resource: /workspace/public/xray.js
   - resource: /workspace/public/universe.js
   - resource: /workspace/server.mjs
   - resource: /workspace/library.mjs
   - resource: /workspace/library.py
+  - resource: /workspace/mac-locations.mjs
+  - resource: /workspace/mac-locations.test.mjs
+  - resource: /workspace/gather-locations.test.mjs
+  - resource: /workspace/workspace.test.mjs
   - resource: /workspace/clusters.mjs
   - resource: /workspace/universe.mjs
   - resource: /workspace/preferences.mjs
@@ -21,23 +31,26 @@ sources:
   - resource: /workspace/trending.mjs
   - resource: /workspace/reading.mjs
   - resource: /workspace/archive-catalog.md
+  - resource: /workspace/global-photos.md
   - resource: /docs/knowledge.md
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
 ---
 
 # Data sources and access
 
-**Checkout guide · December 23, 2026.** In the [project map](library-design.md),
+**Checkout guide · December 24, 2026.** In the [project map](library-design.md),
 choose **Sources** to see what the Mac index covered. Open a local file
 in **File X-Ray** for its exact location. Other readers have their own
 permissions and evidence. The proposed [source register](#one-record-per-scope)
 would account for every known source, including gaps and offline copies,
 while leaving originals in place.
 
-This guide describes the checkout, including optional features. It makes
-no claim about deployment, current connections or live health. The
-[project registry](../project-registry.md) owns routes and dated operating
-evidence. Listing a source here grants no access.
+The [December 23 Studio release](../log.md#2026-12-23) included the project
+map, Gather and the optional Inbox reader. The [mailbox activation](mailbox.md)
+was a separate operation that day. These records establish no current
+connection or service health. The [project registry](../project-registry.md)
+owns project routes and dated operating evidence. Listing a source here
+grants no access.
 
 ## Existing readers and limits
 
@@ -51,11 +64,13 @@ path or downloaded file, remove saved annotations or revoke provider trust.
 
 **What does Sources check?** Open `/#explore/sources` or choose **Sources**
 inside a project (for example `/#explore=bijou/sources`). The [view](public/explore.js)
-requests **Mac files** coverage when enabled. **Project registry** opens
-Connections. **Planning** and **Gather photos** have separate cards.
-Depending on the enabled features, the view adds Synology Photos and File
-Station, Tasks, Calendar, Inbox, Bluesky, Reading, GitHub Trending, Spaces,
-Cloudflare and Containers. Open a card to check its reader. Home shortcuts
+requests **Mac files** coverage when enabled. **Locations
+and copies** opens the project matrix with the same project selected.
+**Project registry** opens Connections. **Planning** and **Gather photos**
+have separate cards. Depending on the enabled features, the view adds
+Synology Photos and File Station, Tasks, Calendar, Inbox, Bluesky, Reading,
+GitHub Trending, Spaces, Cloudflare and Containers. Open a card to check
+its reader. Home shortcuts
 reveal their panels; GitHub still waits for **Load rankings**. The cards
 provide no combined health check or count across providers.
 
@@ -91,6 +106,74 @@ occurrences within this snapshot. Logical bytes give no measurement of
 disk allocation, duplicate content or restorable backups. Search matches
 Mac names and paths; the separate pinned guides support text search.
 Folder filters apply only to known rows. They cannot expand the read scope.
+
+### Locations and copies
+
+The [Locations guide](library-design.md#locations-and-copies)
+walks through `/#explore/locations` and project views such as
+`/#explore=bijou/locations`. The matrix combines two kinds of evidence:
+the Mac's cached listing, when enabled, and Gather selections open in
+this unlocked tab. Other provider cards add no columns or permissions.
+
+**This Mac.** The protected `POST /library` with `view: "locations"` reads
+the [existing index](mac-locations.mjs) and resolves current project links.
+The request requires the tab grant and accepts a project filter, search,
+page and temporary file ID. It rejects `path` and `refresh` fields.
+When viewing a Gather source or saved list, the tab requests `countsOnly: true`.
+The response includes coverage, counts, scan time and map revision without
+any Mac file rows, paths or file IDs.
+Neither a lookup nor **Reload view** starts a scan or extends the 15-minute
+cache lifetime. A missing or expired index returns `checked: 0` (**Unknown**).
+Open **Files** to build it or use **Refresh** there for a new observation.
+The tab checks the scan time on existing session checks, including when
+it becomes visible again. On expiry or replacement it retires old checks
+and requests a fresh view of the cache. A page can still show an older
+result until a check succeeds. Use **Reload view** to update map links.
+
+* **Membership.** The server excludes files owned by projects outside the
+  signed-in catalog from the rows, totals and root counts. A visible file
+  belongs to its reviewed folder's project plus any visible projects that
+  require, use or reference it through [private file links](#private-map-details).
+  With no such membership it appears under **Unassigned**. Each occurrence
+  counts once per source and once per applicable project, before search.
+* **Coverage.** Any unavailable root or walk error marks **All files** and
+  **Unassigned** incomplete (**Partial index**). Project rows flag an absent
+  mapping, a missing component or an unavailable or partial GitHub root.
+  A file linked in File X-Ray can be in another root. If a scan is partial
+  and a link cannot be resolved, the linked project's count is incomplete
+  too. If project links are unavailable, only folder assignments remain and all
+  Mac counts are incomplete. Gather covers selected records only. A dash
+  means no records in partial or unknown coverage. A zero means no eligible
+  files in the scope the reader covered.
+
+**Capability and freshness.** Expand **Coverage and access** for dates
+and root status. Inspect a record to see what the reader actually checked.
+
+| Observation | What it establishes | How to check further |
+| --- | --- | --- |
+| Mac **Listed** | The index observed metadata at the scan time. File modification time is separate. | **File X-Ray** requests a [preview](#previews-and-originals). **Check bytes** is offered for eligible originals; the read can still fail. |
+| Gather **Attached** or **Example** | The tab holds a selected file or bundled example. An added date or a working preview supplies no checksum. | **Check for matches** reads eligible unchecked files, including those hidden by filters. |
+| Gather **Saved only** | The inventory recorded a path, size and possibly a checksum. **Inventory saved** dates the export, even if the checksum is older. **Mixed** means only some records have files attached. | **Find offline** searches detached records across projects. **Reconnect files** in Gather requires a fresh selection and a successful comparison. |
+| **Read** or **Reselected** | The tab completed a full read at the displayed time. **Reselected** also matched a saved record. | Compare the [copy evidence](library-design.md#compare-copies). A later change or loss of access can leave that observation out of date. |
+
+For a Mac file, **Check bytes** uses the existing `/library/preview`
+permission and file identity checks. The Mac sends the entire original,
+including any embedded metadata, to the tab for SHA-256. Eligible files are nonempty
+images, audio, video or fonts served in their original format, up to
+32 MiB and within the preview cap (12 MiB for fonts). SVG, rendered images,
+documents and thumbnails are excluded. The Mac's private occurrence key
+cannot establish a content match.
+
+The tab compares all open Gather records, the current Mac page when shown
+and up to 64 Mac checks. A **Verified match** requires equal positive sizes
+and full SHA-256 checksums from two reads this visit. A **Saved match**
+uses at least one historical value. Starting a recheck drops the old
+result, even if the read fails. Switching projects inside Locations keeps
+completed checks after the tab confirms the same index and map revision.
+The tab clears Mac checks on leaving Locations or when it detects a
+missing index, a new scan or a changed map revision. Cancelled or late
+reads cannot restore them. See
+the [Mac coverage tests](mac-locations.test.mjs) and [dashboard tests](workspace.test.mjs).
 
 ### Previews and originals
 
@@ -171,6 +254,8 @@ neither a change history nor proof of a file's contents.
 | [Personal and BHO tasks](README.md#tasks-and-highlights) | Two separately authorized lists. Monthly archives stay read-only. The task adapters have no general knowledge or attachment browser. | Access defaults off. Per-store read or write setting, verified Personal adoption and registered Work identity. Guarded writes stay in the original store. Work changes require confirmation. |
 | [Home Hub](README.md#home-hub) | Illustrative cabin views from six reviewed renders when available, optional house labels and planning links. | The Mac validates pinned artwork separately. SimLake requires its own sign-in. Device readings and controls remain proposed. |
 | [Docker Desktop](README.md#explore-project-connections) | Running and stopped container summaries on the local engine. A failed refresh can leave dated results. | Fixed local socket and limited listing command. No logs, environments, mounts or controls. The socket itself is privileged. |
+| [Network Devices](network-devices.mjs) | When enabled, unlock and explicit refresh read the local gateway's device list. | No router credentials or changes. The unlocked tab can retain the last successful list after a failed refresh. |
+| [Route Health](route-health.mjs) and [Packet Diagnostics](gatus/README.md#packet-diagnostics) | Route Health reads the enabled local Gatus service. Packet Diagnostics displays a summary chosen in this tab. | Opening a health view uses configured routes. The browser keeps the selected packet summary local. Neither adds file locations. |
 | [Local Chat](README.md#chat-with-unsloth-on-the-mac) | Conversation and explicitly chosen project summaries or reviewed text excerpts. A project selection grants no automatic file access. | Dedicated inference-only key in Mac Keychain for local Unsloth. The server rechecks selected preview text on send. No automatic map, plans, NAS, feed or task context and no cloud fallback. |
 
 ### Photos, files and copies
@@ -179,22 +264,65 @@ neither a change history nor proof of a file's contents.
 | --- | --- | --- |
 | [Synology File Station](file-station.md) | One requested folder at a time, 48 entries per page. Totals can include excluded entries. No recursive NAS inventory. | [Mac DSM session](README.md#dsm-sign-in-on-the-mac) and File Station rights. Selecting an eligible file up to 32 MiB delivers its bytes to the browser. **Save a copy** persists a download. |
 | [Synology Photos](synology-photos.md) | Personal and Shared spaces, albums, metadata and still previews as permitted. Home can load recent items automatically. Counts cover the Photos index. | Same DSM session, separate Photos rights. Use DSM for originals and playback. A preview alone cannot establish access to native bytes. |
-| [Gather photos](README.md#gather-photos) | Up to 500 entries per tab across chosen files or folders, examples, restored records and NAS previews. Local selections and searches stay in the tab. | Local selection may cause the device to download cloud files. Optional inventory downloads are unencrypted and contain metadata, never media or NAS records. The [Photos sample](README.md#try-the-photos-sample) uses bundled examples. |
-| [NAS previews in Gather](README.md#add-nas-previews) | Photos supplies up to 24 still previews per timeline page. File Station allows up to 12 selected stills per page, 24 Studio items per view including failures. | **Create previews** reads each eligible file up to 32 MiB in full on the Mac and returns a JPEG and limited details. Leaving Gather clears NAS previews. They stay out of checksums, reconnection, saved inventories and Chat. |
+| [Gather photos](README.md#gather-photos) | Up to 500 entries per tab across chosen files or folders, examples, restored records and NAS previews. The [Photos sample](README.md#try-the-photos-sample) uses bundled examples. | Selecting cloud or network files can cause a download. The tab can use local selections, examples and reopened lists in Locations. |
+| [NAS previews in Gather](README.md#add-nas-previews) | Photos supplies up to 24 still previews per timeline page. File Station allows up to 12 selected stills per page, 24 Studio items per view including failures. | **Camera JPEG** uses bounded CR2 reads, including originals over 32 MiB. The Mac reads other eligible stills in full, up to 32 MiB. Leaving Gather clears NAS previews. They stay out of Locations, checksums, reconnection, saved inventories and Chat. |
 
-**When do bytes matter?** In Gather, **Check for matches** reads eligible
-unchecked local files across filters, including recognized RAW files and
-sidecars, up to 32 MiB each. Matches require equal sizes and full-file
-SHA-256 checksums. [Reconnection](README.md#save-and-reconnect-a-private-inventory)
-also requires a unique, exact relative path and a fresh checksum. Matching
-entries stay separate. A saved checksum describes an earlier read. Verify
-[NAS copies and restores](photo-inventory.md) independently. These checks
-do not run in the project map.
+**Save inventory** downloads an unencrypted [Gather list](public/photo-inventory.js)
+in JSON Lines format (`.jsonl`, up to 8 MiB). Keep it private. It can
+include labels, names, relative paths, dates, sizes, capture details,
+favorites and checksums. Opening a list restores no media, file handles,
+permissions, project assignments or fresh check times. Saving it again
+dates a new export without rechecking the files.
 
-The [December 22 File Station check](file-station.md#what-was-verified)
-covered listings and logout. Transfer and rendering tests used fixtures.
-Actual transfer permissions and headers still need a separately approved
-test with a disposable file.
+* **Check for matches** uses [Web Crypto](public/photo-files.js) on recognized
+  nonempty local photos, videos, RAW files and sidecars up to 32 MiB each.
+  [Reconnection](README.md#save-and-reconnect-a-private-inventory) requires
+  a case-sensitive relative path unique in both lists, the same size and
+  a fresh full SHA-256 matching the saved value. Unmatched records stay
+  detached. The inventory date survives a successful reconnection.
+* **Group this source by project** applies to an entire [Gather selection](public/photo-gather.js)
+  in this tab. A reopened list gets a new selection identity and starts
+  unassigned. Grouping changes neither the saved list nor the project map.
+  Removing the selection or locking, closing or reloading the tab discards
+  its grouping and fresh checks. Downloads remain. See the [inventory and
+  reconnection tests](gather-locations.test.mjs).
+* Locations can request the cached Mac index while showing Gather. A Mac
+  search sends its terms to the host. Gather names, paths, IDs, searches
+  and checksums stay out of dashboard requests, URLs, browser history
+  state, web storage and Chat. The matrix keeps overlapping selections separate.
+  A saved path cannot locate a device or prove a deletion. Verify
+  [NAS copies and restores](photo-inventory.md) independently.
+
+**[File Station over Tailscale](file-station.md#canon-range-requests).**
+On December 24 an isolated Gather build displayed five public CR2s from
+Synology. The private operator window handled DSM authentication and
+staging. The viewer could only list the test folder and request information
+and bounded reads for those five files. The operator verified the full
+copies by SHA-256 and removed them and the empty folder. Both viewing-test
+sign-outs were confirmed. Check access with the normal non-administrator
+reader separately before relying on it. No administrator login belongs in
+the dashboard.
+
+**[Canon contact sheet](README.md#try-the-canon-contact-sheet-offline).**
+The offline study uses only files chosen in that tab, up to 500 at once.
+It requests byte ranges for visible thumbnails and open camera JPEGs.
+It saves no inventory, favorites or previews. Cloud providers can fetch
+whole files. Use disposable local examples. These selections stay separate
+from Gather, Locations and Chat.
+
+**Other transports.** The December 23 [DSM review](global-photos.md#sftp-over-tailscale)
+found SFTP disabled. In a separate [encrypted SMB rehearsal](global-photos.md#encrypted-smb-for-canon-previews)
+the [development reader](canon-ranges.mjs) rendered five public CR2s
+in Studio memory. The client used a temporary, read-only login and
+guest-local Samba. It requested a change signal for the test folder
+without receiving names. [Reopening alone missed edits](global-photos.md#detecting-a-change-during-viewing)
+while another reader held the file. The dashboard has no SMB or SFTP
+connection. The [December 24 recovery check after DSM sign-out](global-photos.md#dsm-recovery-after-sign-out)
+found both trial accounts disabled. DSM omitted user identities for some
+open files. The owner set that exercise aside. No password change was
+attempted. The File Station test needed neither account. A later SMB test needs its
+own approval, the verified private peer, encrypted traffic and a review
+of the reader's effective permissions including inheritance.
 
 **Credential review before expanding DSM access:** the current connector
 uses an owner-only plaintext configuration file on the Mac. The code issues
@@ -209,11 +337,18 @@ both readers across dashboard tabs. Revoke device trust separately in DSM.
 | Source | Visible scope | Access and limits |
 | --- | --- | --- |
 | [Personal calendar](README.md#personal-calendar-setup-on-the-mac) | Titles and dates or times for 90 days from today on the Mac, up to 1,000 events. No event bodies, family calendars or writes. | Secret iCal address in Mac Keychain. In-memory view. Remove the item to disconnect; reset the address at Google if disclosed. |
-| [mailbox.org](mailbox.md) | Optional INBOX counts and up to eight recent headers with unread flags. No bodies, attachments, remote images, persistent index or Chat. | Read-only IMAP selection with a dedicated app password in login Keychain. Clear the preview and revoke access separately. Synthetic testing only. |
+| [mailbox.org](mailbox.md) | INBOX counts and up to eight recent headers with unread flags. Each signed-in tab checks when Home first becomes visible, including on remembered browsers. No bodies, attachments, remote images, persistent index or Chat. | The reader enforces read-only INBOX access. The dedicated IMAP app password in the Studio login Keychain may have broader rights. **Clear inbox view** clears this tab only. [Revoke access](mailbox.md#verify-or-revoke-access) separately. |
 | [AT Protocol Spaces](atproto-spaces.md) | Authorized records and attachments on demand. Membership-only Spaces may need a known link. Search covers loaded records. | Read-only OAuth through the host Mac. In-memory grant shared across signed-in views. Disconnect and check provider grants separately. |
 | [Cloudflare](README.md#cloudflare-on-home) | Selected zones, Workers, hosts, Pages and tunnels in one account. Visible Home tabs request updates every 30 seconds when connected. | Scoped read token in Mac Keychain. Configuration status cannot establish uptime. Revoke at the provider as well as disconnecting locally. |
 | [Headlines and Hacker News](README.md#headlines-and-hacker-news) | Eight fixed public feeds, up to 30 dated entries each. Top or New checks the first 30 stories in the selected list. Home pages 12 at a time. | The Mac requests feeds without account credentials. Hacker News waits for selection or refresh. Interest matching is local. Saved reading uses the private plan store. |
 | [Bluesky](README.md#bluesky) | Up to 12 public Following or Discover posts. Following uses a fixed public account identifier and checks up to 200 follows. Coverage can be incomplete. | Public Mac requests without account credentials or Spaces grants. The signed-in timeline opens separately. |
+
+**Studio Inbox activation · December 23, 2026.** The [guarded setup](mailbox.md#set-up-on-the-host-mac)
+passed a read-only Inbox check before owner confirmation, saved a new
+non-syncing login Keychain item and repeated the check successfully using
+the retrieved credential. An earlier failed verification confirmed removal
+of its own new item. The checks did not inspect a signed-in dashboard or
+compare the preview with webmail.
 
 ### GitHub Trending
 

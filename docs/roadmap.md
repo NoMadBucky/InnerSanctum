@@ -1,6 +1,6 @@
 # InnerSanctum roadmap
 
-**Proposed.** The workspace priorities below were updated December 23,
+**Proposed.** The workspace priorities below were updated December 24,
 2026. The OKF prototype plan dates from November 25. Scheduling and
 approval for live operations are separate decisions.
 
@@ -9,12 +9,22 @@ approval for live operations are separate decisions.
 1. **[Global photos plan](../workspace/global-photos.md).** One private
    library for browsing, organizing, editing and playing photos and videos
    across sources. The [working sample](../workspace/README.md#try-the-photos-sample)
-   uses public-domain media. Store originals and viewing copies on
-   Synology. Use the Studio for native LightCraft editing and
-   [Immich via Lima and Docker Compose](../workspace/immich/README.md).
+   uses public-domain media. Keep originals on Synology and use the
+   Studio for temporary processing. The [offline Canon contact sheet](../workspace/README.md#try-the-canon-contact-sheet-offline)
+   works with local CR2 examples. The [December 24 File Station test](../workspace/global-photos.md#canon-cr2-on-synology)
+   displayed five public CR2s over Tailscale in an isolated Gather build.
+   All ten images matched the reference renders. The temporary copies
+   and folder were removed. Next, with approval, check the intended
+   non-administrator reader and a physical phone. Keep both trial accounts
+   disabled and SFTP off. The separate [DSM recovery exercise](../workspace/global-photos.md#dsm-recovery-after-sign-out)
+   is set aside. Revisit [edits hidden by concurrent readers](../workspace/global-photos.md#detecting-a-change-during-viewing)
+   if testing SMB again.
+   Check that LightCraft can restore a
+   complete session without keeping a permanent local catalog.
+   [Immich](../workspace/immich/README.md) requires persistent storage.
    The [public Studio test](../workspace/immich/README.md#studio-results)
    used guest-local storage. The [NAS rehearsal](../workspace/immich/README.md#nas-trial-approval)
-   is paused: both accounts are disabled and both trial shares are empty.
+   is paused. Both trial shares reported zero quota use on December 24.
    Before resuming, verify how to deactivate the accounts and remove trial
    credentials if DSM signs out, then obtain fresh operational approval.
    With separate approval, check HEIC,
@@ -37,20 +47,21 @@ approval for live operations are separate decisions.
    this month. Compare monthly stars and total stars separately.
 4. **[mailbox.org](../workspace/mailbox.md) · Optional.** Preview up to
    eight recent INBOX headers and check unread counts without changing
-   flags. Review the Mac Keychain setup and what remembered browsers
-   can see before considering an account trial.
+   flags. The Studio passed read-only checks before and after Keychain
+   setup on December 23. Remembered browsers can see these headers.
 5. **[Explore projects and files in place](../workspace/library-design.md).**
    Move from the Orb to **Map**, **Progress** and **Sources**. Trace a
    relationship between projects, open a folder or range, inspect a file
    and choose a cover. The owner can record typed links, reasons and
-   version labels independently of originals. Review navigation on a
-   physical phone before extending the inventory. A wider [source register](../workspace/data-sources.md#one-record-per-scope),
-   project-by-location table, offline copies and milestone history still
-   need design and separate approval for additional access.
+   version labels independently of originals. In [Locations and copies](../workspace/README.md#locations-and-copies),
+   compare cached Mac records with open Gather lists
+   and find a saved path on a disconnected drive. Review navigation on a
+   physical phone before extending coverage. A wider [source register](../workspace/data-sources.md#one-record-per-scope)
+   and milestone history remain planned.
 
-See the [change log](../log.md#2026-12-23) for dashboard release checks.
-Public feed checks used no credentials. Inbox tests used simulated mail and Keychain
-responses. Deployment and live account trials each require approval of
+See the [change log](../log.md) for dashboard release checks.
+Public feed checks used no credentials. Automated Inbox tests use simulated
+mail and Keychain responses. Deployment and live account trials each require approval of
 the exact target, action, verification and rollback.
 
 ### Future development

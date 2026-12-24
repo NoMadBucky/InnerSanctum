@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import {
   existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
@@ -13,6 +14,7 @@ import { chromium } from 'playwright-core'
 import { start } from './server.mjs'
 import { blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
+import { canonFixture, jpeg as fixtureJpeg, large as canonOffset } from './canon-fixture.mjs'
 import { catalog } from './catalog.mjs'
 import { createChat } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
@@ -22,6 +24,7 @@ import { upcoming } from './events.mjs'
 import { createLibrary } from './library.mjs'
 import { planning } from './planning.mjs'
 import { photoSample, samplePreviews } from './photo-samples/catalog.mjs'
+import { writePhotoInventory } from './public/photo-inventory.js'
 import { preferences, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 import { feeds, parseFeed, readingSource } from './reading.mjs'
@@ -67,9 +70,12 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
+    await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
+    await fetch(origin + '/route-health.js'), await fetch(origin + '/packet-diagnostics.js'),
     await fetch(origin + '/explore.js'), await fetch(origin + '/camera.js'), await fetch(origin + '/roots.js'),
     await fetch(origin + '/bridges.js'),
     await fetch(origin + '/explore.css'), await fetch(origin + '/xray.css'), await fetch(origin + '/xray.js'),
+    await fetch(origin + '/locations.css'), await fetch(origin + '/locations.js'),
     await fetch(origin + '/universe.js'), await fetch(origin + '/universe.css'),
     await fetch(origin + '/trending.js'), await fetch(origin + '/trending.css'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
@@ -95,13 +101,17 @@ test('the locked server exposes only the entry and public assets', async t => {
   assert.equal((await fetch(origin.replace('localhost', '127.0.0.1'))).status, 403)
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
+    '/network-devices', '/network-devices.mjs', '/route-health', '/route-health.mjs', '/gatus/config/config.yaml', '/wireshark-summary.mjs',
     '/clusters.mjs', '/universe', '/universe.json', '/universe.mjs', '/preview/Roots.html', '/preview/comparison.png',
-    '/trending', '/trending.mjs',
+    '/mac-locations.mjs', '/locations-sample.mjs', '/preview/Locations.html', '/mailbox-check.mjs', '/connect-mailbox.sh',
+    '/trending', '/trending.mjs', '/canon-ranges.mjs', '/canon-ranges.test.mjs', '/canon-stream.mjs', '/canon-fixture.mjs',
+    '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/house.json', '/angle-outer.webp', '/plan-lower.webp', '/home-assistant.md', '/media-archive.md',
     '/global-photos.md', '/photo-inventory.md', '/lightroom.md', '/studio-preview.mjs', '/studio-preview.swift', '/Gather-photos.html',
     '/immich/README.md', '/immich/stack.yaml', '/immich/settings.json', '/immich/check_storage.py',
+    '/immich/trial-state.mjs', '/immich/trial-state.test.mjs',
     '/immich/studio.yaml', '/immich/first-run.yaml', '/immich/public.sha256', '/immich/studio-photos.service',
     '/photo-samples/catalog.mjs', '/photo-samples/offline.mjs', '/Photos-offline.html',
     '/photo-samples/Gather-photos.html', '/photo-samples/Canon-comparison.html',
@@ -122,7 +132,7 @@ test('the locked server exposes only the entry and public assets', async t => {
   }
   for (const path of ['/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
-    '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
+    '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
   for (const path of ['/library/begin', '/library/verify']) {
@@ -737,14 +747,14 @@ async function enrolledPage(t, options = {}, prepare) {
 
 // Keep the real passkey exchange. Substitute only browser fixtures, before
 // Home requests any posters, without changing the server's artwork pins.
-function homePage(t, options, customize) {
+function homePage(t, { mockMedia = false, ...options } = {}, customize) {
   return enrolledPage(t, options, async (page, origin) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.route(/^https?:/, async route => {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return route.abort()
-      if (url.pathname === '/preview' && route.request().postDataJSON().id?.startsWith('sample:')) return route.continue()
-      if (['/preview', '/sanctum.webp'].includes(url.pathname)) {
+      if (!mockMedia && url.pathname === '/preview' && route.request().postDataJSON().id?.startsWith('sample:')) return route.continue()
+      if (['/preview', '/sanctum.webp'].includes(url.pathname) || (mockMedia && route.request().resourceType() === 'image')) {
         return route.fulfill({ contentType: 'image/png', body: samplePNG })
       }
       if (customize && url.pathname === '/auth/finish') {
@@ -1108,7 +1118,7 @@ test('Home: Orb opens Media assets and searchable briefs without creating projec
     ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
   ]) {
     await search.fill(query)
-    assert.equal(await matches.count(), 1)
+    assert.equal(await matches.count(), 1, query)
     assert.ok((await matches.textContent()).includes(status))
     assert.equal(await page.locator('#cards a, #results li').count(), 0)
     await matches.click()
@@ -1134,12 +1144,21 @@ test('Home: the global photos plan and its guides open without a connected libra
   await page.locator('[data-view=projects]').click()
   const first = page.locator('#project-briefs button').first()
   assert.match(await first.innerText(), /Global photos plan[\s\S]*Active/)
-  assert.match(await first.innerText(), /Synology NAS.*Studio.*LightCraft.*Immich/)
+  assert.match(await first.innerText(), /Synology NAS.*Gather photos.*Mac Studio.*Canon CR2s.*File Station over Tailscale.*LightCraft.*Immich trial is paused/)
   await first.click()
   assert.match(await page.locator('#detail pre').innerText(), /## Organize once/)
+  assert.match(await page.locator('#detail pre').innerText(), /### SFTP over Tailscale/)
+  assert.match(await page.locator('#detail pre').innerText(), /Targeted tiles \| 15 \| 120,341 .*151,892/)
+  assert.match(await page.locator('#detail pre').innerText(), /Reopening alone missed edits/)
+  assert.match(await page.locator('#detail pre').innerText(), /stopped before the password change/)
+  assert.match(await page.locator('#detail pre').innerText(), /First 80 KiB per thumbnail \| 5 \| 409,600/)
   await page.keyboard.press('Escape')
   for (const [search, file, section] of [
     ['HEIC RAW', 'global-photos', 'Photos and video playback'],
+    ['SFTP Tailscale', 'global-photos', 'SFTP over Tailscale'],
+    ['SMB Canon', 'global-photos', 'Encrypted SMB for Canon previews'],
+    ['Canon CR2 Synology', 'global-photos', 'Canon CR2 on Synology'],
+    ['DSM recovery', 'global-photos', 'DSM recovery after sign-out'],
     ['LightCraft Canon', 'global-photos', 'Canon RAW editor trial'],
     ['Immich Mac Studio', 'immich/README', 'Storage and processing'],
     ['Photo inventory', 'photo-inventory', 'Portable records'],
@@ -1151,14 +1170,15 @@ test('Home: the global photos plan and its guides open without a connected libra
   ]) {
     await page.keyboard.press('Control+k')
     await page.locator('#jump').fill(search)
+    assert.ok(await page.locator('#jump-list button').count(), `No guide found for ${search}`)
     await page.locator('#jump').press('Enter')
-    assert.equal(await page.locator('#detail code').innerText(), `workspace/${file}.md`)
+    assert.equal(await page.locator('#detail code').innerText(), `workspace/${file}.md`, search)
     assert.ok((await page.locator('#detail pre').innerText()).includes(`## ${section}`))
     await page.keyboard.press('Escape')
     assert.equal(page.url(), origin + '/#projects')
   }
   await click('Lock')
-  assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records|Immich on the Mac Studio/)
+  assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records|Immich on the Mac Studio|studiopilotread/)
 })
 
 test('sample photos: signed-in catalog, local search, format and date filters, review and grid sizes', browserOptions, async t => {
@@ -1615,6 +1635,418 @@ test('all containers are searchable, grouped and refreshable independently of re
   await locked
   assert.equal((await post(origin, '/containers', { grant })).status, 403)
   assert.doesNotMatch(await page.content(), /demo-web|example-db/)
+})
+
+test('Locations: project guide paths stay separate from the Locations panel', browserOptions, async t => {
+  const paths = ['guides/start.md', 'guides/run.md']
+  const { page } = await homePage(t, {}, data => {
+    data.projects.find(project => project.alias === 'bijou').locations = paths
+  })
+  await page.locator('#cards a[href="#project=bijou"]').click()
+  await page.getByText('Show guide paths').click()
+  await page.locator('#project-map').click()
+  await page.locator('[data-lens=locations]').click()
+  await page.locator('#explorer #locations').waitFor()
+  assert.equal(await page.locator('#locations').count(), 1)
+  assert.equal(await page.locator('#guide-paths').count(), 1)
+
+  await page.locator('[data-lens=map]').click()
+  await page.locator('#map-brief').getByText('Project details').click()
+  const guides = page.locator('#project details#guide-paths')
+  await guides.waitFor()
+  assert.equal(await page.locator('#locations').count(), 0)
+  assert.equal(await guides.evaluate(details => details.open), false)
+  await guides.getByText('Show guide paths').click()
+  assert.deepEqual(await guides.locator('code:visible').allTextContents(), paths)
+})
+
+test('Locations: a grant reads only the existing index and current project links', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, origin, grant, click } = await homePage(t, { library: { locations: library.locations } })
+  const request = extra => post(origin, '/library', { view: 'locations', grant, ...extra })
+  assert.deepEqual(await (await request()).json(), { checked: 0 })
+  assert.equal(library.checked(), undefined)
+  assert.equal((await request({ refresh: true })).status, 404)
+  assert.equal((await request({ alias: 'not-permitted' })).status, 404)
+  assert.equal((await request({ grant: 'wrong' })).status, 403)
+  const { items, checked } = await library.list({ view: 'files' })
+  const reply = await request({ alias: 'bijou' })
+  assert.equal(reply.headers.get('x-library-checked'), String(checked))
+  assert.equal(reply.headers.get('cache-control'), 'no-store')
+  const result = await reply.json()
+  assert.equal(result.total, 10)
+  assert.equal(result.count, 3)
+  assert.equal(result.revision, 0)
+  assert.doesNotMatch(JSON.stringify(result), /"stamp"|"key"|[a-f0-9]{64}/)
+  assert.ok(result.items.every(row => items.some(i => i.id === row.id)))
+  await page.evaluate(() => { location.hash = '#explore/locations' })
+  await page.locator('.loc-matrix').waitFor()
+  await click('Lock')
+  assert.equal((await request()).status, 403)
+})
+
+test('Locations: an unavailable folder makes linked project counts partial without exposing Mac rows to Gather',
+  browserOptions, async t => {
+    const { home, library } = sampleMac(t)
+    rmSync(join(home, 'GitHub/MatterKeep/Guide/public-site/Logo.svg'))
+    const { origin, grant } = await homePage(t, { library })
+    const { items: [file] } = await library.list({ view: 'files', query: 'Field notes' })
+    const display = { role: 'proof', version: '', note: '', featured: false, relations: [],
+      projects: [{ to: 'landing', kind: 'uses', reason: 'Private link' }] }
+    assert.equal((await post(origin, '/universe', { action: 'file', grant, revision: 0, id: file.id, display })).status, 200)
+    async function coverage() {
+      const result = await (await post(origin, '/library', { view: 'locations', grant, countsOnly: true })).json()
+      assert.equal(result.revision, 1)
+      assert.deepEqual(Object.keys(result).sort(), ['checked', 'counts', 'incomplete', 'linked', 'revision', 'roots', 'total'])
+      assert.doesNotMatch(JSON.stringify(result), /Field notes|Private link|Camera\.png|[a-f0-9]{64}/)
+      assert.ok(!JSON.stringify(result).includes(file.id))
+      return result.counts
+    }
+    assert.deepEqual((await coverage()).landing, { count: 1, incomplete: false })
+    rmSync(join(home, 'Documents'), { recursive: true })
+    await library.list({ view: 'coverage', refresh: true })
+    const counts = await coverage()
+    assert.deepEqual(counts.landing, { count: 0, incomplete: true })
+    assert.deepEqual(counts.design, { count: 1, incomplete: false })
+  })
+
+test('Locations: a session check retires expired or replaced Mac results without loading files or covers',
+  browserOptions, async t => {
+    const { library, home } = sampleMac(t)
+    const inactive = createLibrary(home)
+    let cache = library
+    const { page, click, origin, grant } = await homePage(t, { library: {
+      ...library, locations: (...args) => cache.locations(...args), checked: () => cache.checked(),
+    } })
+    await page.locator('#file-shortcuts button').first().waitFor()
+    const fromAnotherTab = () => library.list({ view: 'files', query: 'Camera.png', refresh: true })
+    const { items: [item] } = await fromAnotherTab()
+    const saved = await post(origin, '/universe', { grant, action: 'project', revision: 0, alias: 'bijou',
+      display: { accent: 'amber', start: 'files', purpose: 'Invitation', cover: item.id, relations: [] } })
+    assert.equal(saved.status, 200)
+    const seen = []
+    page.on('request', req => {
+      if (req.url().startsWith(origin + '/library')) seen.push(req.postDataJSON().view ?? 'preview')
+    })
+    await page.evaluate(() => { location.hash = '#explore=bijou/locations' })
+    await page.getByRole('searchbox', { name: /Search Mac names/ }).fill('Camera.png')
+    const file = page.locator('.loc-file')
+    await file.locator('h2').getByText('Camera.png').waitFor()
+    assert.ok(seen.length && seen.every(view => view === 'locations'))
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    await fromAnotherTab()
+    await visibility(page, false)
+    await file.getByText(/No replacement was selected/).waitFor()
+    assert.equal(await file.locator('code').count(), 0)
+    await page.locator('.loc-results button').click()
+    assert.equal(await page.locator('.loc-left [role=status]').textContent(), '1 record · Page 1 of 1')
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    cache = inactive
+    await visibility(page, false)
+    await page.locator('.loc-scope').getByText(/No current Mac index/).waitFor()
+    assert.equal(await page.locator('.loc-results button').count(), 0)
+    assert.equal(await file.locator('code').count(), 0)
+    assert.equal(seen.filter(view => view === 'preview').length, 2)
+    assert.equal(cache.checked(), undefined)
+    cache = library
+    await fromAnotherTab()
+    await visibility(page, false)
+    await page.locator('.loc-results button').getByText('Camera.png', { exact: true }).waitFor()
+    assert.equal(await file.locator('code').count(), 0)
+    assert.equal(seen.filter(view => view === 'preview').length, 2)
+  })
+
+test('Locations: compare renamed files across projects, then clear checks when leaving Locations',
+  browserOptions, async t => {
+    const { library, write } = sampleMac(t)
+    write('GitHub/InnerSanctum/experiments/lounge/party/Invitation.png', samplePNG)
+    const { page, click } = await homePage(t, { library })
+    await page.locator('#recent-files button').first().waitFor()
+    await page.evaluate(() => { location.hash = '#explore=bijou/locations' })
+    const result = name => page.locator('.loc-results button').getByText(name, { exact: true })
+    const file = page.locator('.loc-file')
+    await result('Camera.png').click()
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    const pending = Promise.withResolvers()
+    await page.route('**/library', route => pending.resolve(route), { times: 1 })
+    await page.getByRole('button', { name: /Subkey · This Mac/ }).click()
+    const lookup = await pending.promise
+    const resumed = page.waitForResponse(response => response.url().endsWith('/check'))
+    await visibility(page, false)
+    await (await resumed).finished()
+    await lookup.continue()
+    await result('Invitation.png').click()
+    await click('Check bytes')
+    await file.getByText('Verified match').waitFor()
+    assert.match(await file.locator('.loc-peer code').first().textContent(), /Design\/Camera.png$/)
+    await page.locator('[data-lens=progress]').click()
+    await page.locator('.progress-row.current').waitFor()
+    await page.locator('[data-lens=locations]').click()
+    await file.getByText(/Bytes unchecked/).waitFor()
+    assert.equal(await file.locator('h2').textContent(), 'Invitation.png')
+    assert.equal(await file.locator('.loc-peer').count(), 0)
+  })
+
+test('Locations: an unavailable map cannot confirm an earlier check and X-Ray can restore the links',
+  browserOptions, async t => {
+    const { library } = sampleMac(t)
+    const { page, click, launcher, origin, grant } = await homePage(t, { library })
+    await page.locator('#recent-files button').first().waitFor()
+    const map = join(dirname(launcher), 'universe.json')
+    writeFileSync(map, '{}', { mode: 0o600 })
+    await page.evaluate(() => { location.hash = '#explore=bijou/locations' })
+    const camera = page.locator('.loc-results button').getByText('Camera.png', { exact: true })
+    const file = page.locator('.loc-file')
+    await page.locator('.loc-scope').getByText(/Project links unavailable/).waitFor()
+    await camera.click()
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    await page.getByRole('button', { name: /All files · This Mac/ }).click()
+    await page.getByText('All files · This Mac', { exact: true }).waitFor()
+    await camera.click()
+    assert.equal(await file.getByText('Check again').count(), 0)
+    rmSync(map)
+    const { items: [{ id }] } = await library.list({ view: 'files', query: 'Camera.png' })
+    const display = { role: 'proof', version: '', note: '', featured: false, relations: [],
+      projects: [{ to: 'subkey', kind: 'uses', reason: 'Recovered link' }] }
+    assert.equal((await post(origin, '/universe', { action: 'file', grant, revision: 0, id, display })).status, 200)
+    await file.getByText('File X-Ray').click()
+    await page.locator('#file-xray').getByText('Recovered link').waitFor()
+    await page.keyboard.press('Escape')
+    await file.getByText(/Bijou · Subkey/).waitFor()
+    assert.doesNotMatch(await page.locator('.loc-scope').textContent(), /Project links unavailable/)
+  })
+
+test('Locations: a newer passive revision prevents a delayed save from restoring a retired cover',
+  browserOptions, async t => {
+    const { library } = sampleMac(t)
+    const { page, click, origin, grant } = await homePage(t, { library })
+    await page.evaluate(() => { location.hash = '#explore=bijou' })
+    await page.locator('#map-items button').filter({ hasText: 'Camera.png' }).click()
+    await click('Use as project cover')
+    await page.getByLabel('Purpose in the larger project').fill('Outdated purpose')
+    const delay = Promise.withResolvers()
+    await page.route('**/universe', async route => delay.resolve({ route, response: await route.fetch() }), { times: 1 })
+    await click('Save details')
+    const { route, response } = await delay.promise
+    assert.equal((await response.json()).revision, 1)
+    const reset = await post(origin, '/universe', { grant, alias: 'bijou', action: 'reset-project', revision: 1 })
+    assert.equal((await reset.json()).revision, 2)
+    await page.evaluate(() => { location.hash = '#explore=bijou/locations' })
+    await page.locator('.loc-results button').first().waitFor()
+    const thumbnails = []
+    page.on('request', req => {
+      if (req.url().endsWith('/library/preview') && req.postDataJSON().thumbnail) thumbnails.push(req.postDataJSON().id)
+    })
+    const map = page.waitForResponse(reply => reply.url().endsWith('/universe') && reply.request().postDataJSON().action === 'list')
+    await route.fulfill({ response })
+    assert.equal((await (await map).json()).revision, 2)
+    assert.deepEqual(thumbnails, [])
+    await page.locator('[data-lens=map]').click()
+    await click('Edit map')
+    assert.equal(await page.getByLabel('Purpose in the larger project').inputValue(), '')
+    assert.equal(await page.getByLabel('Project cover', { exact: true }).inputValue(), '')
+  })
+
+test('Locations: X-Ray keeps the exact occurrence, shows project uses and retires stale checks',
+  { ...browserOptions, timeout: 45_000 }, async t => {
+    const { library, write, journal } = sampleMac(t)
+    const path = write(`${journal}/Design/Exact.png`, samplePNG)
+    utimesSync(path, 1000, 1000)
+    // With the three existing files, keep a full last page of repeated names.
+    for (let i = 0; i < 32; i++) utimesSync(write(`${journal}/Set ${i}/Exact.png`, `Different ${i}`), 1001, 1001)
+    const { page, click, origin, grant } = await homePage(t, { library })
+    await page.evaluate(() => { location.hash = '#explore=bijou' })
+    await page.locator('#map-items button').first().waitFor()
+    const listed = await library.list({ view: 'files', alias: 'bijou', query: 'design exact' })
+    const { id } = listed.items[0]
+    const display = { role: 'proof', version: '3', note: '', featured: false, relations: [],
+      projects: [{ to: 'subkey', kind: 'requires', reason: 'Proof for another project' }] }
+    assert.equal((await post(origin, '/universe', { action: 'file', grant, revision: 0, id, display })).status, 200)
+    await page.locator('#map-filter').fill('design exact')
+    await page.locator(`#map-items [data-record="${id}"]`).click()
+    const xray = page.locator('#file-xray')
+    await xray.getByText('Locations and copies').click()
+    assert.equal(page.url(), origin + '/#explore=bijou/locations')
+    const file = page.locator('.loc-file')
+    const selected = page.locator('.loc-results [aria-pressed=true]')
+    await file.getByText('Exact.png', { exact: true }).waitFor()
+    assert.equal(await file.locator('.loc-path').textContent(), `~/${journal}/Design/Exact.png`)
+    await file.getByRole('button', { name: 'Show more' }).press('Enter')
+    await file.locator('.loc-peer:focus').waitFor()
+    assert.equal(await file.locator('.loc-peer').count(), 11)
+    assert.match(await selected.textContent(), /Design\/Exact.png/)
+    assert.equal(await page.locator('.loc-matrix tbody tr').filter({ hasText: /Subkey/ }).locator('button').textContent(), '2')
+    assert.ok(Number(await page.getByLabel('File page').inputValue()) >= 2)
+    assert.ok(!(await file.innerText()).includes('Verified match'))
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    const hash = createHash('sha256').update(samplePNG).digest('hex')
+    assert.match(await file.textContent(), new RegExp(hash))
+    assert.ok(!page.url().includes(id))
+    await file.getByText('File X-Ray').click()
+    await xray.getByText('Proof for another project', { exact: true }).waitFor()
+    await xray.getByText('Locations and copies').click()
+    assert.match(await file.textContent(), new RegExp(hash))
+    assert.equal((await post(origin, '/universe', { action: 'reset-file', grant, revision: 1, id })).status, 200)
+    await click('Reload view')
+    await file.getByText(/Bytes unchecked/).first().waitFor()
+    assert.equal(await file.locator('.loc-path').textContent(), `~/${journal}/Design/Exact.png`)
+    assert.doesNotMatch(await file.textContent(), new RegExp(hash))
+    assert.equal(await page.locator('.loc-matrix tbody tr').filter({ hasText: /Subkey/ }).locator('button').textContent(), '1')
+    await click('Check bytes')
+    await file.getByText('Full file checked.').waitFor()
+    rmSync(path)
+    await click('Check again')
+    await file.getByText(/Couldn’t verify/).waitFor()
+    assert.ok(!(await file.textContent()).includes(hash))
+    write(`${journal}/Design/Exact.png`, samplePNG)
+    await library.list({ view: 'coverage', refresh: true })
+    await click('Reload view')
+    await file.getByText(/No replacement was selected/).waitFor()
+    assert.equal(await selected.count(), 0)
+    await page.locator('[data-lens=sources]').click()
+    await page.locator('.source-cards a[href="#explore=bijou/locations"]').click()
+    await file.getByText(/No replacement was selected/).waitFor()
+    assert.equal(await selected.count(), 0)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Exact\.png/)
+  })
+
+test('Locations: saved lists, fresh Gather and Mac checks, grouping, private searches and removal',
+  { ...browserOptions, timeout: 45_000 }, async t => {
+    const { library } = sampleMac(t)
+    const { page, click, origin, grant } = await homePage(t, { library })
+    const digest = createHash('sha256').update(samplePNG).digest('hex')
+    const name = 'Private-snapshot.png'
+    const ledger = writePhotoInventory([{ id: randomUUID(), label: 'Trial-drive', kind: 'folder',
+      added: '2025-11-12T12:34:00Z', items: [{ id: randomUUID(), path: `Saved/${name}`, name,
+        size: samplePNG.length, modified: null, meta: {}, favorite: false, sha256: digest }] }])
+    const lines = ledger.trim().split('\n').map(JSON.parse)
+    Object.assign(lines.at(-1), { attached: true, checkedAt: '2026-11-01T12:00:00Z', projects: ['bijou'], local: true })
+    const saved = { name: 'photos.jsonl', mimeType: 'text/plain', buffer: Buffer.from(lines.map(row => JSON.stringify(row)).join('\n')) }
+    const calls = []
+    page.on('request', req => calls.push(req.url() + (req.postData() ?? '')))
+    await page.evaluate(() => { location.hash = '#photos=gather' })
+    await page.locator('#gather-start').waitFor()
+    await page.setInputFiles('#gather-ledger', saved)
+    await page.locator('#gather-grid button').waitFor()
+    await page.setInputFiles('#gather-files', { name: 'Chosen-elsewhere.png', mimeType: 'image/png', buffer: samplePNG })
+    await click('Add to view')
+    await page.locator('#gather-check:enabled').click()
+    await click('Check files')
+    await page.locator('#gather-message').getByText(/Checked 1 of 1/).waitFor()
+    await page.locator('#gather-locations').click()
+    const file = page.locator('.loc-file')
+    await file.getByText('Saved match').waitFor()
+    assert.equal(await file.getByText('Verified match').count(), 0)
+    assert.match(await file.textContent(), /Unassigned/)
+    await click('Find offline')
+    const search = page.getByRole('searchbox', { name: 'Search names and paths in this tab' })
+    await search.fill('unique-private-search')
+    await page.locator('#locations').getByText(/No records in this view/).waitFor()
+    await search.fill('private-snapshot')
+    await file.getByText('Private-snapshot.png', { exact: true }).waitFor()
+    assert.equal(await page.locator('.loc-results button').count(), 1)
+    assert.equal(await file.getByRole('button', { name: 'Check bytes' }).count(), 0)
+    await page.locator('.loc-matrix tbody tr:first-child button').nth(1).press('Enter')
+    await page.locator('.loc-scope summary').click()
+    await page.locator('.loc-choices input').first().check()
+    await page.locator('.loc-choices input').nth(1).check()
+    await click('Apply to this tab')
+    assert.equal(await page.locator('.loc-matrix tbody tr').nth(1).locator('button').nth(1).textContent(), '1')
+    assert.equal(await page.locator('.loc-matrix tbody tr').nth(2).locator('button').nth(1).textContent(), '1')
+    assert.match(await page.locator('#locations > .loc-line').textContent(), /12 records/)
+    await page.getByLabel('File source').selectOption('mac')
+    await page.getByRole('searchbox', { name: /Search Mac names/ }).fill('Camera.png')
+    await file.getByText('Camera.png', { exact: true }).waitFor()
+    await click('Check bytes')
+    await file.getByText('Verified match').waitFor()
+    await file.getByText('Saved match').waitFor()
+    assert.equal(await file.locator('[data-match=historical]').count(), 1)
+    assert.equal(await file.locator('[data-match=verified]').count(), 1)
+    for (const width of [1440, 936, 768, 430, 375, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      assert.ok(await page.evaluate(() => ['#explorer', '.explore-views', '#locations', '.loc-matrix', '.loc-file']
+        .every(s => document.querySelector(s).scrollWidth <= document.querySelector(s).clientWidth + 1)), `width ${width}`)
+    }
+    await page.locator('.loc-results button').press('Enter')
+    await page.locator('.loc-file:focus').waitFor()
+    await page.getByRole('button', { name: 'Back to files' }).press('Enter')
+    await page.locator('.loc-results button:focus').waitFor()
+    // Editing a Gather filter during a reload must not restore a Mac
+    // match without rechecking its map revision. Only the filter is local.
+    await page.getByLabel('File source').selectOption('gather')
+    await page.locator('.loc-results button').getByText('Chosen-elsewhere.png', { exact: true }).click()
+    await file.getByText('Verified match').waitFor()
+    const change = await post(origin, '/universe', { grant, alias: 'bijou', action: 'project', revision: 0,
+      display: { accent: 'amber', start: 'files', purpose: 'Updated elsewhere', cover: '', relations: [] } })
+    assert.equal(change.status, 200)
+    const held = Promise.withResolvers()
+    await page.route('**/library', route => held.resolve(route), { times: 1 })
+    await click('Reload view')
+    const refreshing = await held.promise
+    await search.fill('chosen-elsewhere')
+    await refreshing.continue()
+    await file.getByText('Saved match').waitFor()
+    assert.equal(await file.locator('[data-match=verified]').count(), 0)
+    assert.equal(page.url(), origin + '/#explore/locations')
+    const history = await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage]))
+    const sensitive = /private-snapshot|unique-private-search|trial-drive|chosen-elsewhere/i
+    assert.doesNotMatch(history, sensitive)
+    assert.doesNotMatch(calls.join('\n'), sensitive)
+    assert.ok(calls.every(call => !call.includes(digest)))
+    await page.locator('#locations > .loc-line a').click()
+    await click('Clear all')
+    await click('Clear view')
+    await page.locator('#gather-locations').click()
+    await page.locator('.loc-matrix').waitFor()
+    assert.doesNotMatch(await page.content(), sensitive)
+    await page.locator('#locations > .loc-line a').click()
+    await page.locator('#gather-start').waitFor()
+    await page.setInputFiles('#gather-ledger', saved)
+    await page.locator('#gather-grid button').waitFor()
+    await page.locator('#gather-locations').click()
+    await file.getByText('Unassigned').waitFor()
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), sensitive)
+  })
+
+test('Locations: a late preview cannot survive cancellation, departure or revocation', browserOptions, async t => {
+  const { library } = sampleMac(t)
+  const { page, click, origin, grant } = await homePage(t, { library })
+  const find = async () => {
+    await page.evaluate(() => { location.hash = '#explore=bijou/locations' })
+    await page.getByRole('searchbox', { name: /Search Mac names/ }).fill('Camera.png')
+    await page.locator('.loc-file h2').getByText('Camera.png').waitFor()
+  }
+  const hold = async () => {
+    const received = Promise.withResolvers()
+    await page.route('**/library/preview', route => received.resolve(route), { times: 1 })
+    await click('Check bytes')
+    const active = await received.promise
+    return () => active.fulfill({ contentType: 'image/png', body: samplePNG })
+  }
+  await find()
+  const first = await hold()
+  await click('Cancel check')
+  await first()
+  await page.locator('.loc-file').getByText('Check cancelled.').waitFor()
+  const second = await hold()
+  await page.locator('[data-lens=progress]').click()
+  await page.locator('.progress-row.current').waitFor()
+  await second()
+  await find()
+  const last = await hold()
+  assert.equal((await post(origin, '/lock', { grant })).status, 204)
+  await click('Reload view')
+  await page.locator('#gate').waitFor()
+  await last()
+  assert.equal(await page.locator('#locations').count(), 0)
+  assert.doesNotMatch(await page.content(), /Camera\.png|Full file checked/)
 })
 
 test('Network Devices checks on unlock and remembered reload, and keeps the snapshot on refresh failure', browserOptions, async t => {
@@ -2247,8 +2679,12 @@ test('Project map: File X-Ray saves a private cover, project uses and exact file
     await page.setViewportSize({ width: 375, height: 812 })
     const labelsFit = () => {
       const names = [...document.querySelectorAll('.between .map-tag')]
+      // The previous desktop positions can still be disjoint for one frame
+      // while ResizeObserver schedules the first phone projection.
+      const plane = document.querySelector('#map-plane').getBoundingClientRect()
       return names.length === 4 && names.every((node, i) => {
         const label = node.getBoundingClientRect()
+        if (label.left < plane.left || label.right > plane.right || label.top < plane.top || label.bottom > plane.bottom) return false
         return getComputedStyle(node).visibility === 'visible' && names.slice(0, i).every(other => {
           const box = other.getBoundingClientRect()
           return label.right <= box.left || label.left >= box.right || label.bottom <= box.top || label.top >= box.bottom
@@ -4552,18 +4988,18 @@ test('Photos uses a remembered grant for NAS browsing, search and previews, with
 
 // Exercise the complete grant → DSM adapter → signed-in tab flow with a
 // disposable DSM root. Watch every outgoing request for local selection data.
-async function gatheredPage(t, reply) {
+async function gatheredPage(t, reply, sources = {}) {
   const nas = 'https://gather.local/'
   const calls = [], requests = []
   const ok = data => Response.json({ success: true, data })
-  const dsm = async (_, { body, signal }) => {
+  const dsm = async (_, { body, signal, headers }) => {
     const params = Object.fromEntries(body)
     calls.push(params)
     if (params.method === 'login') return ok({ sid: 'hidden-session' })
     if (params.method === 'logout') return ok({})
-    return reply(params, ok, signal) ?? ok({ list: [], count: 0 })
+    return reply(params, ok, signal, headers) ?? ok({ list: [], count: 0 })
   }
-  const setup = await homePage(t, { dsm })
+  const setup = await homePage(t, { ...sources, dsm, mockMedia: true })
   const { page, launcher, click, grant, origin } = setup
   writeFileSync(join(dirname(launcher), '.env'), `SYNOLOGY_DSM_URL=${nas}\nSYNOLOGY_DSM_ACCOUNT=x\nSYNOLOGY_DSM_PASSWORD=y\n`, { mode: 0o600 })
   assert.equal((await post(origin, '/preferences', { grant, action: 'nas', nas, revision: 0 })).status, 200)
@@ -4673,6 +5109,34 @@ test('Gather combines a private local file with paged Synology previews and drop
     assert.doesNotMatch(await page.content(), /private-local|private-roll|Private clip|NAS picture/)
   })
 
+test('Gather clears NAS images when one comparison fails before the other loses access',
+  browserOptions, async t => {
+    const delayed = Promise.withResolvers()
+    let comparing = false
+    const { page, click, tiles } = await gatheredPage(t, ({ api, method, size, id, limit }, ok) => {
+      if (method === 'list' && limit !== '3') return ok({ list: [1, 2].map(id => ({
+        id, filename: `Frame ${id}.jpg`, type: 'photo', additional: { thumbnail: {} },
+      })) })
+      if (!api.endsWith('.Thumbnail')) return
+      if (!comparing || size === '"sm"') return new Response(fixtureJpeg())
+      if (id === '1') return new Response(null, { status: 503 })
+      return delayed.promise
+    })
+    await click('Personal')
+    await tiles.getByText('Frame 2.jpg').waitFor()
+    const urls = await tiles.locator('img').evaluateAll(images => images.map(img => img.src))
+    await tiles.getByText('Frame 1.jpg').click()
+    await page.locator('#sample-frame img').waitFor()
+    comparing = true
+    await click('Compare')
+    await page.locator('#sample-info').getByText('Unavailable').waitFor({ state: 'attached' })
+    delayed.resolve(Response.json({ success: false, error: { code: 105 } }))
+    await page.locator('#gather-message').getByText(/access changed/).waitFor()
+    assert.ok(await page.locator('#sample-viewer').isHidden())
+    assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), urls))
+    assert.doesNotMatch(await page.content(), /Frame [12]\.jpg/)
+  })
+
 test('Gather Studio renders explicitly checked NAS files, reports failures and keeps originals out of the tab',
   { ...browserOptions, skip: browserOptions.skip || process.platform !== 'darwin', timeout: 60000 }, async t => {
     const root = { name: 'Test share', isdir: true, path: '/Test share' }
@@ -4745,6 +5209,217 @@ test('Gather Studio renders explicitly checked NAS files, reports failures and k
     await page.locator('#gather-start').waitFor()
     assert.equal(await tiles.count(), 0)
   })
+
+const canonBrowser = { ...browserOptions, skip: browserOptions.skip || process.platform !== 'darwin', timeout: 60000 }
+
+async function gatheredCanons(t, files, { withLocal = false, sources } = {}) {
+  const share = { name: 'Camera roll', path: '/Camera roll', isdir: true }
+  const row = ({ name, size, mtime = 12 }) => ({
+    name, path: `${share.path}/${name}`, isdir: false, additional: { size, time: { mtime } },
+  })
+  const setup = await gatheredPage(t, ({ api, method, path }, ok, signal, headers) => {
+    if (!api.startsWith('SYNO.FileStation')) return
+    if (method === 'list_share') return ok({ shares: [share], offset: 0, total: 1 })
+    if (method === 'list') return ok({ files: files.map(row), offset: 0, total: files.length })
+    const [target] = JSON.parse(path)
+    const file = files.find(file => row(file).path === target)
+    if (method === 'getinfo') return ok({ files: [row(file)] })
+    if (method === 'download') {
+      if (file.error) return file.error
+      if (file.ranges) {
+        file.ranges.push(headers.Range)
+        const end = Number(/^bytes=0-(\d+)$/.exec(headers.Range)?.[1]) + 1
+        const prefix = file.data.subarray(0, end)
+        return new Response(prefix, { status: 206, headers: {
+          'content-type': 'application/octet-stream', 'content-disposition': 'attachment',
+          'content-range': `bytes 0-${end - 1}/${file.size}`, 'content-length': String(prefix.length),
+        } })
+      }
+      // DSM can ignore Range. Only the synthetic prefix is needed before cancellation.
+      return new Response(file.data, { headers: {
+        'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=fixture-secret',
+        'content-length': String(file.size),
+      } })
+    }
+  }, sources)
+  const { page, click, origin, requests, tiles } = setup
+  page.setDefaultTimeout(25000)
+  if (withLocal) {
+    await setup.local()
+    await click('Add source')
+  }
+  await click('NAS files · Mac Studio')
+  const listing = page.waitForResponse(res => res.url() === origin + '/nas' && !!res.request().postDataJSON().id)
+  await click(share.name)
+  const { items } = await (await listing).json()
+  const names = new Map(items.map(item => [item.id, item.name]))
+  const reads = () => requests.filter(([url]) => url === origin + '/nas').map(([, body]) => JSON.parse(body))
+    .filter(r => r.action !== 'list').map(r => [r.action, r.kind, names.get(r.id)])
+  for (const { name } of files) {
+    const label = page.locator('.gather-folders label').filter({ hasText: name })
+    assert.match(await label.innerText(), /Camera JPEG/)
+    await label.getByRole('checkbox').check()
+  }
+  assert.deepEqual(reads(), [])
+  await click('Create previews')
+  await tiles.getByText(files[0].name).waitFor()
+  function checkReads(...inspections) {
+    assert.deepEqual(reads(), [...files.map(f => ['camera', 'tile', f.name]),
+      ...inspections.map(name => ['camera', 'preview', name])])
+    assert.ok(requests.every(([, body]) => !/Camera roll|\.cr2/i.test(body)))
+  }
+  checkReads()
+  return { ...setup, checkReads }
+}
+
+test('Gather Canon: a full selection uses twelve partial reads and opens only the chosen frame',
+  canonBrowser, async t => {
+    const data = Buffer.alloc(80 * 1024)
+    canonFixture().data.copy(data)
+    const files = Array.from({ length: 12 }, (_, i) => ({
+      name: `Roll-${String(i).padStart(2, '0')}.CR2`, size: 60 * 1024 * 1024, data, ranges: [],
+    }))
+    const { page, tiles, click, checkReads } = await gatheredCanons(t, files)
+    assert.equal(await tiles.locator('img').count(), files.length)
+    for (const file of files) assert.deepEqual(file.ranges, ['bytes=0-81919'])
+    await tiles.getByText(files.at(-1).name).click()
+    await page.locator('#sample-frame img').waitFor()
+    checkReads(files.at(-1).name)
+    assert.deepEqual(files.at(-1).ranges, ['bytes=0-81919', `bytes=0-${canonOffset + fixtureJpeg().length - 1}`])
+    await click('Close viewer')
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Roll-\d+\.CR2|Camera roll/)
+  })
+
+test('Gather Canon: Locations keeps local files separate from NAS previews, Inbox and Connections in one unlocked tab',
+  canonBrowser, async t => {
+    const { library } = sampleMac(t)
+    const sources = {
+      library, mailbox: () => exampleInbox,
+      networkDevices: () => ({ checked: Date.now(), devices: [{ name: 'Fixture tablet', status: 'on' }] }),
+      routeHealth: () => ({ readAt: Date.now(), checks: [
+        { name: 'fixture.example/home', location: 'Local', lastCheck: Date.now(), state: 'up' },
+      ] }),
+    }
+    const file = { name: 'Private-NAS.CR2', size: 60 * 1024 * 1024, data: canonFixture().data }
+    const { page, origin, click, tiles, requests, checkReads } = await gatheredCanons(t, [file], { withLocal: true, sources })
+    const tile = tiles.filter({ hasText: file.name })
+    const url = await tile.locator('img').getAttribute('src')
+    await tile.click()
+    await page.locator('#sample-info').getByText('Embedded camera JPEG').waitFor()
+    await click('Close viewer')
+    await page.locator('#gather-locations').click()
+    await page.waitForURL(origin + '/#explore/locations')
+    await page.locator('.loc-file h2').getByText('private-local.png').waitFor()
+    assert.ok(await page.evaluate(url => window.revoked.includes(url), url))
+    assert.doesNotMatch(await page.content(), /Private-NAS\.CR2|Camera roll/)
+    assert.doesNotMatch(await page.locator('#locations').textContent(), /Sailcloth|Fixture tablet|fixture\.example/)
+    assert.deepEqual(requests.filter(([url]) => url === origin + '/library').map(([, body]) => {
+      const { grant, ...query } = JSON.parse(body)
+      return query
+    }), [{ view: 'locations', countsOnly: true }])
+    await page.goto(origin + '/#connections')
+    await page.getByRole('link', { name: /Network Devices/ }).click()
+    await page.locator('#network-inventory').getByText('Fixture tablet').waitFor()
+    await page.goBack()
+    await page.getByRole('link', { name: /Route Health/ }).click()
+    await page.locator('#route-health').getByText('fixture.example/home').waitFor()
+    await page.goBack()
+    await page.getByRole('link', { name: /Packet Diagnostics/ }).click()
+    await page.locator('#packet-diagnostics').getByLabel('Open packet summary').waitFor()
+    await page.locator('#go-home').click()
+    await page.locator('#inbox-list li').nth(7).waitFor()
+    await click('Clear inbox view')
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Canon RAW')
+    await page.locator('#jump').press('Enter')
+    await page.waitForURL(origin + '/#photos=gather')
+    await tiles.getByText('private-local.png').waitFor()
+    assert.equal(await tiles.count(), 1)
+    checkReads(file.name)
+    assert.doesNotMatch(JSON.stringify(requests), /Sailcloth|Fixture tablet|fixture\.example/)
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Sailcloth|Fixture tablet|fixture\.example|private-local|Private-NAS/)
+  })
+
+test('Gather Canon: CR2s above and below 32 MiB load inspections only for the active and pinned photos',
+  canonBrowser, async t => {
+    const limit = 32 * 1024 * 1024
+    const small = 'First.CR2', large = 'Second.cr2', missing = 'No tile.CR2'
+    const { page, click, tiles, checkReads } = await gatheredCanons(t, [
+      { name: small, size: limit - 1, data: canonFixture().data },
+      { name: large, size: limit + 1, data: canonFixture({ orientation: 6 }).data },
+      { name: missing, size: 2 * limit, data: canonFixture({ thumbnail: Buffer.alloc(0) }).data },
+    ])
+    assert.deepEqual(await tiles.locator('img').evaluateAll(images => Promise.all(images.map(async img => {
+      await img.decode()
+      return img.naturalWidth
+    }))), [16, 8])
+    assert.match(await tiles.filter({ hasText: missing }).innerText(), /No thumbnail/)
+    const frame = page.locator('#sample-frame')
+    async function displayed(...names) {
+      await frame.getByAltText(names.at(-1)).waitFor()
+      assert.deepEqual(await frame.locator('img').evaluateAll(images => images.map(img => [img.alt, img.naturalWidth])),
+        names.map(name => [name, name === large ? 8 : 16]))
+    }
+    await tiles.getByText(small).click()
+    await displayed(small)
+    await page.locator('#sample-info').getByText('Embedded camera JPEG').waitFor()
+    checkReads(small)
+    await click('Compare')
+    await displayed(small, large)
+    checkReads(small, large)
+    await click('Next item')
+    await displayed(small, missing)
+    checkReads(small, large, missing)
+    await click('Compare')
+    await displayed(missing)
+    checkReads(small, large, missing)
+
+    // Revisit the unpinned photo. Closing the viewer must release both inspections.
+    await click('Compare')
+    await displayed(missing, small)
+    checkReads(small, large, missing, small)
+    const pair = await frame.locator('img').evaluateAll(images => images.map(img => img.src))
+    await click('Close viewer')
+    assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), pair))
+    await tiles.getByText(missing).click()
+    await displayed(missing)
+    checkReads(small, large, missing, small, missing)
+
+    // Leave Gather with the viewer still open.
+    const urls = await page.locator('#gather-grid img, #sample-frame img').evaluateAll(images => images.map(img => img.src))
+    await page.goBack()
+    await page.locator('#open-gather').waitFor()
+    assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), urls))
+    assert.ok(await page.locator('#sample-viewer').isHidden())
+    assert.doesNotMatch(await page.content(), /Camera roll|First\.CR2|Second\.cr2|No tile\.CR2/)
+    await page.locator('#open-gather').click()
+    await page.locator('#gather-start').waitFor()
+    assert.equal(await tiles.count(), 0)
+  })
+
+for (const [cause, error] of [['modified', 'stale'], ['deleted', 'stale'], ['denied', 'permission'], ['expired', 'expired']]) {
+  test(`Gather Canon: ${cause} inspections clear NAS previews and keep the local selection`, canonBrowser, async t => {
+    const file = { name: 'Transient.CR2', size: 40 * 1024 * 1024, data: canonFixture().data }
+    const { page, tiles, checkReads, origin } = await gatheredCanons(t, [file], { withLocal: true })
+    const tile = tiles.filter({ hasText: file.name })
+    const url = await tile.locator('img').getAttribute('src')
+    if (cause === 'modified') file.mtime = 13
+    else if (cause === 'denied') file.error = new Response(null, { status: 403 })
+    else file.error = Response.json({ success: false, error: { code: cause === 'deleted' ? 408 : 106 } })
+    const inspection = page.waitForResponse(res => res.url() === origin + '/nas' && res.request().postDataJSON().kind === 'preview')
+    await tile.click()
+    assert.deepEqual(await (await inspection).json(), { error })
+    await page.locator('#gather-message').getByText(/access changed/).waitFor()
+    checkReads(file.name)
+    assert.ok(await page.evaluate(url => window.revoked.includes(url), url))
+    assert.ok(await page.locator('#sample-viewer').isHidden())
+    assert.doesNotMatch(await page.content(), /Camera roll|Transient\.CR2/)
+    assert.equal(await tiles.count(), 1)
+    await tiles.getByText('private-local.png').waitFor()
+  })
+}
 
 test('Gather cancels incomplete NAS pages, rejects stale settings and never dereferences imported fields',
   browserOptions, async t => {
@@ -4851,6 +5526,12 @@ test('File Station uses explicit selections, handles folder filters and discards
     await page.keyboard.press('Escape')
     await click('Shared folders')
     await folder.waitFor()
+    const beforeGather = calls.length
+    await page.locator('#dsm-hint').getByRole('link', { name: 'Gather photos' }).click()
+    await page.locator('#gather-studio').waitFor()
+    assert.equal(page.url(), origin + '/#photos=gather')
+    assert.match(await page.locator('#gather-spaces').innerText(), /Canon CR2 files over 32 MiB/)
+    assert.equal(calls.length, beforeGather)
     await page.locator('#go-home').click()
     await page.locator('#home-libraries').waitFor()
     assert.doesNotMatch(await page.content(), /Private test share|Sample\.txt|private text preview/)

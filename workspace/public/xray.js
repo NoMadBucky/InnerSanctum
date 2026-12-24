@@ -1,6 +1,6 @@
 // The file list describes the original. Preview headers and the browser's
 // decoder describe what we're showing, which can be a smaller rendition.
-export function fileXRay({ item, project, detail, element, icon, size }) {
+export function fileXRay({ item, project, detail, element, icon, size, locate }) {
   const dialog = detail.closest('dialog')
   const content = element('div')
   content.id = 'file-preview'
@@ -121,6 +121,16 @@ export function fileXRay({ item, project, detail, element, icon, size }) {
   const scope = element('p', 'The Mac file list doesn’t check for other copies or compare checksums. Version labels and relationships come from your project map.')
   scope.className = 'xray-scope'
   info.append(path, scope)
+  if (locate) {
+    const copies = element('button', 'Locations and copies')
+    copies.className = 'text-button'
+    copies.prepend(icon('copy'))
+    copies.onclick = () => {
+      dialog?.close()
+      locate(item)
+    }
+    info.append(copies)
+  }
   detail.replaceChildren(views, tools, content, info)
   // A link to another file can replace the focused button inside an open dialog.
   if (dialog?.open && !dialog.contains(document.activeElement)) dialog.querySelector('.dialog-top button')?.focus()

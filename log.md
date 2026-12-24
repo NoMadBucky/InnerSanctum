@@ -1,7 +1,53 @@
 # InnerSanctum Change Log
 
+## 2026-12-24
+
+* **[Private dashboard release](workspace/README.md#gather-photos) · 07:52 CST.**
+  Published [Canon CR2 previews](workspace/file-station.md#canon-range-requests),
+  [Locations and copies](workspace/README.md#locations-and-copies) and the
+  [mailbox.org reader and setup checks](workspace/mailbox.md) on the Mac Studio.
+  The Orb opens Gather for `Canon RAW`. When displaying a Gather list,
+  Locations requests Mac counts without file rows. It flags incomplete
+  coverage for unresolved project links when a scan is partial.
+  Connections and network monitoring were
+  preserved. Only `local.innersanctum.workspace` restarted.
+  All 285 dashboard tests passed on source snapshot `04f9da6dfe6fc21d`,
+  along with 226 Python tests and two Spaces tests. Signed-in tests used
+  disposable data, including a 12-photo selection and simulated mail.
+  On localhost, the loopback backend and private HTTPS, the entry page and
+  58 assets matched. Each blocked 65 private paths and 20 requests without
+  a grant. A fresh HTTPS browser stayed at the passkey screen. Tailscale
+  routes, Docker containers and Unsloth were unchanged. Rehearsed a
+  restore on disposable copies and retained the previous release.
+  Verification used no personal media, live Inbox or new credentials.
+  The normal DSM reader and a physical iPhone still need a Canon test.
+* **[Canon CR2 on Synology](workspace/global-photos.md#canon-cr2-on-synology) · isolated development.**
+  Checked five public copies by SHA-256. Gather displayed all five
+  thumbnails and larger camera JPEGs over File Station and Tailscale.
+  Verified comparison, zoom, cancellation and desktop and phone layouts.
+  Confirmed exact partial reads, then tightened request sizes in development.
+  Removed the five verified copies and empty folder. Both viewing-test
+  sessions signed out. No deployment, account changes or personal media.
+* **[DSM recovery check](workspace/global-photos.md#dsm-recovery-after-sign-out) · stopped.**
+  Both trial accounts were disabled and permissions matched the baseline.
+  Two checks found no named trial sessions, but some open files had no
+  identified user. No password change, account activation or media transfer.
+  The second sign-out was confirmed. The first could not be independently
+  verified. Both temporary browser profiles were removed.
+
 ## 2026-12-23
 
+* **[DSM recovery after sign-out](workspace/global-photos.md#dsm-recovery-after-sign-out) · offline.**
+  Rehearsed loss of administrator access during reader cleanup. Added a
+  [check for two fresh observations](workspace/immich/README.md#checking-the-disabled-accounts)
+  of disabled accounts, sessions and open files. A lost password change
+  response stays unconfirmed. No NAS contact or account changes.
+* **[Canon RAW previews](workspace/global-photos.md#encrypted-smb-for-canon-previews) · local development.**
+  The Studio reproduced five public thumbnails and five larger camera
+  JPEGs over encrypted SMB. The grid used 120,341 file bytes. Added
+  close and reopen checks to the reader. A temporary folder change
+  notification caught edits masked by other readers. Stopped the isolated
+  guest. No NAS access, dashboard deployment or permanent photo cache.
 * **[Private dashboard release](workspace/README.md#project-map) · 18:15 CST.**
   Published the Project map, File X-Ray, recursive Orb, Home and feed
   updates, optional Inbox and [Gather photos](workspace/README.md#gather-photos)

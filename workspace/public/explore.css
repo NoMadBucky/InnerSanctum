@@ -409,8 +409,12 @@ body:has(.map-board.expanded) { overflow: hidden }
   #map-scale { display: none }
   #map-controls button { padding-inline: .3rem; font-size: .8rem }
 }
-@media (max-width: 389px) {
+@media (max-width: 485px) {
   .explore-views svg { display: none }
+  .explore-views a { flex: auto; padding-inline: .13rem }
+}
+@media (max-width: 389px) {
+  .explore-views a { font-size: .79rem }
   .map-tabs button { font-size: .82rem }
   .map-tabs small { display: none }
   #map-pages, #map-pages label { font-size: .82rem; gap: .28rem }

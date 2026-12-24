@@ -1,0 +1,39 @@
+<section id="photo-gather" aria-labelledby="canon-heading">
+  <div class="gather-heading">
+    <div>
+      <h1 id="canon-heading">Canon RAW</h1>
+      <small>CR2 · Embedded camera JPEGs</small>
+    </div>
+    <div class="gather-actions">
+      <button id="canon-choose" class="primary">Choose CR2 files</button>
+      <input type="file" accept=".cr2,.CR2" id="canon-files" multiple hidden>
+      <button id="canon-clear" hidden>Clear</button>
+    </div>
+  </div>
+  <p id="gather-message" role="status"></p>
+  <div id="canon-start">
+    <div>
+      <span class="eyebrow">Offline study</span>
+      <h2>Inspect a camera preview</h2>
+      <p>Choose local test files to see a contact sheet. Open a photo to zoom in or compare two frames. Photo info shows how much of the file the viewer requested.</p>
+      <p>Use disposable examples. The picker may hide the parent folder, and cloud files may download to this device.</p>
+    </div>
+    <dl>
+      <dt><svg aria-hidden="true"><use href="#squares"/></svg>Contact sheet</dt>
+      <dd>Visible thumbnails only · 12 files per page</dd>
+      <dt><svg aria-hidden="true"><use href="#zoom"/></svg>Inspection</dt>
+      <dd>Up to 2,048 pixels · No RAW development or sidecar edits</dd>
+      <dt><svg aria-hidden="true"><use href="#lock"/></svg>In this tab</dt>
+      <dd>Originals stay in place. No server or sign-in.</dd>
+    </dl>
+  </div>
+  <div id="canon-tools" hidden>
+    <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+      <input id="canon-search" type="search" aria-label="Search filenames" placeholder="Search filenames" maxlength="512" autocomplete="off" spellcheck="false">
+    </label>
+    <button id="canon-previous">Previous</button>
+    <small id="canon-count" role="status" tabindex="-1"></small>
+    <button id="canon-next">Next</button>
+  </div>
+  <div id="gather-grid"></div>
+</section>

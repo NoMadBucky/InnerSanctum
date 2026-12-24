@@ -37,17 +37,27 @@ function checkPNG(bytes) {
 
 function render(bytes, signal, ext) {
   return new Promise((resolve, reject) => {
+    // execFile can report cancellation before the worker has exited.
+    // Retain the slot until its streams and process have actually closed.
+    let failure, result
     // Only a known camera extension reaches the worker. Never pass a NAS name or path.
     const child = execFile('/usr/bin/swift', raw.has(ext) ? [worker, ext] : [worker], {
       cwd: '/', env: { PATH: '/usr/bin:/bin' }, signal, timeout: 25_000, killSignal: 'SIGKILL',
       encoding: 'buffer', maxBuffer: maxHeader + 1 + maxPreview,
-    }, (error, output) => error ? reject(error) : resolve(output))
-    child.stdin.on('error', reject)
+    }, (error, output) => {
+      failure ||= error
+      result = output
+    })
+    child.once('close', () => failure ? reject(failure) : resolve(result))
+    child.stdin.on('error', error => {
+      failure = error
+      child.kill('SIGKILL')
+    })
     child.stdin.end(bytes)
   })
 }
 
-function equipment(value) {
+export function equipment(value) {
   if (photoLabel(value) && /^[ -~]+$/.test(value) && !/[<>\\]|\b(?:www\.|[a-z][\w+.-]*:)/i.test(value)) return value.trim()
 }
 

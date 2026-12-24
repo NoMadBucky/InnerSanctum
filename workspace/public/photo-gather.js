@@ -1,6 +1,6 @@
 import { canCheck, canReconnect, checkPhoto, describePhoto, displayPhoto, mediaURL, pickedPhoto, preparePhoto, reconnectCandidates, stopMovie, studioPhoto } from './photo-files.js'
 import { immichFormats, immichVersion } from './photo-formats.js'
-import { maxFiles, maxInventoryBytes, photoLabel, photoMatches, readPhotoInventory, writePhotoInventory } from './photo-inventory.js'
+import { maxFiles, maxInventoryBytes, photoLabel, photoMatches, readPhotoSnapshot, writePhotoInventory } from './photo-inventory.js'
 
 const numberOf = (n, noun) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`
 function bytes(n) {
@@ -28,6 +28,13 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   const connections = () => sources.filter(s => s.kind === 'synology')
   const focus = () => $(sources.length ? 'heading' : 'title').focus({ preventScroll: true })
   const local = () => sources.filter(s => s.kind !== 'synology')
+
+  // Reopening a saved source reuses its inventory ID but starts a new selection.
+  const selectionIds = new WeakMap()
+  function selectionId(s) {
+    if (!selectionIds.has(s)) selectionIds.set(s, crypto.randomUUID())
+    return selectionIds.get(s)
+  }
 
   function button(text, click, symbol) {
     const node = element('button', text)
@@ -104,7 +111,8 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     const worker = async () => {
       while (index < items.length) {
         abort.throwIfAborted()
-        await process(items[index++], abort)
+        const position = index++
+        await process(items[position], abort, position)
         abort.throwIfAborted()
         update(++completed, items.length)
       }
@@ -196,20 +204,22 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   function readList(file) {
     if (!file) return
     work('Reading inventory', async abort => {
-      let list
+      let snapshot
       try {
         if (file.size > maxInventoryBytes) throw new Error()
-        list = readPhotoInventory(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
-        if (!list.length) throw new Error()
+        snapshot = readPhotoSnapshot(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
+        if (!snapshot.sources.length) throw new Error()
       } catch {
         throw { notice: 'Choose a complete Gather photos inventory (.jsonl, up to 8 MiB).' }
       }
       abort.throwIfAborted()
+      const { sources: list, observedAt } = snapshot
       if (list.flatMap(s => s.items).length + all().length > maxFiles) throw { notice: 'This would exceed 500 files. Open the inventory in an empty tab.' }
       const known = new Set([...sources, ...all()].map(row => row.id.toLowerCase()))
       for (const s of list) {
         if ([s, ...s.items].some(r => known.has(r.id.toLowerCase()))) throw { notice: 'This inventory overlaps a selection already open. No records were replaced.' }
         s.saved = true
+        s.observedAt = observedAt
         for (const item of s.items) Object.assign(item, describePhoto(item), { issue: 'Inventory only · No media attached' })
       }
       return () => update([...sources, ...list])
@@ -245,18 +255,26 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     prompt(`Immich ${immichVersion}`, element('p', `${coverage} This checks filenames only. Decoding, edits and playback still need testing.`),
       report, element('small', 'Calculated in this tab. No files or names are sent to Immich.'), button('Done', cancel))
   }
+  // Only a full read in this tab can supply a check time. The inventory
+  // timestamp describes the snapshot, even when it includes a checksum.
+  async function readChecksum(item, abort) {
+    try {
+      const sha256 = await checkPhoto(item, abort)
+      if (sha256) return { sha256, checkedAt: new Date().toISOString() }
+    } catch { abort.throwIfAborted() }
+  }
   $('check').onclick = () => {
     const items = all().filter(canCheck)
     confirm('Check for identical files?', `Read ${numberOf(items.length, 'local file')} (${bytes(sum(items))}) on this device to compare full SHA-256 checksums. Skips files over 32 MiB, empty or unknown files, listings and NAS previews. All copies stay separate.`, 'Check files', () => {
       work('Checking files', async (abort, progress) => {
         const checked = new Map()
         await each(items, abort, progress, async item => {
-          try { checked.set(item, await checkPhoto(item, abort)) } catch { checked.set(item, null) }
+          checked.set(item, await readChecksum(item, abort))
         }, 1)
         return () => {
-          for (const [item, hash] of checked) {
-            if (hash) item.sha256 = hash
-            item.failed = !hash
+          for (const [item, result] of checked) {
+            if (result) Object.assign(item, result)
+            item.failed = !result
           }
           matches = photoMatches(sources)
           const failed = items.filter(item => item.failed).length
@@ -306,17 +324,16 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   async function reconnect(pairs, abort, progress) {
     const connected = []
     await each(pairs, abort, progress, async ({ item, record }) => {
-      try {
-        if (await checkPhoto(item, abort) !== record.sha256) return
-      } catch { return }
+      const result = await readChecksum(item, abort)
+      if (!result || result.sha256 !== record.sha256) return
       await preparePhoto(item, abort)
-      connected.push({ record, item })
+      connected.push({ record, item, checkedAt: result.checkedAt })
     }, 1)
     return () => {
-      for (const { record, item } of connected) {
-        // Keep the saved occurrence, dates and favorites. Only attach media.
+      for (const { record, item, checkedAt } of connected) {
+        // Keep the saved occurrence, dates and favorites.
         const { file, blob, cameraJpeg, thumb, dimensions, duration, credit, issue } = item
-        Object.assign(record, { file, blob, cameraJpeg, thumb, dimensions, duration, credit, issue })
+        Object.assign(record, { file, blob, cameraJpeg, thumb, dimensions, duration, credit, issue, checkedAt })
       }
       const left = all().filter(i => i.source.saved && !i.file).length
       update(sources, `Reconnected ${connected.length} of ${pairs.length} candidates. ${left} saved records still have no file attached.`)
@@ -437,8 +454,8 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
           submit.disabled = !selected.size || selected.size > limit
           for (const node of [...list.querySelectorAll('button'), ...nav.querySelectorAll('button')]) node.disabled = !!selected.size
           count.textContent = selected.size
-            ? `${selected.size} selected · ${bytes([...selected].reduce((n, row) => n + row.bytes, 0))}. ${selected.size > limit ? `Choose up to ${limit}.` : 'Uncheck all to navigate.'}`
-            : `Choose up to ${limit} stills on this page · 32 MiB each.`
+            ? `${selected.size} selected · ${bytes([...selected].reduce((n, row) => n + row.bytes, 0))} on NAS. ${selected.size > limit ? `Choose up to ${limit}.` : 'Uncheck all to navigate.'}`
+            : `Choose up to ${limit} stills on this page.`
         }
         if (trail.length) nav.append(button('Back', () => navigate(trail.slice(0, -1), trail.at(-1).offset), 'arrow-left'))
         if (offset) nav.append(button('Previous', () => navigate(trail, offset - page.pageSize)))
@@ -452,20 +469,21 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
           const label = element('label')
           const box = element('input')
           box.type = 'checkbox'
-          box.disabled = !row.renderable
+          box.disabled = !row.camera && !row.renderable
           box.onchange = () => {
             if (box.checked) selected.add(row)
             else selected.delete(row)
             updateSelection()
           }
           const size = row.bytes == null ? 'Unknown size' : bytes(row.bytes)
-          label.append(box, element('span', row.name), element('small', row.renderable ? size : `${size} · Unavailable`))
+          const detail = row.camera ? `${size} · Camera JPEG` : row.renderable ? size : `${size} · Unavailable`
+          label.append(box, element('span', row.name), element('small', detail))
           list.append(label)
         }
         if (!page.items.length) list.append(element('p', 'No visible items on this page.'))
         if (page.skipped) list.append(element('small', `${page.skipped} hidden or excluded`))
         updateSelection()
-        prompt('NAS files · Mac Studio', element('p', 'The Studio reads each selected NAS file and returns a temporary JPEG and capture details.'),
+        prompt('NAS files · Mac Studio', element('p', 'For CR2s marked “Camera JPEG”, the Mac reads the start of the file for a thumbnail and loads the larger JPEG on open. Other stills are read in full (up to 32 MiB).'),
           element('strong', name), nav, list, count, actions)
       }
     })
@@ -474,12 +492,15 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     work('Creating previews on the Studio', async (abort, progress) => {
       const nas = await reader(abort, key)
       const items = []
-      await each(rows, abort, progress, async row => {
-        const result = await nas.render(row.id, abort)
-        abort.throwIfAborted()
-        if (result.error !== 'decode') checked(result, abort)
-        items.push(await studioPhoto(row, result, abort))
-      }, 1)
+      await each(rows, abort, progress, async (row, job, position) => {
+        const camera = row.camera && ((kind, job) => nas.camera(row.id, kind, job))
+        const result = camera ? await camera('tile', job) : await nas.render(row.id, job)
+        job.throwIfAborted()
+        if (result.error !== 'decode') checked(result, job)
+        const item = await studioPhoto(row, result, job)
+        if (camera) item.read = camera
+        items[position] = item
+      }, rows.every(row => row.camera) ? 2 : 1)
       const s = { ...source('synology', `Studio · ${name}`, items), key, studio: true }
       return () => update([...sources, s])
     })
@@ -565,8 +586,8 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     if (s.kind !== 'synology') add(s.saved ? 'Saved SHA-256' : 'SHA-256', item.sha256 || (item.failed ? 'Read failed' : 'Not checked'))
     info.replaceChildren(element('h3', 'File details'), list)
     if (s.space) info.append(element('p', '¹ Synology time in your device’s zone. Previews only. Open Synology Photos for originals or playback.'))
-    if (s.studio) info.append(element('p', 'The Mac makes a JPEG up to 2048 px from the NAS file. A preview can use an embedded image. Check the full original separately.'))
     if (item.cameraJpeg) info.append(element('p', 'This preview uses the JPEG inside the CR2. Open the original in a RAW editor to check the sensor data and edits.'))
+    else if (s.studio) info.append(element('p', 'The Mac makes a JPEG up to 2048 px from the NAS file. A preview can use an embedded image. Check the full original separately.'))
     if (s.saved) info.append(element('p', item.file ? 'Reconnected by path, size and SHA-256. Details come from the saved record.'
       : canReconnect(item) ? 'Saved record only. Use Reconnect files to compare the selected file with the saved checksum.' : 'Saved record only. Add the file as another source to see it.'))
     for (const [label, map] of [['Matching checksums', matches.identical], ['Possible companions', matches.related]]) {
@@ -590,10 +611,17 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     info.scrollTop = 0
     return rendition
   }
-  async function load(item, abort, rendition, { frame, zoom, compare, pinned }) {
+  async function load(inspections, item, abort, rendition, { frame, zoom, compare, pinned, pinSignal }) {
+    // Changing frames revokes the old URLs. Reuse only the active and pinned
+    // camera JPEGs, including when comparison ends without changing frames.
+    for (const photo of inspections.keys()) {
+      if (photo !== item && photo !== pinned) inspections.delete(photo)
+    }
+    pinSignal?.addEventListener('abort', () => inspections.delete(pinned), { once: true, signal: abort })
     const fail = () => {
       if (abort.aborted) return
-      const advice = !item.blob && !item.read ? item.issue : 'This browser couldn’t open the file. Try a compatible viewer or select the file again.'
+      const advice = item.read && item.cameraJpeg ? 'Preview unavailable' : !item.blob && !item.read ? item.issue
+        : 'This browser couldn’t open the file. Try a compatible viewer or select the file again.'
       frame.replaceChildren(element('p', advice))
       rendition.textContent = 'Unavailable'
       if (pinned) compare.disabled = false
@@ -615,18 +643,22 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       return
     }
     async function figure(photo) {
-      let blob = await displayPhoto(photo, abort)
-      if (photo.read) {
-        const result = await photo.read('xl', abort)
+      let blob = photo.read ? inspections.get(photo) : await displayPhoto(photo, abort)
+      if (photo.read && !blob) {
+        const result = await photo.read(photo.cameraJpeg ? 'preview' : 'xl', abort)
         abort.throwIfAborted()
-        if (expired.has(result.error)) throw { code: result.error }
+        // The other half of a comparison may already have failed. Handle
+        // access loss here even if Promise.all has already rejected.
+        if (expired.has(result.error)) return dropSynology()
         blob = result.image
       }
       if (!blob) throw new Error()
       const img = element('img')
       img.alt = photo.name
-      img.src = mediaURL(blob, abort)
+      img.src = mediaURL(blob, photo === pinned ? AbortSignal.any([abort, pinSignal]) : abort)
       await img.decode()
+      abort.throwIfAborted()
+      if (photo.cameraJpeg && photo.read) inspections.set(photo, blob)
       const figure = element('figure')
       figure.append(img, element('figcaption', `${photo.cameraJpeg ? 'Camera JPEG · ' : ''}${photo.name} · ${photo.source.title}`))
       return figure
@@ -635,21 +667,20 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       const frames = await Promise.all((pinned ? [pinned, item] : [item]).map(figure))
       if (abort.aborted) return
       frame.replaceChildren(...frames)
-      rendition.textContent = item.read ? 'Synology still preview' : item.source.studio ? 'Mac Studio · JPEG preview'
-        : item.cameraJpeg ? 'Embedded camera JPEG' : 'Selected image'
+      rendition.textContent = item.cameraJpeg ? 'Embedded camera JPEG' : item.read ? 'Synology still preview'
+        : item.source.studio ? 'Mac Studio · JPEG preview' : 'Selected image'
       zoom.disabled = compare.disabled = false
-    } catch (error) {
-      if (abort.aborted) return
-      if (expired.has(error?.code)) return dropSynology()
-      fail()
-    }
+    } catch { fail() }
   }
   function open(index) {
+    const inspections = new Map()
+    let dirty = false
     viewer.open({
-      label: 'Photos', items: results, drawInfo, load, thumbnail, changed() {},
+      label: 'Photos', items: results, drawInfo, thumbnail, changed() { dirty = true },
+      load: (...args) => load(inspections, ...args),
       canPair: item => !!item.cameraJpeg || (item.kind === 'photo' && !!(item.blob || item.read)),
       dismiss(item, last) {
-        renderGrid()
+        if (dirty) renderGrid()
         const buttons = grid.querySelectorAll('button')
         return buttons[results.indexOf(item)] ?? buttons[Math.min(last, buttons.length - 1)] ?? $('heading')
       },
@@ -761,6 +792,16 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
   }, { once: true })
   return {
     focus,
+    locations() {
+      return local().map(s => ({
+        id: s.id, selectionId: selectionId(s), label: s.title ?? s.label, kind: s.kind, added: s.added,
+        observedAt: s.observedAt ?? null, saved: !!s.saved,
+        items: s.items.map(item => ({
+          id: item.id, name: item.name, path: item.path, size: item.size, modified: item.modified ?? null,
+          attached: !!item.file, sha256: item.sha256 ?? null, checkedAt: item.checkedAt ?? null,
+        })),
+      }))
+    },
     show(visible, configured = false) {
       if (panel.hidden === !visible) return
       panel.hidden = !visible

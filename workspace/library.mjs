@@ -3,6 +3,7 @@ import { hash, randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { branches } from './clusters.mjs'
+import { macLocations } from './mac-locations.mjs'
 
 const roots = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Movies', 'Music', 'GitHub']
 // Reviewed component boundaries. A new registry row or URL never grants file
@@ -199,6 +200,10 @@ export function createLibrary(home = homedir()) {
     }
     return search(current, input)
   }
+  // Reading Locations neither starts a scan nor extends the snapshot's lifetime.
+  function locations(input, state, aliases) {
+    return macLocations(current, input, state, aliases)
+  }
   async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal) {
     const record = current?.byID.get(id)
     if (!record?.format?.type || !Number.isSafeInteger(page) || page < 1 || page > 100_000) return null
@@ -260,5 +265,5 @@ export function createLibrary(home = homedir()) {
       return current === index
     } catch { return false }
   }
-  return { list, preview, resolve, lookup, verify, checked: () => current?.checked }
+  return { list, locations, preview, resolve, lookup, verify, checked: () => current?.checked }
 }

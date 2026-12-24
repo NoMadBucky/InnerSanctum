@@ -248,10 +248,17 @@ function openLibrary(data) {
         signal: closing ? undefined : rescan ? events.signal : AbortSignal.any([events.signal, signal]),
       })
       if (!closing && response.status === 403) lock('expired')
+      if ((route === '/active' || route === '/check') && response.ok && !events.signal.aborted
+          && response.headers.has('X-Library-Checked')) {
+        explorer.inventoryChecked(Number(response.headers.get('X-Library-Checked')))
+      }
       return response
     } finally {
-      if (route === '/library' && !events.signal.aborted && (rescan || response?.ok && !signal.aborted)) {
+      // Locations observes the cached inventory without asking the map
+      // to fetch covers. An original or thumbnail read would extend its life.
+      if (route === '/library' && fields.view !== 'locations' && !events.signal.aborted && (rescan || response?.ok && !signal.aborted)) {
         universe.index(response?.ok ? response.headers.get('X-Library-Checked') : null, rescan)
+        if (rescan) explorer.rescanned()
       }
     }
   }
@@ -477,7 +484,7 @@ function openLibrary(data) {
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
   const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
-    row, signal: events.signal, discuss: chat.discuss })
+    row, signal: events.signal, discuss: chat.discuss, locate: item => explorer.locate(item) })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
   const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal })
   const photos = data.photos && bindPhotos({ request, element, icon, signal: events.signal })
@@ -511,7 +518,7 @@ function openLibrary(data) {
   })
   const planner = bindPlanning({ data, projects, desk, tasks, request, element, signal: events.signal })
   if (data.trending) bindTrending({ ...controls, request })
-  const explorer = bindExplorer({ ...controls, data, projects, planner, files, tasks, request, artwork, show, universe,
+  const explorer = bindExplorer({ ...controls, data, projects, planner, files, tasks, request, artwork, show, universe, gather,
     homeSection: target => landing.jumpTo(target) })
   const landing = bindHome({ ...controls, data, briefs, desk, image, show, enterMap: explorer.enter, universe })
   bindLake(film, events.signal)
@@ -608,9 +615,9 @@ function openLibrary(data) {
     $('#summary').textContent = project.summary
     $('#source').textContent = project.source
     $('#guidance').textContent = project.guidance
-    $('#locations').hidden = !project.locations.length
-    $('#locations').open = false
-    $('#locations div').replaceChildren(...project.locations.map(path => element('code', path)))
+    $('#guide-paths').hidden = !project.locations.length
+    $('#guide-paths').open = false
+    $('#guide-paths div').replaceChildren(...project.locations.map(path => element('code', path)))
     $('#date').textContent = project.date ?? 'Undated'
     $('#note').textContent = project.note ?? 'No status recorded.'
     const links = $('#links')
@@ -663,7 +670,7 @@ function openLibrary(data) {
     if (dialog.open) dialog.close()
     if ($('#editor').open) $('#editor').close()
     chat.closePicker()
-    const bookmark = location.hash.match(/^#(project|files|assets|explore)=([a-z0-9-]+)(\/(?:progress|sources))?$/)
+    const bookmark = location.hash.match(/^#(project|files|assets|explore)=([a-z0-9-]+)(\/(?:progress|sources|locations))?$/)
     if (bookmark && moves.has(bookmark[2])) {
       history.replaceState(history.state, '', `#${bookmark[1]}=${currentAlias(bookmark[2])}${bookmark[3] ?? ''}`)
     }
@@ -679,7 +686,7 @@ function openLibrary(data) {
     const map = location.hash.match(exploreHash)
     const project = !exploring && projects.get(params.get('project'))
     $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || !!planning || synology || sampling || gathering
-    explorer.leave()
+    explorer.leave(map?.[2])
     sample.show(sampling)
     gather.show(gathering, desk.hasPhotos())
     if (tasks) tasks.show(taskBoard)

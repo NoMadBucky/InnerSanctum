@@ -42,6 +42,10 @@ def credentials(encoded):
 class Inbox(imaplib.IMAP4_SSL):
     """Limit the wire data before imaplib allocates or queues server replies."""
 
+    # The setup companion uses only these fixed exit statuses. One worker
+    # serves one request. Never surface a server reply or exception string.
+    stage = 10
+
     def __init__(self):
         self.remaining = 512 * 1024
         self.lines = 256
@@ -60,12 +64,14 @@ class Inbox(imaplib.IMAP4_SSL):
         if len(line) > 8192 or self.lines < 0 or self.remaining < 0:
             raise self.abort()
         if re.search(rb"\{[0-9]+\}\r\n\Z", line) and not LITERAL.fullmatch(line):
+            Inbox.stage = 16
             raise self.abort()
         return line
 
     def read(self, size):
         self.remaining -= size
         if self.state != "SELECTED" or size > 32768 or self.remaining < 0:
+            Inbox.stage = 17
             raise self.abort()
         data = super().read(size)
         if len(data) != size:
@@ -131,10 +137,12 @@ def recent(client, total):
     if not total:
         return []
     start = max(1, total - 7)
+    Inbox.stage = 14
     status, data = client.fetch(f"{start}:{total}", "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
     if status != "OK":
         raise ValueError
     rows = {}
+    Inbox.stage = 15
     # imaplib separates each literal from its closing line. FLAGS can be on
     # either side; never infer them from another response or from header text.
     for part, tail in zip(data, data[1:]):
@@ -162,7 +170,9 @@ def recent(client, total):
 
 
 def summary(client):
+    Inbox.stage = 12
     known = counts(client)
+    Inbox.stage = 13
     status, data = client.select("INBOX", readonly=True)  # EXAMINE only
     if (status != "OK" or "READ-WRITE" in client.untagged_responses
             or len(data) != 1 or not re.fullmatch(rb"0|[1-9][0-9]{0,9}", data[0])):
@@ -182,6 +192,7 @@ def summary(client):
 
 def read_inbox(address, password):
     client = Inbox()
+    Inbox.stage = 11
     try:
         try:
             # login() quotes only the password. ADDRESS excludes both quote
@@ -221,6 +232,8 @@ def main():
         return read_inbox(address, password)
     except Exception:
         # Neither IMAP diagnostics nor exception text may leave this process.
+        if sys.argv[1:] == ["--check"]:
+            raise SystemExit(Inbox.stage) from None
         return {"error": "unavailable"}
 
 

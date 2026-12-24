@@ -223,8 +223,8 @@ largest video. Keep operating space for existing services.
 | --- | --- |
 | Staging | All retained ZIPs + expanded originals and edits + supplemental local files + failed attempts, temporary output and extraction overhead. |
 | NAS library | Files still needed + incoming and final copies if both coexist + portable records, edits, viewing exports and catalog backups + snapshots, growth and reserve. Count proposed new copies conservatively until existing files are verified. |
-| NAS service storage | [Immich `/data`](immich/README.md#storage-and-processing): thumbnails, full previews, transcodes, database dumps, profiles, any managed uploads and growth. Measure generation by media type on the trial. |
-| Studio | VM and images, local database, search index, queue, cache, active LightCraft catalog, current working selection, scratch files and export space. Keep a reserve for existing workloads. |
+| Optional NAS service storage | Budget separately for any approved catalog snapshots or generated previews. The [paused Immich trial](immich/README.md#storage-and-processing) has different requirements. Reading embedded CR2 previews needs no writable share. |
+| Studio | Bound temporary rendering memory, the current editing selection, temporary catalog and export space. Verify durable copies and a fresh-session restore before releasing working files. No permanent photo library, database or preview cache. Keep a reserve for existing workloads. |
 | Each independent backup | Protected files, database and portable records, retained versions, encryption and backup overhead, growth and reserve. |
 | Restore test | Empty space for an entire test batch, its catalog, working copy and rebuilt previews. Identify where a full restore could fit. |
 

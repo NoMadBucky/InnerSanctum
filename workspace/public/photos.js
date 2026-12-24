@@ -377,6 +377,7 @@ export function bindPhotos({ request, element, icon, signal }) {
         picture: (id, size, job) => send({ action: 'preview', connection: key, size, id }, job),
         list: (id, offset) => send({ action: 'list', connection: key, id, offset }, job, '/nas'),
         render: (id, job) => send({ action: 'render', connection: key, id }, job, '/nas'),
+        camera: (id, kind, job) => send({ action: 'camera', connection: key, id, kind }, job, '/nas'),
       }
     },
     home(visible) {
@@ -393,9 +394,14 @@ export function bindPhotos({ request, element, icon, signal }) {
       if (!route) return reset()
       const files = route === '#nas'
       $('#photos-title').textContent = files ? 'NAS files' : 'Synology Photos'
-      $('#dsm-hint').textContent = files
-        ? 'Read-only · Select a file up to 32 MiB to preview or save a copy. Use DSM for larger files.'
-        : 'Read-only · Originals stay on the NAS.'
+      const hint = $('#dsm-hint')
+      hint.textContent = 'Read-only · Originals stay on the NAS.'
+      if (files) {
+        const gather = element('a', 'Gather photos')
+        gather.href = '#photos=gather'
+        hint.replaceChildren('Read-only · Preview or save files up to 32 MiB here. For Canon CR2 previews, open ',
+          gather, ' → NAS files · Mac Studio. Use DSM for larger downloads.')
+      }
       login.querySelector('button').textContent = files ? 'Connect to NAS' : 'Connect to Photos'
       connect(true)
     },

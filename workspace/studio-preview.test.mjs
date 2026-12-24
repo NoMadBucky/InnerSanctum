@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { test } from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
 import { photoMetadata } from './public/photo-metadata.js'
@@ -97,6 +98,29 @@ test('requires a nonempty Buffer within 32 MiB and honors cancellation', async (
   controller.abort()
   await assert.rejects(pending, { name: 'AbortError' })
   await assert.rejects(studioPreview(png(32, 16), controller.signal), { name: 'AbortError' })
+})
+
+test('an aborted Studio preview settles only after the real worker closes', mac, async () => {
+  const controller = new AbortController()
+  const events = []
+  function observe({ process: child }) {
+    child.once('spawn', () => {
+      events.push(child.spawnfile)
+      controller.abort()
+    })
+    child.once('close', () => events.push('closed'))
+  }
+  // Observe only this synchronous spawn. execFile's abort callback can
+  // run well before the operating system has released the worker.
+  let pending
+  subscribe('child_process', observe)
+  try {
+    pending = studioPreview(png(64, 32), controller.signal)
+  } finally {
+    unsubscribe('child_process', observe)
+  }
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.deepEqual(events, ['/usr/bin/swift', 'closed'])
 })
 
 test('only the final reviewed file extension can select a Studio decoder', async () => {

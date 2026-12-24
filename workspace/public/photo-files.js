@@ -164,13 +164,20 @@ async function displayCopy(item, job, edge = 540) {
 export async function studioPhoto(row, result, job) {
   const item = { id: crypto.randomUUID(), name: row.name, ...describePhoto(row), kind: 'photo',
     size: row.bytes, meta: result.meta ?? {} }
-  if (!result.jpeg) {
+  const jpeg = result.jpeg && new Blob([Uint8Array.from(atob(result.jpeg), c => c.charCodeAt(0))], { type: 'image/jpeg' })
+  if (row.camera) {
+    // The Mac already oriented this thumbnail. A missing tile says nothing
+    // about the separate camera JPEG requested when the viewer opens.
+    item.cameraJpeg = true
+    item.thumb = jpeg
+  } else if (jpeg) {
+    item.blob = jpeg
+    try { item.thumb = await displayCopy({ blob: jpeg, meta: {} }, job) }
+    catch { job.throwIfAborted() }
+  } else {
     item.issue = 'Studio could not render this file'
     return item
   }
-  item.blob = new Blob([Uint8Array.from(atob(result.jpeg), c => c.charCodeAt(0))], { type: 'image/jpeg' })
-  try { item.thumb = await displayCopy({ blob: item.blob, meta: {} }, job) }
-  catch { job.throwIfAborted() }
   if (!item.thumb) item.issue = 'No thumbnail · Try opening'
   return item
 }

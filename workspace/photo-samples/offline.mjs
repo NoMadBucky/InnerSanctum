@@ -12,7 +12,9 @@ const read = (file, encoding = 'utf8') => readFileSync(new URL(file, import.meta
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const fonts = '../node_modules/@fontsource-variable'
 const gather = process.argv.includes('--gather')
-const css = ['app', 'home', 'photo-sample', ...(gather ? ['photo-gather'] : [])].map(name => read(`../public/${name}.css`)).join('\n')
+const canon = process.argv.includes('--canon')
+if (canon && gather) throw new Error('Choose either --canon or --gather')
+const css = ['app', 'home', 'photo-sample', ...(gather || canon ? ['photo-gather'] : [])].map(name => read(`../public/${name}.css`)).join('\n')
   .replace('/sans.woff2', 'data:font/woff2;base64,' + read(`${fonts}/dm-sans/files/dm-sans-latin-wght-normal.woff2`, 'base64'))
   .replace('/serif.woff2', 'data:font/woff2;base64,' + read(`${fonts}/newsreader/files/newsreader-latin-standard-normal.woff2`, 'base64'))
 
@@ -30,7 +32,7 @@ const art = markup => markup.replace(/\/(?:boreal(-small)?|waterline|sanctum)\.w
 const lake = art(section(page, '<div class="lake"', '<div class="brand">')).replace('<canvas></canvas>', '')
 const orb = art(section(page, '<img src="/sanctum.webp" alt=""', '<span role="tooltip">'))
 const dialog = '<dialog id="sample-viewer"'
-const content = (gather ? section(page, '<section id="photo-gather"', '<section id="photo-sample"')
+const content = (canon ? read('canon.html') : gather ? section(page, '<section id="photo-gather"', '<section id="photo-sample"')
   : section(page, '<section id="photo-sample"', dialog)) + section(page, dialog, '<section id="photo-library"')
 const markup = content
   .replace('href="#arrow-left"/></svg>Home', 'href="#reload"/></svg>Reset')
@@ -41,16 +43,18 @@ const viewer = read('../public/photo-sample.js').replaceAll('you lock or reload'
 // The standalone viewer has no server, module loader or network permissions.
 // Inline only these browser modules, each with its own private scope.
 let picker = ''
-if (gather) {
-  for (const name of ['photo-metadata', 'photo-inventory', 'photo-files', 'photo-formats', 'photo-gather']) {
-    const path = `../public/${name}.js`
+if (gather || canon) {
+  const modules = ['../public/photo-metadata.js', '../public/photo-inventory.js', '../public/photo-files.js']
+  if (canon) modules.push('../canon-reader.js', './canon.js')
+  else modules.push('../public/photo-formats.js', '../public/photo-gather.js')
+  for (const path of modules) {
     const exports = Object.keys(await import(path)).join(', ')
-    const body = read(path).replace(/^import \{.+\} from '\.\/photo-[a-z]+\.js'$/gm, '').replace(/^export /gm, '')
+    const body = read(path).replace(/^import \{.+\} from '\.{1,2}\/(?:public\/)?[a-z-]+\.js'$/gm, '').replace(/^export /gm, '')
     picker += `const { ${exports} } = (() => {\n${body}\nreturn { ${exports} }\n})()\n`
   }
 }
 const files = []
-for (const [id, asset] of samplePreviews) {
+for (const [id, asset] of canon ? [] : samplePreviews) {
   if (!id.startsWith('sample:') || !/^workspace\/photo-samples\/[a-z-]+\.(webp|mp4|webm)$/.test(asset.path)) {
     throw new Error('Unexpected sample asset')
   }
@@ -61,7 +65,7 @@ for (const [id, asset] of samplePreviews) {
 
 // This function runs inside the file. Keep the tab-local viewer API, using
 // in-memory responses instead of a connection to the dashboard.
-function offline(sample, embedded, gather) {
+function offline(sample, embedded, gather, canon) {
   const controller = new AbortController()
   const urls = new Map()
   function blob(id) {
@@ -82,8 +86,8 @@ function offline(sample, embedded, gather) {
   }
   const controls = { sample, request, image, element, icon, signal: controller.signal, offline: true }
   controls.viewer = bindPhotoViewer(controls)
-  const trial = gather ? bindPhotoGather(controls) : bindPhotoSample(controls)
-  trial.show(true)
+  if (canon) bindCanonStudy(controls)
+  else (gather ? bindPhotoGather(controls) : bindPhotoSample(controls)).show(true)
   $('#go-home').onclick = () => location.reload()
   $('#help').onclick = () => $('#tips').showModal()
   $('#done').onclick = () => $('#tips').close()
@@ -94,14 +98,14 @@ function offline(sample, embedded, gather) {
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 }
 
-const catalog = JSON.stringify(photoSample).replaceAll('<', '\\u003c')
-const script = `${helpers}\n${viewer}\n${picker}\n${offline}\noffline(${catalog}, new Map(${JSON.stringify(files)}), ${gather})\n`.replaceAll('\r\n', '\n')
+const catalog = JSON.stringify(canon ? null : photoSample).replaceAll('<', '\\u003c')
+const script = `${helpers}\n${viewer}\n${picker}\n${offline}\noffline(${catalog}, new Map(${JSON.stringify(files)}), ${gather}, ${canon})\n`.replaceAll('\r\n', '\n')
 const hash = createHash('sha256').update(script).digest('base64')
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src data: blob:; media-src blob:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-${hash}'">
-<title>Inner Sanctum · ${gather ? 'Gather photos' : 'Photos · Offline sample'}</title>
+<title>Inner Sanctum · ${canon ? 'Canon RAW' : gather ? 'Gather photos' : 'Photos · Offline sample'}</title>
 <link rel="icon" href="data:image/x-icon;base64,${read('../public/favicon.ico', 'base64')}">
 <style>${css}
 #help { border: 1px solid #ede1bc78; border-radius: 2rem; padding: .6rem 1rem; min-height: 2.75rem }
@@ -119,6 +123,7 @@ header .emblem { grid-row: 1 }
 .notes pre { white-space: pre-wrap }
 .notes p:nth-of-type(3) { color: var(--muted); font-size: .91rem }
 @media (max-width: 760px) { #help { font-size: .85rem } }
+${canon ? read('canon.css') : ''}
 </style></head><body>
 ${symbols}
 <div id="workspace">
@@ -127,12 +132,17 @@ ${symbols}
 <div class="emblem" id="palantir">${orb}</div>
 <div class="session-actions"><button id="help"><svg aria-hidden="true"><use href="#info"/></svg>Guide</button></div>
 </header><main>${markup}</main>
-<footer>${gather ? 'Offline · No uploads. Save an inventory to keep a list.' : 'Offline sample · No changes are saved.'}<span>National Park Service · U.S. Geological Survey</span></footer>
+<footer>${canon ? 'Offline · No uploads or saved previews.<span>Selections last until you clear or reload.</span>' :
+  (gather ? 'Offline · No uploads. Save an inventory to keep a list.' : 'Offline sample · No changes are saved.') + '<span>National Park Service · U.S. Geological Survey</span>'}</footer>
 <dialog id="tips" aria-labelledby="tips-title">
-<div class="dialog-top"><h2 id="tips-title">Try Photos</h2>
+<div class="dialog-top"><h2 id="tips-title">${canon ? 'Canon RAW guide' : 'Try Photos'}</h2>
 <button id="done" aria-label="Close guide"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
 <div class="notes">
-${gather ? `<p>Choose a small batch of files or an exported folder. Name each source so you can tell copies apart. This offline page can’t connect to your dashboard or NAS.</p>
+${canon ? `<p>Choose up to 500 local test files. Each selection replaces the last one, including any favorites.</p>
+<p>Only visible tiles request the small JPEG. A missing thumbnail can still have a larger preview. Open a tile and use <b>Photo info</b> to see the preview dimensions and bytes requested from that file.</p>
+<p>Compare two camera JPEGs on the same page. The first stays pinned while you move through the filmstrip. Zoom shows only the selected image. Changes stay in this tab.</p>
+<p>This offline study reads selected files in your browser. It has no connection to the Studio service or NAS. A cloud provider may download the whole file. Use disposable local examples. The browser usually supplies only filenames, so the viewer cannot check parent folders.</p>` :
+  gather ? `<p>Choose a small batch of files or an exported folder. Name each source so you can tell copies apart. This offline page can’t connect to your dashboard or NAS.</p>
 <ol>
 <li>Choose <b>Try a collection</b> for 14 WebP stills and one clip from three sources. Open a photo, choose <b>Compare</b> and use the filmstrip to change the second photo.</li>
 <li>Choose <b>Check for matches → Check files</b>, then filter by <b>Matching checksums</b>. Both copies of the mountain bluebird remain visible. <b>Possible pairs</b> uses names alone.</li>
@@ -150,13 +160,13 @@ ${gather ? `<p>Choose a small batch of files or an exported folder. Name each so
 <li>Open <b>Videos</b> to play the Gibbon River clip. Try <b>Needs review</b> to spot a missing companion or a pending backup.</li>
 </ol>`}
 <p><b>Keys</b> &nbsp; C compare · I info · F favorite · Z zoom · Esc close</p>
-${gather ? '' : '<p>WebP stills and MP4 or WebM video are embedded. Source formats, dates, cameras, edits, storage and backup status are simulated. This file has no connection to your dashboard, NAS or personal library.</p>'}
-<details><summary>Credits and sources</summary><pre>${escape(read('README.md'))}</pre></details>
+${gather || canon ? '' : '<p>WebP stills and MP4 or WebM video are embedded. Source formats, dates, cameras, edits, storage and backup status are simulated. This file has no connection to your dashboard, NAS or personal library.</p>'}
+${canon ? '' : `<details><summary>Credits and sources</summary><pre>${escape(read('README.md'))}</pre></details>`}
 <details><summary>Font licenses</summary><pre>${escape(['dm-sans', 'newsreader'].map(name => read(`${fonts}/${name}/LICENSE`)).join('\n'))}</pre></details>
 </div></dialog></div>
 <script type="module">${script}</script></body></html>`
 
 const directory = await mkdtemp(join(tmpdir(), 'inner-sanctum-photos-'))
-const output = join(directory, gather ? 'Gather-photos.html' : 'Photos-offline.html')
+const output = join(directory, canon ? 'Canon.html' : gather ? 'Gather-photos.html' : 'Photos-offline.html')
 await writeFile(output, html, { flag: 'wx', mode: 0o600 })
 console.log(output)

@@ -35,7 +35,7 @@ async function loadFont(blob, family, signal) {
   signal.addEventListener('abort', () => document.fonts.delete(face), { once: true })
 }
 
-export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss }) {
+export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss, locate }) {
   const panel = $('#file-browser')
   const items = $('#file-items')
   const project = $('#file-project')
@@ -439,7 +439,7 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   }
 
   async function preview(item, detail, close) {
-    const xray = fileXRay({ item, detail, project: projects.get(item.alias), element, icon, size })
+    const xray = fileXRay({ item, detail, project: projects.get(item.alias), element, icon, size, locate })
     const { content } = xray
     function unavailable(reason, hint) {
       xray.status(reason, 'Status')

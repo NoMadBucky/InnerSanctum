@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/home.css">
   <link rel="stylesheet" href="/explore.css">
+  <link rel="stylesheet" href="/locations.css">
   <link rel="stylesheet" href="/xray.css">
   <link rel="stylesheet" href="/universe.css">
   <link rel="stylesheet" href="/photo-sample.css">
@@ -428,6 +429,7 @@
         <section id="photo-gather" aria-label="Gather photos" hidden>
           <div class="gather-links">
             <button id="gather-home"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Home</button>
+            <a id="gather-locations" href="#explore/locations" hidden>Locations and copies<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a id="gather-nas" href="#photos" hidden>Synology Photos<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a id="gather-sample" href="#photos=sample" hidden>Sample library<svg aria-hidden="true"><use href="#right"/></svg></a>
           </div>
@@ -447,7 +449,7 @@
                   <input id="gather-ledger" type="file" accept=".jsonl" hidden>
                   <div id="gather-spaces" hidden>
                     <button class="map-link" id="gather-studio"><svg aria-hidden="true"><use href="#folder"/></svg>NAS files · Mac Studio</button>
-                    <small>Choose photos by folder. The Studio reads the files and sends previews to this tab.</small>
+                    <small>Choose photos by folder. Preview Canon CR2 files over 32 MiB without saving a copy.</small>
                     <strong>Synology Photos</strong>
                     <small>Use existing previews, 24 at a time. All NAS previews clear when you leave this view.</small>
                     <div class="gather-actions">
@@ -572,7 +574,7 @@
               <button id="viewer-next" aria-label="Next item"><svg aria-hidden="true"><use href="#right"/></svg></button>
             </div>
             <div id="sample-strip" role="group" aria-label="Filmstrip"></div>
-            <aside id="sample-info" aria-label="Sample metadata" tabindex="-1" hidden></aside>
+            <aside id="sample-info" aria-label="Sample metadata" tabindex="0" hidden></aside>
           </dialog>
         <section id="photo-library" aria-labelledby="photos-title" hidden>
           <div class="split">
@@ -788,6 +790,7 @@
             <div class="explore-views" role="navigation" aria-label="Explore projects">
               <a data-lens="map"><svg aria-hidden="true"><use href="#nodes"/></svg>Map</a>
               <a data-lens="progress"><svg aria-hidden="true"><use href="#list"/></svg>Progress</a>
+              <a data-lens="locations"><svg aria-hidden="true"><use href="#copy"/></svg>Locations</a>
               <a data-lens="sources"><svg aria-hidden="true"><use href="#storage"/></svg>Sources</a>
             </div>
           </div>
@@ -956,7 +959,7 @@
               <code id="source"></code>
               <h3>Project guides</h3>
               <p id="guidance"></p>
-              <details id="locations"><summary>Show guide paths</summary><div></div></details>
+              <details id="guide-paths"><summary>Show guide paths</summary><div></div></details>
             </div>
           </section>
         </article>

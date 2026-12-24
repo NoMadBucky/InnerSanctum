@@ -11,6 +11,11 @@ sources:
   - resource: https://office-suite-api.synology.com/
     title: Synology Drive OpenAPI v1
   - resource: /workspace/file-station.mjs
+  - resource: /workspace/canon-stream.mjs
+  - resource: /workspace/canon-reader.js
+  - resource: /workspace/synology.mjs
+  - resource: Owner-approved five-file Canon CR2 viewing and cleanup test over Tailscale, 2026-12-24
+  - resource: https://www.rfc-editor.org/rfc/rfc9110.html#section-14.2
   - resource: /workspace/public/photo-gather.js
   - resource: /workspace/public/photos.js
   - resource: /workspace/studio-preview.mjs
@@ -18,7 +23,7 @@ sources:
   - resource: /workspace/studio-preview.test.mjs
   - resource: /workspace/synology.test.mjs
   - resource: /workspace/workspace.test.mjs
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
 ---
 
 # Synology File Station API
@@ -49,12 +54,13 @@ folders and child names over Tailscale. A bounded follow-up checked names
 in one share. DSM confirmed both test logouts. No file body, archive or
 library database was read. The owner's counts belong in Personal.
 
-Folder filters, metadata rechecks, downloads, UI and error handling have
-fixture coverage. A NAS change during selection, mismatched metadata,
-denied access and a stale tab handle must fail safely. Actual transfer
-headers and permissions on this installation still need a separately
-approved read of a disposable file. All writes below are documented
-capabilities for another application, untested here.[^api]
+On 2026-12-24 an [isolated Gather test](global-photos.md#canon-cr2-on-synology)
+displayed five public CR2s from Synology. The separate operator used a
+private DSM window to create one directory, upload without overwrite,
+read back and verify the copies, serve restricted reads and remove the
+verified copies and empty directory. DSM confirmed sign-out. The dashboard
+has no writer. Its normal DSM account was unused. Rename, replacement,
+copy, move and sharing remain documentation only.[^api]
 
 [^api]: [Synology File Station Official API](https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/FileStation/All/enu/Synology_File_Station_API_Guide.pdf), especially pp. 23–39 and 65–94.
 
@@ -67,25 +73,34 @@ root. It works independently of the Photos index. **Personal** and
 items per page, including stills for videos. The offline build has
 neither NAS option.
 
-On **Create previews**, the Mac reads each selected file in full.
-Permission to list names alone is insufficient. Any live trial needs
+On **Create previews**, the Mac uses [bounded reads](#canon-range-requests)
+for CR2s marked **Camera JPEG**. Other supported stills require a full read.
+Permission to list names alone is insufficient. A new live trial needs
 separate approval of the target, reads, verification and rollback.
+
+**Where the 32 MiB limit comes from:** Inner Sanctum buffers the whole
+attachment in memory. Its [File Station reader](file-station.mjs) checks
+the advertised size and the [DSM client](synology.mjs) bounds the received
+bytes. The [Node renderer](studio-preview.mjs) and [Swift worker](studio-preview.swift)
+also enforce the input limit. Gather has a separate limit for full-file
+hashes. A CR2 preview can fit even when the full original exceeds the
+whole-file limit.
 
 1. The [picker](public/photo-gather.js) lists shares and folders in pages
    of 48. Select up to 12 stills on one page. Uncheck all to navigate.
    The view allows 24 Studio items, including render failures, within the
    overall 500-item limit. Listing or checking boxes requests no file bodies.
-2. Eligibility requires a nonempty file up to 32 MiB with a known modification
-   time outside recognized library and application packages. The extension
+2. Whole-file rendering requires a nonempty file up to 32 MiB with a known
+   modification time outside recognized library and application packages. The extension
    list covers JPEG (`jpg`, `jpeg`, `jpe`, `jfif`), PNG, GIF, WebP, TIF/TIFF,
    HEIC/HEIF/HIF, AVIF, DNG, CR2, CR3, NEF, ARW, RAF, ORF and RW2.
    Videos and sidecars are ineligible.
-3. **Create previews** sends one `/nas` `render` request per checked file
-   in sequence. The [reader](file-station.mjs) accepts the tab's listing
+3. **Create previews** sends one `/nas` `render` or `camera` request per
+   checked file. The [reader](file-station.mjs) accepts the tab's listing
    handle, rechecks the path, size and modification time with `List.getinfo`
-   and requests a single `Download.download` attachment. Local filenames,
+   and requests a `Download.download` attachment. Local filenames,
    saved inventories and Photos IDs cannot select a NAS path. Downloads
-   and renders share one transfer slot per DSM connection.
+   and whole-file renders run alone per DSM connection.
 4. The [Mac](studio-preview.mjs) pipes the bytes to a [Swift ImageIO worker](studio-preview.swift)
    with a 25-second timeout. It needs macOS 14.2+, Swift, the macOS SDK and
    an installed decoder. Source limits are 32,768 pixels per edge and
@@ -106,6 +121,63 @@ delivers its bytes to the tab and **Save a copy** can persist them.
 cover selection, stale handles, denials, cancellation and response contents.
 [Renderer tests](studio-preview.test.mjs) use synthetic JPEG, PNG and HEIC
 data. The live evidence remains limited to the [checks above](#what-was-verified).
+
+### Canon range requests
+
+A regular `.CR2` larger than 4 KiB and smaller
+than 4 GiB with a known modification time outside excluded packages gets
+the **Camera JPEG** option. It takes precedence over whole-file rendering.
+The browser sends only the connection, listing ID, `action: "camera"`
+and `kind: "tile"` or `"preview"` through the authenticated `/nas` route.
+The [Mac](canon-stream.mjs) sets the byte range. **Never** use offsets,
+paths, URLs or API methods supplied by the tab.
+
+- A CR2-only batch loads up to two tiles together. Mixed batches stay
+  sequential. An inspection has priority and runs alone. For a tile, try
+  the first 80 KiB. If a valid directory requires more, allow one adjacent
+  range after the first complete 206 response, up to 640 KiB in total.
+- Opening requests a fresh prefix through the end of the main JPEG.
+  Only a length hint stays with the in-memory listing handle. Without a
+  hint the upper bound is 12.5 MiB. Both requests stop short of the file
+  size. The [CR2 reader](canon-reader.js) validates offsets and lengths
+  again and cancels the stream before decoding. A missing tile can still
+  have a working inspection. Never retry with a full download.
+- Recheck the handle and file metadata before reading and after rendering.
+  Reject changed names, paths, sizes, modification times or access. Same-size
+  replacements within a timestamp interval can escape detection. The two
+  metadata reads cannot give an atomic snapshot or verify file integrity.
+- The tab receives a metadata-stripped JPEG and limited details for each
+  tile, then a JPEG alone on inspection. It reuses the active and pinned
+  images during comparison. Zoom drops the pin. Close releases the
+  inspections. Leaving Gather or losing access clears the NAS selections.
+
+**Observed DSM behavior.** The official v2 API documents GET with `path`
+and `mode`. [HTTP Range](https://www.rfc-editor.org/rfc/rfc9110.html#section-14.2)
+is defined for GET. On this installation, both GET and the existing
+form POST returned the requested 4,096 bytes at offset 45,616. The
+responses were HTTP 206, unencoded `application/octet-stream` attachments,
+with the expected `Content-Range`, `Content-Length` and bytes. All 25
+additional POST [ranges](global-photos.md#which-ranges-to-request) matched.
+This behavior may depend on DSM and any intermediary.
+
+The [client](synology.mjs) accepts 206 only with an exact range, total and
+length. If DSM ignores the initial Range and returns 200, require the
+original length, no `Content-Range` and an unencoded attachment. Consume
+only the needed prefix and cancel. A 200 can transfer extra bytes through
+read-ahead; it never counts as confirmed range support. Reject a 200 for
+a continuation. Only simulated responses exercised these 200 cases.
+For DSM errors accept a JSON envelope of at most 4 KiB without attachment
+or range headers. HTTP 403 and DSM missing-file code 408 clear the NAS
+selection even when the other frame in a comparison fails first.
+
+**Native thumbnails.** `Thumb.get` v2 at `medium` returned five decodable
+840 × 560 images of 1,411,254 bytes each. A coarse pixel comparison
+ranked the corresponding camera thumbnail closest in each case, with
+near ties on similar shots. A repeated response advertised `image/jpeg`
+but its signature was BMP. The `large` probe advertised 5,644,854 bytes
+and was cancelled at the 4 MiB safeguard. Prefer the embedded thumbnail:
+the five 80 KiB reads together took 409,600 file bytes. Never rely on
+the advertised image type alone.
 
 ## Establish the session
 
@@ -163,8 +235,9 @@ bound progress checks, inspect final errors and verify effects after
 - The [reader](file-station.mjs) accepts a tab-specific handle from the
   previous listing. It checks the parent and basename, skips hidden and
   selected sensitive names and advertised mounts or links, and rechecks
-  file metadata before requesting one attachment up to 32 MiB. A stale
-  handle requires a fresh listing. These filters cannot identify all
+  file metadata before requesting a bounded range or a whole attachment
+  up to 32 MiB. A stale handle requires a fresh listing. These filters
+  cannot identify all
   confidential files or prevent a same-size, same-time replacement.
   Restrict the DSM account and shares accordingly.
 - For a separate writer, allowlist a dedicated subtree and accepted

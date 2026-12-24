@@ -347,6 +347,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   const shortcuts = [
     { name: 'Project map', run: () => go('#explore') },
     { name: 'Project progress', run: () => go('#explore/progress') },
+    { name: 'Locations and copies', run: () => go('#explore/locations') },
     { name: 'Data sources', run: () => go('#explore/sources') },
     ...layouts,
     ...[['inbox-panel', data.mailbox], ['bluesky-panel', data.bluesky], ['headlines-panel', data.reading],
@@ -355,7 +356,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
         const panel = document.getElementById(id)
         return { name: `${panel.dataset.section} · Home`, goal: id === 'trending-panel' ? 'Python monthly rankings' : '', run: () => jumpTo(panel) }
       }),
-    { name: 'Gather photos · Files, folders and videos', run: () => go('#photos=gather') },
+    { name: 'Gather photos · Files, folders and videos', goal: 'Canon RAW CR2', run: () => go('#photos=gather') },
     { name: 'Photos · Sample library', run: () => go('#photos=sample') },
     ...Object.entries({ cabin: 'Cabin', house: 'Home' }).map(([key, title]) => ({
       name: `${title} · ${places[key].name}`, run: () => openPlace(key),
@@ -396,10 +397,20 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
     const interests = query ? desk.areas().filter(area => !area.paused).map(({ name, id }) => ({
       name: `Interest · ${name}`, run: () => desk.showAreas(id),
     })) : []
-    const results = query ? [...destinations, ...shortcuts, ...interests, ...guides].filter(item => {
-      const text = `${item.name} ${item.goal ?? ''}`.toLowerCase()
-      return words.every(word => text.includes(word))
-    }) : destinations
+    const matches = text => words.every(word => text.includes(word))
+    // Keep direct destinations first. Within the guides, a title match
+    // takes precedence over a mention in another project's description.
+    const results = query ? [...destinations, ...shortcuts, ...interests].filter(item =>
+      matches(`${item.name} ${item.goal ?? ''}`.toLowerCase())) : destinations
+    if (query) {
+      const mentions = []
+      for (const guide of guides) {
+        const title = guide.name.toLowerCase()
+        if (matches(title)) results.push(guide)
+        else if (guide.goal && matches(`${title} ${guide.goal.toLowerCase()}`)) mentions.push(guide)
+      }
+      results.push(...mentions)
+    }
     for (const item of destinations) if (item.marble) item.marble.disabled = !results.includes(item)
     list.replaceChildren(...results.map(item => item.row ?? choice(item)))
     list.scrollTop = 0

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { chmodSync, linkSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { canonFixture, ifd1, jpeg, large } from './canon-fixture.mjs'
 import { updatePreferences } from './preferences.mjs'
+import { photoMetadata } from './public/photo-metadata.js'
 import { synologySource } from './synology.mjs'
 
 const address = 'https://photos.local:5001/'
@@ -30,7 +34,7 @@ function setup(t, reply, { nas = address, peerFor } = {}) {
   const transport = async (url, options) => {
     const params = Object.fromEntries(options.body)
     calls.push({ url, ...options, body: params })
-    return reply?.(params, options.signal) ?? (params.method === 'login'
+    return reply?.(params, options.signal, options) ?? (params.method === 'login'
       ? ok({ sid: 'private-id', synotoken: 'private-token' }) : ok({}))
   }
   const source = synologySource(dir, { file, transport, peerFor })
@@ -322,6 +326,215 @@ test('Studio rejects non-images, library internals and concurrent reads; abort d
   } }))
   assert.deepEqual(await render, { error: 'unavailable' })
   assert.equal(calls.filter(c => c.body.method === 'download').length, 1)
+})
+
+const attachment = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="private.cr2"' }
+const originalSize = 60 * 1024 * 1024
+const tileLimit = 80 * 1024
+
+async function cameraSetup(t, download, check = file => ok({ files: [file] })) {
+  const root = { name: 'Trial', isdir: true, path: '/Trial' }
+  const row = (name, size = originalSize) => ({ name, path: `${root.path}/${name}`, isdir: false, additional: { size, time: { mtime: 12 } } })
+  const file = row('first.Cr2')
+  const files = [file, row('Small.CR2', 15 * 1024 * 1024), row('Print.jpg', 10), row('Different.cr3'),
+    row('Tiny.cr2', 4096), row('Oversized.cr2', 2 ** 32), { ...row('Unknown.cr2'), additional: { size: originalSize } }]
+  const { first, calls, send, connect } = setup(t, ({ method }, signal, options) => {
+    if (method === 'list_share') return ok({ shares: [root], offset: 0, total: 1 })
+    if (method === 'list') return ok({ files, offset: 0, total: files.length })
+    if (method === 'getinfo') return check(file)
+    if (method === 'download') return download(signal, options)
+  })
+  const { connection } = await connect()
+  const ask = (fields, owner = first) => send({ connection, ...fields }, owner, owner.controller.signal, true)
+  const list = { action: 'list' }
+  const share = (await ask(list)).items[0]
+  const { items } = await ask({ ...list, id: share.id })
+  const camera = (kind, extra, owner) => ask({ action: 'camera', id: items[0].id, kind, ...extra }, owner)
+  return { camera, calls, items, ask, first }
+}
+
+test('File Station camera previews use listed CR2s, fixed ranges and a fresh check on each side',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const { data } = canonFixture({ orientation: 6 })
+    let partial = true, pulled = 0, closed = 0
+    const { camera, calls, items, ask } = await cameraSetup(t, () => {
+      const body = new ReadableStream({
+        pull(controller) {
+          if (pulled >= data.length) throw new Error('Read past JPEG')
+          controller.enqueue(data.subarray(pulled, pulled + 1024))
+          pulled += 1024
+        },
+        cancel() { closed++ },
+      }, { highWaterMark: 0 })
+      return new Response(body, partial ? { status: 206, headers: { ...attachment,
+        'content-length': tileLimit, 'content-range': `bytes 0-${tileLimit - 1}/${originalSize}` } }
+        : { headers: { ...attachment, 'content-length': originalSize } })
+    })
+    assert.deepEqual(items.map(row => row.camera), [true, true, false, false, false, false, false])
+    assert.deepEqual(items.slice(0, 2).map(row => row.renderable), [false, true])
+    const before = calls.length
+    for (const { id } of items.slice(2)) assert.deepEqual(await camera('tile', { id }), { error: 'invalid' })
+    for (const kind of [undefined, 'original', 'download']) assert.deepEqual(await camera(kind), { error: 'invalid' })
+    assert.deepEqual(await camera('tile', {}, tab()), { error: 'stale' })
+    assert.deepEqual(await ask({ action: 'download', id: items[0].id }), { error: 'large' })
+    assert.equal(calls.length, before)
+    const tile = await camera('tile', { path: '/Elsewhere', limit: originalSize, method: 'delete', range: 'bytes=0-' })
+    assert.deepEqual(Object.keys(tile), ['jpeg', 'meta'])
+    assert.equal(tile.meta.orientation, 6)
+    assert.equal(pulled, 15 * 1024)
+    assert.equal(closed, 1)
+    partial = false
+    pulled = 0
+    const preview = await camera('preview')
+    assert.equal(preview.type, 'image/jpeg')
+    assert.deepEqual(preview.content, Buffer.from(tile.jpeg, 'base64'))
+    assert.deepEqual(await photoMetadata(new Blob([preview.content])), { width: 8, height: 16 })
+    assert.doesNotMatch(preview.content.toString('latin1'), /Private|\xff[\xe0-\xef\xfe]/)
+    assert.equal(pulled, 27 * 1024)
+    assert.equal(closed, 2)
+    assert.deepEqual(calls.slice(before).map(c => c.body.method), ['getinfo', 'download', 'getinfo', 'getinfo', 'download', 'getinfo'])
+    const transfers = calls.filter(c => c.body.method === 'download')
+    assert.deepEqual(transfers.map(c => c.headers.Range), [tileLimit, large + jpeg().length].map(n => `bytes=0-${n - 1}`))
+    for (const transfer of transfers) {
+      assert.equal(transfer.redirect, 'error')
+      assert.deepEqual(transfer.body, { api: 'SYNO.FileStation.Download', method: 'download', version: '2',
+        path: '["/Trial/first.Cr2"]', mode: '"download"' })
+    }
+  })
+
+test('Native fetch sends one identity encoding and closes an ignored range after the JPEG',
+  { skip: process.platform !== 'darwin', timeout: 15000 }, async t => {
+    const { data } = canonFixture()
+    const closed = Promise.withResolvers()
+    const server = createServer((request, response) => {
+      request.resume()
+      response.once('close', () => closed.resolve({ headers: request.headers, ended: response.writableEnded }))
+      response.writeHead(200, { ...attachment, 'content-length': originalSize })
+      response.write(data) // Leave the rest unsent until the client cancels.
+    })
+    t.after(() => { server.close(); server.closeAllConnections() })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const url = `http://127.0.0.1:${server.address().port}/webapi/entry.cgi`
+    const { camera } = await cameraSetup(t, (_, options) => fetch(url, options))
+    assert.ok((await camera('tile')).jpeg)
+    const { headers, ended } = await closed.promise
+    assert.equal(headers.range, 'bytes=0-81919')
+    assert.equal(headers['accept-encoding'], 'identity')
+    assert.equal(ended, false)
+  })
+
+test('A later thumbnail allows exactly one continuation after a complete first range',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const { data } = canonFixture()
+    const first = Buffer.alloc(tileLimit)
+    data.copy(first)
+    first.writeUInt32LE(120000, 38) // main strip
+    first.writeUInt32LE(tileLimit + 8, ifd1 + 10)
+    const rest = Buffer.concat([Buffer.alloc(8), jpeg()])
+    const partial = (body, start, end) => new Response(body, { status: 206, headers: {
+      ...attachment, 'content-length': end - start, 'content-range': `bytes ${start}-${end - 1}/${originalSize}`,
+    } })
+    let next
+    const { camera, calls } = await cameraSetup(t, () => next.shift())
+    const read = async second => {
+      const at = calls.length
+      next = [partial(first, 0, tileLimit), second]
+      const result = await camera('tile')
+      const ranges = calls.slice(at).filter(c => c.body.method === 'download').map(c => c.headers.Range)
+      assert.deepEqual(ranges, ['bytes=0-81919', 'bytes=81920-655359'])
+      return result
+    }
+    assert.ok((await read(partial(rest, tileLimit, 655360))).jpeg)
+    assert.deepEqual(await read(partial(Buffer.alloc(0), tileLimit, 655360)), { error: 'decode' })
+    assert.deepEqual(await read(denied(407)), { error: 'permission' })
+    assert.deepEqual(await read(new Response(rest, { headers: { ...attachment, 'content-length': originalSize } })),
+      { error: 'unavailable' })
+    for (const bytes of [first.subarray(1), Buffer.concat([first, rest])]) {
+      next = [partial(bytes, 0, tileLimit)]
+      assert.deepEqual(await camera('tile'), { error: 'decode' })
+    }
+  })
+
+test('Camera streaming rejects ambiguous responses, short bodies and denied transfers without a full retry', async t => {
+  let response, cancels = 0
+  const { camera, calls } = await cameraSetup(t, () => response)
+  const range = `bytes 0-${tileLimit - 1}/${originalSize}`
+  const cases = [
+    [200, {}], [200, { 'content-length': 1 }], [200, { 'content-length': originalSize, 'content-range': range }],
+    [200, { 'content-length': originalSize, 'content-type': 'text/html' }],
+    [200, { 'content-type': 'application/json' }],
+    [206, { 'content-type': 'application/json', 'content-range': range, 'content-length': tileLimit }],
+    [200, { 'content-length': originalSize, 'content-disposition': 'inline' }],
+    [206, { 'content-range': range }], [206, { 'content-range': range, 'content-length': tileLimit + 1 }],
+    [206, { 'content-range': `bytes 1-${tileLimit}/${originalSize}`, 'content-length': tileLimit }],
+    [206, { 'content-range': range, 'content-length': tileLimit, 'content-encoding': 'gzip' }],
+  ]
+  for (const [status, headers] of cases) {
+    response = new Response(new ReadableStream({
+      pull(controller) { controller.close() },
+      cancel() { cancels++ },
+    }, { highWaterMark: 0 }), { status, headers: { ...attachment, ...headers } })
+    assert.deepEqual(await camera('tile'), { error: 'unavailable' })
+  }
+  assert.equal(cancels, cases.length)
+  response = new Response(canonFixture().data.subarray(0, 14340), { headers: { ...attachment, 'content-length': originalSize } })
+  assert.deepEqual(await camera('tile'), { error: 'decode' })
+  response = denied(407)
+  assert.deepEqual(await camera('tile'), { error: 'permission' })
+  assert.equal(calls.filter(c => c.body.method === 'download').length, cases.length + 2)
+})
+
+test('Camera reads distinguish DSM refusals and missing files from malformed error responses', async t => {
+  let response
+  const { camera, calls } = await cameraSetup(t, () => response)
+  const cases = [
+    [new Response(null, { status: 403 }), 'permission'],
+    [Response.json({}, { status: 403 }), 'permission'],
+    [denied(408), 'stale'],
+    [Response.json({ success: false, error: { code: 408, details: 'x'.repeat(4096) } }), 'unavailable'],
+    [new Response(null, { status: 401 }), 'expired'],
+  ]
+  for (const [reply, error] of cases) {
+    response = reply
+    const at = calls.length
+    assert.deepEqual(await camera('preview'), { error })
+    assert.deepEqual(calls.slice(at, at + 2).map(c => c.body.method), ['getinfo', 'download'])
+  }
+  assert.deepEqual(await camera('preview'), { error: 'changed' })
+})
+
+test('A changed file or a lost DSM grant withholds the rendered JPEG', { skip: process.platform !== 'darwin' }, async t => {
+  let checks = 0
+  const { camera, calls } = await cameraSetup(t, () => new Response(canonFixture().data, {
+    headers: { ...attachment, 'content-length': originalSize },
+  }), file => {
+    checks++
+    if (checks === 1) return ok({ files: [{ ...file, code: 408 }] })
+    if (checks === 3) return ok({ files: [{ ...file, additional: { size: originalSize, time: { mtime: 13 } } }] })
+    if (checks === 5) return denied(106)
+    return ok({ files: [file] })
+  })
+  assert.deepEqual(await camera('tile'), { error: 'stale' })
+  assert.equal(calls.at(-1).body.method, 'getinfo')
+  assert.deepEqual(await camera('preview'), { error: 'stale' })
+  assert.deepEqual(await camera('tile'), { error: 'expired' })
+  assert.deepEqual(await camera('preview'), { error: 'changed' })
+  assert.equal(calls.filter(c => c.body.method === 'download').length, 2)
+})
+
+test('Lock cancels a pending camera stream and excludes simultaneous whole-file reads', async t => {
+  const started = Promise.withResolvers()
+  const { camera, ask, items, first } = await cameraSetup(t, signal => new Response(new ReadableStream({
+    start(controller) { signal.addEventListener('abort', () => controller.error(signal.reason), { once: true }) },
+    pull() { started.resolve(signal) },
+  }), { headers: { ...attachment, 'content-length': originalSize } }))
+  const open = camera('preview')
+  const job = await started.promise
+  assert.deepEqual(await ask({ action: 'render', id: items[2].id }), { error: 'busy' })
+  first.controller.abort()
+  assert.equal(job.aborted, true)
+  assert.deepEqual(await open, { error: 'changed' })
 })
 
 test('DSM failures stay private, session expiry stops reads, and a NAS change cancels outstanding work', async t => {

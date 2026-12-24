@@ -1,14 +1,21 @@
 ---
 type: Reference
 title: Exploring projects and files
-description: Zoom from project progress to the files behind a decision, see where each copy lives and return to the same view.
+description: Trace a project decision to a file, find recorded locations and compare the evidence for each copy.
 tags: [design, projects, milestones, graph, storage, media, documents]
 sources:
   - resource: Owner's questions about project progress, graph navigation and media previews, 2026-12-23
   - resource: /workspace/data-sources.md
   - resource: /workspace/README.md
+  - resource: /log.md
   - resource: /workspace/public/home.js
   - resource: /workspace/public/explore.js
+  - resource: /workspace/public/locations.js
+  - resource: /workspace/public/photo-gather.js
+  - resource: /workspace/mac-locations.mjs
+  - resource: /workspace/locations-sample.mjs
+  - resource: /workspace/locations.test.mjs
+  - resource: /workspace/workspace.test.mjs
   - resource: /workspace/public/bridges.js
   - resource: /workspace/public/roots.js
   - resource: /workspace/public/camera.js
@@ -31,16 +38,20 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
 
 # Exploring projects and files
 
-**Dashboard guide · December 23, 2026.** Start with a stalled project, a
+**Dashboard guide · December 24, 2026.** Start with a stalled project, a
 familiar picture or a question about a connection. The [project map](public/explore.js)
 shows a project's plan alongside its files and recorded relationships.
 Inspect the evidence, record what you know and leave the originals in place.
+
+From File X-Ray, open [Locations and copies](#locations-and-copies) to
+compare a file on the Mac with selections and saved lists in Gather.
 
 | Question | Open after sign-in |
 | --- | --- |
 | What needs attention? | **Progress** (`/#explore/progress`) compares plans, next steps and dates. |
 | Why are two projects connected? | **Map** (`/#explore`) → **Between projects** shows the evidence for each end. |
 | Which file am I looking at? | Open a project → **Files** or **Media assets** → select a file for **File X-Ray**. |
+| Where else was this file seen? | **Locations** (`/#explore/locations`) compares the Mac index with Gather records open in this tab. |
 | What did the reader cover? | **Sources** (`/#explore/sources`) shows the Mac index and links to other readers. |
 
 The map shows the sources available to your signed-in session.
@@ -56,8 +67,9 @@ Home Hub and up to eleven project marbles. Choose the **Bijou marble** to
 enter its map (`/#explore=bijou`); choose the **Bijou name** to open project
 details (`/#project=bijou`). The sunset returns home. Reopening the Orb
 highlights the current project. Search also finds **Project map**,
-**Project progress** and **Data sources**. A fresh unlock starts Home in
-**Daily**. The [Home layouts and playback controls](README.md#home-and-the-orb-of-the-secret-fire)
+**Project progress**, **Data sources** and **Locations
+and copies**. A fresh unlock starts Home in **Daily**.
+The [Home layouts and playback controls](README.md#home-and-the-orb-of-the-secret-fire)
 remain available independently of the map.
 
 The map carries the artwork into the project. Behind the glass, the project
@@ -234,7 +246,9 @@ between them without losing the page or zoom. Inspecting pauses playback.
   relationship in either direction or open a linked project. When both
   files are on the same mapped page, the map can draw their relationship.
   The file list alone establishes no version history, checksum, additional
-  copy or use. Pinned guides and NAS items have their own viewers.
+  copy or use. Choose **[Locations and copies](#locations-and-copies)**
+  to follow this exact Mac occurrence. Pinned guides and NAS items have
+  their own viewers.
 
 ### Record a connection
 
@@ -284,21 +298,105 @@ Use [Looking ahead and Weekly review](README.md#planning-and-reading) for
 date-based planning. A sequence of accepted milestones with evidence for
 each decision is still proposed.
 
-## Other ways into the same selection
+## Locations and copies
+
+Choose **Locations** beside **Map** or
+follow **Locations and copies** from **Sources**. Open `/#explore/locations`
+for all projects or `/#explore=bijou/locations` for Bijou. From File X-Ray,
+the [view](public/locations.js) finds the page containing the selected Mac
+file by its temporary ID. If the ID no longer resolves, choose a record
+again. The view never substitutes a file with the same name or path.
+Bookmarks retain the project and view. The tab keeps the source, search,
+page and file selection in memory.
+
+### Read the project matrix
+
+1. In **Files by project**, choose a cell to list that project's records
+   from one source. The arrows page through three sources at a time.
+   **This Mac** appears when the Mac reader is enabled. If the index is
+   missing, choose **Open Files** to build it, then return. **Reload view**
+   checks the cache again. To rescan, use **Refresh** in Files.
+2. Check **All files** for the source total. A Mac file in Bijou's folder
+   marked **Used by** Subkey counts once in each row and once in the Mac
+   total. **Unassigned** finds records with no visible project. Selections
+   can overlap each other or the Mac index, so the headline counts records
+   across sources. It cannot tell you how many physical copies exist.
+3. Open **Coverage and access** for the Mac roots, index time and the
+   dates of the visible Gather selections. A dash means no record under
+   partial or unknown coverage. A zero means the reader counted none in
+   the covered scope. Check [access and limits](data-sources.md#locations-and-copies)
+   before drawing conclusions about missing files.
+4. Search by words in a name or path. All words must match, in any order.
+   Search narrows the list, leaving the matrix totals intact. Browse 12
+   records per page or enter a page number. Select a row for its path,
+   size, projects and evidence. **Back to files** returns focus to the row.
+
+### Bring in a Gather inventory
+
+In **Gather photos** (`/#photos=gather`), choose files, a folder, **Try a
+collection** or **Open saved inventory**. Choose **Locations and copies**
+in the same tab to see **All Gather sources**. Synology previews stay out
+of the matrix. Select a single Gather source → **Group this source by
+project** → check one or more projects → **Apply to this tab**. This groups
+every record in that selection, even across filters. Clear the checkboxes
+and apply to undo it. The project map and saved inventory stay unchanged.
+Remove a source, lock or reload the tab to discard its grouping.
+
+**Find offline** shows saved records with no file attached across all
+projects. Choose **Saved only** in the source menu to keep a project filter.
+The inventory date tells you when someone saved the list. A record can
+appear here even with the drive connected. Locations cannot detect a drive,
+open a saved path or confirm that a file still exists. You still need an
+unlocked dashboard to use your own records.
+
+### Compare copies
+
+Use **Check for matches** in Gather before **Save inventory**. For an
+eligible saved entry, use **[Reconnect files](README.md#save-and-reconnect-a-private-inventory)**
+to reselect and check the original. Then return to Locations, select
+**This Mac** and choose **Check bytes** on an eligible file. This reads
+the entire original into the tab, up to 32 MiB (12 MiB for fonts). Use
+**Cancel check** to stop or **Check again** for a new read. Opening a
+preview in **File X-Ray** alone supplies no checksum.
+
+**Copy evidence** compares the selection with all open Gather records,
+the current Mac results page when shown and up to 64 Mac files checked
+in this view. Check a file, switch projects in the matrix, then check a
+renamed file to compare the two. Leaving Locations clears the Mac checks.
+Files elsewhere in the index remain unchecked.
+
+| Label | Evidence |
+| --- | --- |
+| **Verified match** | Both files were read in full this visit. Their positive sizes and SHA-256 checksums agree. |
+| **Saved match** | Size and checksum agree, but at least one checksum comes only from a saved list. |
+| **Same name only** | The names match. There is insufficient evidence to compare contents. |
+| **Different records** | The names match, but recorded sizes or checksums disagree without two fresh checks. |
+| **Different bytes** | Both same-named files were checked this visit and the results differ. |
+
+Every occurrence stays separate. A match alone cannot identify the
+original, establish version order or verify an independent backup or restore.
+
+### Try the fictional example offline
+
+With the workspace dependencies installed, run `node workspace/locations-sample.mjs`
+from the repository root. Open the printed `Locations.html` path. Compare
+the eagle print with its renamed copy, then choose **Find offline** and
+search `Proof 1/ eagle` for the earlier revision. The [standalone example](locations-sample.mjs)
+simulates the Mac Studio, Synology and Cove USB records and checks. It has
+no network access, connected readers or picker. **Reset view** starts over.
+
+## Sources and storage
 
 **Sources** keeps the project context when available. Check the Mac file
 and media counts, index time and latest observed project file change.
 Expand **All Mac folders** for partial or unavailable roots. Other cards
-open the corresponding reader under its own permissions. Consult
-[Mac coverage](data-sources.md#mac-coverage) before treating a zero as
-meaningful. A project link to a file elsewhere leaves folder counts alone.
+open the corresponding reader under its own permissions. The [Mac folder
+counts](data-sources.md#mac-coverage) exclude project links to files elsewhere.
+Those links can add records to a project's **Locations** row.
 
-**Proposed extensions:** a **Locations** matrix would show projects by
-source, observation date, distinct occurrences and gaps. Count a shared
-file once in the total even when it appears in several rows. Keep unassigned
-items reachable. A **Storage** treemap would show logical bytes, with
-physical allocation separate where known. Clones, compression and snapshots
-make reclaimed space uncertain. Both views would need a wider inventory.
+**Proposed:** a **Storage** treemap would show logical bytes, with physical
+allocation separate where known. Clones, compression and snapshots make
+reclaimed space uncertain.
 
 ## From all projects to a single proof
 
@@ -314,9 +412,9 @@ to build. The trip, links, versions and milestones below are illustrative.
 3. **Milestone.** Open “Approve a proof” for the decision, next action,
    proposed date and acceptance evidence. Expand three to six selected
    examples into a contact sheet grouped by work and revision.
-4. **File.** Keep the proof selected in **Locations**. See when the Studio
-   and Synology copies were checked and when an older revision was last
-   seen on an unplugged drive. A similarly named file stays separate.
+4. **File.** Extend **Locations** beyond the [fictional example](#try-the-fictional-example-offline)
+   to retain approved observations of Studio, Synology and removable drive
+   copies. Follow an older revision to the drive to reconnect.
 5. **Preview.** Compare two proofs side by side. Follow the chosen version
    to the second project. Back restores the exact selection in the first.
 
@@ -333,7 +431,7 @@ one decision need explicit dependencies. “Only known editable copy offline”
 needs a defined search scope, a last check and a named drive to reconnect.
 
 An arbitrary **Why are these connected?** query, automatic suggestions,
-verified byte matches on the map and a history of corrections remain
+map lines for verified matches and a history of corrections remain
 proposals. Filter inaccessible records before calculating any paths or
 counts. Label suggestions separately and require review. Leave tasks and
 accepted versions untouched when a new draft appears.

@@ -7,25 +7,27 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
+import { canonRangePreview } from './canon-ranges.mjs'
 import { readPhotoInventory } from './public/photo-inventory.js'
 
 // Test the same file a person can open without signing in. Use only bundled
 // park images, a public-domain clip and disposable files in a private folder.
-async function open(t, engine, executablePath) {
+async function open(t, engine, executablePath, mode = '--gather') {
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-gather-'))
   t.after(() => rmSync(directory, { force: true, recursive: true }))
-  const file = execFileSync(process.execPath, [join(import.meta.dirname, 'photo-samples/offline.mjs'), '--gather'], {
+  const file = execFileSync(process.execPath, [join(import.meta.dirname, 'photo-samples/offline.mjs'), mode], {
     cwd: directory, env: { TMPDIR: directory }, encoding: 'utf8',
   }).trim()
   assert.equal(statSync(file).mode & 0o777, 0o600)
   const html = readFileSync(file, 'utf8')
   assert.match(html, /connect-src 'none'/)
   assert.doesNotMatch(html, /@@|SimpleWebAuthnBrowser|\/Users\/|file:\/\/|\/auth\/|project-registry\.md/)
+  if (mode === '--canon') assert.doesNotMatch(html, /sample:sunbeams|EOS-5D-IV|data:image\/jpeg|\/library\//)
   const browser = await engine.launch({ executablePath })
   t.after(() => browser.close())
   // WebKit's network emulation also blocks file: navigation. Enforce the
   // offline boundary in both engines by denying and reporting HTTP requests.
-  const page = await browser.newPage({ reducedMotion: 'reduce', locale: 'en-US' })
+  const page = await browser.newPage({ reducedMotion: 'reduce', locale: 'en-US', hasTouch: mode === '--canon' })
   await page.route(/^https?:/, route => route.abort())
   page.setDefaultTimeout(10000)
   const errors = []
@@ -53,10 +55,247 @@ async function open(t, engine, executablePath) {
   return { page, click, directory, save, reopen }
 }
 
+// Four distinguishable quadrants in both strips. Keep IFD1, the thumbnail,
+// and the larger image far enough apart to detect accidental extra reads.
+async function canonExamples(page) {
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 96
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    for (let i = 0; i < 4; i++) {
+      const tone = 30 + 68 * i
+      ctx.fillStyle = `rgb(${tone},${tone},${tone})`
+      ctx.fillRect(i % 2 * 48, Math.floor(i / 2) * 32, 48, 32)
+    }
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  }), 'base64')
+  function file(name, orientation, tile = true, preview = true) {
+    const buffer = Buffer.alloc(32768)
+    buffer.write('49492a001000000043520200', 'hex')
+    function directory(at, entries, next) {
+      at = buffer.writeUInt16LE(entries.length, at)
+      for (const [tag, type, value] of entries) {
+        at = buffer.writeUInt16LE(tag, at)
+        at = buffer.writeUInt16LE(type, at)
+        at = buffer.writeUInt32LE(1, at)
+        at = buffer.writeUInt32LE(value, at)
+      }
+      buffer.writeUInt32LE(next, at)
+    }
+    directory(16, [[259, 3, 6], [273, 4, 24576], [274, 3, orientation], [279, 4, jpeg.length]], tile ? 8192 : 0)
+    directory(8192, [[513, 4, 16384], [514, 4, jpeg.length]], 0)
+    if (tile) jpeg.copy(buffer, 16384)
+    if (preview) jpeg.copy(buffer, 24576)
+    return { name, buffer, mimeType: 'application/octet-stream' }
+  }
+  return [...Array.from({ length: 8 }, (_, i) => file(`Frame ${i + 1}.CR2`, i + 1)),
+    file('No tile.CR2', 1, false), file('No inspection.CR2', 1, true, false),
+    file('No JPEG.CR2', 1, false, false), file('Other.CR3', 1), file('Last.CR2', 1)]
+}
+
+// Read corners in display order, independently of the transform used.
+function corners(img) {
+  const canvas = document.createElement('canvas')
+  const w = canvas.width = img.naturalWidth, h = canvas.height = img.naturalHeight
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(img, 0, 0)
+  return [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]]
+    .map(([x, y]) => Math.round((ctx.getImageData(x, y, 1, 1).data[0] - 30) / 68)).join('')
+}
+const expected = ['0123', '1032', '3210', '2301', '0213', '2031', '3120', '1302']
+
+// Simulate a slow file provider. A held read never completes on its own,
+// even after abort. The test can deliver the old bytes after navigation.
+async function delaySlices(page, offset) {
+  await page.evaluate(offset => {
+    const slice = File.prototype.slice
+    const held = new WeakSet()
+    window.pending = new Map()
+    window.stopped = 0
+    window.hold = true
+    File.prototype.slice = function (at, end) {
+      const blob = slice.call(this, at, end)
+      if (hold && at === offset) held.add(blob)
+      return blob
+    }
+    window.FileReader = class extends FileReader {
+      readAsArrayBuffer(blob) {
+        if (!held.has(blob)) return super.readAsArrayBuffer(blob)
+        pending.set(this, blob)
+      }
+      abort() {
+        if (pending.has(this)) stopped++
+        super.abort()
+      }
+    }
+    window.release = async () => {
+      for (const [reader, blob] of pending) {
+        Object.defineProperty(reader, 'result', { value: await blob.arrayBuffer() })
+        reader.dispatchEvent(new ProgressEvent('loadend'))
+      }
+      pending.clear()
+    }
+  }, offset)
+}
+
 for (const engine of [chromium, webkit]) {
   const name = engine.name()
   const executablePath = process.env[name.toUpperCase()] || engine.executablePath()
   const opts = { skip: !existsSync(executablePath) && `Set ${name.toUpperCase()} to a local executable`, timeout: 45000 }
+  test(`Canon offline (${name}): visible tiles, eight orientations, inspection, comparison and unavailable items`, opts, async t => {
+    const { page, click } = await open(t, engine, executablePath, '--canon')
+    const files = await canonExamples(page)
+    await page.evaluate(() => {
+      const slice = File.prototype.slice
+      window.ranges = []
+      File.prototype.slice = function (offset, end) {
+        ranges.push([this.name, offset, end - offset])
+        return slice.call(this, offset, end)
+      }
+      const make = URL.createObjectURL, drop = URL.revokeObjectURL
+      window.live = new Set()
+      URL.createObjectURL = blob => {
+        const url = make(blob)
+        live.add(url)
+        return url
+      }
+      URL.revokeObjectURL = url => { live.delete(url); drop(url) }
+    })
+    const tiles = page.locator('#gather-grid button'), frame = page.locator('#sample-frame')
+    const strip = page.locator('#sample-strip button')
+    const urls = () => page.evaluate(() => live.size)
+    const requests = () => page.evaluate(() => ranges.filter(([, at]) => at === 24576).map(([name]) => name))
+    await page.setViewportSize({ width: 390, height: 690 })
+    await page.setInputFiles('#canon-files', files)
+    await tiles.first().locator('img').waitFor()
+    assert.equal(await tiles.count(), 12)
+    assert.ok(await page.evaluate(() => ranges.every(([name, at]) => !['Last.CR2', 'Frame 8.CR2'].includes(name) && at !== 24576)))
+    await page.setViewportSize({ width: 1440, height: 1100 })
+    await page.waitForFunction(() => [...document.querySelectorAll('#gather-grid img')].filter(img => img.naturalWidth).length === 9)
+    assert.ok(await page.evaluate(() => ranges.every(([name, offset, n]) =>
+      !['Last.CR2', 'Other.CR3'].includes(name) && [0, 8192, 16384].includes(offset) && n <= 4096)))
+    assert.equal(await urls(), 9)
+    for (let i = 0; i < 8; i++) assert.equal(await tiles.nth(i).locator('img').evaluate(corners), expected[i])
+    await tiles.first().press('Enter')
+    await frame.locator('img').waitFor()
+    await page.locator('#sample-info').getByText('Embedded camera JPEG').waitFor()
+    assert.equal(await page.locator('#sample-info').evaluate(info => info.tabIndex), 0)
+    assert.deepEqual(await requests(), ['Frame 1.CR2'])
+    await click('Compare')
+    await frame.locator('figure:nth-child(2) img').waitFor()
+    assert.deepEqual(await requests(), ['Frame 1.CR2', 'Frame 2.CR2'])
+    assert.equal(await urls(), 11)
+    await click('Zoom')
+    assert.equal(await frame.getAttribute('data-mode'), 'zoom')
+    assert.match(await page.locator('#sample-compare').getAttribute('title'), /^Pin this photo/)
+    assert.equal(await urls(), 10)
+    for (let i = 0; i < 8; i++) {
+      await strip.nth(i).tap()
+      assert.equal(await frame.locator('img').evaluate(corners), expected[i])
+    }
+    await strip.nth(8).tap()
+    await frame.locator('img[alt="No tile.CR2"]').waitFor()
+    for (const i of [9, 10, 11]) {
+      await strip.nth(i).tap()
+      await frame.getByText('Preview unavailable').waitFor()
+      assert.equal(await frame.locator('img').count(), 0)
+      assert.equal(await urls(), 9)
+    }
+    await click('Close viewer')
+    assert.ok(await tiles.last().evaluate(node => document.activeElement === node))
+    await tiles.nth(8).getByText('Thumbnail unavailable').waitFor()
+    await tiles.nth(9).getByText(/Preview unavailable/).waitFor()
+    await click('Next')
+    await tiles.getByText('Last.CR2').waitFor()
+    await tiles.locator('img').waitFor()
+    assert.equal(await urls(), 1)
+    await page.getByRole('searchbox').fill('frame 4')
+    assert.equal(await tiles.count(), 1)
+    await tiles.getByText('Frame 4.CR2').waitFor()
+    assert.doesNotMatch(page.url(), /frame|CR2/i)
+    await click('Clear')
+    assert.equal(await urls(), 0)
+    assert.equal(await tiles.count(), 0)
+    assert.equal(await page.getByRole('searchbox', { includeHidden: true }).inputValue(), '')
+  })
+
+  test(`Canon offline (${name}): a stalled inspection cannot block or restore a discarded selection`, opts, async t => {
+    const { page } = await open(t, engine, executablePath, '--canon')
+    const files = await canonExamples(page)
+    await delaySlices(page, 24576)
+    const tiles = page.locator('#gather-grid button')
+    await page.setInputFiles('#canon-files', files[0])
+    await tiles.click()
+    await page.waitForFunction(() => pending.size === 1)
+    await page.evaluate(() => { hold = false })
+    await page.setInputFiles('#canon-files', files[1])
+    await tiles.locator('img').waitFor()
+    await tiles.click()
+    const image = page.locator('#sample-frame img')
+    await image.waitFor()
+    assert.equal(await page.evaluate(() => stopped), 1)
+    await page.evaluate(() => release())
+    assert.equal(await image.getAttribute('alt'), 'Frame 2.CR2')
+    await page.keyboard.press('Escape')
+    assert.match(await tiles.innerText(), /Frame 2\.CR2/)
+    await page.reload()
+    assert.equal(await tiles.count(), 0)
+    assert.equal(await page.locator('#canon-files').evaluate(input => input.files.length), 0)
+  })
+
+  test(`Canon offline (${name}): hidden grids and covered filmstrips cancel and resume thumbnail reads`, opts, async t => {
+    const { page, click } = await open(t, engine, executablePath, '--canon')
+    await page.setViewportSize({ width: 390, height: 740 })
+    const files = await canonExamples(page)
+    await delaySlices(page, 8192)
+    const visible = show => page.evaluate(show => {
+      Object.defineProperty(document, 'hidden', { value: !show, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, show)
+    await page.setInputFiles('#canon-files', files.slice(0, 8))
+    await page.waitForFunction(() => pending.size === 2)
+    await visible(false)
+    await page.waitForFunction(() => stopped === 2)
+    await page.evaluate(() => release())
+    await visible(true)
+    await page.waitForFunction(() => pending.size === 2)
+    await page.locator('#gather-grid button').first().tap()
+    await page.locator('#sample-frame img').waitFor()
+    await page.waitForFunction(() => pending.size === 4 && stopped === 4)
+    await click('Photo info')
+    await page.waitForFunction(() => stopped === 6)
+    await page.evaluate(() => { hold = false; return release() })
+    assert.equal(await page.locator('#sample-strip img').count(), 0)
+    await page.keyboard.press('Escape')
+    await page.locator('#sample-strip img').first().waitFor()
+    await page.keyboard.press('ArrowRight')
+    await page.locator('#sample-frame img[alt="Frame 2.CR2"]').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#gather-grid button:focus').getByText('Frame 2.CR2').waitFor()
+  })
+
+  if (engine === chromium && process.platform === 'darwin') {
+    test('Canon Studio: all eight orientations preserve the expected corners for tiles and inspection', opts, async t => {
+      const { page } = await open(t, engine, executablePath, '--canon')
+      const files = await canonExamples(page)
+      for (const [i, { buffer }] of files.slice(0, 8).entries()) {
+        const handle = { size: buffer.length, current: () => true, read: (at, n) => buffer.subarray(at, at + n) }
+        for (const kind of ['tile', 'preview']) {
+          const { content } = await canonRangePreview(handle, kind)
+          const image = await page.evaluateHandle(async data => {
+            const img = new Image()
+            img.src = 'data:image/jpeg;base64,' + data
+            await img.decode()
+            return img
+          }, content.toString('base64'))
+          assert.equal(await image.evaluate(corners), expected[i])
+          await image.dispose()
+        }
+      }
+    })
+  }
+
   test(`Gather offline (${name}): CR2 camera JPEG rotates, compares and reconnects as a preview`, opts, async t => {
     const { page, click, save, reopen } = await open(t, engine, executablePath)
     // A real JPEG in a fictional CR2 envelope. The source has different
@@ -91,6 +330,12 @@ for (const engine of [chromium, webkit]) {
     const dimensions = img => img.evaluate(async el => {
       await el.decode()
       return [el.naturalWidth, el.naturalHeight]
+    })
+    // WebKit can cancel decode() as a lazy thumbnail starts loading.
+    // Wait for the grid's own load before checking the decoded dimensions.
+    await page.waitForFunction(() => {
+      const img = document.querySelector('#gather-grid button img')
+      return img?.complete && img.naturalWidth > 0
     })
     assert.deepEqual(await dimensions(first.locator('img')), [270, 540])
     assert.equal(await grid.locator('img').count(), 2)

@@ -94,6 +94,10 @@ export function writePhotoInventory(sources) {
 }
 
 export function readPhotoInventory(input) {
+  return readPhotoSnapshot(input).sources
+}
+
+export function readPhotoSnapshot(input) {
   check(typeof input === 'string')
   check(input.length <= maxInventoryBytes && utf8.encode(input).length <= maxInventoryBytes, 'Photo inventory exceeds 8 MiB.')
   const lines = input.split('\n', 2 * maxFiles + 3)
@@ -124,7 +128,7 @@ export function readPhotoInventory(input) {
     sources.push(source)
   }
   check(cursor === lines.length)
-  return sources
+  return { observedAt: header.observedAt, sources }
 }
 
 export function photoMatches(sources) {

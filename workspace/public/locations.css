@@ -1,0 +1,117 @@
+/* The matrix counts occurrences. The evidence pane describes one occurrence
+   at a time, including the provenance of the comparison. */
+#locations {
+  display: grid; grid-template-columns: minmax(0,1.35fr) minmax(22rem,1fr);
+  gap: 1rem clamp(1.25rem, 2.4vw, 3rem); align-items: start; line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+}
+#locations > .loc-line { grid-column: 1 / -1; font-size: .96rem }
+#locations .loc-line, .loc-actions, .loc-pages, .loc-filters, .loc-choices label {
+  display: flex; align-items: center; gap: .35rem .8rem; flex-wrap: wrap;
+}
+#locations .loc-line { justify-content: space-between }
+#locations :is(button, a, summary, select, input:not([type=checkbox])) { min-height: 2.75rem; font-size: .92rem }
+#locations :is(a, button) { display: inline-flex; gap: .43rem; align-items: center; font-weight: 600; border-radius: .6rem }
+#locations :is(a, button):hover { color: var(--brass) }
+#locations svg { flex: none }
+#locations small { display: block; font-size: .85rem; color: var(--muted) }
+#locations :is(select, input) { padding-inline: .8rem; border: 1px solid #bbc8be; border-radius: .65rem; background: var(--cream); min-width: 0 }
+#locations summary { padding-block: .68rem; color: var(--leaf) }
+#locations details p { font-size: .9rem; margin-bottom: .4rem; color: var(--muted) }
+#locations :is(.loc-left, .loc-file, .loc-line > *, .loc-results span) { min-width: 0 }
+#locations .loc-actions button { padding-inline: .8rem; background: #e4eade }
+#locations .loc-actions button[aria-pressed=true], #locations .loc-actions button[data-check] { background: var(--ink); color: white }
+#locations .loc-actions button:hover { background: #dce3d1; color: var(--ink) }
+#locations .loc-board {
+  --matrix: #103434; border-radius: 1.3rem; padding: .95rem clamp(.8rem, 1.45vw, 1.6rem);
+  color: #fdf7e8; background: linear-gradient(140deg,#18443e,#0c2a31 85%);
+  box-shadow: 0 .75rem 1.75rem -.8rem #163f3b38;
+}
+.loc-board h2 { font-size: 1.75rem; margin-block: .43rem }
+#locations .loc-board :focus-visible { outline-color: #fada99; outline-offset: -3px }
+#locations .loc-board .loc-actions button { background: #ffffff0d; min-width: 2.75rem; padding: 0 }
+#locations .loc-board button:hover { color: #ffdfad; background: #f5f8eb15 }
+#locations .loc-board small { color: #c1d4cb; font-size: .8rem; font-weight: 440 }
+#locations .loc-board > small { margin-top: .75rem; text-wrap: pretty }
+.loc-matrix { overflow: auto; max-height: 20rem; margin-top: .35rem; scrollbar-width: thin; scrollbar-color: #7b9992 #153938 }
+.loc-matrix table { width: 100%; border-spacing: 0; table-layout: fixed; font-size: .9rem }
+.loc-matrix :is(th,td) { padding: .08rem; border-bottom: 1px solid #d6f0da24 }
+.loc-matrix th { font-weight: 560; text-align: center }
+.loc-matrix tr > :first-child { width: 36%; text-align: left; padding: .5rem }
+.loc-matrix thead th { position: sticky; z-index: 1; top: 0; background: var(--matrix); vertical-align: bottom; padding-block: .6rem }
+.loc-matrix tr.loc-current th { color: #ffde9f }
+.loc-matrix .loc-current { background: #e2edf009 }
+#locations .loc-matrix button { width: 100%; color: #adbfbb; font-weight: 440 }
+#locations .loc-matrix button.loc-populated { color: #c5f5de; background: #64c29217; font-weight: 650 }
+#locations .loc-matrix button:hover { background: #93eac532 }
+#locations .loc-matrix button[aria-pressed=true] { color: #16302c; background: #fcd799; font-weight: 700 }
+.loc-coverage { margin-top: .35rem; margin-bottom: .55rem }
+.loc-filters { display: grid; grid-template-columns: minmax(9rem, .85fr) minmax(0,1.3fr); gap: .65rem }
+.loc-scope { margin: 1rem 0 .35rem; font-size: 1.06rem }
+.loc-scope small { margin-top: .2rem }
+.loc-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); margin: .5rem 0; gap: .2rem }
+.loc-choices label { min-height: 2.75rem; flex-wrap: nowrap; font-size: .92rem; gap: .4rem }
+#locations .loc-choices input { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--leaf) }
+.loc-left .loc-line > p { font-size: .88rem; color: var(--muted); padding-block: .45rem }
+.loc-pages button:disabled { cursor: default; opacity: .48 }
+#locations .loc-pages input { width: 5.5rem }
+.loc-results { margin-top: .25rem }
+#locations .loc-results button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .8rem; width: 100%; padding: .84rem;
+  text-align: left; background: transparent; border-block-end: 1px solid var(--line); border-radius: 0;
+}
+#locations .loc-results button:hover { background: #e9ecdf }
+#locations .loc-results button[aria-pressed=true] { background: #dfebdf; border-radius: .7rem; box-shadow: inset .22rem 0 #29765f }
+.loc-results small { font-weight: 450; margin-top: .16rem }
+.loc-results strong { font-size: 1rem; font-weight: 600 }
+.loc-file {
+  position: sticky; top: 1rem; border-radius: 1.3rem; border: 1px solid var(--line);
+  background: var(--cream); padding: clamp(1.05rem,2.1vw,2.1rem); box-shadow: 0 .75rem 2.5rem -.9rem #274c3b20;
+  max-height: calc(100svh - 2rem); overflow: auto; scrollbar-width: thin; scroll-margin: 1rem;
+}
+.loc-file > .loc-line { margin-top: -.55rem; color: var(--leaf) }
+.loc-file > .loc-line strong { font-size: .92rem; font-weight: 670 }
+.loc-file h2 { margin: .45rem 0 .7rem; font-size: clamp(1.8rem, 2.7vw, 2.65rem) }
+.loc-file code { display: block; user-select: all; font-size: .82rem; white-space: pre-wrap; unicode-bidi: plaintext }
+.loc-path { background: #edf0e8; border-radius: .65rem; padding: .62rem .75rem }
+.loc-file p { font-size: .93rem; margin-top: .55rem }
+.loc-file .loc-actions { margin: .92rem 0 .54rem }
+.loc-file > small { margin-top: .5rem }
+.loc-file [role=status] { color: var(--brass) }
+.loc-file [role=status]:empty { display: none }
+.loc-evidence { border-top: 1px solid var(--line); padding-top: 1.1rem; margin-top: 1.2rem }
+.loc-evidence h3 { font: 490 1.6rem/1.2 var(--serif); margin: 0 0 .2rem; letter-spacing: -.03em }
+.loc-peer { position: relative; margin: 1rem 0 0 .3rem; padding: 0 0 .4rem 1.2rem; border-left: 2px dotted #aab9b3 }
+.loc-peer::before {
+  content: ''; position: absolute; left: -.42rem; top: .48rem; width: .72rem; height: .72rem; border-radius: 50%;
+  background: #778885; box-shadow: 0 0 0 .28rem #ecefe9;
+}
+.loc-peer .loc-line span {
+  display: inline-block; font-size: .81rem; padding: .3rem .6rem; border-radius: 1rem;
+  background: #edf0ec; color: #3f5551; font-weight: 640;
+}
+.loc-peer[data-match=verified]::before { background: #1f7956; box-shadow: 0 0 0 .28rem #dbebde }
+.loc-peer[data-match=verified] .loc-line span { background: #dcefe3; color: #175740 }
+.loc-peer[data-match=historical]::before { background: #a46a1e; box-shadow: 0 0 0 .28rem #f9ebce }
+.loc-peer[data-match=historical] .loc-line span { background: #f8e9ca; color: #765014 }
+.loc-peer > code { margin: .35rem 0 }
+.loc-peer > small { margin-top: .2rem }
+@media (max-width: 935px) {
+  #locations { grid-template-columns: minmax(0,1fr) }
+  .loc-file { position: static; max-height: none; scroll-margin: .5rem }
+  .loc-file:focus { outline-offset: 2px }
+  .loc-results { max-height: 45svh; overflow: auto; scroll-padding: .3rem; padding: .3rem }
+}
+@media (max-width: 590px) {
+  .loc-filters { grid-template-columns: minmax(0,1fr) }
+  .loc-matrix table { font-size: .8rem }
+  #locations .loc-matrix small { font-size: .71rem }
+  .loc-matrix tr > :first-child { width: 31%; padding-inline: .18rem }
+  .loc-matrix :is(th, td) { padding-inline: .08rem }
+  #locations .loc-actions { gap: .15rem .74rem }
+  #locations :is(button,a,summary) { font-size: .87rem }
+  #locations .loc-board { padding-inline: .7rem }
+  #locations .loc-results button { grid-template-columns: minmax(0,1fr) auto; padding: .7rem; gap: .35rem }
+  .loc-results button > small { grid-column: 1 }
+  .loc-results svg { grid-column: 2; grid-row: 1 / 3 }
+}

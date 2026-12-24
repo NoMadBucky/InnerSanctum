@@ -1,0 +1,37 @@
+#workspace:has(#photo-gather #canon-heading) { max-width: 90rem }
+.gather-heading { flex-wrap: wrap; gap: 1rem; margin-bottom: 1.4rem }
+#canon-choose { width: auto }
+#canon-count:focus { outline: none; color: var(--ink); font-weight: 590 }
+#canon-start {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 6%; margin-top: 2rem;
+  border-top: 1px solid var(--line); padding: clamp(2rem, 6vw, 5rem) 4vw 1.5rem;
+}
+#canon-start .eyebrow { margin-bottom: 1rem }
+#canon-start h2 { font-size: clamp(2rem, 3.2vw, 3.55rem); text-wrap: balance }
+#canon-start p { color: var(--muted); margin-top: 1.1rem; text-wrap: pretty; max-width: 29rem }
+#canon-start p:last-child { font-size: .9rem }
+#canon-start dl {
+  margin: 0; line-height: 1.4; padding: clamp(1.3rem, 3vw, 2.5rem);
+  border-radius: 1rem; background: linear-gradient(140deg, #1a433c, #0c292e); color: #fffaf0;
+}
+#canon-start dt { display: flex; align-items: center; gap: .8rem; font-weight: 590 }
+#canon-start svg { color: #f4ce8a }
+#canon-start dd { margin: .26rem 0 0 2.05rem; color: #c4d7d0; font-size: .91rem }
+#canon-start dd + dt { margin-top: 1.6rem }
+#canon-tools { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; border-block: 1px solid var(--line); padding-block: .66rem }
+#canon-tools label { margin-right: auto }
+#canon-tools input { padding-block: .55rem }
+#canon-tools button { min-height: 2.75rem; font-size: .93rem; color: var(--brass) }
+#canon-tools small { font-size: .9rem; scroll-margin-top: 3rem }
+#gather-grid button > span { aspect-ratio: 4 / 3; background: #e1e8dc }
+#gather-grid img { object-fit: contain; background: #102c2b }
+#gather-grid button > small { white-space: normal }
+#gather-grid span em { right: auto; max-width: calc(100% - 1rem) }
+#sample-frame figure:has(> p) { display: grid; place-items: center; color: #b4c8bd; text-align: center }
+@media (max-width: 760px) {
+  #canon-start { grid-template-columns: 1fr; margin-top: 1.5rem; padding: 1.6rem 0 0; gap: 1.45rem }
+  #canon-tools label { width: 100% }
+  #canon-tools { justify-content: space-between; gap: .5rem }
+  .gather-heading { margin-bottom: 1rem }
+  footer { align-items: start; flex-direction: column; gap: .22rem; font-size: .9rem }
+}

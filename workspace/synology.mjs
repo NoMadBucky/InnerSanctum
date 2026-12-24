@@ -9,6 +9,7 @@ import { preferences } from './preferences.mjs'
 const auth = 'SYNO.API.Auth'
 const session = 'InnerSanctumPhotos'
 const pageSize = 24
+const cameraErrorLimit = 4096
 const additional = ['thumbnail', 'resolution', 'tag', 'address', 'video_meta', 'orientation']
 const groups = new Map([
   ['albums', ['Browse.Album', 2, 'album_id']],
@@ -61,10 +62,6 @@ function settings(file, address) {
 }
 
 async function receive(response, limit) {
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw new Failure(response.status === 401 ? 'expired' : 'unavailable')
-  }
   const chunks = []
   let size = 0
   for await (const chunk of response.body) {
@@ -93,13 +90,18 @@ function client(address, transport, peerFor) {
     checked = Date.now()
   }
 
-  async function call(api, method, version, params, signal) {
+  async function call(api, method, version, params, signal, bytesRequested) {
     await checkRoute()
     signal.throwIfAborted()
     const body = new URLSearchParams({ api, method, version })
     const headers = {}
     if (sid) headers.Cookie = `id=${sid}`
     if (token) headers['X-SYNO-TOKEN'] = token
+    if (bytesRequested) {
+      // Fetch adds Accept-Encoding: identity for Range. Adding it here
+      // too sends a duplicate value to File Station.
+      headers.Range = `bytes=${bytesRequested.from}-${bytesRequested.end - 1}`
+    }
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined) body.set(key, api === auth ? value : JSON.stringify(value))
     }
@@ -107,13 +109,41 @@ function client(address, transport, peerFor) {
       method: 'POST', redirect: 'error', credentials: 'omit', body, headers,
       signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     })
-    if (api === 'SYNO.FileStation.Download' && response.ok
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Failure(response.status === 401 ? 'expired' : response.status === 403 ? 'permission' : 'unavailable')
+    }
+    if (api === 'SYNO.FileStation.Download'
         && /^application\/octet-stream(?:;|$)/i.test(response.headers.get('content-type'))
         && /^attachment(?:;|$)/i.test(response.headers.get('content-disposition'))) {
+      if (bytesRequested) {
+        const { from, end, size } = bytesRequested
+        const range = response.headers.get('content-range')
+        const length = response.headers.get('content-length')
+        // DSM may ignore Range on POST. A 200 is a single forward stream;
+        // an exact 206 is also usable. Never buffer an original in this mode.
+        const full = from === 0 && response.status === 200 && range === null && length === String(size)
+        const partial = response.status === 206 && range === `bytes ${from}-${end - 1}/${size}`
+          && length === String(end - from)
+        if ((full || partial) && !response.headers.has('content-encoding') && response.body) {
+          return { body: response.body, partial }
+        }
+        await response.body?.cancel()
+        throw new Failure('unavailable')
+      }
       return { type: 'application/octet-stream', content: await receive(response, downloadLimit) }
     }
+    // Only a small DSM error envelope can follow a range request here.
+    // A file named or labelled as JSON is still an attachment.
+    if (bytesRequested && (response.status !== 200 || response.headers.has('content-disposition')
+        || response.headers.has('content-range') || response.headers.has('content-encoding')
+        || Number(response.headers.get('content-length')) > cameraErrorLimit
+        || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type')))) {
+      await response.body?.cancel()
+      throw new Failure('unavailable')
+    }
     const image = api.endsWith('.Thumbnail')
-    const bytes = await receive(response, (image ? 24 : 4) * 1024 * 1024)
+    const bytes = await receive(response, bytesRequested ? cameraErrorLimit : (image ? 24 : 4) * 1024 * 1024)
     if (image && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
       return { type: 'image/jpeg', content: bytes }
     }
@@ -123,6 +153,7 @@ function client(address, transport, peerFor) {
       if (method === 'login') throw new Failure([403, 404].includes(code) ? 'otp' : 'login')
       if ([106, 107, 119].includes(code)) throw new Failure('expired')
       if (code === 105 || (api.startsWith('SYNO.FileStation.') && [403, 407].includes(code))) throw new Failure('permission')
+      if (api.startsWith('SYNO.FileStation.') && code === 408) throw new Failure('stale')
       throw new Failure('unsupported')
     }
     if (image || api === 'SYNO.FileStation.Download') throw new Failure('unavailable')

@@ -19,7 +19,7 @@ const documents = [
   ['workspace/file-station.md', 'Synology File Station API'],
   ['workspace/atproto-spaces.md', 'AT Protocol Spaces'],
   ['workspace/global-photos.md', 'Global photos plan'],
-  ['workspace/immich/README.md', 'Immich on the Mac Studio'],
+  ['workspace/immich/README.md', 'Immich on the Mac Studio · paused trial'],
   ['workspace/photo-inventory.md', 'Photo inventory and Synology copies'],
   ['workspace/lightroom.md', 'Lightroom bulk export and recovery'],
   ['workspace/media-archive.md', 'Photo archive recovery, storage and access'],
@@ -102,7 +102,7 @@ export function catalog() {
   }
   const briefs = [
     { path: 'workspace/global-photos.md', status: 'Active',
-      goal: 'Store originals on Synology NAS. Use the Studio to edit Canon RAW in LightCraft and serve HEIC photos and video through Immich.' },
+      goal: 'Keep RAW, HEIC and video originals on Synology NAS. In Gather photos, choose NAS files · Mac Studio to preview Canon CR2s via File Station over Tailscale. Verify reader access and iPhone viewing. DSM recovery for SMB is on hold. Leave SFTP off. Test temporary LightCraft sessions. The Immich trial is paused.' },
     { path: 'docs/home-design.md', status: 'Approved',
       goal: 'Home starts in Daily. Choose Gallery for photos and posters or Agenda for tasks and appointments.' },
     { path: 'workspace/archive-catalog.md', status: 'Planned',
@@ -120,7 +120,7 @@ export function catalog() {
     { path: 'workspace/knowledge-sources.md', status: 'Future',
       goal: 'Find notes, databases, graphs and vaults. Follow links back to the source.' },
     { path: 'workspace/mailbox.md', status: 'Optional',
-      goal: 'Read recent inbox headers on Home. Set up mailbox.org credentials in the Mac Keychain and preserve unread status.' },
+      goal: 'Read recent inbox headers on Home. Keep mailbox.org credentials in Mac Keychain. Review setup and how to disconnect.' },
     { path: 'workspace/logic-pro.md', status: 'Future',
       goal: 'Find music sessions, preview audio mixes and check for missing media assets.' },
     { path: 'workspace/local-llm.md', status: 'Future', interest: 'Local LLM',

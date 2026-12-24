@@ -6,6 +6,45 @@ tags: [photography, video, library, organization, viewing, nas, synology, lightr
 sources:
   - resource: Owner's global photos, access and organization request, 2026-12-23
   - resource: Owner's Synology storage, Studio processing, LightCraft and Immich decision, 2026-12-23
+  - resource: Owner's requirement for temporary Studio use only and Canon RAW browsing, 2026-12-23
+  - resource: Local prefix reads and ImageIO checks of five public EOS 5D Mark IV files, 2026-12-23
+  - resource: Local OpenSSH read-only SFTP subsystem test over pipes with the same five public files, 2026-12-23
+  - resource: Studio SMB 3.1.1 range, rendering and change tests with Samba 4.19.5 on isolated guest loopback, 2026-12-23
+  - resource: Read-only review of Synology DSM file transfer settings over Tailscale, 2026-12-23
+  - resource: Offline review of the saved DSM account controls and simulated administrator session loss, 2026-12-23
+  - resource: Owner-approved DSM check of disabled accounts, permissions, connections, open files and sign-out, 2026-12-24
+  - resource: Owner-approved File Station range, checksum, Gather and cleanup test on Synology over Tailscale, 2026-12-24
+  - resource: /workspace/canon-stream.mjs
+  - resource: /workspace/file-station.mjs
+  - resource: /workspace/synology.test.mjs
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/MainMenu/security?version=7
+  - resource: Local Studio process and socket shutdown tests using anonymous pipes and Unix socket pairs, 2026-12-23
+  - resource: /workspace/immich/trial-state.mjs
+  - resource: /workspace/immich/trial-state.test.mjs
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/connection_security_security?version=7
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_user_manage?version=7
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_user_advanced?version=7
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/ResourceMonitor/rsrcmonitor_connection?version=7
+  - resource: https://kb.synology.com/en-global/DSM/tutorial/What_should_I_do_if_I_cannot_sign_in_to_my_DSM_account
+  - resource: https://kb.synology.com/en-global/DSM/tutorial/smb_connection_cannot_be_killed_in_resource_monitor
+  - resource: https://kb.synology.com/en-global/DSM/tutorial/group_permission_not_take_effect
+  - resource: Local Studio comparison of Swift script and temporary compiled ImageIO worker, 2026-12-23
+  - resource: Offline Chromium and WebKit contact sheet checks with the five public Canon files, 2026-12-23
+  - resource: /workspace/canon-reader.js
+  - resource: /workspace/canon-ranges.mjs
+  - resource: /workspace/canon-ranges.test.mjs
+  - resource: /workspace/photo-samples/canon.js
+  - resource: /workspace/photo-gather.test.mjs
+  - resource: https://tailscale.com/kb/1131/synology
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_ftp_sftp?version=7
+  - resource: https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/system_terminal?version=7
+  - resource: https://kb.synology.com/en-global/DSM/tutorial/How_to_access_files_on_Synology_NAS_via_FTP
+  - resource: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/320f04f3-1b28-45cd-aaa1-9e5aed810dca
+  - resource: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/3e3d2f2c-0e2f-41ea-ad07-fbca6ffdfd90
+  - resource: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/d6ce2327-a4c9-4793-be66-7b5bad2175fa
+  - resource: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/598f395a-e7a2-4cc8-afb3-ccb30dd2df7c
+  - resource: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02
+  - resource: /workspace/immich/public.sha256
   - resource: /workspace/immich/README.md
   - resource: /workspace/photo-inventory.md
   - resource: /workspace/media-archive.md
@@ -52,7 +91,7 @@ sources:
     resource: https://immich.app/blog/v4.0.0-release
   - resource: https://github.com/immich-app/immich/blob/v4.0.1/server/src/services/metadata.service.ts
   - resource: https://kb.synology.com/en-global/DSM/tutorial/How_does_Synology_Photos_process_and_display_my_photos
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
 ---
 
 # Global photos plan
@@ -63,22 +102,29 @@ compare two edits, pick the best frames and continue on the phone. From
 any picture, find the original, its other versions, every album it belongs
 to and the evidence for the Synology copy.
 
-**Decided December 23:** store verified originals on **Synology**.
-Do the processing on the **Mac Studio**.
-Use **LightCraft** natively for editing and **Immich** for desktop and
-phone viewing. Run Immich with **Docker Compose inside a dedicated Lima
-Linux VM**. The [Studio deployment guide](immich/README.md) covers the local
-working database, separate NAS permissions, viewing copies and public
-rehearsal. No full copy of the library needs to fit on the Studio.
+**Storage decision, December 23:** keep verified originals on **Synology**.
+Use the **Mac Studio** for temporary processing. The new viewer must be
+able to start with no local photo library, thumbnail cache or catalog.
+Leave existing sources, applications and the [paused Immich trial](immich/README.md)
+intact.
+
+**Use File Station over the existing private Tailscale connection.** On
+December 24 the Studio [displayed five public Canon CR2s from Synology](#canon-cr2-on-synology)
+in an isolated build of Gather. All ten images matched local renders.
+The NAS served file ranges and the Studio made temporary JPEGs. This
+works without a new NAS service or a permanent Studio catalog. Keep
+the viewer read-only and administrator credentials out of Inner Sanctum.
+Leave both SMB trial accounts and [SFTP](#sftp-over-tailscale) disabled.
+Keep automatic Synology Photos counts and previews on Home.
 
 **Available now.** The [album sample](README.md#try-the-photos-sample)
 demonstrates six albums, covers, search, comparison and video. Its RAW
 labels and storage records are fictional. [Gather photos](README.md#gather-photos)
 can show actual selected files. Try its [offline collection](README.md#try-gather-offline)
 without a server. See the [Canon editor trial](#canon-raw-editor-trial).
-Keep Lightroom and Apple Photos available. Connecting the NAS, trying
-personal media, migrating, sharing and changing subscriptions each need
-separate approval.
+Keep Lightroom and Apple Photos available.
+Testing personal media, deployment, migration, sharing and
+subscription changes each need separate approval.
 
 ## What Gather can show
 
@@ -93,7 +139,7 @@ public examples and disposable files.
 | --- | --- | --- |
 | Files or exported folders | The browser reads the selected items locally. It can play compatible clips and show **Embedded camera JPEG** for supported CR2s. | The JPEG represents the camera's processing. Verify sensor data, actual RAW dimensions, edits and sidecars in a native editor. |
 | Synology Photos · Personal or Shared | Up to 24 existing timeline previews at a time. Movies have stills. | The index can omit files and has separate IDs. Check every native resource and movie independently. |
-| [NAS files · Mac Studio](file-station.md#mac-studio-previews-in-gather) | With permission, **Create previews** reads up to 12 checked stills per page sequentially, 24 per view. The Mac returns a temporary JPEG up to 2,048 px and selected metadata. | The 32 MiB input cap excludes many RAWs. ImageIO can use an embedded preview. A live NAS transfer and render still need a separately approved test. |
+| [NAS files · Mac Studio](file-station.md#mac-studio-previews-in-gather) | Up to 12 checked stills per page, 24 per view. **Camera JPEG** uses the CR2 thumbnail first and the larger embedded image on open. | Other stills require a whole read up to 32 MiB. Confirm the intended reader's access and try a physical phone before wider use. |
 
 The NAS choices require the signed-in dashboard and clear when leaving
 Gather. They never enter inventory downloads. **Immich formats** checks
@@ -188,10 +234,10 @@ separate, reviewed copy.
 | Layer | Responsibility |
 | --- | --- |
 | Original sources | Keep existing Mac originals available through the private Mac connection over Tailscale. Keep application libraries on supported storage. Retain NAS originals in place. Never require a move to join the catalog. |
-| Synology | Hold verified originals and companions, edit masters, catalog backups and reviewed viewing exports. Store Immich-generated media on a separate writable share. Keep incoming, accepted, editable and published files in [separate trees](media-archive.md#nas-folder-ownership). |
-| LightCraft on the Studio | Edit selected working copies. Keep the live catalog on local SSD. Export each chosen rendition under a new version ID. |
-| Private catalog | Keep stable capture IDs, file and version relationships, metadata, album order, source locations, permissions and verification history. Protect the full records outside dashboard roots. Give the viewer only authorized fields and media. |
-| Immich on the Studio | Read approved NAS files through read-only mounts. Generate thumbnails, previews and video renditions on the Studio, write them to NAS service storage and serve search and playback. Keep live PostgreSQL, queue and cache on the Studio. |
+| Synology | Serve approved originals and companions read-only. Keep any separately approved edit masters, closed catalogs, portable records and viewing exports in [separate trees](media-archive.md#nas-folder-ownership). No new NAS application is required for the proposed viewer. |
+| Studio viewer | Read only the requested files, render in memory and return the display size needed. Bound work per session, discard previews on departure or lock and repeat reads after eviction. No permanent photo database, generated media or index on the Studio. |
+| LightCraft on the Studio | Edit a verified temporary selection only after testing a complete session restore. Use a temporary local catalog. Preserve recipes, masters and the closed catalog on approved durable storage before retiring the working set. Do not open a live catalog over SMB. |
+| Private catalog, later | Preserve stable capture IDs, versions, album order, permissions, locations and verification history in protected portable records on the NAS. A separately approved publisher could write versioned snapshots. Keep the viewer read-only. |
 | Independent backup | Protect files, sidecars, closed catalogs, portable records, settings, access rules and keys. Provide an offline or immutable copy and encrypted offsite protection independent of the NAS. |
 
 In the proposed viewer, resolve an item by stable ID and the caller's
@@ -204,14 +250,17 @@ a preview for a requested original or bypass a source denial.
 
 ## Immich and album organization
 
-Use **Immich** as the viewer. The [Studio test](immich/README.md#studio-results)
+**Immich is on hold.** Both Studio designs require persistent viewer
+state. The [Studio test](immich/README.md#studio-results)
 covered [camera searches](https://docs.immich.app/features/searching/) and
 one private album.[^search] Keep exact positions in the portable records;
 the tested album sort was chronological. Rehearse recovering all required
 fields and manual album order independently.[^tags] Test mobile navigation once
 private phone access has been approved and checked.
-If important changes cannot be preserved, evaluate [digiKam](media-archive.md#digikam)
-as the sole desktop organizer with a one-way export to Immich. Avoid
+For now retain existing albums in their source applications. For broader
+search and ordered albums, test reading a small versioned catalog file
+from the NAS into memory. Check the result after a cold start with the
+Studio empty. Any new persistent records need an approved writer. Avoid
 maintaining two editable copies of the same album.
 
 **Synology Photos** remains the existing dashboard reader. Its
@@ -221,20 +270,16 @@ Keep permissions and current folders intact. Some
 [Synology metadata operations](https://kb.synology.com/en-global/DSM/tutorial/What_metadata_standards_does_Synology_Photos_support)
 can modify the media file. Allow those experiments only on isolated copies.
 
-Check [resources and storage](media-archive.md#mac-studio-and-nas)
-and verify every worker sees the right read-only share. Block automatic
-scans on mount loss. A verified NAS batch should appear once. Use a
-catalog lookup for additional Mac and offline locations. If the application
-cannot represent offline or unsupported items, retain them in a companion
-index and show the separate counts. Test rebuilding both indexes.
+Check [resources and storage](media-archive.md#mac-studio-and-nas).
+On disconnect stop reads and show the source as unavailable. Preserve
+album links. Keep a separate count of offline or unsupported items.
 
 Keep Immich's external mounts read-only. In the Studio pilot, a caption
 and rating appeared to save, then disappeared after a failed sidecar
 write. An [explicit metadata refresh](immich/README.md#captions-and-ratings)
 imported them from an independently published XMP. Keep portable records
 for captions, ratings and precise [capture times](immich/README.md#capture-times).
-Test renames and album recovery on disposable NAS copies. Keep the live
-edit catalog on the Studio and preserve its backups separately.
+Test renames and album recovery on disposable copies before adoption.
 
 [^search]: [Immich searching](https://docs.immich.app/features/searching/) documents metadata and optional machine learning searches. Start with metadata. Keep face analysis, OCR, AI, remote maps and external services off pending separate review.
 [^tags]: [Immich tags](https://docs.immich.app/features/tags/) describes hierarchical tags and XMP writes. [External libraries](https://docs.immich.app/features/libraries/) have different write and rescan behavior. Verify exports independently.
@@ -331,14 +376,495 @@ album, include portraits, high ISO, masks, crops, lens corrections and
 favorite Lightroom versions. Require a full independent restore before
 relying on this editor.
 
+## Browsing Canon RAW without a local library
+
+**Local evidence, December 23.** All five public EOS 5D Mark IV CR2s
+matched the [fixture hashes](immich/public.sha256) in a separate full-file
+check. In a second pass, the Studio read just the beginning of each file.
+The first 80 KiB contained a 160 × 120 thumbnail in all five. The larger
+embedded JPEG also came before the sensor data. The [Studio renderer](studio-preview.mjs)
+produced a 160 × 120 tile and a 2,048 × 1,365 preview from each pair of
+JPEGs in memory. No NAS, personal files or persistent preview store were
+involved.
+
+| CR2 | Whole file | End of thumbnail, bytes from start | End of large JPEG, bytes from start |
+| --- | ---: | ---: | ---: |
+| Standard | 32.33 MiB | 69,983 | 2,215,013 |
+| Dual Pixel | 59.07 MiB | 70,041 | 2,166,332 |
+| Multiple exposure | 40.89 MiB | 72,979 | 3,573,566 |
+| mRAW | 21.13 MiB | 70,208 | 2,242,804 |
+| sRAW | 14.51 MiB | 70,130 | 2,233,938 |
+
+**Offline viewer.** The [contact sheet](photo-samples/canon.js) uses
+the same [range reader](canon-reader.js) as the Studio experiment.
+It reads slices of files chosen in the browser. Only visible tiles and
+filmstrip entries request small JPEGs. Opening or comparing pictures
+requests the larger JPEGs. A page holds up to 12 thumbnails. The dialog
+keeps up to two display copies so stepping through comparisons can reuse
+the pinned image. Closing releases the inspection images. Changing pages
+or searches releases the previous grid. There is no persistent photo cache.
+
+Chromium at 1,440 pixels wide and WebKit at 390 pixels displayed all
+five public CR2s, including the 59 MiB Dual Pixel example. Both requested
+the same payload sizes as the local SFTP test below. The [browser tests](photo-gather.test.mjs)
+also use asymmetric synthetic frames to check all eight TIFF orientations
+in both sizes. A phone-sized window does not establish performance on an
+actual phone. A browser's requested ranges cannot establish disk or
+cloud-provider transfer costs.
+
+**NAS viewer.** Page through an approved folder. Use each
+file's own offsets; the sample positions above are measurements. Apply
+orientation once. Label the result **Embedded camera JPEG**. An approved
+edit may have a different crop and color. Keep the edit, the camera JPEG
+and the original individually identifiable.
+
+If the preview is missing, invalid or too large, keep a visible unavailable
+tile. Offer a separate, explicit full RAW render on the Studio only for a
+tested decoder and within a reviewed memory and time budget. Only a full
+read can verify the original. Other RAW formats, HEIC, HDR and motion
+files need independent tests. A 160-pixel tile may look soft on a dense
+display; measure grid quality and latency before adding a second size.
+
+The [32 MiB limit](file-station.md#mac-studio-previews-in-gather) still
+applies to whole-file transfers and renders. Local checksums have their
+own 32 MiB limit. Gather can preview larger CR2s by range.
+
+### Canon CR2 on Synology
+
+**December 24, 2026 · isolated Gather test.** We copied five public
+[EOS 5D Mark IV files](immich/public.sha256) to a new `CanonView-20261224`
+folder in the verified, empty `StudioPhotosTestLibrary` share on `/volume3`.
+Full read-backs matched all five sizes and SHA-256 digests, **176,086,392
+bytes** in total. The separate viewing passes used [File Station](file-station.md#canon-range-requests)
+over Tailscale. They covered standard RAW, Dual Pixel, multiple exposure,
+mRAW and sRAW. Three originals exceeded 32 MiB.
+
+The owner signed in to DSM in a private window. The first session could
+not be confirmed as a separate administrator and ended before staging.
+The next passed. A temporary helper used that session for file operations
+and exposed only listing, metadata checks and bounded reads for the five
+files to the isolated viewer. The viewer had its own test login and no
+DSM credentials. This demonstrated the viewing path. The ordinary
+dashboard account's access to this share was **not tested**.
+
+| From selection to display | First pass | Second pass |
+| --- | ---: | ---: |
+| Five thumbnails | 2,341 ms sequentially | 1,833 ms with two at a time |
+| Open the first picture | 809 ms | 808 ms |
+| Pin it and open the next | 666 ms | 693 ms |
+| Next three comparisons | 680–708 ms each | 653–698 ms each |
+
+Both passes displayed five 160 × 120 thumbnails and five 2,048 × 1,365
+inspections. Their JPEG bytes matched independent local ImageIO references.
+The browser received 53,889 bytes of thumbnail JPEGs and 3,013,131 bytes
+of inspection JPEGs per pass, excluding framing and metadata. The pinned
+image was reused. We checked details, navigation, zoom, closing during
+another read, clearing the selection and locking. Chromium displayed the
+grid and comparisons at 1,440 and 390 CSS pixels. The narrower view
+simulated a phone. Timings include the private helper and Swift startup;
+two passes cannot predict a large library's performance.
+
+#### Which ranges to request
+
+The viewer initially requested up to 640 KiB per tile and 12.5 MiB per
+inspection, cancelling once it had the embedded JPEG. DSM returned HTTP
+206. On the second pass the helper passed 408,318 and 13,320,090 bytes
+respectively to the Studio reader for the completed views. Network and
+browser buffers can read ahead. These counts exclude the cancelled open
+and do not measure wire traffic.
+
+In a separate check, all 25 exact ranges returned HTTP 206 with matching
+byte counts, offsets and contents. The times below sum the individual
+fetches, excluding rendering. Each strategy covered all five files.
+
+| File Station read | Requests | Response body bytes | Sum | Median per file |
+| --- | ---: | ---: | ---: | ---: |
+| Two directories and the small JPEG | 15 | 120,341 | 350 ms | 70 ms |
+| First 80 KiB per thumbnail | 5 | 409,600 | 133 ms | 26 ms |
+| Through the end of each larger JPEG | 5 | 12,431,653 | 397 ms | 64 ms |
+
+**Start with 80 KiB per tile.** That covered every sample in one request
+each and used 0.23% of the full originals. Three targeted reads saved
+bytes but cost two extra round trips per picture here. On open, use the
+length found in that file's header and validate the fresh bytes. After
+cleanup we tested these tighter bounds locally against simulated HTTP 206
+and 200 responses. All ten images matched again. The live timings above
+belong to the earlier, wider requests.
+
+**Cleanup verified.** We removed the five verified copies individually,
+checked the directory was empty, removed it and confirmed the share was
+empty again. Both viewing-test sessions signed out and the temporary
+windows closed. The source hashes still matched. No personal media,
+account changes, permissions changes, service changes or deployment.
+
+**Next check.** With separate approval, use the intended non-administrator
+reader in an authorized folder and a physical phone. Confirm rendering,
+permissions and cancellation over the normal dashboard connection. Check
+tile sharpness and speed on a full page. Keep the [offline contact sheet](README.md#try-the-canon-contact-sheet-offline)
+for testing local examples.
+
+### SFTP over Tailscale
+
+**NAS review, December 23, 2026.** The saved DSM root and Tailscale
+peer matched the earlier trial. DSM reported **SFTP disabled** on both
+reads of its SFTP settings. Terminal SSH was enabled separately. The
+Studio had a saved SSH host key. We did not verify the current key,
+network exposure or effective file permissions. DSM confirmed both review
+logouts. No SSH login, file transfer or configuration change took place.
+
+**If separately enabled:** the signed-in Mac or phone requests a picture from
+Inner Sanctum. The Studio opens a read-only file handle through
+[Synology's SFTP service](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_ftp_sftp?version=7)
+at the NAS's private Tailscale address. SFTP runs over SSH and can
+[read at a specific offset](https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02#section-6.4).
+No mount, shell commands, NAS image processor or public port forwarding
+are needed. Credentials stay on the Studio. Reopening a folder costs
+another read. Search across folders needs existing source metadata or a
+separately maintained catalog.
+
+**Protocol test, December 23:** a read-only local OpenSSH SFTP subsystem
+ran over pipes with only `open`, `fstat`, `read` and `close` allowed.
+For each public CR2, two 4 KiB reads located the JPEGs. Reading the
+small JPEG brought the five-file total to **120,341 bytes** for all
+five tiles, from **176,086,392 bytes** of originals. Opening each larger
+JPEG required another **2,096,284–3,500,582 bytes** per photo. All ten
+JPEGs decoded. Full-file hashes matched before and after the test.
+These are file payload sizes. The test used no SSH login, listener,
+Tailscale connection or DSM account. It measured no network overhead
+or latency.
+
+**Range reader.** The [CR2 reader](canon-ranges.mjs) accepts a
+caller-managed open handle or a `canonFile` token for an authorized file
+revision. Reuse the same token across views. Only after a job starts
+does the reader ask the transport to open that file. It checks the
+handle before reading and after rendering, closes it, then independently
+reopens the file to check permission and identity. A failed close retires
+the token and discards the result. The reader accepts no paths or
+credentials. The [File Station adapter](canon-stream.mjs) now uses the same
+reader with a forward stream. The [tests](canon-ranges.test.mjs)
+cover rotation, metadata removal, malformed directories, cancellation,
+incomplete or oversized responses and changes during a read.
+
+For the tested Canon layout, directory reads are at most 4 KiB each.
+The second directory and JPEGs must start at offsets of 512 KiB or less.
+A tile may request at most 128 KiB of JPEG data with a 512-pixel maximum
+edge. Inspection allows 12 MiB, 8,192 pixels per edge and 40 megapixels.
+Before requesting a second JPEG packet, the reader checks the first
+packet for a valid frame and premature end marker. It checks the whole
+strip again before decoding. An unsupported file stays unavailable;
+there is no automatic full-file retry.
+
+The reader runs up to two tiles at once or one inspection, with priority
+for inspections and space for 14 waiting requests. It signals cancellation
+after 30 seconds including queue time. A cancelled job holds its slot
+until pending reads, rendering and cleanup finish. Each managed close
+gets a separate five-second deadline even on lock. The transport must
+enforce time and byte limits and tear down the connection on close timeout.
+
+Repeating the SFTP test through this reader produced five 160 × 120 tiles
+and five 2,048 × 1,365 previews with no EXIF, application or comment
+segments. A fresh inspection re-reads the first 4 KiB, for a total of
+12,098,773 bytes across the five inspections. The public files all had
+orientation 1. Changing the standard example's orientation in memory
+through all eight TIFF values produced the expected rotations and
+reflections in both sizes, checked against independent pixel transforms.
+
+**Round trips.** Both tile strategies needed three SFTP reads per file
+at a 32 KiB request limit. Targeted reads depend on the preceding result.
+Reading the first 80 KiB allows all three requests at once but used
+409,600 bytes for the same five tiles. The larger previews took **65–108
+reads** each. The reader now allows eight outstanding requests per handle
+(256 KiB in flight), stops scheduling on failure and waits for outstanding
+requests before returning. In the local SFTP test, all five larger JPEGs
+matched sequential reads byte for byte. Both tile strategies also produced
+identical output. The next test should compare these approaches over the
+actual connection.
+
+**Studio timings.** In a separate local file test, compiling the same
+[ImageIO worker](studio-preview.swift) once took 993 ms. After warm-up,
+median time per tile fell from 325 ms to 11 ms and inspection from 430 ms
+to 129 ms. Each of the five originals was read by range once per size
+with the Swift script and three times with the compiled helper. All ten
+outputs were byte-identical across runs. The temporary build was removed.
+The Studio reader still uses the script. Prefer a reviewed compiled
+helper for a grid. Neither timing includes the network or the phone.
+
+[Tailscale's Synology notes](https://tailscale.com/kb/1131/synology#limitations-and-known-issues)
+distinguish ordinary SSH over the tailnet from the Tailscale SSH server,
+which cannot run on Synology. DSM restricts [interactive terminal login](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/system_terminal?version=7)
+to administrators. Keep shell access out of the viewer. Before considering
+SFTP, verify the host key independently, check the non-administrator
+reader's [application and folder permissions](https://kb.synology.com/en-global/DSM/tutorial/How_to_access_files_on_Synology_NAS_via_FTP)
+including inheritance, and review firewall rules, router forwarding and
+tailnet access. Enabling file transfer can grant access to other users or
+networks even when SSH already uses the same port. Leave SFTP off.
+
+### Encrypted SMB for Canon previews
+
+**Local result, December 23, 2026.** All five 160 × 120 tiles and five
+2,048 × 1,365 inspections matched direct local ImageIO renders byte for
+byte. This included the 59 MiB Dual Pixel CR2. Each image is an **Embedded
+camera JPEG**. The Studio needed no mounted share, permanent catalog or
+thumbnail cache. The dashboard has no SMB client. Synology Photos and
+File Station remain independent.
+
+The Mac used a temporary `smbprotocol` 1.18.0 client over a private pipe
+to Samba 4.19.5 on guest loopback. The guest held the [five public CR2s](immich/public.sha256)
+and temporary credentials in memory inside an isolated namespace. The
+server required SMB 3.1.1 encryption. A non-administrator could read the
+test library. Attempts to create a file, open a link or enter the other
+share failed. The client allowed only fixed names and refused redirects.
+There was no host SMB listener, NAS connection or personal media.
+
+#### What crossed the connection
+
+The client checked each [offset and length](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/320f04f3-1b28-45cd-aaa1-9e5aed810dca)
+against the [returned data length](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/3e3d2f2c-0e2f-41ea-ad07-fbca6ffdfd90).
+Requested, returned and unique file bytes agreed within each pass.
+The Mac and guest independently counted [encrypted frames](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/d6ce2327-a4c9-4793-be66-7b5bad2175fa)
+in both directions. Counts include the four-byte frame lengths, opens,
+metadata, change notifications and closes. The metadata control performed
+the same checks without any file reads.
+
+| One pass over five files | Reads | File bytes | To server | From server | Total SMB bytes | Encrypted frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Metadata only | 0 | 0 | 13,026 | 13,950 | 26,976 | 105 |
+| Targeted tiles | 15 | 120,341 | 15,561 | 136,331 | 151,892 | 135 |
+| First 80 KiB per tile | 15 | 409,600 | 15,561 | 425,590 | 441,151 | 135 |
+| Fresh inspections | 376 | 12,098,773 | 76,570 | 12,163,859 | 12,240,429 | 857 |
+
+**Use targeted tiles first.** They used 65.6% less SMB traffic than the
+prefix for identical pictures. Each read added 305 bytes above the file
+data and metadata control. The two strategies took similar time locally.
+The prefix permits three simultaneous requests; the targeted reads depend
+on one another. Compare again on the intended network.
+
+| CR2 | Targeted tile bytes | Inspection bytes | Inspection reads |
+| --- | ---: | ---: | ---: |
+| Standard | 23,383 | 2,149,125 | 67 |
+| Dual Pixel | 23,441 | 2,100,380 | 65 |
+| Multiple exposure | 26,379 | 3,504,678 | 108 |
+| mRAW | 23,608 | 2,176,692 | 68 |
+| sRAW | 23,530 | 2,167,898 | 68 |
+
+**Local time with the temporary compiled worker.** One connection served
+an initial pass and ten repeats, alternating grid order. Two tiles could
+run together. Inspections ran one at a time, with at most eight reads
+outstanding. Every pass reread the ranges and rendered fresh JPEGs.
+
+| Five pictures | First pass | Median repeat | Median worker per picture on repeats |
+| --- | ---: | ---: | ---: |
+| Targeted tiles | 99 ms | 91 ms | 12 ms |
+| Prefix tiles | 87 ms | 91 ms | 12 ms |
+| Inspections | 944 ms | 945 ms | 128 ms |
+
+One inspection took a median **183 ms** across 50 repeats, including the
+worker. The regular Swift script took 1,064 ms for one targeted grid and
+2,508 ms for five inspections. The compiled and script runs produced 180
+matching results. The compiled run's session setup through share selection
+took another 11 ms and 1,696 bytes. Teardown added 496 bytes.
+
+These times include the test relay and Mac processing. They exclude guest
+startup, staging, separate full-file hash checks and browser display. The
+first pass used an already exercised Mac. SMB byte counts exclude outer
+transport overhead. Disk read-ahead, Synology performance, Tailscale
+latency and phone display time remain unmeasured.
+
+#### Detecting a change during viewing
+
+**Reopening alone missed edits.** After a one-byte edit outside the
+thumbnail, Samba still reported the old timestamps to a second handle.
+Closing the first handle before reopening exposed the edit when the
+viewer was the sole reader. Another open handle could keep the old times
+visible even in the directory entry. A brief exclusive reopen detected a
+competing data reader but missed a metadata-only reader.
+
+The temporary client added a [change notification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/598f395a-e7a2-4cc8-afb3-ccb30dd2df7c)
+for the immediate test directory. It requested zero bytes of names,
+waited for the server to acknowledge the request before opening the file
+and checked the result at final close. It also compared volume serial,
+filesystem file ID, size, write and change times, link count and deletion
+state across the original handle and a fresh read-only open.
+
+- The client withheld the image after all 20 same-size edits with another
+  reader present: ten with a data reader and ten with a metadata-only reader.
+  Both unchanged controls displayed correctly. A separate edit, truncation,
+  same-size replacement, removal and permission loss also withheld images.
+- With eight reads outstanding, cancellation, simulated lock and forced
+  disconnect delivered no image. Lock cancelled all 14 queued requests
+  before they opened a file. A new tile worked after cancellation and
+  a new session worked after disconnect.
+- Full SHA-256 checks of the five public files matched before and after.
+  The isolated server and temporary credentials disappeared with the
+  namespace. The guest was stopped after checking for leftover processes,
+  mounts and test files.
+
+Notifications can arrive late or be unsupported. An unrelated edit in
+the same folder can also invalidate a preview. Use a quiet, approved
+folder and reject uncertain results. These checks cannot prove the full
+original, detect every earlier change or guarantee an atomic snapshot.
+The change notification was part of the disposable client only.
+
+#### Before a separate SMB trial
+
+The [NAS preflight](immich/README.md#nas-trial-approval) established
+encryption capability only. **Keep both [trial accounts disabled](immich/README.md#accounts-and-rollback).**
+The [File Station test](#canon-cr2-on-synology) required neither account.
+If the SMB plan resumes, revisit [recovery after sign-out](#dsm-recovery-after-sign-out).
+Account checks, an empty SMB session and a media trial each need separate
+approval of the exact target, actions, checks and rollback.
+
+1. Confirm the recorded NAS peer, private routing and effective read-only
+   access including inheritance. Limit a proposed trial to the five
+   public files in a new, otherwise empty folder in `StudioPhotosTestLibrary`.
+   Keep the service share, defaults, home settings and existing media intact.
+2. Require encrypted traffic in both directions and test denials, file
+   identity and notification behavior before relying on previews. Stop on
+   unexpected access, redirects, links, extra reads or stale output.
+   Repeat the controls, timings and hash comparisons above.
+3. Stop the client and run the [reader cleanup](#reader-cleanup).
+   Remove only the approved staged copies and directory. Confirm the
+   initial permissions, services and routes.
+
+### DSM recovery after sign-out
+
+**Set aside.** This exercise concerned a proposed SMB login. Identifying
+every open file on the NAS is unnecessary for the separate read-only
+File Station viewer. Keep both trial accounts disabled.
+
+**December 24, 2026 · stopped before the password change.** The owner
+signed back into the same Synology over Tailscale with the separate
+administrator. Both trial accounts were disabled. Two [fresh checks](immich/README.md#checking-the-disabled-accounts)
+about 94 seconds apart found no trial names in **Connected Users**.
+In **Accessed Files**, DSM returned `-` for some users with no account ID.
+We could not rule out an open file for a trial account. No password
+change was requested. No account was enabled, no other connection was
+ended and no media was transferred.
+
+The first temporary window closed without a confirmed DSM sign-out.
+On re-entry, [Account Activity](https://kb.synology.com/en-global/DSM/help/DSM/MainMenu/security?version=7)
+showed the earlier login time on the row marked current. There was no
+separate row for the first login. DSM confirmed the second sign-out
+and displayed the login screen. Both temporary profiles were removed.
+We could not independently verify that DSM revoked the first session.
+
+**Keep the reader disabled.** The Studio can stop its own work. Only
+DSM can confirm the account state, remaining connections and a password
+change. The owner must be available to sign back in with the separate
+administrator account, including its second factor, throughout any test.
+No unattended cutoff has been verified.
+
+The December 23 account dialog showed **Deactivate this account → Immediately**
+and **After** with a date field. It showed no time-of-day control. The
+[DSM logout timer](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/connection_security_security?version=7)
+covers browsing sessions. [Password expiration](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_user_advanced?version=7)
+uses days. Neither establishes when an open SMB session ends. Synology
+documents [deactivation](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/file_user_manage?version=7),
+[password reset](https://kb.synology.com/en-global/DSM/tutorial/What_should_I_do_if_I_cannot_sign_in_to_my_DSM_account)
+and [disconnecting a user](https://kb.synology.com/en-global/DSM/help/DSM/ResourceMonitor/rsrcmonitor_connection?version=7)
+as separate controls.
+
+#### Checking recovery with both accounts disabled
+
+If the owner revisits the password exercise, two questions remain:
+
+- When **Accessed Files** shows `-` under **User**, can that row belong
+  to an authenticated SMB user? Which read-only view can identify the
+  account that has the file open? A file's owner can differ from its reader.
+- When **Account Activity** shows an earlier login time on the current
+  row, how can the administrator verify that DSM revoked the earlier
+  browser session without ending unrelated sessions?
+
+Keep any support inquiry generic. Omit account names, network addresses,
+file paths, screenshots and session data. Do not disconnect clients to
+clear the list. Use a **new private DSM window on the Studio** on the same
+recorded Synology peer over Tailscale. No dashboard login, saved
+administrator session, SSH, scheduled script, SMB connection or file transfer.
+
+1. After specific approval, recheck the private route, administrator
+   identity and [recorded accounts, shares and permissions](immich/README.md#accounts-and-rollback).
+   Match both local account IDs and both `/volume3` share identities to
+   their private creation records. Check both accounts are disabled and
+   neither has a session or open file. Stop on any difference.
+2. Only if explicitly approved and DSM allows it **while disabled**, set
+   a new random password once for `studiopilotread`, then discard it.
+   Send no mail, save no password and keep **Immediately**
+   selected. Require DSM's success response and reread the disabled state.
+   Leave `studiopilotdata` and all other settings untouched.
+3. Run the [paused trial checks](immich/README.md#checking-the-disabled-accounts)
+   twice after the change, sign out and close the temporary window.
+
+**Stop and rollback:** If DSM requires activation, cancel without saving.
+The old password was discarded and cannot be restored. If interrupted,
+discard local secrets, then have the owner sign back in for verification.
+If the change unexpectedly enabled the verified reader, immediately
+disable that reader alone and recheck. Include this action in the approval.
+If the reset response is lost, mark it **unconfirmed** and do not repeat
+it. Leave every other account and connection alone.
+
+This exercise could establish that an administrator can regain access
+and replace a credential while the account stays disabled. Ending an
+active SMB session still requires a separately approved test with an empty
+library before using that account for media.
+
+#### Reader cleanup
+
+For a later, owner-supervised test of `studiopilotread` only:
+
+1. On completion, lock, loss of administrator control or deadline, stop
+   new reads. End the single-use client and check that its process
+   and socket are gone. Keep the trial password in memory only. Use no
+   mount, saved login or automatic retry. Synology warns that a running
+   client can [reconnect after disconnection](https://kb.synology.com/en-global/DSM/tutorial/smb_connection_cannot_be_killed_in_resource_monitor).
+2. If the administrator session expired, have the owner sign in again.
+   Recheck the peer and the reader's identity before any action. Under
+   **Control Panel → User & Group → User → Edit → Info**, deactivate the
+   reader **Immediately**, save and reread. Keep the service account disabled.
+3. In **Resource Monitor → Connections → Connected Users**, refresh and
+   inspect the trial connection. Use **Kill connection** only with prior
+   approval and an exact match on reader, Studio client, SMB and trial
+   resource. Leave ambiguous rows alone. **Accessed Files** is for checking:
+   its kill action can close other files. Never [clear the SMB cache](https://kb.synology.com/en-global/DSM/tutorial/group_permission_not_take_effect);
+   that disconnects other clients.
+4. Replace the trial password once while disabled. Verify the response, the
+   disabled account and both activity lists again. A lost reset response
+   leaves credential removal **unconfirmed** even with zero sessions.
+   Recheck through a fresh login; do not retry the reset. On every exit,
+   sign out if possible, close the window and report any unconfirmed
+   sign-out or exposure to the owner. If the NAS or administrator is unavailable,
+   keep the client stopped and treat the reader as potentially active.
+   Never resume on the strength of a local disconnect.
+
+**Offline rehearsal, December 23.** In a simulation the administrator
+session expired immediately before or after each of nine steps. With
+fresh owner sign-in, 17 cases could finish verification. The lost password
+change response stayed unresolved. Eleven more faults, including a
+different peer, a returning session and a partial list, all prevented
+a success report. These were simulated decisions. No NAS operation ran.
+
+**Studio shutdown tests.** In seven local cases a separate supervisor
+stopped a worker blocked on a Unix socket. The peer observed closure on
+explicit stop, loss of the controller or a deadline. Even with both the
+controller and worker suspended, the peer saw closure about one second
+after launch. A separate test gave only the relay the peer socket.
+The connection closed on all 20 relay exits, even with the worker
+suspended. A suspended worker still needs cleanup.
+
+For a future trial, give only the supervisor the network socket and set
+an independent deadline before issuing credentials. The one-second limit
+was a test setting. A stalled supervisor, Mac sleep, SMB server cleanup
+and actual credential handling still need verification. No such client
+is installed in the dashboard.
+
 ## Photos and video playback
 
-Keep the original unchanged. Generate a small grid thumbnail and a
-color-managed larger preview for each display version. For video, generate
-a poster and a seekable playback file when needed. Key generated files by
-source digest, edit version and processing settings. Apply orientation
-once. Replace stale previews after an edit. Record which decoder or
-embedded image produced the preview.[^settings]
+Keep the original unchanged. Prefer existing thumbnails and color-managed
+previews. Generate missing display sizes in memory on demand. For video,
+test native seeking first. Any persistent posters, edited previews or
+playback copies would need separate approval and storage on the NAS.
+Key saved renditions by source digest, edit version and processing
+settings. Apply orientation once. Replace stale previews after an edit.
+Record which decoder or embedded image produced the preview.[^settings]
 
 | Test material | Viewing requirement | Check against the original |
 | --- | --- | --- |
@@ -403,16 +929,17 @@ were mounted and no media went to the NAS. DSM confirmed that all three
 [Btrfs volumes](immich/README.md#choosing-the-test-volume) use the same
 two-disk SHR pool. Keep recovery copies outside this NAS.
 
-**NAS trial paused.** With owner approval, two empty shares were created
+**Immich NAS trial paused.** With owner approval, two empty shares were created
 on `/volume3` and both trial accounts were left disabled. The owner accepted
 inherited access to other resources. Existing permissions stayed unchanged.
 The owner confirmed [no existing backup or snapshot coverage](immich/README.md#backup-and-snapshot-choices)
 for the new shares or any automatic trial home directories on `/volume1`.
 
-**Account enablement and cleanup are on hold.** Both require a fresh
+**Enabling accounts and removing trial shares are on hold.** Both require a fresh
 administrator sign-in and [explicit owner approval of the rollback plan](immich/README.md#accounts-and-rollback),
 including how to disable accounts and remove credentials if the session
-expires. Verify SMB permissions and quota enforcement before the
+expires. For any reconsideration of the two-share trial, first resolve
+its persistent storage requirements. Verify SMB permissions and quota enforcement before the
 [public rehearsal](immich/README.md#public-media-rehearsal)
 with Immich over SMB, reviewing [capture times](immich/README.md#capture-times)
 before indexing. Verify that systemd stops the stack on disconnect and
@@ -470,13 +997,14 @@ action for every check. These proposed viewer targets still need network measure
   for a preview and 3 seconds for video start on the home network.
   Try 5, 3 and 6 seconds respectively over cellular. Record stalls,
   seeking, transfer volume and the slowest result. Agree on exceptions.
-- **Withstand failure:** interrupt an upload, retry it, disconnect a test
-  mount, deny a request and restore into an empty directory. No lost album
+- **Withstand failure:** interrupt an upload, retry it, drop the SFTP session
+  or SMB test mount, deny a request and restore into an empty directory. No lost album
   links, duplicate imports, overwritten files or leaked private content.
   Verify the archive can be used without the organizer or Adobe.
 
 **Today's limit:** Inner Sanctum's [Photos reader](README.md#browse-synology-photos)
 shows Synology listings, metadata and previews, including stills for video.
-The [File Station reader](README.md#browse-nas-files) handles eligible
-files up to 32 MiB. Global indexing, video playback, organization and intake
+The [File Station reader](README.md#browse-nas-files) handles whole files
+up to 32 MiB. [Gather](README.md#add-nas-previews) can preview larger
+Canon CR2s. Global indexing, video playback, organization and intake
 for the owner's collection remain planned. Neither reader performs a migration.

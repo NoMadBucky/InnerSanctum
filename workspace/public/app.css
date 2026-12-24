@@ -457,8 +457,8 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 #record p { color: var(--muted) }
 #record h3 { font-size: .9rem; margin: 0 0 .35rem }
 #record code + h3 { margin-top: 1.2rem }
-#locations { font-size: .9rem; margin-top: .65rem }
-#locations code { display: block; margin-top: .4rem }
+#guide-paths { font-size: .9rem; margin-top: .65rem }
+#guide-paths code { display: block; margin-top: .4rem }
 #record #date { font-size: .9rem; color: var(--brass); margin: .45rem 0 .75rem; font-variant-numeric: tabular-nums }
 
 /* The Mac's files and the projects they belong to */

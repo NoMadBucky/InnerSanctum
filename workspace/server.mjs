@@ -24,7 +24,7 @@ import { routeHealthSource } from './route-health.mjs'
 import { trendingSource } from './trending.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
-import { universe } from './universe.mjs'
+import { locationLinks, universe } from './universe.mjs'
 import { taskSource } from './tasks.mjs'
 import { TrustedBrowsers } from './trusted.mjs'
 
@@ -48,6 +48,8 @@ const assets = new Map([
   ['/connection-data.js', ['text/javascript', read('public/connection-data.js')]],
   ['/files.js', ['text/javascript', read('public/files.js')]],
   ['/explore.js', ['text/javascript', read('public/explore.js')]],
+  ['/locations.js', ['text/javascript', read('public/locations.js')]],
+  ['/locations.css', ['text/css', read('public/locations.css')]],
   ['/camera.js', ['text/javascript', read('public/camera.js')]],
   ['/roots.js', ['text/javascript', read('public/roots.js')]],
   ['/bridges.js', ['text/javascript', read('public/bridges.js')]],
@@ -283,7 +285,14 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         } else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
         else if (url === '/spaces') result = await spaces?.(input, session, job)
-        else if (url === '/library') result = await library?.list(input)
+        else if (url === '/library' && input.view === 'locations') {
+          // A lookup can use only the current inventory. Never fall through
+          // to list(), which can start a walk on a cold or expired index.
+          const aliases = new Set(session.pages.keys())
+          const state = locationLinks(directory, aliases, library)
+          result = library?.locations?.(input, state, aliases)
+          if (result?.checked) result.revision = state?.revision ?? null
+        } else if (url === '/library') result = await library?.list(input)
         else result = await library?.preview(input, job)
       } catch {
         check()
@@ -335,6 +344,11 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       }
     }
     if (url === '/active') renew(grants, grant)
+    // Let already scheduled session checks retire stale Locations results
+    // across tabs. Reading this number never creates or retains an inventory.
+    if ((url === '/active' || url === '/check') && library?.checked) {
+      response.setHeader('X-Library-Checked', library.checked() ?? 0)
+    }
     if (url !== '/preview') return response.writeHead(204).end()
     const asset = artwork.images.get(id) ?? await readPreview(id)
     if (session.controller.signal.aborted || session.expires <= Date.now()) throw new Denied()

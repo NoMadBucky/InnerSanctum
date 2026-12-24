@@ -67,7 +67,7 @@ sources:
   - resource: https://support.apple.com/guide/photos/export-photos-videos-slideshows-and-memories-pht6e157c5f/mac
   - resource: https://support.apple.com/en-us/108345
   - resource: https://support.apple.com/en-us/111762
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
 ---
 
 # Photo archive recovery, storage and access
@@ -135,7 +135,7 @@ mounts. Keep unreviewed uploads outside every family gallery.
 | `Intake/<source>/<batch>` | One uploader per isolated destination | New files under unique names, incomplete work and transfer receipts. No access to other senders' files. |
 | `Archive/<source>/<batch>` | Owner's importer after verification | Original tree, exact names and associated files. Make completed batches read-only. Index only approved paths. |
 | `Edits` and `Catalogs` | Designated editor or backup job | Versioned working copies, sidecars, closed catalog backups, presets, album exports and full-quality renders. Keep live databases on supported storage. |
-| `Viewing` | Owner's publisher | Selected LightCraft exports for private browsing. Give Immich read-only access. Keep the separate family selection out of this tree. |
+| `Viewing` | Owner's publisher | Selected LightCraft exports for private browsing. Give the viewer read-only access. Keep the separate family selection out of this tree. |
 | `/photo/Published/<event>` | One publisher | Reviewed, privacy-checked derivatives for a specific audience. Family reads through the gallery. Separate any uploads by contributors. |
 | `AppData/<service>` | That service alone | Managed uploads, configuration, database backups and generated media. Never overlap the archive, inbox or another service's library. |
 
@@ -157,9 +157,9 @@ both relationships even when the bytes match.
 
 ## Later projects
 
-- **Rollout:** repeat the [Studio pilot](immich/README.md#studio-results)
-  on isolated NAS test shares after approval. Verify the archive remains
-  usable if the organizer disappears.
+- **Rollout:** follow the [five-file Canon test](global-photos.md#canon-cr2-on-synology)
+  with a separately approved check using the intended reader and a physical
+  phone. Verify the archive remains usable if the organizer disappears.
 - **New uploads:** test [PhotoSync and camera transfers](#direct-uploads)
   in a private inbox with a single writer per source.
 - **Family sharing:** evaluate named access to a [private album](#remote-family-access)
@@ -174,38 +174,47 @@ Neither route performs bulk backup or grants family access. The
 
 ### Mac Studio and NAS
 
-**Use both.** Synology holds verified originals and LightCraft exports.
-[Immich on the Mac Studio](immich/README.md#storage-and-processing)
-reads those files through read-only mounts. The Studio generates and
-serves previews and video renditions. Store them on a separate writable
-NAS share under [Immich's `/data`](https://docs.immich.app/guides/custom-locations/).
-Allow 10–20% extra space on average for generated images and video.
-Keep the active LightCraft catalog, PostgreSQL, queue and cache on the
-Studio SSD. Synology Photos can still show its indexed roots with the
-Studio off. Both machines need upkeep.
+**Use the NAS for files and the Studio for temporary work.** Keep existing
+Synology Photos previews. For supported CR2s in approved folders, the
+Gather viewer uses [File Station ranges](file-station.md#canon-range-requests)
+to render the camera JPEG in memory. Reopening a folder may
+require another read. The Studio must be online for Inner Sanctum;
+Synology Photos can still show its own indexed roots independently.
 
-Use identical disposable media. Record indexing time and peak disk use.
+Keep the new viewer free of permanent Studio storage. Durable catalog
+exports, edits and recipes belong in approved NAS storage with independent
+backups. Test restoring a closed LightCraft catalog into a fresh temporary
+session before depending on that workflow. The [Immich pilot](immich/README.md#why-the-studio-trial-is-paused)
+required persistent database storage and remains on hold.
+
+The [local encrypted SMB test](global-photos.md#encrypted-smb-for-canon-previews)
+explored a separate option. A live SMB test needs its own approval.
+Record indexing time, where applicable, and peak disk use.
 Compare first and repeat visits on a wired desktop, a phone on home Wi-Fi
 and the phone over cellular via an approved VPN. Time the first grid,
 search results, preview, original download, video start and seeking. Note
-scroll stalls, server load and home upload speed. Simulate mount loss and
-check that scans stop and albums survive reconnection.
+scroll stalls, server load and home upload speed. Interrupt the test
+connection. Check that reads stop, stale previews disappear and albums
+survive reconnection.
 
 ## Evidence and choices
 
-Research date: **2026-12-23**. These findings confer no permission to
+Research date: **2026-12-23**, updated for the **2026-12-24** Canon test.
+These findings confer no permission to
 connect, install, copy, expose a service, change sync or cancel a plan.
 
 - **Verified** means a specific earlier read or disposable test passed.
   On 2026-12-22 [Photos reads](synology-photos.md#authenticated-read-tests)
   returned items, search results and JPEG previews in both spaces;
   [File Station reads](file-station.md#what-was-verified) listed shares
-  and children. Nonempty albums and file transfers had fixture coverage
-  only. The Family Nest evidence below is local. Current service health
-  was outside this review.
+  and children. On 2026-12-24 a separate operator verified five public
+  CR2 transfers by SHA-256. An isolated Gather viewer displayed all five
+  using bounded reads. The operator removed the copies and confirmed
+  sign-out. Nonempty albums had fixture coverage only. The Family Nest
+  evidence below is local. Current service health was outside this review.
 - **Contract-only** means a published guide or named schema describes the
-  feature. All provider writes and alternative products below have this
-  status at best. An internal client or community method is a candidate
+  feature. This applies to provider writes and alternative products unless
+  a specific test is cited. An internal client or community method is a candidate
   with weaker evidence. Check the deployed version and actual account.
 - **Unknown** includes archive coverage, exact camera/phone fidelity,
   effective permissions, recovery, connection speed and spare compute,
@@ -216,7 +225,7 @@ connect, install, copy, expose a service, change sync or cancel a plan.
 | [Synology Photos](#synology-photos) | Existing dashboard source for NAS timelines, counts and previews | Fixed roots; compare original resources and edited mobile uploads. Private write API is uncertain. |
 | [File Station](#file-station) | General files, arbitrary companions and a small app's export folder | Check path permissions and collisions. The app must track albums itself. |
 | [Synology Drive](#synology-drive) | Phone or desktop backup, shared folders, versions and a documented REST API | Requires compatible packages and isolated sync settings. Test version retention and thumbnail disclosure. |
-| [Immich](#immich) | Selected private viewer for desktop, mobile, search and albums | Operate a server and database; distinguish managed uploads from external files. |
+| [Immich](#immich) | Tested search and albums in a desktop browser, including a 390 px viewport | Paused pending a suitable database host. Physical phone and native app tests remain open. |
 | [PhotoPrism](#photoprism) | Browse an existing folder tree, especially RAW+JPEG stacks | Check file grouping, edition-specific roles and which file gets downloaded. |
 | [Nextcloud Memories](#nextcloud-memories-and-webdav) | Prefer if Nextcloud already handles identities and file sharing | Maintain Nextcloud, previews and indexing; DAV file access and album operations differ. |
 | [digiKam](#digikam) | Owner's desktop culling, tags, ratings, grouping and RAW work | Maintain a local catalog and test metadata round trips. Pair with a family gallery. |

@@ -73,6 +73,24 @@ function read(directory) {
       && validRecords(data.files, maxFiles, 'key', keyOf, fileDisplay)) return data
 }
 
+// Server-only input to the Locations matrix. Keep the destinations of
+// unresolved links so an incomplete scan cannot imply a project is empty.
+// No private keys, annotation text, cover lookups or file-to-file links.
+export function locationLinks(directory, aliases, library) {
+  const data = read(directory)
+  if (!data) return null
+  const files = []
+  for (const { key, display } of data.files) {
+    const projects = display.projects.map(link => link.to).filter(alias => aliases.has(alias))
+    if (!projects.length) continue
+    const file = library?.lookup(key)
+    if (file && (file.key !== key || !validID(file.item?.id))) return null
+    if (file?.item.alias && !aliases.has(file.item.alias)) continue
+    files.push({ id: file?.item.id, projects })
+  }
+  return { revision: data.revision, files }
+}
+
 function validRequest(input) {
   if (!input || (Object.hasOwn(input, 'grant') && !text(input.grant, 128))) return false
   if (input.action === 'list') return fields(input, ['action'], ['grant'])

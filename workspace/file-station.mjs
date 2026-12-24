@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { canonStream } from './canon-stream.mjs'
 import { studioPreview, studioExtension } from './studio-preview.mjs'
 
 const pageSize = 48
@@ -9,6 +10,8 @@ const integer = n => Number.isSafeInteger(n) && n >= 0
 const libraryPackage = /\.(?:photoslibrary|photolibrary|aplibrary|lrdata|lrlibrary|app|bundle)(?:\/|$)/i
 const renderable = ref => !ref.folder && ref.bytes > 0 && ref.bytes <= downloadLimit && integer(ref.modified)
   && !!studioExtension(ref.name) && !libraryPackage.test(ref.path)
+const camera = ref => !ref.folder && ref.bytes > 4096 && ref.bytes <= 0xffffffff && integer(ref.modified)
+  && studioExtension(ref.name) === 'cr2' && !libraryPackage.test(ref.path)
 
 // Only a direct child of a previously listed directory can become a handle.
 // DSM remains responsible for permissions, including at download time.
@@ -33,25 +36,48 @@ function entry(row, parent) {
 export function fileStation(call) {
   const tabs = new WeakMap()
   const additional = ['size', 'time', 'mount_point_type']
-  let downloading = false
-  return async function files({ action, id, offset = 0, filter = '' }, tab, job) {
+  let downloading = false, cameras = 0
+  return async function files({ action, id, kind, offset = 0, filter = '' }, tab, job) {
     if (!tabs.has(tab)) tabs.set(tab, new Map())
     const refs = tabs.get(tab)
     const ref = refs.get(id)
     if (id !== undefined && !ref) return stale
-    const list = (method, params) => call('SYNO.FileStation.List', method, 2, params, job)
-    if (action === 'download' || action === 'render') {
+    const list = (method, params, signal = job) => call('SYNO.FileStation.List', method, 2, params, signal)
+    if (action === 'download' || action === 'render' || action === 'camera') {
       if (!ref || ref.folder || !integer(ref.bytes) || !integer(ref.modified)) return invalid
+      const path = [ref.path]
+      async function current(signal) {
+        if (refs.get(id) !== ref) return false
+        const data = await list('getinfo', { path, additional }, signal)
+        const fresh = data?.files?.length === 1 && !data.files[0]?.code && entry(data.files[0], ref.parent)
+        return refs.get(id) === ref && fresh && !fresh.folder && fresh.name === ref.name
+          && fresh.bytes === ref.bytes && fresh.modified === ref.modified
+      }
+      if (action === 'camera') {
+        if (!camera(ref) || !['tile', 'preview'].includes(kind)) return invalid
+        if (downloading) return { error: 'busy' }
+        cameras++
+        try {
+          let changed = false
+          const result = await canonStream(ref, kind, {
+            current: async signal => {
+              changed = !await current(signal)
+              return !changed
+            },
+            open: (from, end, signal) => call('SYNO.FileStation.Download', 'download', 2, { path, mode: 'download' },
+              signal, { size: ref.bytes, from, end }),
+          }, job)
+          job.throwIfAborted()
+          if (changed || refs.get(id) !== ref) return stale
+          return result ?? { error: 'decode' }
+        } finally { cameras-- }
+      }
       if (ref.bytes > downloadLimit) return { error: 'large' }
       if (action === 'render' && !renderable(ref)) return invalid
-      if (downloading) return { error: 'busy' }
+      if (downloading || cameras) return { error: 'busy' }
       downloading = true
       try {
-        const path = [ref.path]
-        const data = await list('getinfo', { path, additional })
-        const fresh = data?.files?.length === 1 && entry(data.files[0], ref.parent)
-        if (!fresh || fresh.folder || fresh.name !== ref.name || fresh.bytes !== ref.bytes
-            || fresh.modified !== ref.modified) return stale
+        if (!await current(job)) return stale
         job.throwIfAborted()
         const result = await call('SYNO.FileStation.Download', 'download', 2, { path, mode: 'download' }, job)
         job.throwIfAborted()
@@ -60,7 +86,7 @@ export function fileStation(call) {
         // A Studio request always returns a derivative or an error. Never
         // fall back to the original or expose DSM paths/attachment headers.
         try {
-          const preview = await studioPreview(result.content, job, studioExtension(fresh.name))
+          const preview = await studioPreview(result.content, job, studioExtension(ref.name))
           job.throwIfAborted()
           return { jpeg: preview.content.toString('base64'), meta: preview.meta }
         } catch {
@@ -88,7 +114,7 @@ export function fileStation(call) {
       const record = { ...item, path: row.path, parent }
       refs.set(key, record)
       items.push({
-        ...item, id: key, renderable: renderable(record),
+        ...item, id: key, renderable: renderable(record), camera: camera(record),
         downloadable: !item.folder && item.bytes <= downloadLimit && integer(item.modified),
       })
     }

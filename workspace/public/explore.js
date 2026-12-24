@@ -2,8 +2,9 @@ import { bindCamera } from './camera.js'
 import { directed, projectBridges } from './bridges.js'
 import { connectionStyle } from './roots.js'
 import { label } from './feeds.js'
+import { bindLocations } from './locations.js'
 
-export const exploreHash = /^#explore(?:=([a-z0-9-]+))?(?:\/(progress|sources))?$/
+export const exploreHash = /^#explore(?:=([a-z0-9-]+))?(?:\/(progress|sources|locations))?$/
 const $ = selector => document.querySelector(selector)
 const path = (project, lens = 'map') => `#explore${project ? '=' + project.alias : ''}${lens === 'map' ? '' : '/' + lens}`
 const number = count => count.toLocaleString()
@@ -14,7 +15,7 @@ const scope = { folder: '', direct: false, groupPage: 0, level: 0, page: 0, scro
   opened: null, peers: [], checked: null }
 const defaults = { ...scope, query: '', kind: '', order: 'recent', gallery: false, selected: '' }
 
-export function bindExplorer({ data, projects, planner, files, tasks, request, artwork, show, element, icon, signal, universe, homeSection }) {
+export function bindExplorer({ data, projects, planner, files, tasks, request, artwork, show, element, icon, signal, universe, homeSection, gather }) {
   const panel = $('#explorer')
   const graph = $('#explore-map')
   const plane = $('#map-plane')
@@ -35,6 +36,17 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
   const layout = $('#map-layout')
   const refresh = $('#map-refresh')
   const alternative = $('#explore-alternative')
+  const locations = bindLocations({ panel: alternative, projects, mac: !!files, gather, request, show, element, icon, signal, universe,
+    navigate(alias) { location.hash = path(projects.get(alias), 'locations') } })
+  const gathered = $('#gather-locations')
+  if (gathered && gather) {
+    gathered.hidden = false
+    gathered.onclick = event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return
+      event.preventDefault()
+      locations.choose('', 'gather')
+    }
+  }
   const title = $('#explore-title')
   const caption = $('#map-caption')
   // Session-only view state. In particular, search strings, paths, file IDs
@@ -245,6 +257,7 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
         mac.append(roots)
       }).catch(() => { if (!active.aborted) info.textContent = 'Mac index unavailable. Open Files to refresh.' })
     }
+    card('Locations and copies', 'copy', path(project, 'locations'), 'Find a file in the Mac index or a saved Gather inventory. Compare checksums and see what was last observed.')
     card('Project registry', 'book', '#connections', 'Recorded updates, components and evidence for operating requirements and shared locations.')
     if (data.photos) {
       card('Synology Photos', 'photos', '#photos', 'Indexed photographs and videos. Browse Personal and Shared separately.')
@@ -1009,8 +1022,9 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     sync()
     load()
   }
-  function leave() {
+  function leave(nextLens) {
     if (panel.hidden) return
+    if (lens === 'locations') locations.leave(nextLens === 'locations')
     if (lens === 'map' && !view.between && (rows || !project)) view.scroll = items.scrollTop
     panel.hidden = true
     camera.clear(true)
@@ -1019,6 +1033,7 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     for (const part of [plane, scenery, items, brief, tabs, alternative, trail, groups]) part.replaceChildren()
   }
   universe.observe(changed => {
+    if (!panel.hidden && lens === 'locations') return locations.changed()
     if (panel.hidden || lens !== 'map') return
     updateBridges()
     summary()
@@ -1035,6 +1050,13 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
   signal.addEventListener('abort', () => { leave(); views.clear() }, { once: true })
   return {
     enter, leave,
+    rescanned() { locations.changed(true) },
+    inventoryChecked: locations.inventoryChecked,
+    locate(item) {
+      const alias = !panel.hidden && item.projects?.includes(project?.alias) ? project.alias
+        : projects.has(item.alias) ? item.alias : ''
+      locations.choose(alias, 'mac', item.id)
+    },
     open(alias, mode = 'map') {
       project = projects.get(alias)
       lens = mode
@@ -1048,14 +1070,17 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
       view = views.get(key)
       panel.hidden = false
       $('#explore-out').hidden = !project
+      $('#explore-out').href = path(null, lens === 'locations' ? lens : 'map')
       graph.hidden = $('#map-help').hidden = lens !== 'map'
       alternative.hidden = !graph.hidden
-      title.textContent = project?.name ?? ({ map: 'Project map', progress: 'Project progress', sources: 'Data sources' })[lens]
+      title.textContent = project?.name ?? ({ map: 'Project map', progress: 'Project progress', sources: 'Data sources',
+        locations: 'Locations and copies' })[lens]
       for (const button of panel.querySelectorAll('[data-lens]')) {
         button.href = path(project, button.dataset.lens)
         if (lens === button.dataset.lens) button.setAttribute('aria-current', 'page')
         else button.removeAttribute('aria-current')
       }
+      if (lens === 'locations') return locations.open(key)
       tasks?.ensure?.()
       if (lens === 'map') map()
       else if (lens === 'progress') progress()

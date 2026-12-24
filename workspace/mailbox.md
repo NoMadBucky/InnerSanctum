@@ -6,10 +6,14 @@ tags: [integration, mailbox, imap, home, privacy]
 sources:
   - resource: /docs/knowledge.md
   - resource: /workspace/MailboxSetup.swift
+  - resource: /workspace/connect-mailbox.sh
+  - resource: /workspace/mailbox-check.mjs
+  - resource: /workspace/keychain.mjs
   - resource: /workspace/mailbox.mjs
   - resource: /workspace/mailbox.py
   - resource: /workspace/server.mjs
   - resource: /workspace/public/feeds.js
+  - resource: Owner-approved Studio Inbox and Keychain checks, 2026-12-23
   - id: server
     resource: https://kb.mailbox.org/en/private/e-mail/e-mail-configuration/
   - id: auth
@@ -25,9 +29,12 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
 
 # mailbox.org access
 
-**Optional.** The dashboard includes the reader. Testing used simulated
-mail and Keychain services. Live Keychain setup and an account trial each
-need separate approval for the target, action, checks and rollback.
+**Optional.** The dashboard includes the reader. On December 23, 2026,
+the Studio passed a read-only Inbox check before saving and a second
+check through the login Keychain. The helper reported success without
+printing credentials or message headers. An earlier failed verification
+confirmed removal of its own new item. The check did not inspect a
+signed-in dashboard or compare mail with webmail.
 
 ## Who can see Inbox
 
@@ -52,23 +59,19 @@ until **Refresh**. A new tab, reload or fresh unlock can trigger another check.
 
 ## Set up on the host Mac
 
-With setup approval, run this from the repository root as the Mac user who
-runs the workspace. It builds the [native helper](MailboxSetup.swift) in
-a private temporary directory. The only accepted argument is `setup`.
+For a new connection, obtain approval for the account, read-only checks,
+Keychain write and rollback. Run this from the repository root as the Mac
+user who runs the workspace. The [launcher](connect-mailbox.sh) builds the
+[native helper](MailboxSetup.swift) and copies its reader into a private
+temporary directory. It removes this directory on exit.
 
 ```sh
-(
-  set -eu
-  umask 077
-  build=$(mktemp -d "${TMPDIR:?}/MailboxSetup.XXXXXXXX")
-  trap 'rm -rf "$build"' EXIT
-  /usr/bin/swiftc -parse-as-library -O workspace/MailboxSetup.swift -o "$build/MailboxSetup"
-  "$build/MailboxSetup" setup
-)
+/bin/sh workspace/connect-mailbox.sh
 ```
 
 The helper requires the existing **login** Keychain on the search list.
-It stops if the check fails or a matching item already exists.
+It stops if the check fails or a matching item already exists. The launcher
+uses `/usr/local/bin/node`, `/usr/bin/python3` and `/usr/bin/swiftc`.
 
 1. Once prompted, go to **All settings → Security → Email app-passwords**
    in mailbox.org. Name a dedicated password for Inner Sanctum, select
@@ -81,15 +84,31 @@ It stops if the check fails or a matching item already exists.
    254 ASCII characters for the address and 1–256 printable ASCII characters
    for the password. Never give Inner Sanctum a main password or 2FA code.
    Keep credentials out of the dashboard, commands, `.env`, Git, logs and Chat.
-3. Choose **Continue**, review the access warning and click **Confirm & Save**.
-   **Cancel** leaves Keychain unchanged. Revoke any unused password at
-   mailbox.org.
+3. Choose **Check Inbox** for a read-only request. The [companion](mailbox-check.mjs)
+   uses the same summary reader as Home, passing the credential only through
+   a pipe. A failed check reports the stage and leaves Keychain unchanged.
+   For some temporary errors the helper offers one manual retry.
+4. After a successful read, review the disclosure and choose **Confirm &
+   Save**. Canceling before confirmation leaves Keychain unchanged. The
+   helper adds one non-syncing login Keychain item with default access
+   controls. It never replaces an existing item.
+5. If macOS asks for `security` to read this item, choose **Allow** once.
+   Setup allows up to 60 seconds for this prompt. The helper compares the
+   retrieved value with the submitted one and repeats the Inbox read.
+   After **Inbox verified**, refresh Inbox in any open Home tab. No
+   dashboard restart is needed. Home keeps its usual 15-second Keychain
+   timeout and may prompt again.
 
-The helper adds one non-syncing login Keychain item with both values and
-default access controls. It never overwrites an item. It verifies the
-saved bytes locally without contacting mailbox.org. If verification fails
-after saving, inspect the item in Keychain Access. The next Home check
-can already use it.
+**If verification fails after saving**, the helper uses the persistent
+reference returned by that add. It compares the value before removing
+the new item and then checks for its absence. It never deletes by label.
+If removal cannot be confirmed or setup was interrupted after saving,
+check the item in Keychain Access. Revoke failed and unused app passwords
+at mailbox.org. Keep the password for the successful connection active.
+
+The older `setup` mode of the Swift helper checks saved bytes locally
+only. The launcher above uses `connect` for both server checks and the
+scoped rollback.
 
 ## What the Mac reads
 
@@ -114,7 +133,7 @@ inconsistent unread counts. The preview stays in memory with
 
 ## Verify or revoke access
 
-**Approved trial:** Compare counts and newest rows with webmail. Confirm
+**Owner check:** Compare counts and newest rows with webmail. Confirm
 an unread message stays unread after **Refresh**. Clear during a refresh
 and check that the rows and badge stay hidden. If sign-in fails, check
 the address and app password. For **Inbox unavailable**, check the Mac’s

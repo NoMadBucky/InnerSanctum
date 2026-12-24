@@ -4,9 +4,9 @@ import { execFile } from 'node:child_process'
 // restricted, whitespace-free secrets to security(1) on stdin only.
 export function passwordItem(service, account, format, failure = () => new Error('Keychain unavailable')) {
   const item = ['-s', service, '-a', account]
-  function security(args, input = '') {
+  function security(args, input = '', timeout = 15_000) {
     return new Promise((resolve, reject) => {
-      const child = execFile('/usr/bin/security', args, { timeout: 15_000, maxBuffer: 4096 },
+      const child = execFile('/usr/bin/security', args, { timeout, maxBuffer: 4096 },
         (error, stdout) => {
           if (!error) resolve(stdout.trim())
           else if (!input && error.code === 44) resolve(null) // errSecItemNotFound
@@ -16,7 +16,9 @@ export function passwordItem(service, account, format, failure = () => new Error
       child.stdin.end(input)
     })
   }
-  const read = () => security(['find-generic-password', ...item, '-w'])
+  // The native setup dialog can require typing a login password into a
+  // separate macOS prompt. Keep the normal dashboard deadline unchanged.
+  const read = ({ interactive = false } = {}) => security(['find-generic-password', ...item, '-w'], '', interactive ? 60_000 : 15_000)
   return {
     read,
     async save(value) {
