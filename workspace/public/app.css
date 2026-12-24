@@ -289,6 +289,28 @@ small { font-variant-numeric: tabular-nums }
 .connection-grid small, .connection-grid svg, #connection-results article small, .connection-links small { color: var(--brass) }
 .connection-grid h3 { margin: .75rem 0 .35rem; font: 520 1.52rem/1.12 var(--serif); letter-spacing: -.035em }
 .connection-grid p, #project-parts p, #connection-results article p { color: var(--muted); font-size: .93rem }
+.connection-reading { display: block; margin: .5rem 0; font-variant-numeric: tabular-nums }
+.connection-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 1px; margin: 1rem 0; border: 1px solid var(--line); border-radius: .7rem;
+  background: var(--line); overflow: hidden;
+}
+.connection-metrics > div { display: flex; flex-direction: column-reverse; padding: .7rem .95rem; background: #fffdf8 }
+.connection-metrics dt { color: var(--muted); font-size: .83rem }
+.connection-metrics dd { margin: 0; font-size: 1.45rem; font-weight: 650; font-variant-numeric: tabular-nums }
+.connection-table { margin-top: .9rem; overflow-x: auto }
+.connection-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem }
+.connection-table th, .connection-table td { padding: .65rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top }
+.connection-table thead th { background: #edf0e7; color: var(--muted); white-space: nowrap }
+.connection-table tbody th { overflow-wrap: anywhere }
+.connection-table small { display: block; color: var(--muted); font-weight: normal }
+.connection-status {
+  display: inline-block; padding: .1rem .5rem; border-radius: .75rem; white-space: nowrap;
+  background: #eeebe2; color: #625946; font-size: .78rem; font-weight: 600;
+}
+.connection-status:is([data-state=up], [data-state=on]) { background: #e3efe3; color: #275b42 }
+.connection-status[data-state=down] { background: #fae5df; color: #8a392b }
+.connection-status[data-state=stale] { background: #f5ecd0; color: #6c5525 }
 #connection-results article { border-top: 1px solid var(--line); padding: 1.2rem 0 }
 #connection-results article a { font-weight: 600; font-size: 1.12rem }
 #connection-results article a:hover { color: var(--brass) }
@@ -540,14 +562,16 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 #inventory h3 { margin: 1.4rem 0 .35rem; font-size: 1.15rem; font-weight: 600 }
 :is(#inventory, #network-inventory) small { display: block; font-weight: 450 }
 #inventory h3 small { display: inline }
-:is(.container-entry, .network-device) {
+.container-entry {
   padding: .95rem 0; border-top: 1px solid var(--line); font-size: .94rem;
   display: grid; grid-template-columns: 1fr 1.25fr .7fr; gap: 1rem;
 }
-.network-device { overflow-wrap: anywhere }
-:is(.container-entry, .network-device) small { margin-top: .2rem; font-size: .82rem }
-:is(.container-entry, .network-device) strong:is(.running, .other-state) { font-size: .86rem; color: var(--brass); text-transform: capitalize }
-:is(.container-entry, .network-device) strong.running { color: #236449 }
+#packet-diagnostics pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 }
+#packet-diagnostics :is(input, article) { max-width: 100%; overflow-wrap: anywhere }
+#packet-diagnostics label { display: block; margin-bottom: .6rem }
+.container-entry small { margin-top: .2rem; font-size: .82rem }
+.container-entry strong:is(.running, .other-state) { font-size: .86rem; color: var(--brass); text-transform: capitalize }
+.container-entry strong.running { color: #236449 }
 
 /* File and media previews */
 dialog {
@@ -849,9 +873,9 @@ form .actions { margin-top: 1.25rem }
   #file-pages .map-link { padding: .5rem .7rem }
   #file-pages label { gap: .4rem }
   #file-page { width: 4rem }
-  :is(.container-entry, .network-device) { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem }
-  :is(.container-entry, .network-device) > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
-  :is(.container-entry, .network-device) > :last-child { text-align: right; max-width: 8.5rem }
+  .container-entry { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem }
+  .container-entry > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
+  .container-entry > :last-child { text-align: right; max-width: 8.5rem }
 }
 @media (max-width: 370px) {
   nav:has(#open-containers:not([hidden])) button, #open-containers { font-size: .77rem }

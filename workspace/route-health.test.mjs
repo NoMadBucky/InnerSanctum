@@ -8,7 +8,7 @@ test('Route Health reads a bounded latest-status response and keeps only display
   let requests = 0
   const read = routeHealthSource(async (url, options) => {
     requests++
-    assert.equal(url, 'http://127.0.0.1:18080/api/v1/endpoints/statuses?page=1&pageSize=1')
+    assert.equal(url, 'http://127.0.0.1:18180/api/v1/endpoints/statuses?page=1&pageSize=1')
     assert.equal(options.credentials, 'omit')
     assert.equal(options.redirect, 'error')
     return Response.json([

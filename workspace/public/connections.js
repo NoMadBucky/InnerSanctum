@@ -1,6 +1,7 @@
 import { inventory } from './containers.js'
 import { networkInventory } from './network-devices.js'
 import { routeHealthPanel } from './route-health.js'
+import { packetDiagnosticsPanel } from './packet-diagnostics.js'
 
 const $ = selector => document.querySelector(selector)
 const kinds = { operation: 'Operations', host: 'Shared host', checkout: 'Shared checkout', component: 'Components' }
@@ -14,16 +15,28 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   const results = $('#connection-results')
   const registry = data.files.find(file => file.path === data.registryPath)
   const engine = data.connections.find(item => item.inventory)
+  const reports = new Map()
+  const report = id => text => {
+    reports.set(id, text)
+    for (const label of results.querySelectorAll('[data-report]')) {
+      if (label.dataset.report === id) label.textContent = text
+    }
+  }
   const network = data.networkDevices ? {
     id: 'network-devices', kind: 'operation', name: 'Network Devices', entries: [],
     detail: 'Wi-Fi and wired devices reported by the home gateway.',
   } : null
-  const networkPanel = network && networkInventory({ request, element, icon })
+  const networkPanel = network && networkInventory({ request, element, icon, report: report(network.id) })
   const routeHealth = data.routeHealth ? {
     id: 'route-health', kind: 'operation', name: 'Route Health', entries: [],
     detail: 'Recent Gatus checks for selected hosted routes.',
   } : null
   let healthPanel
+  const packetDiagnostics = {
+    id: 'packet-diagnostics', kind: 'operation', name: 'Packet Diagnostics', entries: [],
+    detail: 'Open a Wireshark packet summary in this tab.',
+  }
+  let packetPanel
   if (engine) {
     $('#open-containers').hidden = false
     $('#open-containers').href = `#connection=${engine.id}`
@@ -87,6 +100,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     if (item.inventory) words.push('containers compose')
     if (item === network) words.push(item.detail, 'LAN router')
     if (item === routeHealth) words.push(item.detail, 'uptime')
+    if (item === packetDiagnostics) words.push(item.detail, 'network traffic capture')
     if (item.project) words.push(item.project.name, item.project.alias, item.detail)
     else for (const entry of item.entries) {
       words.push(entry.alias, projects.get(entry.alias).name, partName(entry),
@@ -102,25 +116,34 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const aliases = new Set(item.entries?.map(entry => entry.alias))
     const label = item.project?.name ?? (shared(item) ? kinds[item.kind]
       : `${aliases.size} project${aliases.size === 1 ? '' : 's'}`)
-    top.append(element('small', item === routeHealth ? 'Service monitoring'
+    top.append(element('small', item === routeHealth ? 'Service monitoring' : item === packetDiagnostics ? 'Offline diagnostics'
       : item.inventory || item === network ? 'Local inventory' : label), icon('right'))
     const description = item.detail ?? [...aliases].map(alias => projects.get(alias).name).join(' · ')
     link.append(top, element('h3', title(item)), element('p', item.inventory ? 'All running and stopped containers' : description))
     return link
   }
 
+  function dataCard(item) {
+    const link = linkTo(item)
+    const reading = element('strong', reports.get(item.id) ?? (item === network ? 'Checking gateway…' : 'Open to view'))
+    reading.dataset.report = item.id
+    reading.className = 'connection-reading'
+    link.append(element('h3', item === engine ? 'Containers' : item.name), reading,
+      element('p', item.detail ?? 'Running and stopped containers on this Mac'))
+    return link
+  }
+
   function index() {
     const query = search.value.trim().toLowerCase().split(/\s+/)
     results.replaceChildren()
-    const operations = data.connections.filter(item => item.kind === 'operation')
-    if (network) operations.unshift(network)
-    if (routeHealth) operations.unshift(routeHealth)
+    const localData = [network, routeHealth, engine, packetDiagnostics].filter(Boolean)
     const groups = [
-      ['operation', 'Operations', operations],
+      ['operation', 'Monitoring and inventory', localData, dataCard],
+      ['operation', 'Recorded operations', data.connections.filter(item => item.kind === 'operation' && item !== engine)],
       ['shared', 'Shared locations', data.connections.filter(shared)],
       ['component', 'Components', parts],
     ]
-    for (const [kind, name, items] of groups) {
+    for (const [kind, name, items, renderCard = card] of groups) {
       if (filter !== 'all' && filter !== kind) continue
       const hits = items.filter(item => matches(item, query))
       if (!hits.length) continue
@@ -128,7 +151,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
       heading.append(element('small', String(hits.length)))
       const grid = element('div')
       grid.className = 'connection-grid'
-      grid.append(...hits.map(card))
+      grid.append(...hits.map(renderCard))
       results.append(heading, grid)
     }
     if (!results.childElementCount) results.append(element('p', 'No connections match this search and filter.'))
@@ -147,7 +170,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const heading = element('h2', isShared ? 'Projects here' : 'Projects and components')
     results.replaceChildren(heading)
     if (item.inventory) {
-      results.prepend(inventory({ request, element, icon }))
+      results.prepend(inventory({ request, element, icon, report: report(item.id) }))
       heading.textContent = 'Recorded project requirements'
       heading.hidden = !item.entries.length
     }
@@ -174,7 +197,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   }
 
   function open(id) {
-    const item = [network, routeHealth, ...data.connections].find(entry => entry && entry.id === id)
+    const item = [network, routeHealth, packetDiagnostics, ...data.connections].find(entry => entry && entry.id === id)
     const back = $('#connections-back')
     back.href = item ? '#connections' : '#library'
     back.replaceChildren(icon('arrow-left'), item ? 'All connections' : 'Library')
@@ -191,8 +214,12 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
       results.replaceChildren(networkPanel)
     } else if (item === routeHealth) {
       intro.textContent = 'Gatus checks selected routes independently. Refresh reads its latest results without starting a probe.'
-      healthPanel ??= routeHealthPanel({ request, element, icon })
+      healthPanel ??= routeHealthPanel({ request, element, icon, report: report(item.id) })
       results.replaceChildren(healthPanel)
+    } else if (item === packetDiagnostics) {
+      intro.textContent = 'Choose a JSON summary from a saved capture. The browser opens it locally, without uploading it.'
+      packetPanel ??= packetDiagnosticsPanel({ element, report: report(item.id) })
+      results.replaceChildren(packetPanel)
     } else {
       intro.textContent = item.inventory
         ? 'Read-only inventory by Compose group. Container state comes from this Mac. Project requirements below come from the registry.'

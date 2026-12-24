@@ -359,6 +359,10 @@ socket and `docker container ls --all` with a limited output format. It
 doesn't inspect environments, logs or mounts, or control containers.
 The dated registry evidence appears separately below the inventory.
 
+Connections puts monitoring and inventory ahead of the project registry
+records. The cards show counts from the latest snapshot in the tab when
+available. Open a card for detailed counts, status, and timestamps.
+
 **Network Devices** opens `/#connection=network-devices` in Connections when
 the BGW320 reader is enabled. To opt in, set
 `INNER_SANCTUM_NETWORK_DEVICES=1` in the workspace server's launch environment
@@ -376,6 +380,11 @@ and saves no device records to disk.
 **Route Health** opens `/#connection=route-health` when the
 [Gatus pilot](gatus/README.md) is enabled. It reads the latest checks for
 selected hosted routes from the Mac's loopback service.
+
+**Packet Diagnostics** opens `/#connection=packet-diagnostics`. Load a
+[summary from a saved Wireshark capture](gatus/README.md#packet-diagnostics)
+to see packet counts, TCP flags, and busiest IP pairs in the unlocked tab.
+The browser doesn't upload the summary.
 
 ### How the catalog works
 

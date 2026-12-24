@@ -1,4 +1,4 @@
-const statusURL = 'http://127.0.0.1:18080/api/v1/endpoints/statuses?page=1&pageSize=1'
+const statusURL = 'http://127.0.0.1:18180/api/v1/endpoints/statuses?page=1&pageSize=1'
 const staleAfter = 15 * 60_000
 const maxBytes = 512 * 1024
 

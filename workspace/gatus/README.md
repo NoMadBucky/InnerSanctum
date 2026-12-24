@@ -29,7 +29,7 @@ completed. **Refresh** reads saved results; Gatus probes every five minutes
 whether the workspace is open or closed. The reader marks results older than
 15 minutes as stale. Keep the probe group and interval aligned if moving it.
 
-Verify that the [local Gatus dashboard](http://127.0.0.1:18080/) lists the three
+Verify that the [local Gatus dashboard](http://127.0.0.1:18180/) lists the three
 checks and compare its results with Route Health. The Compose port is bound
 to loopback; the Mac Studio probe goes through public HTTPS but still shares
 the Studio and its internet connection. It cannot report the Studio's own
@@ -60,3 +60,23 @@ Whole-home packet visibility depends on the capture point: a
 sees only the traffic copied to it. For routine whole-home bandwidth, prefer
 a gateway that reports per-device byte counts. Keep raw packet captures out
 of Inner Sanctum. No traffic collector is part of this pilot.
+
+## Packet Diagnostics
+
+Install the [Wireshark macOS app](https://www.wireshark.org/download.html)
+in `/Applications`. The summary command uses the app's bundled TShark and
+works with saved captures without the macOS live-capture helper.
+
+From the checkout, turn a saved `.pcap` or `.pcapng` into a summary. Use a
+capture outside this repository of at most 32 MiB and 50,000 packets:
+
+```sh
+node workspace/wireshark-summary.mjs ~/capture.pcapng > ~/capture-summary.json
+```
+
+Unlock Inner Sanctum, then open **Connections → Packet Diagnostics** and
+choose the JSON file. The browser reads it locally. It shows totals, the
+capture duration, TCP reset and retransmission flags, and up to 20 IP pairs
+by bytes. IP addresses are included; packet contents and resolved hostnames
+are not. The tab keeps no history. Use **Clear summary** to remove the
+current view. The original capture and JSON stay wherever you saved them.

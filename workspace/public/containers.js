@@ -1,4 +1,6 @@
-export function inventory({ request, element, icon }) {
+import { metrics } from './connection-data.js'
+
+export function inventory({ request, element, icon, report }) {
   const section = element('section')
   section.id = 'inventory'
   const toolbar = element('div')
@@ -21,7 +23,8 @@ export function inventory({ request, element, icon }) {
   warning.role = 'status'
   const groups = element('div')
   toolbar.append(search, states, refresh)
-  section.append(element('h2', 'Containers on this Mac'), toolbar, summary, warning, groups)
+  const totals = element('div')
+  section.append(element('h2', 'Containers on this Mac'), totals, toolbar, summary, warning, groups)
   let snapshot
 
   function render() {
@@ -64,6 +67,10 @@ export function inventory({ request, element, icon }) {
       const response = await request('/containers')
       if (!response.ok) throw new Error()
       snapshot = await response.json()
+      const running = snapshot.containers.filter(item => item.state === 'running').length
+      totals.replaceChildren(metrics(element, [['Containers', snapshot.containers.length], ['Running', running],
+        ['Other states', snapshot.containers.length - running]]))
+      report(`${running} running · ${snapshot.containers.length} total`)
       const selected = states.value
       const options = [...new Set(snapshot.containers.map(item => item.state))].sort()
       states.replaceChildren(new Option('All states', ''), ...options.map(name => new Option(name, name)))
@@ -72,6 +79,7 @@ export function inventory({ request, element, icon }) {
     } catch {
       if (!snapshot) summary.textContent = ''
       warning.textContent = 'Couldn’t reach the local container engine.' + (snapshot ? ' Showing the previous check.' : ' Try Refresh when it’s running.')
+      report(snapshot ? 'Previous container snapshot' : 'Container engine unavailable')
     } finally {
       refresh.disabled = false
     }

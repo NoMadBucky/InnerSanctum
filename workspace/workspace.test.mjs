@@ -1631,6 +1631,7 @@ test('Network Devices checks on unlock and remembered reload, and keeps the snap
   const { page, click, origin } = await enrolledPage(t, { networkDevices })
   await post(origin, '/network-devices', {}).then(response => assert.equal(response.status, 403))
   await page.goto(origin + '/#connections')
+  await page.getByText('1 on · 2 known', { exact: true }).waitFor()
   await page.getByRole('link', { name: /Network Devices/ }).click()
   const panel = page.locator('#network-inventory')
   await panel.getByText('Demo Mac').waitFor()
@@ -1677,7 +1678,7 @@ test('Route Health reads Gatus only from an unlocked view and retains results on
   const panel = page.locator('#route-health')
   await panel.getByText('test.example/landing').waitFor()
   assert.equal(reads, 1)
-  assert.ok(await panel.getByText('Stale', { exact: true }).isVisible())
+  assert.ok(await panel.getByRole('cell', { name: 'Stale', exact: true }).isVisible())
   await panel.getByRole('button', { name: 'Refresh' }).click()
   await panel.getByText(/Showing the previous snapshot/).waitFor()
   assert.equal(reads, 2)
@@ -1685,6 +1686,33 @@ test('Route Health reads Gatus only from an unlocked view and retains results on
   assert.doesNotMatch(await panel.textContent(), /Private Gatus diagnostic/)
   await click('Lock')
   assert.doesNotMatch(await page.content(), /test\.example/)
+})
+
+test('Wireshark summaries open locally in Packet Diagnostics and can be cleared', browserOptions, async t => {
+  const { page, origin, click } = await enrolledPage(t)
+  await page.goto(origin + '/#connections')
+  await page.getByRole('link', { name: /Packet Diagnostics/ }).click()
+  const panel = page.locator('#packet-diagnostics')
+  const traffic = []
+  page.on('request', req => {
+    if (req.method() !== 'GET' && !['/active', '/check', '/lock', '/close', '/preview'].includes(new URL(req.url()).pathname)) {
+      traffic.push(req.url())
+    }
+  })
+  const picker = panel.getByLabel('Open packet summary')
+  await picker.setInputFiles({ name: 'capture.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      version: 1, frames: 2, bytes: 100, durationMs: 200, resets: 1, retransmissions: 0,
+      pairs: [{ a: '192.0.2.1', b: '192.0.2.2', frames: 2, bytes: 100 }],
+    })) })
+  await panel.getByText(/192\.0\.2\.1/).waitFor()
+  assert.deepEqual(traffic, [])
+  await click('Clear summary')
+  assert.doesNotMatch(await panel.textContent(), /192\.0\.2/)
+  await picker.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await panel.getByText(/Choose a valid JSON summary/).waitFor()
+  await click('Lock')
+  assert.equal(await panel.count(), 0)
 })
 
 test('Project map: trace registry evidence and switch shared locations without a Mac inventory', browserOptions, async t => {
