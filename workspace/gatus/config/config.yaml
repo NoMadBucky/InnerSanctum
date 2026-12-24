@@ -1,0 +1,34 @@
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+ui:
+  title: Inner Sanctum Route Health
+
+# A reviewed subset of project-registry.md. Name each check by exact host
+# and path so projects on shared domains don't collapse into one check.
+endpoints:
+  - name: matterkeep.com/
+    group: Mac Studio
+    url: https://matterkeep.com/
+    interval: 5m
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == 200"
+  - name: familynest.lounge.fyi/
+    group: Mac Studio
+    url: https://familynest.lounge.fyi/
+    interval: 5m
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == 200"
+  - name: muskytheory.com/
+    group: Mac Studio
+    url: https://muskytheory.com/
+    interval: 5m
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == 200"

@@ -26,6 +26,7 @@
 * [Logic Pro](logic-pro.md) - Session recovery, linked media assets and listening to mixes.
 * [Local LLM](local-llm.md) - Evaluate source selection, local inference and proposal review.
 * [Home Assistant](home-assistant.md) - Plan room readings, network administration and TV controls by property. Check support for the Aura frame and Oasis side table.
+* [Route health and network traffic](gatus/README.md) - Run the Gatus pilot and compare visibility on the Mac, gateway, and tunnels.
 * [3D home model](../docs/3d-home.md) - Current exterior study and deferred room navigation.
 
 ## Related decisions

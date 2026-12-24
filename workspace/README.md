@@ -359,6 +359,24 @@ socket and `docker container ls --all` with a limited output format. It
 doesn't inspect environments, logs or mounts, or control containers.
 The dated registry evidence appears separately below the inventory.
 
+**Network Devices** opens `/#connection=network-devices` in Connections when
+the BGW320 reader is enabled. To opt in, set
+`INNER_SANCTUM_NETWORK_DEVICES=1` in the workspace server's launch environment
+(for example, `INNER_SANCTUM_NETWORK_DEVICES=1 npm --prefix workspace start`).
+
+The server on the Mac reads the gateway's fixed local Device List once after
+each unlock, including a reload that resumes a remembered sign-in. Use
+**Refresh** in Network Devices for another check. It defaults to **Reported
+on**, with filters for previously seen devices. The timestamp is when the
+Mac read the list; each row's last activity is reported by the gateway.
+If a refresh fails, the unlocked tab keeps its previous snapshot and marks
+it as such. The reader uses no router credentials, follows no redirects
+and saves no device records to disk.
+
+**Route Health** opens `/#connection=route-health` when the
+[Gatus pilot](gatus/README.md) is enabled. It reads the latest checks for
+selected hosted routes from the Mac's loopback service.
+
 ### How the catalog works
 
 The design borrows Backstage's [system model](https://backstage.io/docs/features/software-catalog/system-model/)

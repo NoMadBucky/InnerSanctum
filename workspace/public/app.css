@@ -534,18 +534,20 @@ a.tile strong { font: 520 1.72rem/1.1 var(--serif); letter-spacing: -.04em }
 #detail .local-preview img { max-height: none; cursor: zoom-in }
 #detail .local-preview img.zoom { max-width: none; cursor: zoom-out }
 #detail p.font-sample { font: 2.35rem/1.45 LibrarySample, sans-serif }
-#inventory .file-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto }
-#inventory .hint, #inventory > div:last-child > p { margin-top: .85rem }
+:is(#inventory, #network-inventory) .file-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto }
+:is(#inventory, #network-inventory) .hint,
+:is(#inventory, #network-inventory) > div:last-child > p { margin-top: .85rem }
 #inventory h3 { margin: 1.4rem 0 .35rem; font-size: 1.15rem; font-weight: 600 }
-#inventory small { display: block; font-weight: 450 }
+:is(#inventory, #network-inventory) small { display: block; font-weight: 450 }
 #inventory h3 small { display: inline }
-.container-entry {
+:is(.container-entry, .network-device) {
   padding: .95rem 0; border-top: 1px solid var(--line); font-size: .94rem;
   display: grid; grid-template-columns: 1fr 1.25fr .7fr; gap: 1rem;
 }
-.container-entry small { margin-top: .2rem; font-size: .82rem }
-.container-entry strong:is(.running, .other-state) { font-size: .86rem; color: var(--brass); text-transform: capitalize }
-.container-entry strong.running { color: #236449 }
+.network-device { overflow-wrap: anywhere }
+:is(.container-entry, .network-device) small { margin-top: .2rem; font-size: .82rem }
+:is(.container-entry, .network-device) strong:is(.running, .other-state) { font-size: .86rem; color: var(--brass); text-transform: capitalize }
+:is(.container-entry, .network-device) strong.running { color: #236449 }
 
 /* File and media previews */
 dialog {
@@ -832,8 +834,8 @@ form .actions { margin-top: 1.25rem }
   #recent-files li svg { display: none }
   #recent-files time, #recent-files small { font-size: .75rem }
   #project-library { margin: -.45rem 0 1.25rem }
-  .file-toolbar, #inventory .file-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem }
-  #inventory input { grid-column: 1/-1 }
+  .file-toolbar, :is(#inventory, #network-inventory) .file-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem }
+  :is(#inventory, #network-inventory) input { grid-column: 1/-1 }
   .file-toolbar select, .file-path select { font-size: .88rem }
   .file-path { gap: .4rem .65rem; padding: .65rem 0; font-size: .86rem }
   .file-path label { margin-left: auto }
@@ -847,9 +849,9 @@ form .actions { margin-top: 1.25rem }
   #file-pages .map-link { padding: .5rem .7rem }
   #file-pages label { gap: .4rem }
   #file-page { width: 4rem }
-  .container-entry { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem }
-  .container-entry > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
-  .container-entry > :last-child { text-align: right; max-width: 8.5rem }
+  :is(.container-entry, .network-device) { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem }
+  :is(.container-entry, .network-device) > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
+  :is(.container-entry, .network-device) > :last-child { text-align: right; max-width: 8.5rem }
 }
 @media (max-width: 370px) {
   nav:has(#open-containers:not([hidden])) button, #open-containers { font-size: .77rem }

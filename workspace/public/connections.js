@@ -1,4 +1,6 @@
 import { inventory } from './containers.js'
+import { networkInventory } from './network-devices.js'
+import { routeHealthPanel } from './route-health.js'
 
 const $ = selector => document.querySelector(selector)
 const kinds = { operation: 'Operations', host: 'Shared host', checkout: 'Shared checkout', component: 'Components' }
@@ -12,6 +14,16 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   const results = $('#connection-results')
   const registry = data.files.find(file => file.path === data.registryPath)
   const engine = data.connections.find(item => item.inventory)
+  const network = data.networkDevices ? {
+    id: 'network-devices', kind: 'operation', name: 'Network Devices', entries: [],
+    detail: 'Wi-Fi and wired devices reported by the home gateway.',
+  } : null
+  const networkPanel = network && networkInventory({ request, element, icon })
+  const routeHealth = data.routeHealth ? {
+    id: 'route-health', kind: 'operation', name: 'Route Health', entries: [],
+    detail: 'Recent Gatus checks for selected hosted routes.',
+  } : null
+  let healthPanel
   if (engine) {
     $('#open-containers').hidden = false
     $('#open-containers').href = `#connection=${engine.id}`
@@ -73,6 +85,8 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   function matches(item, query) {
     const words = [item.name, kinds[item.kind]]
     if (item.inventory) words.push('containers compose')
+    if (item === network) words.push(item.detail, 'LAN router')
+    if (item === routeHealth) words.push(item.detail, 'uptime')
     if (item.project) words.push(item.project.name, item.project.alias, item.detail)
     else for (const entry of item.entries) {
       words.push(entry.alias, projects.get(entry.alias).name, partName(entry),
@@ -88,7 +102,8 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const aliases = new Set(item.entries?.map(entry => entry.alias))
     const label = item.project?.name ?? (shared(item) ? kinds[item.kind]
       : `${aliases.size} project${aliases.size === 1 ? '' : 's'}`)
-    top.append(element('small', item.inventory ? 'Local inventory' : label), icon('right'))
+    top.append(element('small', item === routeHealth ? 'Service monitoring'
+      : item.inventory || item === network ? 'Local inventory' : label), icon('right'))
     const description = item.detail ?? [...aliases].map(alias => projects.get(alias).name).join(' · ')
     link.append(top, element('h3', title(item)), element('p', item.inventory ? 'All running and stopped containers' : description))
     return link
@@ -97,8 +112,11 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   function index() {
     const query = search.value.trim().toLowerCase().split(/\s+/)
     results.replaceChildren()
+    const operations = data.connections.filter(item => item.kind === 'operation')
+    if (network) operations.unshift(network)
+    if (routeHealth) operations.unshift(routeHealth)
     const groups = [
-      ['operation', 'Operations', data.connections.filter(item => item.kind === 'operation')],
+      ['operation', 'Operations', operations],
       ['shared', 'Shared locations', data.connections.filter(shared)],
       ['component', 'Components', parts],
     ]
@@ -156,7 +174,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   }
 
   function open(id) {
-    const item = data.connections.find(entry => entry.id === id)
+    const item = [network, routeHealth, ...data.connections].find(entry => entry && entry.id === id)
     const back = $('#connections-back')
     back.href = item ? '#connections' : '#library'
     back.replaceChildren(icon('arrow-left'), item ? 'All connections' : 'Library')
@@ -168,6 +186,13 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         ? 'This connection is missing from the current catalog. Search the available connections below.'
         : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
       index()
+    } else if (item === network) {
+      intro.textContent = 'Device status comes from the home gateway. This list includes previously seen devices and does not identify the services they run.'
+      results.replaceChildren(networkPanel)
+    } else if (item === routeHealth) {
+      intro.textContent = 'Gatus checks selected routes independently. Refresh reads its latest results without starting a probe.'
+      healthPanel ??= routeHealthPanel({ request, element, icon })
+      results.replaceChildren(healthPanel)
     } else {
       intro.textContent = item.inventory
         ? 'Read-only inventory by Compose group. Container state comes from this Mac. Project requirements below come from the registry.'

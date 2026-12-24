@@ -1,0 +1,13 @@
+name: inner-sanctum-gatus
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./config:/config:ro
+      - history:/data
+    restart: unless-stopped
+
+volumes:
+  history:

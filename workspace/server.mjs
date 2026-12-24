@@ -13,12 +13,14 @@ import { createChat, projectPage } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
+import { networkDeviceSource } from './network-devices.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
 import { preferences, privateFile, privateJSON, updatePreferences } from './preferences.mjs'
 import { readPreview } from './previews.mjs'
 import { photoSample } from './photo-samples/catalog.mjs'
 import { readingSource, suggestions } from './reading.mjs'
+import { routeHealthSource } from './route-health.mjs'
 import { trendingSource } from './trending.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
@@ -55,6 +57,8 @@ const assets = new Map([
   ['/xray.css', ['text/css', read('public/xray.css')]],
   ['/tasks.js', ['text/javascript', read('public/tasks.js')]],
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
+  ['/network-devices.js', ['text/javascript', read('public/network-devices.js')]],
+  ['/route-health.js', ['text/javascript', read('public/route-health.js')]],
   ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
   ['/planning.js', ['text/javascript', read('public/planning.js')]],
@@ -99,7 +103,7 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
+  '/containers', '/network-devices', '/route-health', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks', '/universe',
   '/planning', '/reading', '/trending', '/bluesky', '/calendar', '/inbox', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
@@ -165,7 +169,7 @@ function placeArtwork(directory) {
 }
 
 async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers,
-  cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
+  networkDevices, routeHealth, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -211,7 +215,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
+    if (['/containers', '/network-devices', '/route-health', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
       '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
@@ -271,7 +275,10 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           if (input.action !== 'load' || Object.keys(input).length !== 2) return response.writeHead(400).end()
           result = await mailbox?.(job)
         } else if (url === '/containers') result = await containers()
-        else if (url === '/cloudflare') result = await cloudflare?.(input, job)
+        else if (url === '/network-devices' || url === '/route-health') {
+          if (Object.keys(input).length !== 1) return response.writeHead(400).end()
+          result = await (url === '/network-devices' ? networkDevices : routeHealth)?.()
+        } else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
         else if (url === '/spaces') result = await spaces?.(input, session, job)
         else if (url === '/library') result = await library?.list(input)
@@ -374,7 +381,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
-    macFiles: !!library, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces, tasks: !!tasks, calendar: !!calendar,
+    macFiles: !!library, networkDevices: !!networkDevices, routeHealth: !!routeHealth, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces,
+    tasks: !!tasks, calendar: !!calendar,
     bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
     verified: true })) // Compatibility for tabs running the previous dashboard during a restart.
 }
@@ -387,7 +395,7 @@ function tailnetOrigin(name) {
 }
 
 export async function start(directory, port = 8765, { tailnet, redirectTo, artworkDirectory, chat = localChat, containers, cloudflare, photos, spaces,
-  library, tasks, reading = readingSource(), trending, bluesky, calendar, mailbox } = {}) {
+  networkDevices, routeHealth, library, tasks, reading = readingSource(), trending, bluesky, calendar, mailbox } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -403,7 +411,7 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, artwo
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
     const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory,
-      artwork: placeArtwork(artworkDirectory), chat, containers,
+      artwork: placeArtwork(artworkDirectory), chat, containers, networkDevices, routeHealth,
       cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }
     listeners.add(workspace)
     server.once('close', () => {
@@ -435,6 +443,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
+    networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource() : undefined,
+    routeHealth: process.env.INNER_SANCTUM_GATUS === '1' ? routeHealthSource() : undefined,
     photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),
     tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource(),
     mailbox: mailboxSource(), trending: trendingSource() }

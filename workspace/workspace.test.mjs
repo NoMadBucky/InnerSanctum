@@ -1617,6 +1617,76 @@ test('all containers are searchable, grouped and refreshable independently of re
   assert.doesNotMatch(await page.content(), /demo-web|example-db/)
 })
 
+test('Network Devices checks on unlock and remembered reload, and keeps the snapshot on refresh failure', browserOptions, async t => {
+  let checks = 0
+  let unavailable = false
+  const networkDevices = async () => {
+    checks++
+    if (unavailable) throw new Error('Private diagnostic')
+    return { checked: Date.now(), devices: [
+      { name: 'Demo Mac', status: 'on', connection: 'Ethernet', activity: 'Today' },
+      { name: 'Demo Printer', status: 'off', connection: 'Wi-Fi', activity: 'Yesterday' },
+    ] }
+  }
+  const { page, click, origin } = await enrolledPage(t, { networkDevices })
+  await post(origin, '/network-devices', {}).then(response => assert.equal(response.status, 403))
+  await page.goto(origin + '/#connections')
+  await page.getByRole('link', { name: /Network Devices/ }).click()
+  const panel = page.locator('#network-inventory')
+  await panel.getByText('Demo Mac').waitFor()
+  assert.equal(checks, 1)
+  assert.equal(await panel.getByText('Demo Printer').count(), 0)
+  await panel.getByLabel('Gateway status').selectOption('')
+  await panel.getByText('Demo Printer').waitFor()
+  unavailable = true
+  await panel.getByRole('button', { name: 'Refresh' }).click()
+  await panel.getByText(/Showing the previous snapshot/).waitFor()
+  assert.equal(checks, 2)
+  assert.ok(await panel.getByText('Demo Printer').isVisible())
+  assert.doesNotMatch(await panel.textContent(), /Private diagnostic/)
+
+  unavailable = false
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Demo Mac|Demo Printer/)
+  await page.locator('#remember').check()
+  const check = () => page.waitForResponse(response => response.url() === origin + '/network-devices')
+  const unlock = check()
+  await click('Unlock with passkey')
+  assert.ok((await unlock).ok())
+  const reload = check()
+  await page.reload()
+  assert.ok((await reload).ok())
+  assert.equal(checks, 4)
+})
+
+test('Route Health reads Gatus only from an unlocked view and retains results on failure', browserOptions, async t => {
+  let reads = 0
+  const routeHealth = async () => {
+    if (++reads > 1) throw new Error('Private Gatus diagnostic')
+    return { readAt: Date.now(), checks: [
+      { name: 'test.example/landing', location: 'Test probe', lastCheck: Date.now(), state: 'up' },
+      { name: 'test.example/old', location: 'Test probe', lastCheck: Date.now() - 16 * 60_000, state: 'stale' },
+    ] }
+  }
+  const { page, origin, grant, click } = await enrolledPage(t, { routeHealth })
+  assert.equal((await post(origin, '/route-health', {})).status, 403)
+  assert.equal((await post(origin, '/route-health', { grant, url: 'https://test.example' })).status, 400)
+  assert.equal(reads, 0)
+  await page.goto(origin + '/#connections')
+  await page.getByRole('link', { name: /Route Health/ }).click()
+  const panel = page.locator('#route-health')
+  await panel.getByText('test.example/landing').waitFor()
+  assert.equal(reads, 1)
+  assert.ok(await panel.getByText('Stale', { exact: true }).isVisible())
+  await panel.getByRole('button', { name: 'Refresh' }).click()
+  await panel.getByText(/Showing the previous snapshot/).waitFor()
+  assert.equal(reads, 2)
+  assert.ok(await panel.getByText('test.example/landing').isVisible())
+  assert.doesNotMatch(await panel.textContent(), /Private Gatus diagnostic/)
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /test\.example/)
+})
+
 test('Project map: trace registry evidence and switch shared locations without a Mac inventory', browserOptions, async t => {
   const { page, click, origin } = await homePage(t)
   await page.locator('#palantir').click()
