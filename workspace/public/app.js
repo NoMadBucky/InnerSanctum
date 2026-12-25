@@ -515,13 +515,18 @@ function openLibrary(data) {
   const review = bindPhotoReview({ ...controls, request, projects, mac: !!files, synology: photos?.gather })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal, onRefresh: dashboard.refreshResearch })
   const finance = data.finance && bindFinance({ ...controls, request,
-    visit(destination) {
+    visit(destination, from) {
       // Browser Back and Forward can revisit a named section. Keep all
       // financial inputs, dates, filters and account choices out of history.
+      if (from && from !== destination) {
+        const source = from === 'summary' ? '#finance' : `#finance=${from}`
+        if (location.hash !== source) history.replaceState(null, '', source)
+      }
       const hash = destination ? `#finance=${destination}` : '#finance'
       if (location.hash !== hash) history.pushState(null, '', hash)
     },
-    editorURL: location.hostname === 'localhost' ? 'http://127.0.0.1:3077/' : undefined })
+    editorURL: location.hostname === 'localhost' ? 'http://127.0.0.1:3077/'
+      : tailnet && location.hostname.endsWith('.ts.net') ? `https://${location.hostname}:8767/` : undefined })
   $('#open-finance').hidden = !finance
   const briefs = data.briefs.map(brief => ({
     ...brief, guide: data.files.find(file => file.path === brief.path),
@@ -577,23 +582,7 @@ function openLibrary(data) {
     else $('#home-link').removeAttribute('aria-current')
     searchHint()
     $('.library-title h1').textContent = projectsOnly ? 'Projects' : ({ files: 'Files', assets: 'Media assets', areas: 'Areas' })[view] ?? 'Library'
-    const guides = $('#guide-matches')
-    const tools = landing.toolMatches(view === 'projects' && !projectsOnly ? filter : '')
-    guides.replaceChildren()
-    if (view === 'projects' && !projectsOnly && filter.length >= 2) {
-      const terms = filter.split(/\s+/)
-      for (const guide of data.files) {
-        if (!guide.text) continue
-        const content = `${guide.name} ${guide.path} ${guide.text}`.toLowerCase()
-        if (!terms.every(term => content.includes(term))) continue
-        const match = element('button', guide.name)
-        match.prepend(icon('book'))
-        match.onclick = () => show(guide)
-        guides.append(match)
-      }
-    }
-    guides.hidden = !guides.childElementCount
-    if (!guides.hidden) guides.prepend(element('h2', 'Guides'))
+    const homeMatches = landing.searchHome(view === 'projects' && !projectsOnly ? filter : '')
     const areas = desk.render(view, filter, projectsOnly)
     const home = !$('#collection').hidden && !$('#desk').hidden
     landing.render(home, projectsOnly, filter)
@@ -633,9 +622,14 @@ function openLibrary(data) {
         else list.append(row(item))
       }
       if (view === 'projects' && !matches.length) $('#scope').textContent = ''
-      if (!matches.length && !tools && guides.hidden && $('#project-briefs').hidden) {
-        const label = view === 'assets' ? 'media assets' : view
-        list.append(element('li', `No ${label} match your search.`))
+      if (!matches.length && !homeMatches && $('#project-briefs').hidden) {
+        if (view === 'projects' && !projectsOnly && filter) {
+          $('#scope').textContent = filter.length < 2 ? 'Type at least two characters to find destinations and guides.'
+            : 'No matching destinations, projects or guides. Try a shorter name.'
+        } else {
+          const label = view === 'assets' ? 'media assets' : view
+          list.append(element('li', `No ${label} match your search.`))
+        }
       }
     }
   }

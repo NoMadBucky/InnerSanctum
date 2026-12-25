@@ -1,8 +1,8 @@
 # Family Nest
 
 For travel, use the [private planner](https://familynest.lounge.fyi/blonien).
-The [iPhone and iPad trip app](#iphone-design-preview) is a local candidate for
-the **NestPreview** scheme. The recorded [TestFlight pilot](#nest-preview-on-testflight)
+The [iPhone and iPad trip app](#iphone-design-preview) uses the **NestPreview**
+scheme. The [TestFlight pilot](#nest-preview-on-testflight) for the family
 only has Calendar. The separate **FamilyNest** scheme contains the
 [practice app](#try-it-on-an-iphone) and [Atmosphere and Signal experiments](Design.md).
 
@@ -88,13 +88,15 @@ any edits or uploads and reload once while online.
 
 ### iPhone design preview
 
-**Nest Preview 0.2 (7) for iPhone and iPad** is in the checkout for iOS
-and iPadOS 18 or later.
+**Nest Preview 0.2 (7) for iPhone and iPad** was [uploaded to TestFlight](identity/README.md#nest-preview-02-7)
+on December 25 and requires iOS or iPadOS 18 or later. It has not been
+released to family testers.
 On a wide iPad, the next event and passes sit beside the itinerary. Album
 puts the photo beside the sharing and export controls. A narrow window
 or accessibility text size switches to one column. With a keyboard, use
-Command-N for a plan, Command-S to save it, Command-Return to send chat
-and the arrow keys to step through QR passes. Native collaboration requires
+Command-N for a plan, Command-S to save it and the arrow keys to step
+through QR passes. In Chat, Return adds a line, Shift-Command-D sends and
+Command-period hides the keyboard. Native collaboration requires
 the [matching service and proxy](publishing/README.md#native-trip-candidate).
 Deployment, installation and TestFlight distribution are separate decisions.
 Use the [website instructions](#travel-days-and-offline-copies) until the
@@ -109,8 +111,8 @@ device where you made them. Let it finish sharing before switching.
 down to refresh and check the saved itinerary, QR status and sign-in
 deadline. Open **Calendar** to save its agenda. Under **Flight details &
 trip PDFs**, save the itinerary and the original QR passes separately to
-**On My iPhone** or **On My iPad**. Save airline boarding passes separately. In airplane
-mode, relaunch the app and also open the files in Files. Check every QR
+**On My iPhone** or **On My iPad**. Save airline boarding passes separately.
+In airplane mode, relaunch the app and open both files in Files. Check every QR
 page. The PDFs contain private details, retain the last confirmed version
 and outlast the app's 12-hour login. Replace them after important changes.
 
@@ -133,29 +135,33 @@ and outlast the app's 12-hour login. Replace them after important changes.
   trip can read this chat, including through the web planner. The family
   server stores the messages. There are no push notifications.
 * **Album:** Take or choose a photo or short video (up to 32 MiB to share).
-  **Keep on this iPhone** or **Keep on this iPad** saves it privately.
-  **Share with family** queues a copy for everyone. Pause or resume the
-  same item after an interruption. A final upload might already have
-  arrived. Shared previews are cached; open and keep full files online.
-  Save a new camera capture before closing the app. If you share it
-  directly from the camera review, the app keeps a local copy too.
-  For photos or videos imported from elsewhere, keep them first, then
-  share from the saved copy if you want the app to retain it.
-  **Save to Photos** makes a separate copy that can sync with iCloud.
+  Camera captures save privately as review opens. Wait for **Saved
+  privately** before leaving. **Back to album** keeps the capture;
+  **Delete local copy** removes it from Family Nest on this device.
+  For imported files or shared photos, choose **Keep on this iPhone** or
+  **Keep on this iPad** to save a private copy. Shared previews are cached;
+  open and keep full files while online. Tap an open photo to view it full
+  screen, pinch or double-tap to zoom and drag to pan. Saved photos work
+  offline. **Save to Photos** makes a separate copy that can sync with iCloud.
+* **Sharing:** Tap **Share with family** to queue a copy for everyone.
+  Pause or resume the same item after an interruption. A final upload
+  might already have arrived. The app keeps camera captures and items
+  you saved first. It releases temporary imports after delivery.
   If a local file is damaged, open its entry to remove it and choose the
   original again. Other uploads can continue. If a new recording is too
   large, save it to Photos before closing the app and trim it there.
 * **Photo locations:** **Keep camera locations** starts on. With your
   permission and a recent fix, photos taken here keep their location
-  privately. A Wi-Fi iPad may have only an approximate location or none.
+  privately. Photos exports retain the capture time and available location.
+  A Wi-Fi iPad may have only an approximate location or none.
   This never starts live map sharing. **Include location with family**
   starts off for every photo. Turning it on shares coordinates that anyone
-  on the trip can save, even after the photo is removed. Photos exports
-  keep the tag. Imported photos and shared videos omit location tags in
-  the family album.
+  on the trip can save, even after the photo is removed. Imported photos
+  and shared videos omit location tags in the family album.
 * **RAW:** Choose **RAW** to use the rear 1× camera. The app checks for
-  Apple ProRAW, then Bayer RAW. If neither is available, choose **Photo**
-  for JPEG. Sharing sends only a JPEG and retains the original DNG here.
+  Apple ProRAW, then Bayer RAW. If the camera is busy, try full screen.
+  If neither format is available, choose **Photo** for JPEG. Sharing sends
+  only a JPEG and retains the original DNG here.
   Save the DNG to Files or use **Save RAW to Photos** before signing out.
   **Save JPEG to Photos** saves only the companion. Keep exported originals
   private: they can contain coordinates and sync through iCloud.
@@ -194,8 +200,9 @@ Keychain accessible, and Docker and the [tunnel](publishing/README.md)
 running. The preview has its own Keychain and installs alongside the
 original Family Nest 0.2 (3). Switching from the old private server address
 requires one new Google sign-in. The practice tabs belong to the main app.
-Build 6 remains the recorded calendar pilot. Build 7 needs physical
-device checks and separate distribution approval.
+Build 6 was in testing on December 25. [Build 7](identity/README.md#nest-preview-02-7)
+needs the matching service, physical device checks and separate approval
+before family testing.
 
 ## Google sign-in and account recovery
 
@@ -410,7 +417,8 @@ loopback port. It tests two members, restart, conflicting edits and
 deletions, lost replies, private drafts, chat history, unread counts,
 interrupted media, missing and damaged files, encrypted copies, session
 replacement, a failed QR download, chat during a blocked download, photo
-location consent and a revised flight. Add `-O -D NEST_LARGE_MEDIA_TEST`
+location consent, interrupted private saves, sign-out during recovery and
+a revised flight. Add `-O -D NEST_LARGE_MEDIA_TEST`
 and `FamilyNest/SampleDNG.swift` to the native sync compile command for
 the large-file checks. These reopen a 39 MB synthetic DNG byte for byte,
 share only the JPEG, transfer a padded 32 MiB sample over 64 requests and

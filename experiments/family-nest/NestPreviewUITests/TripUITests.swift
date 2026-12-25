@@ -1,6 +1,7 @@
 import CoreImage
 import CoreLocation
 import UIKit
+import Vision
 import XCTest
 
 // Run only in a disposable simulator. The sample uses the real Keychain,
@@ -43,10 +44,11 @@ final class TripUITests: XCTestCase {
     // below the floating tab bar. Bring the target fully into the viewport.
     private func reveal(_ element: XCUIElement) {
         let tabs = app.tabBars.firstMatch
-        let bottom = tabs.exists && tabs.frame.midY > app.frame.midY ? tabs.frame.minY : app.frame.maxY - 14
+        let bounds = app.windows.firstMatch.frame
+        let bottom = tabs.exists && tabs.frame.midY > bounds.midY ? tabs.frame.minY : bounds.maxY - 14
         for _ in 0..<3 {
             if element.exists, element.isHittable, element.frame.midY < bottom { return }
-            if element.exists && element.frame.midY < app.frame.midY {
+            if element.exists && element.frame.midY < bounds.midY {
                 app.swipeDown()
             } else { app.swipeUp() }
         }
@@ -71,6 +73,45 @@ final class TripUITests: XCTestCase {
                                   options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
         let codes = detector.features(in: CIImage(cgImage: screen.image.cgImage!)) as! [CIQRCodeFeature]
         return codes.compactMap(\.messageString)
+    }
+
+    func testFirstConnectionAndUnavailableTrip() {
+        continueAfterFailure = false
+        app.launchEnvironment = ["NEST_SAMPLE_ID": sample]
+        app.launchArguments = ["-sample-trip", "-sample-offline"]
+        app.launch()
+        let retry = app.buttons["Retry saved session"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["sample-connection"].exists)
+        XCTAssertFalse(app.buttons["add-plan"].exists)
+        XCTAssertTrue(app.staticTexts["Signing in replaces your previous app session on another device."].exists)
+        tap(retry)
+        XCTAssertTrue(retry.waitForExistence(timeout: 8))
+        app.terminate()
+        // Login succeeds, but there is no snapshot to establish which
+        // trip would own a draft or a private photo. Fail closed until
+        // the authenticated download succeeds.
+        app.launchArguments = ["-sample-trip", "-sample-trip-unavailable"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Trip unavailable"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["add-plan"].exists)
+        tab("Chat")
+        let prompt = app.staticTexts["Connect once to open this trip, chat and album."]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["send-message"].isEnabled)
+        XCTAssertFalse(app.staticTexts["Family chat"].exists)
+        tab("Album")
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Choose photo or video"].isEnabled)
+        tap(app.buttons["sample-connection"])
+        tap(app.buttons["sample-connection"])
+        XCTAssertTrue(app.buttons["Photo from River"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Choose photo or video"].isEnabled)
+        tab("Trip")
+        XCTAssertTrue(app.buttons["qr-passes"].waitForExistence(timeout: 5))
+        app.terminate()
+        launch(offline: true)
+        XCTAssertTrue(app.buttons["qr-passes"].exists)
     }
 
     func testOfflineRelaunchAndReconnect() {
@@ -214,7 +255,6 @@ final class TripUITests: XCTestCase {
         let window = app.windows.firstMatch
         // The iPadOS 26+ simulator defaults to resizable windows. Drag the
         // actual resize handle to exercise safe areas, tabs and rotation.
-        let full = XCUIScreen.main.screenshot().image.size
         func resize(_ width: CGFloat, _ height: CGFloat) {
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
                 .withOffset(CGVector(dx: -8, dy: -8))
@@ -224,16 +264,11 @@ final class TripUITests: XCTestCase {
         }
         func maximize() {
             guard !overview.exists else { return }
-            // Double-tap the window header to fill the display again.
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-                .withOffset(CGVector(dx: 0, dy: 8)).doubleTap()
-            if !overview.waitForExistence(timeout: 3) {
-                let tree = XCTAttachment(string: "\(full) \(window.frame) \(app.frame)\n\(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)")
-                tree.name = "Window controls"
-                tree.lifetime = .keepAlways
-                add(tree)
-            }
-            XCTAssertTrue(overview.exists)
+            let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            tap(system.buttons["window-controls:fyi.lounge.familynest.preview"])
+            let zoom = system.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'full screen' OR label CONTAINS[c] 'maximize' OR label CONTAINS[c] 'zoom'")).firstMatch
+            tap(zoom)
+            XCTAssertTrue(overview.waitForExistence(timeout: 5))
         }
         if tablet {
             guard #available(iOS 26.0, *) else { return }
@@ -259,7 +294,7 @@ final class TripUITests: XCTestCase {
         draft.typeText("Heading back")
         tap(app.buttons["send-message"])
         XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout: 6))
-        tap(app.buttons["Hide keyboard"])
+        tap(app.buttons["hide-chat-keyboard"])
         tab("Album")
         reveal(app.buttons["Photo from River"])
         tap(app.buttons["Photo from River"])
@@ -270,6 +305,168 @@ final class TripUITests: XCTestCase {
             tab("Trip")
             maximize()
         }
+    }
+
+    func testKeyboardShortcuts() {
+        launch()
+        tap(app.buttons["sample-connection"])
+        app.typeKey("n", modifierFlags: .command)
+        let title = app.textFields["plan-title"]
+        tap(title)
+        title.typeText("Snorkel pickup")
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        let plan = app.staticTexts["Snorkel pickup"]
+        let list = app.collectionViews["trip-itinerary"]
+        if !plan.isHittable { list.swipeUp() }
+        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        if !app.buttons["qr-passes"].isHittable { list.swipeDown() }
+        tap(app.buttons["qr-passes"])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Pass 2 of 5"].waitForExistence(timeout: 5))
+        app.typeKey(.leftArrow, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Pass 1 of 5"].waitForExistence(timeout: 5))
+    }
+
+    func testChatKeyboardShortcuts() {
+        launch()
+        tap(app.buttons["sample-connection"])
+        tab("Chat")
+        let draft = app.descendants(matching: .any)["chat-draft"].firstMatch
+        tap(draft)
+        draft.typeText("By the lifeguard stand\nAt noon")
+        XCTAssertTrue(app.buttons["send-message"].isEnabled)
+        XCTAssertFalse(app.staticTexts["Waiting to send"].exists)
+        app.typeKey("d", modifierFlags: [.command, .shift])
+        capture("Chat shortcut")
+        XCTAssertTrue(app.staticTexts["Waiting to send"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["send-message"].isEnabled)
+        app.typeKey(".", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["hide-chat-keyboard"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "By the lifeguard stand\nAt noon").count, 1)
+    }
+
+    func testOfflinePhotoZoom() {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch(["-sample-capture"])
+        tap(app.buttons["sample-connection"])
+        tab("Album")
+        tap(app.buttons["Review sample capture"])
+        XCTAssertTrue(app.descendants(matching: .any)["capture-saved"].firstMatch.waitForExistence(timeout: 8))
+        let open = app.buttons["View full screen"]
+        reveal(open)
+        tap(open)
+        let image = app.images["Full screen photo"]
+        XCTAssertTrue(image.waitForExistence(timeout: 5))
+        let fit = image.frame.width
+        tap(app.buttons["Zoom in"])
+        XCTAssertGreaterThan(image.frame.width, 1.9 * fit)
+        capture("Full screen zoom")
+        image.swipeLeft()
+        tap(app.buttons["Fit photo"])
+        XCTAssertEqual(image.frame.width, fit, accuracy: 1)
+        image.doubleTap()
+        XCTAssertGreaterThan(image.frame.width, 2.3 * fit)
+        if tablet {
+            XCUIDevice.shared.orientation = .landscapeRight
+            XCTAssertTrue(image.isHittable)
+            XCTAssertLessThanOrEqual(image.frame.width, app.frame.width)
+        }
+        tap(app.buttons["Done"])
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Share with family"].exists)
+        XCTAssertFalse(app.buttons["local-media-queued"].exists)
+    }
+
+    func testLargerTextLayout() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let size: UIContentSizeCategory = tablet ? .accessibilityExtraExtraExtraLarge : .accessibilityLarge
+        launch(["-UIPreferredContentSizeCategoryName", size.rawValue])
+        XCTAssertFalse(app.collectionViews["trip-overview"].exists)
+        let passes = app.buttons["qr-passes"]
+        XCTAssertTrue(passes.waitForExistence(timeout: 5))
+        capture("Large text trip")
+        try auditLargeText(tripList: app.collectionViews["trip-itinerary"])
+        tap(passes)
+        XCTAssertTrue(app.staticTexts["Pass 1 of 5"].waitForExistence(timeout: 5))
+        XCTAssertEqual(displayedCodes(XCUIScreen.main.screenshot()), ["NEST-SAMPLE-1"])
+        tap(app.navigationBars.buttons.firstMatch)
+        tab("Chat")
+        capture("Large text chat")
+        try auditLargeText()
+        tab("Album")
+        XCTAssertTrue(app.buttons["Photo from River"].waitForExistence(timeout: 5))
+        capture("Large text album")
+        let labels = app.scrollViews.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label)
+        try auditLargeText(albumLabels: labels)
+    }
+
+    private func auditLargeText(tripList: XCUIElement? = nil, albumLabels: [String] = []) throws {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        var albumText: String?
+        var belowFold: [String] = []
+        try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription]) { [self] issue in
+            // iPadOS 27.2 reports clipping even on fully rendered SwiftUI
+            // text. Accept the result only if the complete label is visible
+            // in the affected element's screenshot.
+            guard tablet, os.majorVersion == 27, os.minorVersion == 2, issue.auditType == .textClipped else { return false }
+            if let element = issue.element {
+                guard element.elementType == .staticText else { return false }
+                let label = normalizedText(element.label)
+                let screenshot = element.screenshot()
+                let recognized = renderedText(screenshot)
+                if !label.isEmpty && recognized.contains(label) { return true }
+                // The last line of a footer can extend below the display.
+                // Finish inspecting this viewport before scrolling the list.
+                if let tripList, !label.isEmpty, element.frame.maxY > tripList.frame.maxY {
+                    belowFold.append(element.label)
+                    return true
+                }
+                let diagnostic = XCTAttachment(screenshot: screenshot)
+                diagnostic.name = "Expected \(element.label) · Read \(recognized)"
+                diagnostic.lifetime = .keepAlways
+                add(diagnostic)
+                return false
+            }
+            // Album issues on this runtime can omit the element. Verify all
+            // text in the visible sample album against its rendered screen.
+            guard !albumLabels.isEmpty else { return false }
+            if albumText == nil { albumText = renderedText(app.screenshot()) }
+            return albumLabels.allSatisfy { label in
+                let expected = normalizedText(label)
+                return !expected.isEmpty && albumText?.contains(expected) == true
+            }
+        }
+        guard let tripList, !belowFold.isEmpty else { return }
+        tripList.swipeUp(velocity: .slow)
+        capture("Large text trip after scrolling")
+        for label in belowFold {
+            let matches = tripList.staticTexts.matching(NSPredicate(format: "label == %@", label))
+            XCTAssertEqual(matches.count, 1, "Could not locate the original footer: \(label)")
+            let text = matches.firstMatch
+            XCTAssertTrue(tripList.frame.contains(text.frame), "Still outside the list: \(label)")
+            let recognized = renderedText(text.screenshot())
+            XCTAssertTrue(recognized.contains(normalizedText(label)), "Expected \(label), read \(recognized)")
+        }
+        tripList.swipeDown(velocity: .slow)
+    }
+
+    private func renderedText(_ screenshot: XCUIScreenshot) -> String {
+        guard let image = screenshot.image.cgImage else { return "" }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["en-US"]
+        request.usesLanguageCorrection = false
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch { return "" }
+        let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        return normalizedText(lines.joined())
+    }
+
+    private func normalizedText(_ value: String) -> String {
+        value.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
 
     func testAdminCanCancelQueuedDeletion() {
@@ -335,6 +532,7 @@ final class TripUITests: XCTestCase {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 21.975, longitude: -159.425))
         XCTAssertTrue(app.staticTexts["Location ready"].waitForExistence(timeout: 8))
         tap(app.buttons["Take sample photo"])
+        XCTAssertTrue(app.descendants(matching: .any)["capture-saved"].firstMatch.waitForExistence(timeout: 6))
         let toggle = app.switches["share-photo-location"].firstMatch
         reveal(toggle)
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
@@ -352,7 +550,11 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save to Photos"].waitForExistence(timeout: 5))
         XCTAssertFalse(whereTaken.exists)
         tap(app.buttons["Back to album"])
-        tap(app.buttons["local-media-shared"])
+        let kept = app.buttons["local-media-shared"]
+        reveal(kept)
+        tap(kept)
+        XCTAssertTrue(app.images["Family photo"].waitForExistence(timeout: 5))
+        reveal(whereTaken)
         XCTAssertTrue(whereTaken.waitForExistence(timeout: 5))
         XCTAssertFalse(toggle.exists)
         let export = app.buttons["Save to Photos"]
@@ -366,14 +568,17 @@ final class TripUITests: XCTestCase {
         openCamera(allow: false)
         XCTAssertTrue(app.staticTexts["Location access off"].waitForExistence(timeout: 6))
         tap(app.buttons["Take sample photo"])
+        XCTAssertTrue(app.descendants(matching: .any)["capture-saved"].firstMatch.waitForExistence(timeout: 6))
         let share = app.buttons["Share with family"]
         reveal(share)
         XCTAssertTrue(share.isEnabled)
         XCTAssertFalse(app.switches["share-photo-location"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["No location available for this photo."].exists)
-        app.swipeDown()
-        tap(app.buttons["Back to album"])
-        tap(app.alerts.buttons["Discard"])
+        let remove = app.buttons["Delete local copy"]
+        reveal(remove)
+        tap(remove)
+        tap(app.buttons[tablet ? "Delete from this iPad" : "Delete from this iPhone"])
+        XCTAssertTrue(app.buttons["local-media-saved"].waitForNonExistence(timeout: 5))
         tap(app.buttons["RAW"])
         XCTAssertTrue(app.staticTexts["RAW unavailable"].waitForExistence(timeout: 8))
         tap(app.buttons["Back to album"])
@@ -395,6 +600,7 @@ final class TripUITests: XCTestCase {
         let raw = app.buttons["Save RAW to Photos"]
         let toggle = app.switches["share-photo-location"].firstMatch
         XCTAssertTrue(app.images["Family photo"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["capture-saved"].firstMatch.waitForExistence(timeout: 6))
         reveal(toggle)
         XCTAssertEqual(toggle.value as? String, "0")
         capture("RAW review")
@@ -405,18 +611,13 @@ final class TripUITests: XCTestCase {
         reveal(dng)
         tap(dng)
         tap(app.buttons["Cancel"].firstMatch)
-        // Saving the companion and cancelling the DNG picker must still
-        // protect the only RAW copy against accidental dismissal.
-        app.swipeDown()
-        tap(app.buttons["Back to album"])
-        tap(app.alerts.buttons["Keep reviewing"])
-        let keep = app.buttons[keepTitle]
-        reveal(keep)
-        tap(keep)
-        XCTAssertTrue(app.buttons["local-media-saved"].waitForExistence(timeout: 6))
+        // Don't leave review. Simulate an interrupted session after saving
+        // the JPEG and cancelling the DNG picker. The RAW must still exist.
         app.terminate()
         launch(offline: true)
         tab("Album")
+        XCTAssertEqual(app.buttons.matching(identifier: "local-media-saved").count, 1)
+        XCTAssertFalse(app.buttons["local-media-queued"].exists)
         tap(app.buttons["local-media-saved"])
         reveal(raw)
         tap(raw)
@@ -455,10 +656,11 @@ final class TripUITests: XCTestCase {
         tap(app.buttons["sample-connection"])
         tab("Album")
         tap(app.buttons["Review sample capture"])
-        tap(app.buttons["Back to album"])
-        tap(app.alerts.buttons["Keep reviewing"])
+        let saved = app.descendants(matching: .any)["capture-saved"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 6))
         tab("Trip")
         tab("Album")
+        XCTAssertTrue(saved.waitForExistence(timeout: 6))
         let share = app.buttons["Share with family"]
         reveal(share)
         tap(share)
@@ -474,6 +676,37 @@ final class TripUITests: XCTestCase {
         tap(app.buttons["local-media-shared"])
         XCTAssertTrue(app.images["Family photo"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Save to Photos"].exists)
+    }
+
+    func testPrivateCaptureSurvivesLoginExpiryDuringReview() {
+        launch(["-sample-raw"])
+        tab("Album")
+        tap(app.buttons["Review sample RAW"])
+        XCTAssertTrue(app.descendants(matching: .any)["capture-saved"].firstMatch.waitForExistence(timeout: 8))
+        let toggle = app.switches["share-photo-location"].firstMatch
+        flip(toggle)
+        XCTAssertEqual(toggle.value as? String, "1")
+        // Consent applies only when Share is pressed. Unlocking the draft
+        // after a rejected session must restore a private photo.
+        app.terminate()
+        app.launchArguments = ["-sample-trip", "-sample-rejected"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Sign in with Google"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.images["Family photo"].exists || app.buttons["Save RAW to Photos"].exists)
+        app.terminate()
+        launch()
+        tab("Album")
+        tap(app.buttons["local-media-saved"])
+        reveal(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+        let dng = app.buttons["Save DNG to Files"]
+        reveal(dng)
+        tap(dng)
+        tap(app.buttons["Cancel"].firstMatch)
+        reveal(app.buttons["Back to album"])
+        tap(app.buttons["Back to album"])
+        XCTAssertFalse(app.buttons["Photo from Sam"].exists)
+        XCTAssertTrue(app.buttons["local-media-saved"].exists)
     }
 
     func testRejectedLoginAndExplicitSignOut() {

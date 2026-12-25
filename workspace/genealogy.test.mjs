@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -89,6 +89,11 @@ for (const engine of [chromium, webkit]) {
       t.after(() => rmSync(tmp, { recursive: true, force: true }))
       const file = execFileSync(process.execPath, [join(import.meta.dirname, 'systems-preview.mjs'), '--genealogy'],
         { cwd: tmp, env: { TMPDIR: tmp }, encoding: 'utf8' }).trim()
+      // Exercise the same panel lifecycle as dashboard navigation and lock.
+      const demo = readFileSync(file, 'utf8')
+      assert.ok(demo.includes('const dashboard = bindSystems('))
+      writeFileSync(file, demo.replace('const dashboard = bindSystems(', 'const dashboard = window.demoDashboard = bindSystems(')
+        .replace('signal: new AbortController().signal', 'signal: (window.demoSession = new AbortController()).signal'))
       const browser = await engine.launch({ executablePath })
       t.after(() => browser.close())
       const page = await browser.newPage({ reducedMotion: 'reduce', hasTouch: true })
@@ -102,6 +107,14 @@ for (const engine of [chromium, webkit]) {
       const selectedName = () => selected.locator('strong').textContent()
       const view = page.locator('.tree-viewport')
       const transform = () => page.locator('.tree-world').evaluate(e => e.style.transform)
+      const scale = () => page.locator('.tree-world').evaluate(e => new DOMMatrix(e.style.transform).a)
+      const focused = target => target.evaluate(e => e === document.activeElement)
+      const centered = async () => {
+        const viewport = await view.boundingBox()
+        const card = await selected.boundingBox()
+        assert.ok(Math.abs(card.x + card.width / 2 - viewport.x - viewport.width / 2) < 2)
+        assert.ok(Math.abs(card.y + card.height / 2 - viewport.y - viewport.height / 2) < 2)
+      }
       const fitted = async () => {
         await page.waitForFunction(() => {
           const rect = document.querySelector('.tree-viewport').getBoundingClientRect()
@@ -140,8 +153,28 @@ for (const engine of [chromium, webkit]) {
       await selected.press('ArrowDown')
       await page.keyboard.press('Escape')
       assert.equal(await page.locator('.tree-options button').count(), 0)
+      assert.ok(await focused(selected))
       await button('Fit all').click()
       await fitted()
+      if (engine === chromium) {
+        const client = await page.context().newCDPSession(page)
+        const rect = await view.boundingBox()
+        const touch = (type, gap) => client.send('Input.dispatchTouchEvent', {
+          type, touchPoints: !gap ? [] : [-gap, gap].map((dx, id) => ({
+            id, x: rect.x + rect.width / 2 + dx, y: rect.y + rect.height / 2,
+          })),
+        })
+        const start = await scale()
+        await touch('touchStart', 24)
+        await touch('touchMove', 45)
+        await touch('touchMove', 72)
+        await touch('touchEnd')
+        assert.ok(await scale() > start * 1.8)
+        assert.equal(await selectedName(), 'Lane Hill')
+        await client.detach()
+        await button('Fit all').click()
+        await fitted()
+      }
       const before = await transform()
       await button('Zoom in').click()
       const zoomed = await transform()
@@ -155,6 +188,11 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await selectedName(), 'Lane Hill')
       await button('Expand').click()
       await page.getByRole('dialog').waitFor()
+      assert.ok(await focused(selected))
+      await selected.press('ArrowDown')
+      await page.keyboard.press('Escape')
+      assert.equal(await page.getByRole('dialog').count(), 1)
+      assert.equal(await page.locator('.tree-options button').count(), 0)
       await button('Fit all').click()
       await fitted()
       await page.getByRole('searchbox').fill('I0020')
@@ -162,13 +200,29 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await selectedName(), 'James Day')
       assert.equal(await page.locator('.tree-map-person.tree-lineage').count(), 7)
       await page.keyboard.press('Escape')
+      assert.ok(await focused(button('Expand')))
       await button('Family').click()
       assert.equal(await page.locator('.tree-focus strong').innerText(), 'James Day')
+      await button('Starting person').click()
       await button('Whole tree').click()
+      assert.equal(await selectedName(), 'June Reed')
+      await centered()
+      await selected.press('0')
+      await fitted()
+      await selected.press('1')
+      await centered()
+      await button('Change start').click()
+      await button('Cancel').click()
+      assert.equal(await selectedName(), 'June Reed')
       await button('Change start').click()
       await page.getByRole('searchbox').fill('I0004')
       await page.locator('.tree-results button').click()
       assert.equal(await selectedName(), 'Clara Reed')
+      assert.ok(await button('← Previous person').isDisabled())
+      assert.equal(await page.locator('.tree-start strong').textContent(), 'Clara Reed')
+      assert.equal(await page.locator('.tree-map-person.tree-lineage').count(), 1)
+      assert.equal(await page.locator('.tree-map-person').count(), 20)
+      assert.ok(await focused(selected))
       await fitted()
       await page.setViewportSize({ width: 375, height: 812 })
       await button('Expand').tap()
@@ -181,6 +235,29 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await page.evaluate(() => !document.body.innerText.includes('June Reed') && location.hash === '#genealogy'))
       await button('Explore sample tree').click()
       await page.locator('.tree-focus').waitFor()
+      assert.equal(await page.locator('.tree-focus strong').textContent(), 'June Reed')
+      await button('Whole tree').click()
+      await button('Expand').click()
+      await page.evaluate(() => window.demoDashboard.show(false))
+      assert.equal(await page.locator('dialog[open]').count(), 0)
+      await page.evaluate(() => window.demoDashboard.show(true))
+      await button('Expand').click()
+      await page.evaluate(() => {
+        const now = Date.now
+        try {
+          Date.now = () => now() + 901_000
+          document.dispatchEvent(new Event('visibilitychange'))
+        } finally { Date.now = now }
+      })
+      await button('Explore sample tree').waitFor()
+      assert.equal(await page.locator('.tree-world, .tree-room, .tree-person').count(), 0)
+      assert.doesNotMatch(await page.locator('body').innerText(), /June Reed|Clara Reed|James Day|I0003/)
+      await button('Explore sample tree').click()
+      await button('Whole tree').click()
+      await button('Expand').click()
+      await page.evaluate(() => window.demoSession.abort())
+      assert.equal(await page.locator('.tree-world, .tree-room, .tree-person, .tree-totals > div').count(), 0)
+      assert.doesNotMatch(await page.locator('body').innerText(), /June Reed|Clara Reed|James Day|I0003/)
       assert.deepEqual(errors, [])
     })
 }

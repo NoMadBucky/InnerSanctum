@@ -15,8 +15,8 @@ header {
   position: absolute; top: 0; left: 50%; translate: -50% 0; width: min(54%, 66rem); height: 100%;
   mask-image: linear-gradient(90deg, transparent, black 15% 85%, transparent);
 }
-header[data-light=evening] .lake { filter: sepia(.17) saturate(1.45) hue-rotate(-12deg) }
-header[data-light=night] .lake { filter: saturate(.65) brightness(.69) }
+header[data-light=evening] :is(.lake, .inset) { filter: sepia(.17) saturate(1.45) hue-rotate(-12deg) }
+header[data-light=night] :is(.lake, .inset) { filter: saturate(.65) brightness(.69) }
 header::after {
   background: linear-gradient(90deg, #061c2080 17%, transparent 39% 61%, #061c2080 83%),
     linear-gradient(0deg, #061f27b3, transparent 21%);
@@ -196,9 +196,14 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 .at-home nav button { gap: .4rem }
 #tool-matches { margin-block: 1.25rem }
 #tool-matches h2, #guide-matches h2 { font-size: 1.65rem; display: inline }
-#tool-hint { margin-left: .65rem }
+#tool-hint { margin-left: .65rem; overflow-wrap: anywhere }
 #guide-matches h2 { flex-basis: 100% }
-#tool-matches > div { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .55rem }
+#tool-matches div, #guide-matches details div { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .55rem }
+:is(#tool-matches, #guide-matches) details { flex-basis: 100% }
+:is(#tool-matches, #guide-matches) summary { padding-block: .6rem; font-size: .9rem; color: var(--brass) }
+:is(#tool-matches, #guide-matches) summary:hover { text-decoration: underline }
+#guide-matches details div { gap: .85rem }
+#guide-matches button, #tool-matches button { overflow-wrap: anywhere }
 #tool-matches button {
   padding: .45rem .85rem; min-height: 2.75rem; text-align: left; font-size: .94rem; background: #e3ece2;
   border: 1px solid #c6d5c8; border-radius: .7rem;
@@ -295,7 +300,7 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 /* The day, then the library and reading desk. */
 #home-tasks {
   border: none; border-radius: 0; padding: 0; margin: 0; background: none;
-  min-height: 0; display: flex; flex-direction: column; justify-content: center;
+  min-height: 0; display: flex; flex-direction: column;
 }
 #home-tasks ol, #home-calendar #calendar-list, #project-shelf #cards {
   scrollbar-width: thin; scrollbar-color: #98a697 transparent;
@@ -361,7 +366,9 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 #home-calendar #calendar-list li { padding: .43rem 0; scroll-margin-top: .45rem }
 #home-calendar #calendar-status { margin-top: .1rem; margin-bottom: .48rem; font-size: .81rem }
 #project-shelf { margin: 1.5rem 0 1.15rem; border-top: 1px solid #c9cbbb; padding-top: 1.25rem }
-#project-shelf .split { gap: .5rem; margin-bottom: .85rem }
+#project-shelf .split { flex-wrap: wrap; gap: .5rem; margin-bottom: .85rem }
+#project-shelf :is(.shelf-maps, .shelf-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem }
+#project-shelf .shelf-actions { margin-left: auto }
 #project-shelf h2 { margin-right: auto }
 #project-shelf .split button:not(.text-button) {
   width: 2.45rem; height: 2.45rem; border-radius: 50%; border: 1px solid #bfc9bf;
@@ -464,7 +471,7 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 #jump-list button:focus-visible { outline-offset: -2px }
 #jump-list button svg { flex: none; color: #e9cc93; width: .95rem }
 #jump-list:empty { display: none }
-#jump-list:empty ~ .map-door { display: none }
+#compass.searching:not(:has(.marble:enabled)) .map-door { display: none }
 #jump-list:empty ~ p { margin-top: 1rem }
 .destinations p { color: #decda9; font-size: .87rem; min-height: 2.7em }
 @media (prefers-reduced-motion: no-preference) {
@@ -492,7 +499,6 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #daybook:has(> #home-calendar:not([hidden])):has(> #home-tasks:not([hidden])) {
     grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr) minmax(0, .95fr);
   }
-  #daybook:has(> #home-calendar) > #home-tasks { justify-content: start }
   #daybook > #home-calendar, #daybook > #home-tasks { padding-top: .25rem }
   #daybook > #home-calendar { border-left: 1px solid var(--line); padding-left: 1.65vw }
   #daybook #home-tasks h2, #daybook #calendar-panel h2 { font-size: clamp(1.5rem, 1.81vw, 1.95rem) }
@@ -592,6 +598,20 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #quick-layout button, #home-sections { font-size: clamp(.83rem, 3.6vw, .95rem); gap: .35rem }
   #home-sections::before { display: none }
   #home-rail button { font-size: .83rem; gap: .3rem }
+  /* A compact banner leaves space for search results and the current
+     page. Keep the way home and the session controls within reach. */
+  header:has(#trail:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .25rem; padding-block: .65rem .25rem;
+  }
+  header:has(#trail:not([hidden]))::after {
+    background: linear-gradient(90deg, #061e27e6 18%, transparent 50%, #061e27e6 82%), linear-gradient(transparent 60%, #061e27de);
+  }
+  header:has(#trail:not([hidden])) #today { display: none }
+  header:has(#trail:not([hidden])) .brand { align-self: center }
+  header:has(#trail:not([hidden])) #go-home { font-size: clamp(1.4rem, 6vw, 2rem); white-space: normal }
+  header:has(#trail:not([hidden])) .emblem { grid-area: 1 / 2; width: clamp(3.4rem, 16vw, 5rem); margin: 0 }
+  header:has(#trail:not([hidden])) .session-actions { grid-area: 1 / 3; gap: 0 }
+  #trail { grid-row: 2; justify-self: start }
   #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) header::after {
     background: linear-gradient(90deg, #061e27dd 18%, transparent 50%, #061e27dd 82%);
   }
@@ -622,6 +642,7 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   .at-home .library-tools .overview { gap: .65rem }
   .at-home .library-tools .search { min-width: 0; width: auto }
   #daybook { margin-top: 1rem }
+  #collection[data-layout=gallery] #project-shelf { margin: 0; padding: 0 }
   #hub { padding: .95rem 1rem .6rem; border-radius: .92rem }
   #daybook:has(> #photos-row:not([hidden])) { grid-template-columns: minmax(0, 1fr) }
   #daybook #expand-place:not(.pending) { min-height: clamp(13rem, 56vw, 17rem) }
@@ -653,13 +674,16 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #compass-title { font-size: clamp(1.32rem, 6.4vw, 1.7rem) }
   #orbit { max-width: 21rem }
   .destinations #orbit { margin-top: 1rem }
-  #compass.searching:not(:has(.marble:enabled)) :is(#orbit, .map-door) { display: none }
+  #compass.searching:not(:has(.marble:enabled)) #orbit { display: none }
   .destinations { width: 100% }
   .layout-picker { margin-bottom: .85rem }
   /* One scroll surface: a second list inside a long dialog hides matches. */
   #jump-list { height: auto; overflow: visible }
   #compass.searching #jump-list { grid-template-columns: minmax(0, 1fr) }
   .destinations p { min-height: 0 }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  header:has(#home-tools:not([hidden])) .emblem { width: clamp(4rem, 11.5svh, 5rem); margin-bottom: .3rem }
 }
 @media (max-width: 625px) {
   .library-tools #open-containers { font-size: 0; min-width: 2.4rem; height: 2.7rem; justify-content: center; gap: 0 }
@@ -683,9 +707,11 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #place .projection button { flex: 1 }
   #home-library #home-libraries { grid-template-columns: minmax(0, 1fr) }
   #home-library #photos-row { padding-top: 1.05rem }
-  #project-shelf .split { display: grid; grid-template-columns: 1fr auto auto }
-  #project-shelf h2 { grid-column: 1/3 }
-  #all-projects { justify-self: start; grid-column: 1; font-size: .8rem }
+  #project-shelf .split { margin-bottom: .35rem; gap: .35rem }
+  #project-shelf :is(.shelf-maps, .shelf-actions) { width: 100%; gap: .4rem; justify-content: space-between }
+  #project-shelf .map-door { flex: auto; justify-content: center; font-size: clamp(.8rem, 3.75vw, .91rem); padding: 0 .42rem }
+  #project-shelf #show-updates { padding: 0 .3rem }
+  #all-projects { margin-right: auto; font-size: .86rem }
 }
 @media (max-width: 460px) {
   .library-tools nav :is(button, #open-tasks) { flex-direction: column; gap: 0; line-height: 1.3 }
@@ -693,6 +719,7 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 }
 @media (max-width: 374px) {
   #open-inbox, #open-chat, #relock { min-width: 2.55rem }
+  header:has(#trail:not([hidden])) :is(#open-inbox, #open-chat, #relock) { min-width: 2.36rem }
   #today { letter-spacing: .01em }
   .layout-picker svg { display: none }
   .at-home .library-tools .search input { padding-left: 2.25rem; padding-right: .4rem }
@@ -701,6 +728,7 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #home-tasks h2 svg { display: none }
   .library-title svg { display: none }
   .place-bar h2 { letter-spacing: .06em }
+  #project-shelf .text-button { font-size: .8rem }
   #all-projects svg { display: none }
   #project-shelf .split button:not(.text-button) { width: 2.2rem; height: 2.2rem }
 }

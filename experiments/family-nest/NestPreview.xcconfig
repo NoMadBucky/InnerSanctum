@@ -17,4 +17,4 @@ INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) NEST_PREVIEW
 EXCLUDED_SOURCE_FILE_NAMES = *.swift
-INCLUDED_SOURCE_FILE_NAMES = FamilyNestApp.swift FamilySignIn.swift FamilyIdentity.swift PhoneSecrets.swift CalendarFeed.swift GoogleCalendar.swift SharedCalendar.swift SavedTrip.swift TripStore.swift TripScreen.swift TripEditor.swift TripChat.swift TripLocations.swift FamilyMapScreen.swift AlbumScreen.swift AlbumMedia.swift CameraLocation.swift RawCamera.swift SampleDNG.swift TripRehearsal.swift TripPDF.swift
+INCLUDED_SOURCE_FILE_NAMES = FamilyNestApp.swift FamilySignIn.swift FamilyIdentity.swift PhoneSecrets.swift CalendarFeed.swift GoogleCalendar.swift SharedCalendar.swift SavedTrip.swift TripStore.swift TripScreen.swift TripEditor.swift TripChat.swift TripLocations.swift FamilyMapScreen.swift AlbumScreen.swift AlbumMedia.swift PhotoViewer.swift CameraLocation.swift RawCamera.swift SampleDNG.swift TripRehearsal.swift TripPDF.swift

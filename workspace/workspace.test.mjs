@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 import { start } from './server.mjs'
 import { blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
@@ -23,6 +23,7 @@ import { containerSource } from './containers.mjs'
 import { FinanceRateLimit, financeSource } from './finance.mjs'
 import { genealogySource, grampsStatus } from './gramps.mjs'
 import { upcoming } from './events.mjs'
+import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
 import { planning } from './planning.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
@@ -82,6 +83,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/finance.css'),
     await fetch(origin + '/route-health.js'), await fetch(origin + '/packet-diagnostics.js'),
     await fetch(origin + '/explore.js'), await fetch(origin + '/camera.js'), await fetch(origin + '/roots.js'),
+    await fetch(origin + '/knowledge.js'), await fetch(origin + '/knowledge-example.js'), await fetch(origin + '/knowledge-scene.js'),
+    await fetch(origin + '/knowledge.css'), await fetch(origin + '/3d-force-graph.js'),
     await fetch(origin + '/bridges.js'),
     await fetch(origin + '/explore.css'), await fetch(origin + '/xray.css'), await fetch(origin + '/xray.js'),
     await fetch(origin + '/locations.css'), await fetch(origin + '/locations.js'),
@@ -140,6 +143,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/sure/manage.mjs', '/sure/ledger.rb', '/sure/persistent.yaml', '/sure/connection.mjs', '/sure/backup.mjs',
     '/sure/gateway.conf', '/sure/reader.cnf', '/sure/service.mjs', '/sure/rehearse.mjs', '/sure/instance.json',
     '/sure/household.rb', '/sure/trial.mjs', '/sure/recovery.rb', '/sure/statements.mjs', '/preview/Finance.html', '/atproto-spaces.md',
+    '/knowledge', '/knowledge.mjs', '/knowledge-access.json', '/knowledge-sample.mjs', '/preview/Knowledge.html',
     '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
     '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
@@ -152,7 +156,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/projector', '/homatics', '/indoor-air', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
-    '/genealogy', '/gramps', '/weather', '/finance',
+    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
@@ -728,6 +732,127 @@ test('sample photos: standalone build opens offline with only bundled resources 
   assert.deepEqual(errors, [])
 })
 
+for (const engine of [chromium, webkit]) {
+  const path = process.env[engine.name().toUpperCase()] || engine.executablePath()
+  test(`Knowledge graph: offline camera, navigation, fallback and reset in ${engine.name()}`,
+    { skip: !existsSync(path), timeout: 30_000 }, t => checkKnowledgeSample(t, engine, path))
+}
+
+async function checkKnowledgeSample(t, engine, executablePath) {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-graph-offline-'))
+  t.after(() => rmSync(directory, { force: true, recursive: true }))
+  const file = execFileSync(process.execPath, [join(import.meta.dirname, 'knowledge-sample.mjs')], {
+    cwd: directory, env: { TMPDIR: directory }, encoding: 'utf8',
+  }).trim()
+  assert.equal(dirname(dirname(file)), directory)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  const html = readFileSync(file, 'utf8')
+  assert.match(html, /connect-src 'none'/)
+  assert.doesNotMatch(html, /@@ENROLLED@@|@@CONNECTION@@|SimpleWebAuthnBrowser|\/Users\/|file:\/\/|\/auth\/|project-registry\.md/)
+  const browser = await engine.launch({ executablePath })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, offline: engine === chromium })
+  await page.route(/^https?:/, route => route.abort())
+  page.setDefaultTimeout(5500)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', entry => { if (entry.type() === 'error') errors.push(entry.text()) })
+  page.on('request', req => { if (!req.url().startsWith('data:') && req.url() !== pathToFileURL(file).href) errors.push(req.url()) })
+  await page.goto(pathToFileURL(file).href)
+  const label = page.locator('.kg-labels .current')
+  const title = page.locator('#kg-detail h2')
+  await label.waitFor()
+  assert.equal(await label.textContent(), 'The night survey')
+  assert.equal(await page.locator('#kg-personal').isVisible(), false)
+  assert.match(await page.locator('#kg-stats').innerText(), /169 concepts · 459 links/)
+  const scene = page.locator('#kg-scene')
+  const projected = () => scene.locator('.kg-strands').evaluate(canvas => canvas.toDataURL().slice(-15000))
+  await scene.focus()
+  const position = await projected()
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(last => document.querySelector('.kg-strands').toDataURL().slice(-15000) !== last, position)
+  await page.keyboard.press('0')
+  await page.locator('#kg-depth [data-depth="1"]').click()
+  const whale = scene.getByRole('button', { name: 'Whale song', exact: true })
+  await whale.waitFor()
+  assert.match(await page.locator('#kg-count').innerText(), /17 points · 16 links/)
+  await whale.click()
+  assert.equal(await title.textContent(), 'Whale song')
+  assert.equal(await page.locator('#kg-count').innerText(), '11 points · 10 links')
+  await page.locator('.kg-back').click()
+  assert.equal(await title.textContent(), 'The night survey')
+  await page.locator('#kg-depth [data-depth="2"]').click()
+  assert.match(await page.locator('#kg-count').innerText(), /100 points · 219 links/)
+  await page.locator('#kg-browse').click()
+  assert.equal(await page.locator('#kg-matches .kg-row').count(), 40)
+  await page.locator('#kg-matches .kg-more').click()
+  assert.equal(await page.locator('#kg-matches .kg-row').count(), 80)
+  const input = page.locator('#kg-query')
+  await input.fill('no matching title')
+  assert.match(await page.locator('#kg-match').innerText(), /No matches/)
+  await input.fill('unsent')
+  await input.press('Enter')
+  assert.equal(await title.textContent(), 'Unsent letter')
+  assert.match(await page.locator('#kg-detail').innerText(), /no links/)
+  assert.equal(await page.locator('#kg-count').innerText(), '1 point · 0 links')
+  await page.locator('.kg-back').click()
+  await page.locator('#kg-expand').click()
+  await page.locator('#kg-expanded[open] #kg-scene').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#kg-expanded').waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('#kg-expand').click()
+  await page.locator('#kg-details').click()
+  assert.equal(await title.evaluate(node => node === document.activeElement && node.getBoundingClientRect().bottom < innerHeight), true)
+  await page.locator('.kg-return').click()
+  assert.equal(await scene.evaluate(node => node === document.activeElement && node.getBoundingClientRect().top === 0), true)
+  await page.keyboard.press('Escape')
+  const inView = node => {
+    const { top, bottom } = node.getBoundingClientRect()
+    return top >= 0 && bottom <= innerHeight
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.locator('#kg-legend').getByText('Species', { exact: true }).click()
+  assert.equal(await page.locator('#kg-type').inputValue(), 'Species')
+  assert(await page.locator('#kg-matches .kg-row').first().evaluate(inView))
+  await input.fill('jelly')
+  await input.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  assert.match(await page.locator(':focus').innerText(), /Moon jelly/)
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  assert.equal(await title.textContent(), 'Comb jelly')
+  assert(await title.evaluate(inView))
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await input.fill('comb jelly')
+  assert(await page.locator('#kg-matches .kg-row').first().evaluate(inView))
+  await input.press('Enter')
+  assert(await title.evaluate(inView))
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 390)
+  await page.locator('#kg-expand').click()
+  await scene.locator('canvas:not(.kg-strands)').evaluate(canvas =>
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+  await page.locator('#kg-fallback').waitFor()
+  assert.equal(await page.locator('#kg-expanded').isVisible(), false)
+  assert.equal(await scene.locator('canvas').count(), 0)
+  assert.equal(await title.textContent(), 'Comb jelly')
+  await page.locator('.kg-links .kg-row').first().focus()
+  await page.keyboard.press('ArrowDown')
+  assert.match(await page.locator(':focus').innerText(), /Blue mussel/)
+  await page.keyboard.press('Enter')
+  assert.equal(await title.textContent(), 'Blue mussel')
+  await page.locator('#reset').click()
+  await label.waitFor()
+  assert.equal(await title.textContent(), 'The night survey')
+  await input.fill('/notebooks/unsent-letter.md')
+  await input.press('Enter')
+  assert.equal(await title.textContent(), 'Unsent letter')
+  await page.reload()
+  await label.waitFor()
+  assert.equal(await title.textContent(), 'The night survey')
+  assert.deepEqual(errors, [])
+}
+
 async function withAuthenticator(t) {
   const browser = await chromium.launch({ executablePath })
   t.after(() => browser.close())
@@ -767,6 +892,162 @@ async function enrolledPage(t, options = {}, prepare) {
   const snapshot = await (await signed).json()
   return { ...setup, page, click, grant: snapshot.grant, snapshot }
 }
+
+test('Knowledge graph: the signed-in, explicitly opened fixture refreshes both directions and clears on exit',
+  { ...browserOptions, skip: browserOptions.skip || !existsSync(join(import.meta.dirname, '../.venv/bin/python')) }, async t => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-graph-test-')))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    writeFileSync(join(root, 'index.md'), '---\nokf_version: "0.3"\n---\n\n# Sample\n')
+    const file = join(root, 'notes.md')
+    const summary = '---\ntitle: "Hidden tide <img src=x>"\ntype: Note\ntags: [secret-tag]\n---\n'
+    writeFileSync(file, summary + 'Hidden body [one](/beach.md) [two](moon.md) [future](future.md)')
+    writeFileSync(join(root, 'beach.md'), '---\ntitle: Salt beach\ntype: Place\n---\n')
+    writeFileSync(join(root, 'moon.md'), '---\ntitle: Moon chart\ntype: Chart\n---\n[notes](notes.md)')
+    const requests = [], violations = []
+    const knowledge = knowledgeSource(root, root)
+    const { page, origin, grant, snapshot } = await enrolledPage(t, { knowledge }, async page => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      page.on('request', r => { if (/\/(?:knowledge|3d-force-graph\.js)$/.test(r.url())) requests.push(new URL(r.url()).pathname) })
+      page.on('console', msg => { if (/content security policy/i.test(msg.text())) violations.push(msg.text()) })
+    })
+    assert.equal(snapshot.knowledge, true)
+    assert.doesNotMatch(JSON.stringify(snapshot), /Hidden tide|Hidden body|secret-tag/)
+    assert.deepEqual(requests, [])
+    for (const input of [{ action: 'save' }, { action: 'load', path: 'other' }, { action: 'load', checkout: root }]) {
+      assert.equal((await post(origin, '/knowledge', { grant, ...input })).status, 400)
+    }
+    await page.locator('#palantir').click()
+    await page.locator('#compass .knowledge-door').click()
+    await page.locator('.kg-labels .current').waitFor()
+    assert.equal(page.url(), origin + '/#knowledge')
+    assert.deepEqual(requests, ['/3d-force-graph.js'])
+    const loading = page.waitForResponse(res => res.url() === origin + '/knowledge')
+    await page.locator('#kg-personal').click()
+    const response = await loading
+    assert.equal(response.headers()['cache-control'], 'no-store')
+    assert.doesNotMatch(await response.text(), /Hidden body|future|<a href/)
+    const heading = page.locator('#kg-detail h2')
+    await heading.waitFor()
+    assert.equal(await heading.textContent(), 'Hidden tide <img src=x>')
+    assert.equal(await page.locator('#kg-detail img').count(), 0)
+    assert.equal(await page.locator('#kg-depth [aria-pressed=true]').innerText(), '1 hop')
+    assert.match(await page.locator('#kg-detail').innerText(), /1 Markdown target unavailable/)
+    assert.equal(await page.locator('.kg-links .kg-row').count(), 2)
+    await page.locator('[data-side="incoming"]').click()
+    assert.equal(await page.locator('.kg-links .kg-row').count(), 1)
+    await page.locator('.kg-links .kg-row').click()
+    assert.equal(await heading.textContent(), 'Moon chart')
+    await page.locator('[data-side="incoming"]').click()
+    assert.match(await page.locator('.kg-links').innerText(), /Hidden tide/)
+    writeFileSync(file, summary + '[one](/beach.md)')
+    await page.locator('#kg-personal').click()
+    await heading.waitFor()
+    assert.equal(await heading.textContent(), 'Moon chart')
+    await page.locator('[data-side="incoming"]').click()
+    assert.match(await page.locator('.kg-links').innerText(), /No incoming/)
+    await page.locator('[data-side="outgoing"]').click()
+    await page.locator('.kg-links .kg-row').click()
+    assert.equal(await page.locator('.kg-links .kg-row').count(), 1)
+    assert.equal(page.url(), origin + '/#knowledge')
+    assert.doesNotMatch(await page.content(), /Hidden body/)
+    await page.locator('#kg-query').fill('secret-tag')
+    await page.locator('#go-home').click()
+    assert.equal(await page.locator('#kg-scene canvas').count(), 0)
+    assert.equal(await page.locator('#kg-query').inputValue(), '')
+    assert.doesNotMatch(await page.content(), /Hidden tide|secret-tag|Moon chart/)
+    assert.equal(await page.evaluate(() => 'scene' in window), false)
+    await page.locator('.library-tools input').fill('knowledge graph')
+    await page.locator('#tool-matches').getByText('Knowledge graph', { exact: true }).click()
+    await page.locator('.kg-labels .current').waitFor()
+    assert.equal(await heading.textContent(), 'The night survey')
+    assert.deepEqual(requests, ['/3d-force-graph.js', '/knowledge', '/knowledge'])
+    await page.locator('#kg-personal').click()
+    await heading.waitFor()
+    rmSync(join(root, 'moon.md'))
+    rmSync(file)
+    await page.locator('#kg-personal').click()
+    await heading.waitFor()
+    assert.equal(await heading.textContent(), 'Salt beach')
+    assert.match(await page.locator('#kg-message').innerText(), /previous concept is no longer available/)
+    assert.doesNotMatch(await page.content(), /Hidden tide|secret-tag|Moon chart/)
+    rmSync(join(root, 'beach.md'))
+    await page.locator('#kg-personal').click()
+    await page.locator('#kg-message').getByText(/No concepts found/).waitFor()
+    assert.equal(await page.locator('#kg-scene canvas').count(), 0)
+    await page.locator('#kg-example').click()
+    assert.doesNotMatch(await page.content(), /Hidden tide|secret-tag|Moon chart/)
+    await page.locator('#relock').click()
+    await page.locator('#workspace').waitFor({ state: 'detached' })
+    assert.deepEqual(violations, [])
+  })
+
+test('Knowledge graph: the private HTTPS listener checks its own access, clears failed reads and revokes grants', browserOptions, async t => {
+  const requests = []
+  let permitted = true
+  const knowledge = async (signal, isRemote) => {
+    requests.push(isRemote)
+    if (!permitted) throw new Error('private reader diagnostic')
+    return { nodes: [{ id: 'sea', type: 'Place', title: 'Protected inlet', tags: [] }], links: [] }
+  }
+  knowledge.available = isRemote => isRemote
+  const { page, server, grant, snapshot } = await enrolledPage(t, { tailnet, knowledge })
+  assert.equal(snapshot.knowledge, true)
+  const read = (body, origin = remote) => forward(server, new URL(remote).host, '/knowledge', JSON.stringify(body), origin)
+  const load = { grant, action: 'load' }
+  assert.equal((await read(load, 'http://localhost:8765')).status, 403)
+  assert.equal((await read({ action: 'load' })).status, 403)
+  assert.deepEqual(requests, [])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => { location.hash = 'connections' })
+  await page.locator('#connections a[href="#knowledge"]').click()
+  await page.locator('#kg-personal').click()
+  await page.locator('#kg-detail h2').getByText('Protected inlet').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  assert.deepEqual(requests, [true])
+  permitted = false
+  await page.locator('#kg-personal').click()
+  await page.locator('#kg-message').getByText(/Couldn’t read/).waitFor()
+  assert.doesNotMatch(await page.content(), /Protected inlet|private reader diagnostic/)
+  assert.equal(await page.locator('#kg-scene canvas').count(), 0)
+  permitted = true
+  await page.locator('#kg-personal').click()
+  await page.locator('#kg-detail h2').getByText('Protected inlet').waitFor()
+  const locked = page.waitForResponse(res => res.url() === remote + '/lock')
+  await page.locator('#relock').click()
+  assert.equal((await locked).status(), 204)
+  assert.doesNotMatch(await page.content(), /Protected inlet/)
+  assert.equal((await read(load)).status, 403)
+  assert.deepEqual(requests, [true, true, true])
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
+test('Knowledge graph: closing the graph cancels the pending reader and the example remains available without WebGL',
+  browserOptions, async t => {
+    const started = Promise.withResolvers()
+    const knowledge = signal => new Promise(resolve => {
+      started.resolve(signal)
+      signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    const { page } = await enrolledPage(t, { knowledge }, async page => {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+          return name.startsWith('webgl') ? null : get.call(this, name, ...args)
+        }
+      })
+    })
+    await page.evaluate(() => { location.hash = 'knowledge' })
+    await page.locator('#kg-fallback').waitFor()
+    await page.locator('.kg-links').getByText('Lantern Sound').click()
+    assert.equal(await page.locator('#kg-detail h2').textContent(), 'Lantern Sound')
+    await page.locator('#kg-personal').click()
+    const reading = await started.promise
+    const cancelled = new Promise(resolve => reading.addEventListener('abort', () => resolve(), { once: true }))
+    await page.locator('#kg-example').click()
+    await cancelled
+    assert.equal(await page.locator('#kg-source').innerText(), 'Fictional example')
+    await page.locator('#kg-fallback').waitFor()
+  })
 
 // Keep the real passkey exchange. Substitute only browser fixtures, before
 // Home requests any posters, without changing the server's artwork pins.
@@ -1278,6 +1559,7 @@ test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, 
     // the header in view when operating the playback button in the footer.
     await page.evaluate(() => {
       const canvas = document.querySelector('.lake canvas')
+      const glass = document.querySelector('#palantir img')
       const ctx = canvas.getContext('2d')
       const line = Math.ceil(canvas.height * .605)
       window.scene = () => {
@@ -1287,7 +1569,7 @@ test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, 
         const water = ctx.getImageData(0, line, canvas.width, canvas.height - line).data
         let waves = 0
         for (let i = 0; i < water.length; i += 16) waves += water[i] * i
-        return { birds, waves }
+        return { birds, waves, top: glass.getBoundingClientRect().top }
       }
     })
     const moving = async () => {
@@ -1332,6 +1614,10 @@ test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, 
       const opaque = pixels.filter((v, i) => i % 4 === 3 && v > 128).length
       return opaque > canvas.width * canvas.height * .05 && opaque < canvas.width * canvas.height * .3
     }))
+    // Explicit Play under Reduce Motion moves only the film and its inset.
+    await toggle()
+    await page.locator('header video.playing').waitFor()
+    await still()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await moving()
     await click('Lock')
@@ -1339,6 +1625,89 @@ test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, 
     await still()
     assert.equal(await page.locator('.lake').count(), 0)
   })
+
+test('Home: the glass rides the lake, the sunset repeats and the wet rim stays local', browserOptions, async t => {
+  const { page } = await enrolledPage(t)
+  await page.locator('.lake.painted').waitFor()
+  await page.locator('#palantir video.playing').waitFor()
+  await page.locator('footer [data-motion]').evaluate(button => button.click())
+  const frames = await page.evaluate(async () => {
+    await document.fonts.ready
+    const orb = document.querySelector('#palantir')
+    const film = orb.querySelector('video')
+    const lens = orb.querySelector('.inset')
+    const rim = orb.querySelector('.wake')
+    await rim.decode()
+    const frames = []
+    for (const time of [0, 1.5, 12, 28.5, film.duration - .001]) {
+      await new Promise(resolve => {
+        film.addEventListener('seeked', resolve, { once: true })
+        film.currentTime = time
+      })
+      const { y, width } = orb.getBoundingClientRect()
+      const glass = film.getBoundingClientRect().y
+      // The original film's solar disc sits here in the opening frame.
+      const sky = lens.getContext('2d').getImageData(.53 * lens.width, .43 * lens.height, 1, 1).data
+      frames.push({ y, height: (glass - y) / width, sky: sky[3],
+        inset: lens.getBoundingClientRect().y - glass, rim: rim.getBoundingClientRect().y - glass })
+    }
+    return frames
+  })
+  const [start] = frames
+  assert.equal(start.sky, 255, 'the recursive view covers the film’s separate sun')
+  for (const frame of frames) {
+    assert.equal(frame.y, start.y, 'the click target stays put')
+    assert.ok(Math.abs(frame.height - start.height) < .01)
+    assert.ok(Math.abs(frame.inset) < .01 && Math.abs(frame.rim - start.rim) < .01)
+  }
+  assert.ok(frames.some(frame => frame.height > start.height + .003))
+  assert.ok(frames.some(frame => frame.height < start.height - .003))
+  assert.ok(Math.abs(frames.at(-1).height - start.height) < .0001)
+
+  // Removing the wet edge cannot change open water beside the Orb, even
+  // where the original artwork has large concentric rings.
+  const { x, y, width } = await page.locator('#palantir').boundingBox()
+  const clip = { x: x + 1.08 * width, y: y + .73 * width, width: .48 * width, height: .2 * width }
+  const lake = await page.screenshot({ clip })
+  await page.locator('#palantir .wake').evaluate(async image => {
+    image.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="960" height="184"/>'
+    await image.decode()
+  })
+  assert.ok(lake.equals(await page.screenshot({ clip })))
+})
+
+test('Home: the still lake, sunset marble and map all hide the original solar disc', browserOptions, async t => {
+  const { page } = await enrolledPage(t, {}, async page => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    // Mark the disc in the poster so even a faint copy in the water is
+    // distinguishable from the amber light of the surrounding sky.
+    await page.route('**/sanctum.webp', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1120">
+        <rect width="100%" height="100%" fill="#096"/>
+        <ellipse cx="597" cy="520" rx="85" ry="70" fill="#f0f"/>
+      </svg>`,
+    }))
+  })
+  await page.locator('.lake.painted').waitFor()
+  await page.waitForFunction(() => document.querySelector('#sunset img').naturalWidth === 720)
+  const marked = await page.evaluate(() => {
+    function hasDisc(selector) {
+      const art = document.querySelector(selector)
+      const ctx = document.createElement('canvas').getContext('2d')
+      const width = ctx.canvas.width = art.naturalWidth || art.width
+      const height = ctx.canvas.height = art.naturalHeight || art.height
+      ctx.drawImage(art, 0, 0)
+      const data = ctx.getImageData(0, 0, width, height).data
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.min(data[i], data[i + 2]) > data[i + 1] + 40 && data[i + 3] > 128) return true
+      }
+      return false
+    }
+    return ['#palantir img', '.lake canvas', '#palantir .inset', '#sunset img'].filter(hasDisc)
+  })
+  assert.deepEqual(marked, ['#palantir img'])
+})
 
 test('Home: Sections follows layout order, restores focus and reflows only the selected panels',
   browserOptions, async t => {
@@ -1459,12 +1828,13 @@ test('Home: layout priorities come before services, optional panels can be hidde
     const priorities = ['hub', 'home-tasks', 'home-calendar']
     const services = ['home-systems', 'home-finance']
     const gallery = ['sample-spot', 'project-shelf']
-    for (const width of [1440, 1200, 761, 540, 320]) {
+    for (const width of [1440, 1200, 761, 760, 540, 320]) {
       await page.setViewportSize({ width, height: 740 })
       for (const [name, expected] of [
         ['Daily', width >= 1340 ? [...priorities, ...services, ...gallery, 'home-planning']
           : ['hub', 'home-tasks', ...services, 'home-planning', 'sample-spot', 'home-calendar', 'project-shelf']],
-        ['Gallery', ['hub', ...gallery, ...services, 'home-planning', 'home-tasks', 'home-calendar']],
+        ['Gallery', [...(width > 760 ? ['hub', ...gallery] : [...gallery, 'hub']),
+          ...services, 'home-planning', 'home-tasks', 'home-calendar']],
         ['Agenda', ['home-tasks', 'home-calendar', 'home-planning', 'home-finance', 'hub', 'sample-spot', 'home-systems', 'project-shelf']],
       ]) {
         await click(`Show ${name} layout`)
@@ -1472,6 +1842,7 @@ test('Home: layout priorities come before services, optional panels can be hidde
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       }
     }
+    await page.setViewportSize({ width: 320, height: 568 })
     assert(await page.locator('#home-tasks li').first().evaluate(node => node.getBoundingClientRect().bottom < innerHeight))
     await page.locator('#home-sections').click()
     assert.deepEqual(await sections.locator('#section-list h3').allTextContents(), ['Jump to', 'Optional sections'])
@@ -1499,6 +1870,39 @@ test('Home: layout priorities come before services, optional panels can be hidde
     assert.equal(reads, 0)
   })
 
+test('Home: a late task panel joins Sections without moving focus and is reachable by name only',
+  browserOptions, async t => {
+    const loading = Promise.withResolvers()
+    const { page, click } = await homePage(t, { tasks: () => loading.promise })
+    const sections = page.locator('#section-index')
+    const search = page.locator('.library-tools input')
+    await page.locator('#home-sections').click()
+    assert.equal(await sections.getByText('Highlighted tasks').count(), 0)
+    await click('Hide optional')
+    const checkbox = sections.getByLabel('Show Active areas & connections on Home')
+    await checkbox.focus()
+    const task = { id: 'personal:1234567', title: 'Private lavender errand', status: 'Pending' }
+    loading.resolve({ status: 200, result: { items: [task], order: { ids: [task.id] }, unavailable: [], writable: [] } })
+    await sections.getByText('Highlighted tasks').waitFor()
+    assert(await checkbox.evaluate(node => node === document.activeElement && !node.checked))
+    await page.keyboard.press('Escape')
+    await search.fill(task.title)
+    assert.equal(await page.locator('#tool-matches button').count(), 0)
+    await search.fill('Highlighted tasks')
+    assert.equal(await page.locator('#tool-matches button').first().textContent(), 'Highlighted tasks · Home')
+    await search.press('Enter')
+    await page.locator('#home-tasks:focus').waitFor()
+    assert.equal(await search.inputValue(), '')
+    assert(await page.locator('#desk').isHidden())
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('Highlighted tasks')
+    await page.locator('#jump').press('Enter')
+    await page.locator('#home-tasks:focus').waitFor()
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('finance')
+    assert.equal(await page.locator('#jump-list button:not([aria-label^="Guide:"])').count(), 0)
+  })
+
 test('Home: search and Orb share enabled tool names, prioritize titles, move focus and exclude private records',
   browserOptions, async t => {
     const reads = []
@@ -1506,6 +1910,10 @@ test('Home: search and Orb share enabled tool names, prioritize titles, move foc
     const { page, origin } = await homePage(t, { finance, calendar: () => ({ events: [] }) })
     const search = page.locator('.library-tools input'), results = page.locator('#tool-matches button')
     const jump = page.locator('#jump')
+    await search.fill('Sure manual CSV')
+    await page.locator('#guide-matches').getByRole('button', { name: 'Household finance with Sure', exact: true }).click()
+    assert.match(await page.locator('#detail pre').textContent(), /Manual Imports\.noindex\/[\s\S]*Accounts\.csv[\s\S]*Transactions\.csv/)
+    await page.keyboard.press('Escape')
     await search.fill('f')
     assert.equal(await results.count(), 0)
     await search.fill('finance')
@@ -1513,10 +1921,14 @@ test('Home: search and Orb share enabled tool names, prioritize titles, move foc
     assert.deepEqual(tools, ['Finance', 'Finance · Transactions', 'Finance · Accounts', 'Finance · Spending',
       'Finance · Check a statement', 'Finance · Spending limit', 'Finance · Retirement'])
     assert(await page.locator('#guide-matches h2').isVisible())
+    assert.equal(await page.locator('#guide-matches button').first().textContent(), 'Household finance with Sure')
     assert.doesNotMatch(await page.locator('#results').innerText(), /No projects/)
     await search.press('Control+k')
     await jump.fill('finance')
     assert.deepEqual((await page.locator('#jump-list button').allTextContents()).slice(0, tools.length), tools)
+    assert(await page.locator('#compass .map-door').isHidden())
+    await jump.fill('files')
+    assert.equal(await page.locator('#jump-list button').first().textContent(), 'Files')
     await jump.fill('daily')
     assert.equal(await page.locator('#jump-list button').first().textContent(), 'Daily layout')
     await jump.press('Escape')
@@ -1568,11 +1980,13 @@ test('Home: phone Orb keeps search and matches in reach and preserves the map, f
     assert((await search.boundingBox()).y < (await orbit.boundingBox()).y)
     await search.fill('finance')
     assert(await orbit.isHidden())
+    assert.equal(await dialog.locator('a:visible').count(), 0)
     assert(await results.getByRole('button', { name: 'Guide: Household finance with Sure' }).isVisible())
     assert(await results.evaluate(list => {
       const first = list.firstElementChild.getBoundingClientRect()
       const field = document.querySelector('#jump').getBoundingClientRect()
-      return first.top >= field.bottom && first.bottom < innerHeight / 2 && list.scrollWidth <= list.clientWidth
+      return first.top >= field.bottom && first.bottom < innerHeight / 2 && list.scrollWidth <= list.clientWidth &&
+        list.scrollHeight <= list.clientHeight
     }))
     await search.fill('no such destination')
     assert(await results.isHidden())
@@ -1592,6 +2006,82 @@ test('Home: phone Orb keeps search and matches in reach and preserves the map, f
     assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
     await search.press('Escape')
     await page.locator('#palantir:focus').waitFor()
+  })
+
+test('Home: Enter opens a named destination, broad searches stay put and long lists fold after the first matches',
+  browserOptions, async t => {
+    const { page, origin } = await homePage(t, { finance: assert.fail, calendar: () => ({ events: [] }),
+      mailbox: () => ({ error: 'setup' }), bluesky: () => ({ posts: [], checked: Date.now() }) })
+    const search = page.locator('.library-tools input')
+    const tools = page.locator('#tool-matches')
+    const guides = page.locator('#guide-matches')
+    await page.setViewportSize({ width: 320, height: 640 })
+    await search.fill('project')
+    await search.press('Enter')
+    assert.equal(page.url(), origin + '/')
+    assert(await search.evaluate(el => el === document.activeElement))
+    assert(await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect()
+      return box('#go-home').right <= box('#palantir').left && box('.session-actions').left >= box('#palantir').right &&
+        box('#tool-matches button').bottom < 400
+    }))
+    assert.equal(await guides.locator('button:visible').count(), 5)
+    await guides.locator('summary').click()
+    assert(await guides.locator('button:visible').count() > 5)
+    await search.fill('home')
+    assert.equal(await tools.locator('button:visible').count(), 8)
+    await search.press('ArrowDown')
+    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown')
+    await tools.locator('summary:focus').waitFor()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await tools.locator('details button:focus').waitFor()
+    await page.keyboard.press('Escape')
+    assert(await search.evaluate(el => el === document.activeElement))
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await search.press('Escape')
+    assert.equal(await search.inputValue(), '')
+    assert(await tools.isHidden())
+    await search.fill('File Station CopyMove')
+    await search.press('ArrowDown')
+    await guides.locator('button:focus').waitFor()
+    await page.keyboard.press('Escape')
+    await search.fill('agenda')
+    await search.press('Enter')
+    await page.locator('#collection[data-layout=agenda] #home-calendar').waitFor()
+    assert.equal(await search.inputValue(), '')
+    await search.fill('Bijou')
+    assert.equal(await tools.locator('button').first().textContent(), 'Bijou')
+    await search.press('Enter')
+    await page.locator('#project-title:focus').waitFor()
+    assert.equal(page.url(), origin + '/#project=bijou')
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('project shelf')
+    await page.locator('#jump').press('Enter')
+    await page.locator('#project-shelf:focus').waitFor()
+    for (const query of ['retirement', 'Finance · Retirement', 'Finance retirement', 'Statement', 'Finance statement',
+      'Household finance', 'Google Calendar', 'Gather photos', 'Sample photos', 'Sections']) {
+      await search.fill(query)
+      assert.equal(await tools.locator('button').first().getAttribute('aria-keyshortcuts'), 'Enter', query)
+    }
+    await search.fill('No dashboard match 718Z')
+    await page.locator('#scope').filter({ hasText: /No matching destinations, projects or guides/ }).waitFor()
+    await search.fill('budget')
+    await search.press('Enter')
+    assert.equal(page.url(), origin + '/')
+    assert.equal(await tools.locator('[aria-keyshortcuts]').count(), 0)
+    await search.fill('retirement')
+    await search.press('Enter')
+    await page.locator('#finance-retirement[open]').waitFor()
+    assert.equal(page.url(), origin + '/#finance=retirement')
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('files')
+    await page.locator('#jump').press('Enter')
+    await page.locator('.library-title h1:focus').waitFor()
+    assert.equal(await page.locator('.library-title h1').textContent(), 'Files')
+    await search.fill('finance')
+    await search.press('Enter')
+    assert.equal(page.url(), origin + '/#files')
   })
 
 test('Home: header and Orb select the same layout and Gallery returns to posters', browserOptions, async t => {
@@ -1664,7 +2154,7 @@ test('Home: phone layouts keep plans and posters usable without providers or art
   const { page, click } = await homePage(t)
   await page.setViewportSize({ width: 320, height: 700 })
   for (const [layout, order] of [
-    ['Gallery', ['hub', 'sample-spot', 'project-shelf', 'home-planning']],
+    ['Gallery', ['sample-spot', 'project-shelf', 'hub', 'home-planning']],
     ['Agenda', ['home-planning', 'hub', 'sample-spot', 'project-shelf']],
     ['Daily', ['hub', 'home-planning', 'sample-spot', 'project-shelf']],
   ]) {
@@ -1679,6 +2169,47 @@ test('Home: phone layouts keep plans and posters usable without providers or art
   await page.locator('#place-briefs button').first().waitFor()
   assert.match(await page.locator('#study-kind').textContent(), /Model pending/)
   assert.equal(await page.locator('#place :is(.projection, .place-view, .level-picker, #xray):visible').count(), 0)
+})
+
+test('Home: phone Gallery leads with photos and posters; its controls and Sections follow a resize', browserOptions, async t => {
+  const { page, click } = await homePage(t)
+  const viewport = width => page.setViewportSize({ width, height: 740 })
+  await viewport(390)
+  await click('Show Gallery layout')
+  const picture = page.locator('#sample-spot')
+  assert(await picture.evaluate(el => el.getBoundingClientRect().top < innerHeight))
+  const shelf = page.locator('#project-shelf')
+  for (const width of [320, 375, 390, 540, 760]) {
+    await viewport(width)
+    for (const row of ['.shelf-maps', '.shelf-actions']) {
+      assert(await shelf.locator(row).evaluate(el => {
+        const children = [...el.children].map(node => node.getBoundingClientRect())
+        return el.scrollWidth <= el.clientWidth && children.every(rect =>
+          rect.left >= 0 && rect.right <= innerWidth && Math.abs(rect.y - children[0].y) < 5)
+      }), `${row} at ${width}`)
+    }
+  }
+  const poster = shelf.locator('a.tile').last()
+  await poster.focus()
+  await viewport(761)
+  await page.locator('#collection > #project-shelf').waitFor()
+  assert(await poster.evaluate(el => el === document.activeElement))
+  assert.deepEqual((await homeOrder(page)).slice(0, 3), ['hub', 'sample-spot', 'project-shelf'])
+  await page.locator('#home-sections').click()
+  const main = page.locator('#section-list > div:first-child button')
+  assert.equal(await main.first().textContent(), 'Home Hub')
+  await main.filter({ hasText: 'Project shelf' }).focus()
+  await viewport(390)
+  await page.locator('#daybook > #project-shelf').waitFor()
+  assert.deepEqual((await main.allTextContents()).slice(0, 3), ['Sample photos', 'Project shelf', 'Home Hub'])
+  assert.equal(await page.locator('#section-list button:focus').textContent(), 'Project shelf')
+  await page.keyboard.press('Enter')
+  await page.locator('#project-shelf:focus').waitFor()
+  await click('Updates')
+  await viewport(1440)
+  await page.locator('#collection > #project-shelf #project-updates').waitFor()
+  await click('Show Daily layout')
+  await page.locator('#home-library #project-shelf #project-updates').waitFor()
 })
 
 test('Home: Orb mirrors all twelve destinations, restores focus and returns home from a project', browserOptions, async t => {
@@ -1731,7 +2262,8 @@ test('Home: Orb opens Media assets and searchable briefs without creating projec
   for (const [query, file, status = 'Future'] of [
     ['Obsidian Logseq', 'knowledge-sources'], ['mailbox.org credentials', 'mailbox', 'Optional'],
     ['graph zoom', 'library-design', 'Guide'], ['source boundaries', 'data-sources', 'Guide'],
-    ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Trial'],
+    ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Manual setup'],
+    ['Sure manual CSV', 'finance', 'Manual setup'],
     ['Airspace Colibri', 'atproto-spaces', 'Research'],
     ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
     ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
@@ -1840,12 +2372,16 @@ test('Finance: Home links stay private, retirement works without a ledger read a
   assert.deepEqual(reads, [])
   await page.locator('#finance-summary').click()
   await page.locator('#finance-setup').waitFor()
-  assert.equal(await saved.inputValue(), '')
+  assert.match(await page.locator('#finance-setup').innerText(), /recovery key[\s\S]*bank sync off[\s\S]*Sure manual CSV[\s\S]*verified backup[\s\S]*manage\.mjs select/)
+  assert(await saved.isVisible())
+  assert.equal(await saved.inputValue(), '195003.10')
   assert.equal(await editor.getAttribute('href'), 'http://127.0.0.1:3077/')
   assert.equal(await editor.getAttribute('rel'), 'noopener noreferrer')
   assert.deepEqual(reads, [[0, 1, false]])
   assert(await page.locator('#finance-worth').isHidden())
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await panel.locator(':scope > summary').click()
+  await page.waitForFunction(() => !document.querySelector('[data-plan=savings]').value)
   await panel.locator(':scope > summary').click()
   await saved.fill('195003.10')
   setup = false
@@ -1880,6 +2416,71 @@ test('Finance: Home links stay private, retirement works without a ledger read a
   await click('Lock')
   assert(await handle.evaluate(el => !el.isConnected && !el.value))
 })
+
+test('Finance: a standalone plan survives a cancelled, unavailable or successful first household read',
+  browserOptions, async t => {
+    const began = Promise.withResolvers(), cancelled = Promise.withResolvers()
+    let reads = 0
+    const finance = (_, signal) => {
+      reads++
+      if (reads === 1) return new Promise(resolve => {
+        signal.addEventListener('abort', () => { cancelled.resolve(); resolve(null) }, { once: true })
+        began.resolve()
+      })
+      if (reads === 2) throw new FinanceRateLimit()
+      if (reads === 3 || reads === 4) throw new Error('Offline')
+      return { checked: Date.now(), today: '2025-12-31', start: '2025-12-01', end: '2025-12-31',
+        assets: 12500, liabilities: 0, netWorth: 12500, income: 0, spending: 0,
+        accounts: [{ name: 'Private account', type: 'depository', balance: 12500, liability: false }], transactions: [] }
+    }
+    const { page, origin, click } = await homePage(t, { finance })
+    const sent = []
+    page.on('request', request => sent.push([request.url(), request.postData()]))
+    const savings = page.locator('[data-plan=savings]'), status = page.locator('#finance-plan-status')
+    await page.locator('#home-finance a[href="#finance=retirement"]').click()
+    const values = { savings: '15783.42', saved: '50', spending: '100', income: '50', benefitsAfter: '1',
+      first: '0', second: '1', horizon: '3', annualReturn: '2.5', inflation: '2.5' }
+    for (const [name, value] of Object.entries(values)) await page.locator(`[data-plan=${name}]`).fill(value)
+    await click('Compare dates')
+    const result = await status.innerText()
+    assert.match(result, /3 annual periods/)
+    assert.equal(reads, 0)
+    await page.locator('#finance-summary').click()
+    await began.promise
+    await page.goBack()
+    await cancelled.promise
+    await savings.waitFor()
+    assert.equal(await savings.inputValue(), values.savings)
+    for (const message of [/request limit/, /Couldn’t verify/]) {
+      await page.goForward()
+      await page.locator('#finance-status').filter({ hasText: message }).waitFor()
+      assert(await savings.isVisible())
+      assert.equal(await status.innerText(), result)
+      await page.goBack()
+      await page.waitForURL(origin + '/#finance=retirement')
+      await page.locator('#finance-retirement > summary:focus').waitFor()
+      assert(await page.locator('#finance-summary').isVisible())
+      assert(await page.locator('#finance-refresh').isHidden())
+      assert.equal(await page.locator('#finance-status').textContent(), '')
+    }
+    await page.goForward()
+    await page.locator('#finance-status').filter({ hasText: /Couldn’t verify/ }).waitFor()
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('finance accounts')
+    await page.locator('#jump').press('Enter')
+    await page.locator('#finance-body').waitFor()
+    await page.locator('#finance-accounts-title:focus').waitFor()
+    await page.locator('#finance-nav [data-target=retirement]').click()
+    assert.equal(await savings.inputValue(), values.savings)
+    assert.equal(await status.innerText(), result)
+    await click('Compare dates')
+    assert.equal(await status.innerText(), result)
+    assert.equal(reads, 5)
+    assert.doesNotMatch(JSON.stringify(sent), /15783\.42|benefitsAfter/)
+    await page.locator('#go-home').click()
+    assert.equal(await savings.inputValue(), '')
+    assert.equal(await status.textContent(), '')
+  })
 
 test('Finance: on-demand household view, local filters, months, failures and clear on leave or lock', browserOptions, async t => {
   const reads = []
@@ -2017,7 +2618,7 @@ test('Finance: day, category and review filters; statements stay local and clear
   const field = name => page.locator(`#finance-${name}`)
   const rows = field('rows').locator('li')
   const summary = field('statement').locator('summary')
-  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href]))
+  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, history.state]))
   const blank = async () => {
     for (const name of ['opening', 'closing', 'lines']) assert.equal(await field(name).inputValue(), '')
     assert.equal(await field('result').textContent(), '')
@@ -2043,6 +2644,7 @@ test('Finance: day, category and review filters; statements stay local and clear
   assert.match(await field('change-list').innerText(), /\$900\.00 opening → \$893\.50 closing/)
   assert.match(await field('change-list').innerText(), /Card debt[\s\S]*no opening balance/)
   await click('Bank accounts: Net spending, -$6.50')
+  assert.equal(page.url(), origin + '/#finance=transactions')
   assert.equal(await field('account').inputValue(), 'banks')
   assert.equal(await field('kind').inputValue(), 'spending')
   assert.equal(await rows.count(), 2)
@@ -2126,6 +2728,7 @@ test('Finance: day, category and review filters; statements stay local and clear
   await blank()
   assert.deepEqual(reads, [[0, 1]])
   assert.equal(await storage(), before)
+  assert.equal(page.url(), origin + '/#finance=transactions')
   await field('span').click()
   await field('months').getByRole('button', { name: 'December 2025' }).click()
   assert.equal(await field('changes').evaluate(element => element.open), false)
@@ -2173,6 +2776,7 @@ test('Finance: day, category and review filters; statements stay local and clear
   await enter()
   const controls = await field('statement').elementHandle()
   assert.equal(await storage(), before)
+  assert.equal(page.url(), origin + '/#finance')
   await click('Lock')
   assert(await controls.evaluate(node => !node.isConnected && [...node.querySelectorAll('input, textarea, select')].every(el => !el.value)))
   assert.doesNotMatch(JSON.stringify(sent), /sample-private-value|98547\.23|893\.51|2026-01-01|-3\.26|Travel meals/)
@@ -2218,6 +2822,7 @@ test('Finance: all jumps reuse the active month, filters and unfinished forms; n
     await focus('transactions')
     await click('Change months')
     await focus('month')
+    assert.equal(page.url(), origin + '/#finance')
     await field('month').selectOption('1')
     await page.locator('#finance-dates').getByText(/Dec 1/).waitFor()
     await field('nav').getByText('Accounts').click()
@@ -2226,6 +2831,7 @@ test('Finance: all jumps reuse the active month, filters and unfinished forms; n
     assert.equal(await field('nav').locator('[aria-current=location]').innerText(), 'Accounts')
     await click('View transactions for Birch card')
     await focus('transactions')
+    assert.equal(page.url(), origin + '/#finance=transactions')
     assert.equal(await field('nav').locator('[aria-current=location]').innerText(), 'Transactions')
     await field('search').fill('garden')
     await field('nav').getByText('Statement').click()
@@ -2234,8 +2840,13 @@ test('Finance: all jumps reuse the active month, filters and unfinished forms; n
     assert.equal(await field('ledger').inputValue(), '1')
     await field('opening').fill('7321.29')
     await page.goBack()
+    await focus('transactions')
+    assert.equal(await field('account').inputValue(), '1')
+    await page.goBack()
     await focus('accounts-title')
     assert.equal(await field('search').inputValue(), 'garden')
+    await page.goForward()
+    await focus('transactions')
     await page.goForward()
     await focus('statement > summary')
     assert.equal(await field('opening').inputValue(), '7321.29')
@@ -2293,6 +2904,98 @@ test('Finance: all jumps reuse the active month, filters and unfinished forms; n
     assert.equal(await field('search').inputValue(), '')
   })
 
+test('Finance: a long list reveals complete categories and focuses the next page without losing the filters',
+  browserOptions, async t => {
+    const today = '2026-02-08'
+    const transactions = Array.from({ length: 53 }, (_, i) => ({
+      date: today, account: 0, name: `Fare ${i + 1}`, group: 'spending', amount: -100,
+      category: `Route ${i % 10}`, repeat: i % 2 === 0,
+    }))
+    let reads = 0
+    const finance = () => {
+      reads++
+      return { today, start: '2026-02-01', end: today, checked: Date.now(),
+        assets: 10000, liabilities: 0, netWorth: 10000, income: 0, spending: 5300,
+        accounts: [{ name: 'Test bank', type: 'depository', balance: 10000, liability: false }], transactions }
+    }
+    const { page, origin, click } = await homePage(t, { finance })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.locator('#open-finance').click()
+    await page.locator('#finance-nav [data-target=spending]').click()
+    const categories = page.locator('#finance-categories')
+    assert.equal(await categories.locator('button:visible').count(), 8)
+    await categories.getByText('2 more categories').click()
+    assert.equal(await categories.locator('button:visible').count(), 10)
+    assert(await categories.evaluate(el => el.scrollHeight === el.clientHeight))
+    await click('Route 9')
+    assert.equal(await page.locator('#finance-rows li').count(), 5)
+    assert.equal(page.url(), origin + '/#finance=transactions')
+    await page.goBack()
+    await page.locator('#finance-spending-title:focus').waitFor()
+    assert.equal(await categories.locator('button:visible').count(), 10)
+    await page.goForward()
+    await page.locator('#finance-transactions:focus').waitFor()
+    assert.equal(await page.locator('#finance-kind').inputValue(), 'category:Route 9')
+    await click('Clear filters')
+    const search = page.locator('#finance-search')
+    await search.fill('Fare')
+    await click('Possible repeats (27)')
+    assert.match(await page.locator('#finance-count').innerText(), /25 of 27 · Spending \$27\.00/)
+    await click('Show more transactions')
+    const first = page.locator('#finance-rows li:focus')
+    assert.equal(await first.locator('div').evaluate(el => el.firstChild.textContent), 'Fare 51')
+    assert(await first.evaluate(el => el.getBoundingClientRect().top >= document.querySelector('#finance-nav').getBoundingClientRect().bottom))
+    assert.equal(await search.inputValue(), 'Fare')
+    assert.equal(await page.locator('#finance-kind').inputValue(), 'repeat')
+    assert(await page.locator('#finance-more').isHidden())
+    assert.equal(reads, 1)
+  })
+
+test('Finance: scrolling in either direction updates the section and Back returns to the source of a breakdown',
+  browserOptions, async t => {
+    const today = '2026-02-08'
+    let reads = 0
+    const finance = () => {
+      reads++
+      return { today, start: '2026-02-01', end: today, checked: Date.now(),
+        assets: 10000, liabilities: 0, netWorth: 10000, income: 0, spending: 1200,
+        accounts: [{ name: 'Private bank', type: 'depository', balance: 10000, liability: false }],
+        transactions: Array.from({ length: 12 }, (_, i) => ({
+          date: today, account: 0, name: `Fare ${i}`, group: 'spending', amount: -100, category: `Route ${i % 6}`,
+        })) }
+    }
+    const { page, origin, click } = await homePage(t, { finance })
+    const active = name => page.locator('#finance-nav [aria-current=location]').filter({ hasText: name }).waitFor()
+    await page.setViewportSize({ width: 390, height: 730 })
+    await page.locator('#open-finance').click()
+    await active('Summary')
+    await page.locator('#finance-nav [data-target=transactions]').click()
+    await active('Transactions')
+    // Leave just the top edge of the list on screen. Its heading is below
+    // the fold, with Spending still filling the useful part of the viewport.
+    await page.locator('.finance-review').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - innerHeight + 8))
+    await active('Spending')
+    await click('Route 3')
+    assert.equal(page.url(), origin + '/#finance=transactions')
+    await active('Transactions')
+    await page.goBack()
+    await page.locator('#finance-spending-title:focus').waitFor()
+    assert.equal(page.url(), origin + '/#finance=spending')
+    await page.goForward()
+    await page.locator('#finance-transactions:focus').waitFor()
+    assert.equal(await page.locator('#finance-kind').inputValue(), 'category:Route 3')
+    await page.locator('#finance-accounts-title').evaluate(el => el.scrollIntoView())
+    await active('Accounts')
+    await click('View transactions for Private bank')
+    await page.goBack()
+    await page.locator('#finance-accounts-title:focus').waitFor()
+    assert.equal(page.url(), origin + '/#finance=accounts')
+    await page.evaluate(() => scrollTo(0, 0))
+    await active('Summary')
+    assert.equal(await page.evaluate(() => history.state), null)
+    assert.equal(reads, 1)
+  })
+
 test('Finance: a later destination during loading reuses the read, explains missing sections and offers an offline plan',
   browserOptions, async t => {
     const first = Promise.withResolvers(), began = Promise.withResolvers()
@@ -2348,11 +3051,11 @@ test('Finance: a monthly limit stays local, checks each month and opens only the
       ],
     }
   }
-  const { page, click } = await homePage(t, { finance })
+  const { page, click, origin } = await homePage(t, { finance })
   const field = name => page.locator(`#finance-${name}`)
   const toggle = field('limit').locator('summary'), amount = field('limit-amount')
   const category = field('limit-category'), result = field('limit-result')
-  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href]))
+  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, history.state]))
   const blank = async () => {
     assert.equal(await amount.inputValue(), '')
     assert.equal(await category.inputValue(), '')
@@ -2403,6 +3106,7 @@ test('Finance: a monthly limit stays local, checks each month and opens only the
   await toggle.click()
   await amount.fill('1426.73')
   assert.equal(await storage(), initial)
+  assert.equal(page.url(), origin + '/#finance=transactions')
   assert.deepEqual(reads, [[0, 1], [0, 2]])
   await page.locator('#go-home').click()
   await blank()
@@ -8952,9 +9656,11 @@ test('Home Hub on private HTTPS shares both remotes, traffic and indoor history 
 
 test('Finance on private HTTPS uses only the configured reader after unlock', browserOptions, async t => {
   const reads = []
+  let setup = true
   const finance = (month, signal, span, isRemote) => {
     assert.equal(isRemote, true)
     reads.push([month, span])
+    if (setup) return { today: '2026-01-09', setup: true }
     return { checked: Date.now(), today: '2026-01-09', start: '2026-01-01', end: '2026-01-09',
       assets: 1200, liabilities: 0, netWorth: 1200, income: 0, spending: 0, transactions: [],
       accounts: [{ name: 'Example savings', type: 'depository', balance: 1200, liability: false }] }
@@ -8967,10 +9673,19 @@ test('Finance on private HTTPS uses only the configured reader after unlock', br
   assert.equal((await read({ grant, month: 0 }, 'http://localhost:8765')).status, 403)
   assert.equal((await read({ grant, month: 0, key: 'untrusted' })).status, 400)
   assert.deepEqual(reads, [])
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('#open-finance').click()
+  await page.locator('#finance-setup').waitFor()
+  assert.equal(await page.locator('#finance-editor').getAttribute('href'), null)
+  assert(await page.locator('#finance-body').isHidden())
+  assert(await page.locator('#finance-retirement').isVisible())
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.deepEqual(reads, [[0, 1]])
+  setup = false
+  await page.locator('#finance-refresh').click()
   await page.locator('#finance-accounts').getByText('Example savings').waitFor()
   assert(await page.locator('#finance-editor').isHidden())
-  assert.deepEqual(reads, [[0, 1]])
+  assert.deepEqual(reads, [[0, 1], [0, 1]])
   const locked = page.waitForResponse(res => res.url() === remote + '/lock')
   await page.getByRole('button', { name: 'Lock', exact: true }).click()
   assert.equal((await locked).status(), 204)
@@ -8993,7 +9708,9 @@ test('the HTTPS hostname can enroll and unlock with its own passkey and hides un
   const signed = page.waitForResponse(response => response.url() === origin + '/auth/finish'
     && !!response.request().postDataJSON().credential?.response?.signature)
   await page.getByRole('button', { name: 'Unlock with passkey' }).click()
-  const { grant, idle, projector, homatics, airthings, finance } = await (await signed).json()
+  const { grant, idle, projector, homatics, airthings, finance, knowledge } = await (await signed).json()
+  assert.equal(knowledge, false)
+  assert.equal((await forward(server, new URL(remote).host, '/knowledge', JSON.stringify({ grant, action: 'load' }), remote)).status, 404)
   assert.equal(finance, false)
   assert.equal((await forward(server, new URL(remote).host, '/finance', JSON.stringify({ grant, month: 0 }), remote)).status, 404)
   assert.equal(projector, undefined)

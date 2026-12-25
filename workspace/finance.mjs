@@ -70,6 +70,9 @@ export function pinnedReader(certificate, port = 3078) {
   })
 }
 
+export const editorHost = host => typeof host === 'string' &&
+  /^[a-z0-9][a-z0-9-]{0,62}\.[a-z0-9][a-z0-9-]{0,62}\.ts\.net$/.test(host)
+
 export function validFinanceSettings(config) {
   const accounts = config?.accounts
   if (!Array.isArray(accounts) || accounts.length > 32
@@ -84,6 +87,7 @@ export function validFinanceSettings(config) {
   const managed = config.managed
   if (config.key !== undefined || typeof managed?.id !== 'string' || !/^[a-f0-9]{32}$/.test(managed.id)
       || !['local', 'both'].includes(managed.access) || typeof managed.certificate !== 'string'
+      || (managed.editor !== undefined && (managed.access !== 'both' || !editorHost(managed.editor)))
       || (accounts.length ? !key(managed.apiKey) : managed.apiKey !== undefined)) return false
   try { pinnedReader(managed.certificate) } catch { return false }
   return true
@@ -100,8 +104,8 @@ function settings(directory, remote, transport) {
 
 // Evaluate at sign-in and again on every read. The Mac can connect or remove
 // Finance without restarting the dashboard or changing its other sources.
-export function dashboardFinance(directory) {
-  const read = (month, job, span, remote) => financeSource({ directory, remote })?.(month, job, span)
+export function dashboardFinance(directory, tailnet) {
+  const read = (month, job, span, remote) => financeSource({ directory, remote, tailnet })?.(month, job, span)
   read.available = remote => !!settings(directory, remote)
   return read
 }
@@ -313,7 +317,7 @@ async function linkSplits(read, parents, items) {
   return parents.length
 }
 
-export function financeSource({ directory, transport, now = Date.now, remote = false, readerPort = 3078 }) {
+export function financeSource({ directory, transport, now = Date.now, remote = false, readerPort = 3078, tailnet }) {
   if (!settings(directory, remote, transport)) return
   return async (month, job, span = 1) => {
     const config = settings(directory, remote, transport)
@@ -330,6 +334,7 @@ export function financeSource({ directory, transport, now = Date.now, remote = f
       signal.throwIfAborted()
       check(JSON.stringify(settings(directory, remote, transport)) === JSON.stringify(config))
       if (gateway && !remote) data.localEditor = true
+      if (gateway && remote && tailnet && config.managed.editor === tailnet) data.remoteEditor = true
       return data
     }
     if (!config.accounts.length) {

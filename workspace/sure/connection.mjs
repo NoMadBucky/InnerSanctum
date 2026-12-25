@@ -47,6 +47,7 @@ export async function connect(app, access) {
   privateDirectory(app.target.workspace)
   ensure(!connection(app), 'Finance is already linked. Use select or disconnect first.')
   const managed = { id: app.state.id, certificate: app.certificate(), access }
+  if (access === 'both' && app.editor) managed.editor = app.editor.host
   await activate(app, null, { managed, accounts: [] })
 }
 

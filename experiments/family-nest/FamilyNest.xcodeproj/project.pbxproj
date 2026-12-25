@@ -7,6 +7,7 @@
 
 /* Begin PBXBuildFile section */
 		F10000000000000000000011 /* FamilySignal in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000012 /* FamilySignal */; };
+		F20000000000000000000015 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000014 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -23,6 +24,7 @@
 		F10000000000000000000001 /* FamilyNest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FamilyNest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F20000000000000000000001 /* NestPreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NestPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F20000000000000000000002 /* NestPreview.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NestPreview.xcconfig; sourceTree = "<group>"; };
+		F20000000000000000000014 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F30000000000000000000001 /* NestPreviewUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NestPreviewUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -54,6 +56,7 @@
 			children = (
 				F10000000000000000000002 /* FamilyNest */,
 				F20000000000000000000002 /* NestPreview.xcconfig */,
+				F20000000000000000000014 /* PrivacyInfo.xcprivacy */,
 				F30000000000000000000002 /* NestPreviewUITests */,
 				F10000000000000000000004 /* Products */,
 			);
@@ -142,7 +145,7 @@
 		F2000000000000000000000E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (F20000000000000000000015 /* PrivacyInfo.xcprivacy in Resources */);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		F1000000000000000000000E /* Resources */ = {

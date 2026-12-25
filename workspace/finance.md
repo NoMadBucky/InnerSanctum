@@ -1,18 +1,22 @@
 ---
 type: Reference
 title: Household finance with Sure
-description: Review household balances and daily spending, compare statements and try retirement dates in a read-only trial with fictional data.
+description: Prepare a manual CSV import, review balances and daily spending, check statements and compare retirement dates. Includes fictional tests of Sure and recovery.
 tags: [finance, investments, retirement, planning, research, privacy]
 sources:
   - resource: Household finance and investment collaboration goals, 2026-12-25
   - resource: /workspace/README.md
   - resource: /workspace/finance.mjs
+  - resource: /workspace/public/finance.js
   - resource: /workspace/public/finance-review.js
   - resource: /workspace/public/finance-plan.js
   - resource: /workspace/sure/trial.mjs
   - resource: /workspace/sure/household.rb
   - resource: /workspace/sure/statements.mjs
   - resource: /workspace/sure/recovery.rb
+  - resource: /workspace/sure/README.md
+  - resource: /workspace/sure/manage.mjs
+  - resource: /workspace/sure/rehearse.mjs
   - resource: https://github.com/we-promise/sure
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.9
@@ -46,6 +50,12 @@ sources:
   - resource: https://docs.sure.am/guides/key-concepts/transfers
   - resource: https://docs.sure.am/guides/app-features/csv-imports
   - resource: https://docs.sure.am/providers/simplefin
+  - resource: https://beta-bridge.simplefin.org/
+  - resource: https://beta-bridge.simplefin.org/search-institutions
+  - resource: https://beta-bridge.simplefin.org/info/security
+  - resource: https://beta-bridge.simplefin.org/info/privacy
+  - resource: https://beta-bridge.simplefin.org/info/developers
+  - resource: https://docs.sure.am/providers/transaction-history
   - resource: https://docs.sure.am/providers/snaptrade
   - resource: https://docs.snaptrade.com/docs/broker-access-guide
   - resource: https://www.fidelity.com/trading/the-fidelity-account
@@ -97,13 +107,24 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
 
 # Household finance with Sure
 
-**December 25, 2026 · Local trial.** Use **Sure** as the household ledger.
+**December 25, 2026 · Manual setup.** Sure is installed on the Mac with
+an empty household. Bank sync is off. The first encrypted backup passed a
+restore in separate local storage. The approved dashboard audience includes
+localhost and private Tailscale HTTPS, including remembered browsers.
+The initial connection has no account selection or API key. Both dashboards
+can show the setup steps and retirement planner. Only the Mac can open
+the Sure editor. Keep real records out pending the
+[security and recovery checks](#next-household-checks).
+
+Start with [one statement](#before-the-first-household-statement) and
+[manual entry or a CSV](#prepare-a-manual-import).
 The [Finance view](README.md#household-finance) shows what we own and owe,
 what we spent and which entries to review. You can [check a statement](#check-a-statement)
 or [compare retirement dates](#compare-retirement-dates) in the open tab.
-The trial used fictional data only. Brokerage setup, investment performance
-and family collaboration are on hold. No live deployment or financial
-connection was made.
+The [Mac operator guide](sure/README.md) covers the persistent service,
+account selection and recovery. The [offline preview](README.md#try-finance-offline)
+works without a connection. Brokerage setup, investment performance and
+family collaboration are on hold.
 
 The December 23 comparison favored Actual plus Portfolio Performance for
 envelope budgeting and returns. Starting fresh changes the choice: the
@@ -113,6 +134,16 @@ Running both Sure and Actual would require matching imports, transfers and
 corrections across two ledgers without resolving portfolio sharing.
 
 ## Review the household
+
+Start in **Summary**. The top figures answer two different questions:
+what we own and owe **now**, and what came in and went out **over the
+selected dates**. Choose a day, the past week or **Needs review** to
+open just those transactions. The section bar stays in reach as you
+scroll. Use **Summary** to get back to the period selector. After you
+choose an amount or account to inspect its transactions, Back returns to
+the section you came from, even if you scrolled there. Only section names
+appear in the address. The [dashboard guide](README.md#household-finance)
+lists the direct links.
 
 1. **Accounts.** Start with the selected USD balances. List each joint
    account once. Value the house and vehicle separately from any loans.
@@ -129,7 +160,9 @@ corrections across two ledgers without resolving portfolio sharing.
    In **Compare spending**, the first 25 days of December are compared
    with November 1–25 in the sample. The shorter span determines how many
    days count, including in February. Select an amount to see the entries
-   for that category and date range. [Check a monthly spending limit](#check-a-monthly-spending-limit)
+   for that category and date range. **Spending by category** shows the
+   first eight categories; expand the list to see the rest.
+   [Check a monthly spending limit](#check-a-monthly-spending-limit)
    for the whole household or a single category. Check coverage before
    interpreting a change: an incomplete import can make spending look lower.
    Open **Balance changes** to see the opening, change and closing for bank
@@ -141,7 +174,8 @@ corrections across two ledgers without resolving portfolio sharing.
    or its final seven days to see the entries behind those figures.
    The seven-day option appears when all seven dates are loaded. In the
    list, **Today** or **Latest** opens the most recent day with activity.
-   Narrow the list by day, account, activity or text.
+   Narrow the list by day, account, activity or text. Quick filters
+   respect the account and search text. Select one again to turn it off.
    Choose a month label, account or spending category to see its entries.
    **Net spending** includes tagged refunds. Filtered income and spending
    cover all matches, including later pages. The totals above the list stay
@@ -219,7 +253,7 @@ principal calculation and can be checked against a statement.
 
 ## Check a monthly spending limit
 
-Under **Spending by category**, open **Check a monthly spending limit**.
+Under **Spending & activity**, open **Check a monthly spending limit**.
 Choose **All net spending** or one of the categories with recorded activity.
 Enter a limit and select **Check limit**. Select the net amount in a result
 to see the purchases and refunds behind it.
@@ -268,10 +302,15 @@ leaving Finance or locking clears them. **Through** stays unchanged.
 
 ## Compare retirement dates
 
-Open **Compare retirement dates**. The offline preview has **Use sample
-plan**. Choose **Compare dates**, then expand **Year by year** for either
-date. Only the numbers entered here fund the plan. A house, emergency
-fund or another person's savings never enter it automatically.
+Choose **Retirement** from Home or the Orb to start without reading Sure.
+Opening **Household summary** keeps the draft, results and original local
+start date in the tab. If that read fails, you can keep working on the
+plan. **Refresh** clears the draft.
+
+In the offline preview, open **Compare retirement dates** and select
+**Use sample plan**. Choose **Compare dates**, then expand **Year by year**
+for either date. Only the numbers entered here fund the plan. A house,
+emergency fund or another person's savings never enter it automatically.
 
 Use after-tax amounts in today's dollars, including housing, debt payments
 and health care in spending. Measure all dates from today, including when
@@ -316,6 +355,19 @@ refreshing, changing periods, leaving Finance or locking clears the inputs.
 
 ## What works in the trial
 
+The [persistent service rehearsal](sure/rehearse.mjs) used temporary
+volumes, loopback ports, credentials and a passkey dashboard. It checked
+a fresh one-owner household, closed registration, an empty connection
+without an API key, private routing and the pinned TLS reader. A $250
+checking account showed $237.66 after a $12.34 purchase. A second account
+stayed out. Selecting a nonexistent account left the previous connection
+intact. The test also interrupted renewal, expired a key and checked that
+each superseded key was denied. These checks used simulated Keychain
+items and a virtual passkey.
+
+The separate trial below exercises a larger fictional household and
+generates the offline example.
+
 The [disposable trial](sure/trial.mjs) ran Sure v2026.12.9, its worker,
 PostgreSQL and Redis on an internal Docker network with no published
 ports. [Sure calculated the balances](sure/household.rb) from opening
@@ -358,6 +410,16 @@ matched once across 40 pages, including repeated amounts on leap day.
 
 ### Recovery and export
 
+The [persistent backup](sure/backup.mjs) streams the database, uploads,
+Redis and settings into an encrypted archive. The rehearsal restarted the
+original household, rejected an incorrect recovery key and restored a
+second installation with both PNG receipts. It checked the new password
+and certificate, rejection of the old browser session and API key, a
+fresh backup and a separately approved account selection in the test.
+The original and restored dashboards could be disconnected independently.
+Follow the [recovery procedure](sure/README.md#recover-on-a-new-mac)
+before trusting an independent copy.
+
 The [restore rehearsal](sure/recovery.rb) recovered a PostgreSQL dump,
 generated application keys, reader settings and the single sample receipt
 from an encrypted temporary backup. A fresh application container used a
@@ -374,9 +436,10 @@ portable exports.
 
 ## Before the first household statement
 
-Use fictional figures until the [security and recovery checks](#next-household-checks)
-are complete and a rollout is approved. No earlier ledger is needed. Pick
-one statement cycle and an opening date just before its first transaction.
+Keep test figures in a disposable household or the offline preview. After
+the [security and recovery checks](#next-household-checks) and approval
+for real entries, pick one closed statement cycle and an opening date
+on the day before that cycle.
 Use the same date for the whole household wherever possible. Keep the
 inventory and statements private and outside the checkout.
 
@@ -396,21 +459,117 @@ any differences in Sure before advancing **Through**. Never put bank
 credentials, full account numbers or statement files in the dashboard
 configuration.
 
+### Prepare a manual import
+
+On the Mac, use Finder → Go → Go to Folder and open
+`~/Library/Application Support/Inner Sanctum Finance/Manual Imports.noindex/`.
+**Start Here.html** works offline. The two CSV templates contain headers
+only. Work on copies in the private folder, outside Git and cloud storage.
+Sure does not watch the folder. The encrypted Sure backup covers the
+ledger and its uploads, excluding these working files.
+
+1. Start with one checking account. In Sure, enter its opening balance
+   and date manually, or import **Accounts.csv** once for new accounts.
+   Open the account menu → **Settings → Imports → New Import → Raw Data
+   → Import accounts**. Under **Entity Type**, select `Account type`.
+   Match `Name`, `Balance`, `Currency` and `Balance Date` by name. Use
+   USD and change the date format to **YYYY-MM-DD**. Review the rows,
+   assign checking and savings to **Depository** and publish once.
+2. Use the bank's file if the [CSV importer](https://docs.sure.am/guides/app-features/csv-imports)
+   can map it. Otherwise use **Transactions.csv**. Fill `Date`, `Amount`,
+   `Name`, `Account` and optional `Category`. Use one posted entry per row,
+   ISO dates (`YYYY-MM-DD`), plain decimal amounts and the exact account
+   name. Leave opening balances and pending authorizations out.
+3. Return to **New Import → Raw Data**. **Import transactions** appears
+   once an account exists. For a single statement, choose that account
+   under **Account (optional)** before uploading. Sure assigns every row
+   to it and skips the `Account` column. Check the file contains only
+   that account's transactions. For the template, map `Date`, `Amount`,
+   `Name` and `Category`, then choose **YYYY-MM-DD**, **Signed amount**
+   and **Incomes are positive**. Verify the signs and dates separately for
+   bank exports. Review the category and tag assignments. Leave blank
+   tags unassigned. Check the rows and final count before **Publish import**.
+4. Match the closing balance and every posted line against the statement.
+   Check apparent duplicates before changing anything. Make a fresh
+   [verified backup](sure/README.md#back-up-and-test-recovery) before
+   selecting the account for the dashboard.
+
+In a disposable household, Sure's import screens created two private
+accounts and added four entries to checking. The closing balance was
+$1,178.25 from a $1,000 opening. Savings stayed at $250. A separate test
+of the importer kept all four transaction IDs on a second import, including
+two identical fares. Different files or changes to descriptions can affect
+matching.
+
 ## Next household checks
 
-1. Confirm [patch support](#what-sure-offers) for the intended Sure release.
-   The dashboard's configured reader is available on localhost and private
-   HTTPS, including [remembered browsers](README.md#stay-signed-in-on-a-personal-browser).
-   Review access to both before connecting accounts. Agree on backup
-   location, retention, recovery key custody and how to restore the complete
-   upload store on a clean machine.
-2. For a separately authorized rollout, agree on the service, account list,
-   settings, verification and rollback. Start with manual valuations and
-   statements. Check one complete cycle before considering automation.
+1. Confirm [patch support](#what-sure-offers) for the pinned release.
+   Agree on backup location, retention and independent recovery key custody.
+   Test a separate backup copy on a clean machine.
+2. Keep bank sync off. Review [remembered
+   browsers](README.md#stay-signed-in-on-a-personal-browser) for both
+   localhost and private Tailscale HTTPS. Confirm the account
+   list, verification and [rollback](sure/README.md#renew-or-withdraw-access)
+   before granting the dashboard read access.
 3. Verify any future bill reminders against actual open occurrences. Sure's
    [recurring transaction model](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/recurring_transaction.rb#L528-L549)
    describes `next_expected_date` as a cached hint that can remain stale
    after payment. Keep it out of due-date reminders.
+
+## Pilot a bank connection
+
+**Deferred.** For local storage only, use manual entry or CSV. The Mac runs Sure,
+stores the ledger and receipts in local Docker volumes and writes encrypted
+backups locally. Keep source files and backups out of cloud-synced folders.
+Choose localhost-only dashboard access to keep the displayed figures on
+the Mac as well.
+
+[SimpleFIN Bridge](https://beta-bridge.simplefin.org/) is the first option
+for supported US checking, savings and credit cards. It costs $1.50 per
+month or $15 per year, plus tax. [Check the institution by name](https://beta-bridge.simplefin.org/search-institutions)
+before subscribing. SimpleFIN [uses MX](https://beta-bridge.simplefin.org/info/security)
+to connect to institutions. Its [privacy policy](https://beta-bridge.simplefin.org/info/privacy)
+says MX retains account and transaction data indefinitely and removes the
+associated data within two weeks of deleting the account or connection.
+Revoking an app token and deleting the connection are separate actions.
+
+The read-only feed is designed for [daily updates](https://beta-bridge.simplefin.org/info/developers)
+and cannot move money. History varies by institution.
+[Import a CSV](https://docs.sure.am/guides/app-features/csv-imports) for
+unsupported accounts. Before importing older rows into an account, verify
+that Sure can target that account and that the dates do not overlap.
+
+The tested household installation keeps Sure and its worker on an internal
+network, with automatic sync off. A live SimpleFIN pilot needs a separately
+reviewed path for Sure and its worker to reach the approved provider over
+HTTPS. Keep the editor on the Mac and the Inner Sanctum reader read-only.
+Confirm [release support and recovery](#next-household-checks) before
+authorizing real records.
+
+1. Authorize one checking account and check what the SimpleFIN connection
+   will share. If it includes other accounts you do not want Sure to
+   receive, use CSV instead. In Sure, open **Settings → Bank sync → SimpleFIN**,
+   paste the one-time setup token and choose **Save and connect**. In
+   **Accounts → Set Up New Accounts**, choose the checking account. Sure can
+   retain raw feed data for accounts you skip. Selecting an account for
+   Inner Sanctum controls dashboard visibility only.
+2. Run a manual sync in Sure. Check the posted balance and each posted row
+   against one statement. If the account already exists in Sure, match it
+   to the existing ledger and check overlapping dates before adding more
+   history. A correct current balance does not prove the history is complete.
+3. Make and verify a fresh backup, then select the account for Inner
+   Sanctum. **Refresh** in Finance rereads Sure; it does not refresh the
+   bank feed. **Read** is the dashboard retrieval time. Update **Through**
+   only after checking the record against the institution. Check in Sure
+   for the last successful feed sync and any reconnection notice.
+4. To stop the feed, revoke Sure’s access in SimpleFIN and confirm in Sure
+   that new syncs fail. For removal from MX, delete the connection at
+   SimpleFIN. Leave the ledger intact. Sure’s own **Delete connection**
+   warns of data loss; make a verified backup before any removal in Sure.
+   [Dashboard disconnect](sure/README.md#renew-or-withdraw-access) revokes
+   the Inner Sanctum read key. A restored database can contain provider
+   credentials; keep it offline from the provider and revoke the old
+   access there before enabling sync on a recovered installation.
 
 ## Finance in Inner Sanctum
 
@@ -425,10 +584,8 @@ The longer-term goal is to answer four questions from Finance:
 
 Start with manual valuations and statement imports. Show **Current through**
 on each account so a monthly import cannot look like today's activity.
-Consider [SimpleFIN](https://docs.sure.am/providers/simplefin) for banking
-or [SnapTrade](https://docs.sure.am/providers/snaptrade) for brokerage
-accounts only after checking institution coverage, costs, consent and
-overlap with imported history. Each connection needs a separate decision.
+Keep the [bank pilot](#pilot-a-bank-connection) on hold. Brokerage sync through
+[SnapTrade](https://docs.sure.am/providers/snaptrade) is a separate decision.
 
 ## What Sure offers
 

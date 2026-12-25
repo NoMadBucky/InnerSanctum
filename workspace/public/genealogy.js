@@ -461,6 +461,7 @@ function wholeTree({ element, people, families, start, name, choose, expand, sig
     if (action) { event.preventDefault(); action.click() }
   }
   function select(id, route, follow, focus) {
+    const changedWhileHidden = !fitting && !focus && id !== selected
     selected = id
     const path = new Set()
     for (let at = id; at !== undefined; at = route.get(at)?.child) path.add(at)
@@ -488,7 +489,7 @@ function wholeTree({ element, people, families, start, name, choose, expand, sig
     const details = [person.id, ...[person.birth, person.death].map((event, i) =>
       event && `${event.type || (i ? 'Death' : 'Birth')}: ${event.date}`)].filter(Boolean)
     label.replaceChildren(element('strong', name(person)), element('small', details.join(' · ')))
-    if (follow) focusPerson()
+    if (follow || changedWhileHidden) focusPerson()
     if (focus) nodes[id].card.focus({ preventScroll: true })
   }
   return { root, select, enlarge, focus: () => nodes[selected].card.focus({ preventScroll: true }) }
@@ -525,7 +526,7 @@ function familyView({ element, tree, clear, totals, related, signal }) {
   branch.setAttribute('role', 'group')
   branch.setAttribute('aria-label', 'Family relationships')
   const back = element('button', '← Previous person')
-  const home = element('button', tree.starts ? 'Back to me' : 'Starting person')
+  const home = element('button')
   const frame = element('div'), room = element('dialog')
   room.className = 'tree-room'
   room.setAttribute('aria-label', 'Expanded family tree')
@@ -542,7 +543,7 @@ function familyView({ element, tree, clear, totals, related, signal }) {
   overview.className = 'tree-overview'
   explorer.className = 'tree-explorer'
   trail.className = 'tree-trail'
-  let start, selected, ancestry, choosing, chart, browse, map, mapLife, whole = false
+  let start, personal, selected, ancestry, choosing, chart, browse, map, mapLife, whole = false
   const history = []
   const name = person => person.name || person.id || 'Unnamed person'
   const normalize = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -662,6 +663,7 @@ function familyView({ element, tree, clear, totals, related, signal }) {
     if (options.childElementCount && event.key === 'Escape') {
       event.preventDefault()
       options.querySelector('button').click()
+      if (whole) map.focus()
       return
     }
     if (!event.target.matches('.tree-focus, .tree-map-person, .tree-directions button, .tree-options .tree-person')) return
@@ -684,6 +686,8 @@ function familyView({ element, tree, clear, totals, related, signal }) {
     map.enlarge.focus({ preventScroll: true })
     map.root.scrollIntoView({ block: 'nearest' })
   }
+  // A top-layer dialog must leave the page when another panel takes over.
+  signal.addEventListener('deactivate', collapse)
   function expand() {
     if (room.open) return collapse()
     room.append(view)
@@ -751,6 +755,7 @@ function familyView({ element, tree, clear, totals, related, signal }) {
     change.onclick = () => pickStart()
     heading.append(element('strong', `From ${name(people[start])}`), change)
     overview.replaceChildren(heading)
+    browse = undefined
     chart = element('div')
     chart.className = 'tree-chart'
     chart.append(element('h3', 'Generations'))
@@ -918,7 +923,9 @@ function familyView({ element, tree, clear, totals, related, signal }) {
     mapLife?.abort()
     map?.root.remove()
     map = undefined
+    if (start === undefined && tree.starts) personal = id
     start = id
+    home.textContent = id === personal ? 'Back to me' : 'Starting person'
     history.length = 0
     ancestry = ancestryFrom(people, parentIds, start)
     summaries()
@@ -1176,7 +1183,10 @@ export function genealogyPanel({ element, data, request, signal }) {
   clear()
   if (data.sampleTree) open(data.sampleTree)
   function show(active) {
-    if (!active) cancel()
+    if (!active) {
+      visit?.signal.dispatchEvent(new Event('deactivate'))
+      cancel()
+    }
     else {
       checkExpiry()
       if (!visible && !expires && data.genealogyKeychain && !data.sampleTree) run('status')

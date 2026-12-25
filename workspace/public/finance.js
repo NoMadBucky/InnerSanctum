@@ -36,12 +36,14 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
   const limitPanel = field('limit'), limitAmount = field('limit-amount'), limitCategory = field('limit-category')
   const limitResult = field('limit-result')
   let data, controller, pending, tab, offset = 0, length = 1, limit
-  const retirement = bindRetirement({ element, field, samplePlan, today: () => data.today })
+  // A plan started without Sure keeps its original local start date when
+  // the household is opened, even if the ledger uses another time zone.
+  let planDate
+  const retirement = bindRetirement({ element, field, samplePlan, today: () => planDate ?? data.today })
 
-  // A jump or keyboard focus identifies the intended column when Accounts
-  // and Spending sit side by side. Keep it marked until it leaves the screen.
+  // Follow the section just below the sticky bar. A sliver of the previous
+  // section at either edge of the screen shouldn't keep it highlighted.
   const sections = [...body.querySelectorAll('[data-finance-section]')]
-  const visible = new Set()
   let current
   function mark(section) {
     if (section === current) return
@@ -51,21 +53,32 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       else button.removeAttribute('aria-current')
     }
   }
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) visible.add(entry.target)
-      else visible.delete(entry.target)
+  function trackSection() {
+    if (body.hidden) return
+    const top = Math.max(0, nav.getBoundingClientRect().bottom)
+    const line = top + 48
+    // A short filtered list can reach the end of the page before its
+    // heading reaches the bar. Respect an explicit jump to a nearby form.
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1) {
+      if (current?.contains(document.activeElement) && document.activeElement.getBoundingClientRect().top >= top) return
+      return mark(review)
     }
-    if (!body.hidden && !visible.has(current)) mark(sections.find(section => visible.has(section)))
-  })
-  for (const section of sections) observer.observe(section)
+    // Focus or a deliberate jump picks the column on a wide screen.
+    const bounds = current?.getBoundingClientRect()
+    if (bounds && bounds.top <= line && bounds.bottom > line) return
+    mark(sections.find(section => section.getBoundingClientRect().bottom > line) ?? review)
+  }
+  window.addEventListener('scroll', trackSection, { passive: true, signal })
+  window.addEventListener('resize', trackSection, { signal })
+  const observer = new ResizeObserver(trackSection)
+  observer.observe(body)
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
   body.addEventListener('focusin', event => {
     const section = event.target.closest('[data-finance-section]')
     if (section) mark(section)
   }, { signal })
 
-  function clear() {
+  function clear({ keepPlan = false } = {}) {
     controller?.abort()
     pending = null
     data = null
@@ -92,7 +105,10 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     clearLimit()
     statement.open = false
     resetStatement()
-    retirement.clear()
+    if (!keepPlan) {
+      retirement.clear()
+      planDate = undefined
+    }
     span.checked = false
     search.value = kind.value = status.textContent = ''
     kind.options[1].textContent = 'Needs review'
@@ -112,13 +128,24 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     target.scrollIntoView({ block: 'start' })
   }
 
-  function showRows({ account = '', day = '', activity = '' } = {}) {
-    filter.value = account
-    when.value = day
-    kind.value = activity
-    search.value = ''
-    quickFilters()
-    focus(field('transactions'))
+  function go(destination, from) {
+    tab = destination
+    visit?.(destination, from)
+    jumpTo(destination)
+  }
+
+  function openRows({ account = '', day = '', activity = '' } = {}) {
+    return ({ currentTarget }) => {
+      // The button identifies the source even after manual scrolling, or
+      // on a touch device where activating a button may not give it focus.
+      const from = limitPanel.contains(currentTarget) ? 'limit' : currentTarget.closest('[data-finance-section]').dataset.financeSection
+      filter.value = account
+      when.value = day
+      kind.value = activity
+      search.value = ''
+      quickFilters()
+      go('transactions', from)
+    }
   }
 
   function prepareStatement() {
@@ -181,7 +208,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
         if (account.history) ledger.add(new Option(name, index))
         const row = element('li'), label = element('div'), button = element('button', name)
         button.setAttribute('aria-label', `View transactions for ${name}`)
-        button.onclick = () => showRows({ account: index })
+        button.onclick = openRows({ account: index })
         const date = account.through ? `Through ${fullDay(account.through)}` : 'Coverage unknown'
         const info = element('small', [types[account.type] ?? 'Account', account.owner, account.source].filter(Boolean).join(' · ') + ' · ')
         const check = element('span', date)
@@ -212,12 +239,16 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     const groups = spendingByCategory(data.transactions)
     if (!groups.size) list.textContent = 'No spending recorded in this period.'
     const positive = [...groups.values()].reduce((sum, value) => sum + Math.max(0, value), 0)
+    // A bounded first group keeps the most significant expenses in view.
+    // Use a disclosure for the rest so the page scrolls as one on phones.
+    const first = 8
+    let target = list
     for (const [name, total] of [...groups].sort((a, b) => b[1] - a[1])) {
       const item = element('div'), button = element('button', name)
       const activity = `category:${name}`
       field('groups').append(new Option(name, activity))
       limitCategory.add(new Option(name, name))
-      button.onclick = () => showRows({ activity })
+      button.onclick = openRows({ activity })
       const bar = element(total < 0 ? 'small' : 'meter')
       if (total < 0) bar.textContent = 'Net refund'
       else {
@@ -226,7 +257,13 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
         bar.setAttribute('aria-hidden', 'true')
       }
       item.append(button, bar, element('strong', dollars(total)))
-      list.append(item)
+      if (target === list && list.childElementCount === first) {
+        target = element('details')
+        const count = groups.size - first
+        target.append(element('summary', count === 1 ? '1 more category' : `${count} more categories`))
+        list.append(target)
+      }
+      target.append(item)
     }
   }
 
@@ -246,7 +283,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
           const activity = category ? `category:${category}` : 'spending'
           const button = element('button', `${dollars(net)} net spending`)
           button.setAttribute('aria-label', `View ${category || 'net spending'}, ${rangeName(start, end)}: ${dollars(net)}`)
-          button.onclick = () => showRows({ day: length === 2 ? start.slice(0, 7) : '', activity })
+          button.onclick = openRows({ day: length === 2 ? start.slice(0, 7) : '', activity })
           const message = difference === 0 ? 'At limit'
             : `${dollars(Math.abs(difference))} ${difference < 0 ? 'over' : 'below'} limit`
           row.append(button, ' · ', element('strong', message))
@@ -320,7 +357,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     for (const { group, change } of first.movements) {
       const row = element('li'), button = element('button', bankLabels[group])
       button.setAttribute('aria-label', `Bank accounts: ${bankLabels[group]}, ${signed(change)}`)
-      button.onclick = () => showRows({ account: 'banks', activity: group })
+      button.onclick = openRows({ account: 'banks', activity: group })
       button.append(element('strong', signed(change)))
       row.append(button)
       list.append(row)
@@ -342,7 +379,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       const button = element('button')
       button.append(element('span', title), element('small', detail))
       if (filters.activity === 'review') button.className = 'finance-flagged'
-      button.onclick = () => showRows(filters)
+      button.onclick = openRows(filters)
       list.append(button)
     }
     function period(title, start) {
@@ -385,7 +422,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
         const { label, day } = periods[index]
         const button = element('button', dollars(value))
         button.setAttribute('aria-label', `${name}, ${label}: ${dollars(value)}`)
-        button.onclick = () => showRows({ day, activity })
+        button.onclick = openRows({ day, activity })
         cell.append(button)
       })
       row.insertCell().textContent = signed(difference)
@@ -403,7 +440,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
         const label = monthName.format(Date.parse(start))
         when.add(new Option(label, prefix))
         const item = element('div'), button = element('button', label)
-        button.onclick = () => showRows({ day: prefix })
+        button.onclick = openRows({ day: prefix })
         item.append(button, element('span', spending === null ? 'Check posting' : `${dollars(income)} income · ${dollars(spending)} spending`))
         field('months').append(item)
       }
@@ -594,7 +631,10 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     field('dates').textContent = `${first} – ${fullDay(data.end)}`
     if (months > 1) {
       const change = element('button', 'Change months')
-      change.onclick = () => focus(month)
+      change.onclick = () => {
+        go()
+        focus(month)
+      }
       field('dates').append(' · ', change)
     }
     field('paused').hidden = data.spending !== null
@@ -613,9 +653,9 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     quickFilters()
   }
 
-  async function load(selected, expanded = false, destination) {
+  async function load(selected, expanded = false, destination, { keepPlan = false } = {}) {
     const previous = document.activeElement
-    clear()
+    clear({ keepPlan })
     pending = { destination }
     offset = selected
     length = expanded && selected < months - 1 ? 2 : 1
@@ -638,7 +678,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       const snapshot = await response.json()
       if (job.aborted) return
       data = snapshot
-      if (data.localEditor && editorURL) {
+      if (editorURL && (location.protocol === 'https:' ? data.remoteEditor : data.localEditor)) {
         editor.href = editorURL
         editor.hidden = false
       }
@@ -658,7 +698,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       }
     } catch {
       if (job.aborted) return
-      clear()
+      clear({ keepPlan })
       offset = 0
       length = 1
       status.textContent = 'Couldn’t verify the full household in Sure. Check access, selected accounts and USD amounts, then refresh for this month.'
@@ -667,22 +707,20 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       if (controller.signal === job) {
         refresh.disabled = false
         pending = null
+        if (keepPlan && !field('offline').hidden) {
+          field('offline').hidden = true
+          setup.after(plan)
+        }
       }
     }
   }
 
   refresh.onclick = () => load(offset, span.checked, body.hidden ? tab : undefined)
-  for (const button of nav.children) {
-    button.onclick = () => {
-      tab = button.dataset.target
-      visit?.(tab)
-      jumpTo(tab)
-    }
-  }
+  for (const button of nav.children) button.onclick = () => go(button.dataset.target)
   month.onchange = span.onchange = () => load(Number(month.value), span.checked)
   filter.onchange = search.oninput = quickFilters
   kind.onchange = when.onchange = () => transactions()
-  field('clear').onclick = () => showRows()
+  field('clear').onclick = openRows()
   field('more').onclick = () => transactions(true)
   field('limit-check').onclick = checkLimit
   field('limit-clear').onclick = clearLimit
@@ -698,7 +736,7 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
     resetStatement()
     for (const key of ['start', 'end', 'opening', 'closing', 'lines']) field(key).value = example[key]
   }
-  signal.addEventListener('abort', clear, { once: true })
+  signal.addEventListener('abort', () => clear(), { once: true })
   return {
     show(active, destination) {
       if (!active && panel.hidden) return
@@ -711,21 +749,25 @@ export function bindFinance({ element, request, signal, months = 12, examples, s
       if (destination !== 'retirement') {
         // Follow the newest shortcut without starting a second ledger read.
         if (pending) pending.destination = destination
-        else if (setup.hidden) return load(0, false, destination)
+        // Keep the standalone draft on the first trip to the household.
+        else if (setup.hidden) return load(0, false, destination, { keepPlan: plan.open })
         return
       }
       // Opening the standalone planner must never request household balances.
-      if (plan.parentElement === panel && setup.hidden) {
+      if (!setup.hidden) {
         plan.open = true
         return focus(plan.querySelector('summary'))
       }
-      clear()
-      data = { today: new Date().toLocaleDateString('sv-SE') }
+      // Back can interrupt a read or return from a failed one. Restore the
+      // planner's own controls and keep the draft in either case.
+      clear({ keepPlan: plan.open })
+      planDate ??= new Date().toLocaleDateString('sv-SE')
       field('source').textContent = 'In this tab only'
       refresh.hidden = true
       field('summary').hidden = false
       setup.after(plan)
       plan.open = true
+      plan.querySelector('summary').focus({ preventScroll: true })
     },
   }
 }

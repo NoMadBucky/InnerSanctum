@@ -21,7 +21,10 @@ struct SyncStatus: View {
         VStack(alignment: .leading, spacing: 5) {
             if let problem = store.storageIssue {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-            } else if store.trip != nil && store.trip?.tripID == nil {
+            } else if store.trip == nil {
+                Label(store.offline ? "Connect once to open this trip, chat and album." : "Opening the family trip…",
+                      systemImage: "suitcase")
+            } else if store.trip?.tripID == nil {
                 Label("Read-only trip. Chat and edits need the new family service.", systemImage: "lock")
             }
             if store.offline || store.work.queued > 0 || store.storageIssue != nil {
@@ -39,7 +42,7 @@ struct SyncStatus: View {
                             .buttonStyle(.borderless).foregroundStyle(Color.nest).fontWeight(.semibold)
                     }
                 }
-                if store.offline { Text("Leave the app open when you reconnect to sync your changes.") }
+                if store.offline && store.writable { Text("Leave the app open when you reconnect to sync your changes.") }
             }
         }
         .font(.footnote)
@@ -162,14 +165,22 @@ struct TripScreen: View {
                     Label("Open Album to review a failed upload.", systemImage: "exclamationmark.triangle")
                 }
                 if store.cached, !store.offline, store.work.queued == 0, store.storageIssue == nil, !store.documentsPending {
-                    Label("Itinerary saved on this \(nestDeviceName)", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Color.nest)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                        Text("Itinerary saved on this \(nestDeviceName)")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Color.nest)
                 }
                 if let checked = store.checked {
                     Text("Last checked \(checked.formatted(.dateTime.month().day().hour().minute().timeZone()))")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 let end = Date(timeIntervalSince1970: trip.expires)
                 Text("Sign in again by \(end.formatted(.dateTime.month().day().hour().minute().timeZone()))")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if end.timeIntervalSince(now) < 3600 {
                     Label("Less than an hour left. Save your trip PDFs before losing access.", systemImage: "clock.badge.exclamationmark")
                         .fontWeight(.semibold).foregroundStyle(.primary)
@@ -233,6 +244,7 @@ private struct TripHeader: View {
     let next: SavedTrip.Next?
     let wide: Bool
     let jump: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -249,8 +261,8 @@ private struct TripHeader: View {
                 let mist = Color(red: 0.84, green: 0.94, blue: 0.89)
                 Image("Coast").resizable().accessibilityHidden(true)
                     .overlay(LinearGradient(stops: [.init(color: mist, location: 0.12),
-                                                    .init(color: mist.opacity(0.88), location: 0.35),
-                                                    .init(color: .clear, location: 0.65)],
+                                                    .init(color: mist.opacity(0.88), location: textSize.isAccessibilitySize ? 0.64 : 0.35),
+                                                    .init(color: .clear, location: textSize.isAccessibilitySize ? 0.94 : 0.65)],
                                             startPoint: .leading, endPoint: .trailing))
             }
             if let next {
@@ -258,6 +270,8 @@ private struct TripHeader: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("UP NEXT").font(.caption.bold()).tracking(1.4).foregroundStyle(Color.nest)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             switch next.entry {
                             case .flight(let event):
                                 let leg = event.leg
@@ -361,11 +375,20 @@ private enum TravelRoute: Hashable {
 private struct TripDocuments: View {
     let source: DocumentSource
 
+    // Align every line with the text when the label wraps at larger sizes.
+    private func row(_ title: String, icon: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: icon).frame(minWidth: 24).accessibilityHidden(true)
+            Text(title).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     var body: some View {
         source.warning
         if source.trip?.passes != nil {
             NavigationLink(value: TravelRoute.passes) {
-                Label(source.cached ? "QR passes saved on this \(nestDeviceName)" : "Show QR passes", systemImage: "qrcode")
+                row(source.cached ? "QR passes saved on this \(nestDeviceName)" : "Show QR passes", icon: "qrcode")
                     .font(.subheadline.bold()).foregroundStyle(Color.nest)
             }
             .accessibilityIdentifier("qr-passes")
@@ -373,7 +396,7 @@ private struct TripDocuments: View {
             Label("No QR passes attached", systemImage: "qrcode").font(.subheadline).foregroundStyle(.secondary)
         }
         NavigationLink(value: TravelRoute.details) {
-            Label("Flight details & trip PDFs", systemImage: "airplane")
+            row("Flight details & trip PDFs", icon: "airplane")
                 .font(.subheadline.weight(.semibold))
         }
         .accessibilityIdentifier("trip-pdfs")

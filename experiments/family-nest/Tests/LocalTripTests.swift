@@ -81,6 +81,7 @@ private actor Wire {
         }
         if body["action"] as? String == "part" {
             parts += 1
+            precondition(body["capturedAt"] == nil)
             let bytes = Data(base64Encoded: body["data"] as! String)!
             precondition(bytes.range(of: Data("Nest Test CFA".utf8)) == nil)
             precondition(bytes.range(of: Data("Exif\0\0".utf8)) == nil)
@@ -161,11 +162,15 @@ enum LocalTripTests {
             precondition(properties(withGPS)[kCGImagePropertyOrientation] as? Int == 6)
             let separated = try await AlbumSelection.received(withGPS, video: false)
             precondition(properties(separated.bytes)[kCGImagePropertyOrientation] as? Int == 6)
-            precondition(properties(separated.bytes)[kCGImagePropertyGPSDictionary] == nil)
+            precondition(properties(separated.bytes)[kCGImagePropertyGPSDictionary] == nil && separated.capturedAt == nil)
+            precondition(separated.preview?.size == CGSize(width: 2400, height: 3200))
+            precondition(separated.preview?.imageOrientation == .up)
             verifyGPS(try await separated.forPhotos(), position)
             let settings = position.cameraMetadata as NSDictionary
             precondition(PhotoLocation(gps: settings[kCGImagePropertyGPSDictionary] as? NSDictionary) == position)
-            precondition(position.assetLocation.coordinate.longitude == position.longitude)
+            let asset = position.assetLocation
+            precondition(asset.coordinate.longitude == position.longitude && asset.coordinate.latitude == position.latitude)
+            precondition(asset.horizontalAccuracy >= 0 && (asset.verticalAccuracy >= 0) == (position.altitude != nil))
             precondition(CameraLocation.position(settings, samples: [], precise: true) == position)
             precondition(CameraLocation.position(settings, samples: [], precise: false) == nil)
         }
@@ -173,6 +178,8 @@ enum LocalTripTests {
         precondition(capture.location == tag && properties(capture.bytes)[kCGImagePropertyGPSDictionary] == nil)
         precondition(capture.bytes.range(of: Data("SampleOriginalOnly".utf8)) == nil)
         precondition(properties(capture.bytes)[kCGImagePropertyOrientation] as? Int == 6)
+        precondition(capture.preview?.size == CGSize(width: 2400, height: 3200))
+        precondition(capture.preview?.imageOrientation == .up)
         verifyGPS(try await capture.forPhotos(), tag)
 
         let shutter = try Date("2031-03-01T22:30:00Z", strategy: .iso8601)
@@ -185,14 +192,22 @@ enum LocalTripTests {
         }
         let fixes = [fix(-16), fix(-1), fix(0, accuracy: -1), fix(0, accuracy: 6000), fix(2), fix(90)]
         let review = shutter.addingTimeInterval(90)
+        precondition(CameraLocation.shutterTime(metadata, now: review) == shutter)
+        precondition(CameraLocation.shutterTime(nil, now: review) == review)
+        let off = await AlbumSelection.captured(UIImage(data: original)!, at: shutter)
+        precondition(off.capturedAt == shutter && off.location == nil)
+        precondition(properties(off.bytes)[kCGImagePropertyGPSDictionary] == nil)
         let expected = PhotoLocation(latitude: 21.75, longitude: -159.126, altitude: 4.5)!
         precondition(CameraLocation.position(metadata, samples: fixes, precise: true, now: review) == expected)
         let approximate = CameraLocation.position(metadata, samples: fixes, precise: false, now: review)
         precondition(approximate?.altitude == nil && approximate?.latitude == expected.latitude)
         precondition(CameraLocation.position(nil, samples: [fix(3), fix(-16)], precise: true, now: shutter) == nil)
         precondition(CameraLocation.position(metadata, samples: [fix(90)], precise: true, now: review) == nil)
-        let jpegOnly = await AlbumSelection.cameraPair(dng: nil, jpeg: original, location: tag)
-        precondition(jpegOnly?.raw == nil && jpegOnly?.bytes.isEmpty == false)
+        let jpegOnly = await AlbumSelection.cameraPair(dng: nil, jpeg: original, location: tag, at: shutter)
+        precondition(jpegOnly?.raw == nil && jpegOnly?.bytes.isEmpty == false && jpegOnly?.capturedAt == shutter)
+        precondition(jpegOnly?.preview?.size == CGSize(width: 1920, height: 2560))
+        let shared = await AlbumSelection.sharedPreview(original)
+        precondition(shared?.size == CGSize(width: 240, height: 320))
         let failed = await AlbumSelection.cameraPair(dng: nil, jpeg: nil, location: tag)
         precondition(failed == nil)
         #if NEST_LARGE_MEDIA_TEST
@@ -206,6 +221,18 @@ enum LocalTripTests {
         let fallback = await AlbumSelection.cameraPair(dng: dng, jpeg: nil, location: SampleDNG.tag)!
         precondition(fallback.raw == dng && fallback.bytes.starts(with: [255, 216]))
         precondition(properties(fallback.bytes)[kCGImagePropertyGPSDictionary] == nil)
+        precondition(fallback.preview != nil)
+        // A full-resolution camera JPEG is retained for export even when
+        // the app uses a smaller image to bound display memory.
+        let canvas = CGContext(data: nil, width: 5120, height: 3840, bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let large = await AlbumSelection.captured(UIImage(cgImage: canvas.makeImage()!), at: shutter)
+        precondition(properties(large.bytes)[kCGImagePropertyPixelWidth] as? Int == 5120)
+        precondition(large.preview?.size == CGSize(width: 4096, height: 3072))
+        let item = TripWork.Media(video: false, created: .now, state: .saved, capturedAt: shutter)
+        let reopened = await AlbumSelection.reopened(large.bytes, item: item)
+        precondition(reopened.preview?.size == large.preview?.size && reopened.capturedAt == shutter)
+        precondition(reopened.bytes == large.bytes && reopened.raw == nil)
         #endif
     }
 
@@ -239,7 +266,8 @@ enum LocalTripTests {
             precondition(after[kCGImagePropertyGPSDictionary] == nil)
             precondition(selected.bytes.range(of: Data("SampleOriginalOnly".utf8)) == nil)
             precondition(after[kCGImagePropertyPixelHeight] as? Int == 2560 && after[kCGImagePropertyPixelWidth] as? Int == 1920)
-            let preview = await AlbumSelection.thumbnail(selected.bytes)
+            precondition(selected.preview?.cgImage?.height == 2560 && selected.preview?.cgImage?.width == 1920)
+            let preview = AlbumSelection.thumbnail(selected.bytes)
             precondition(preview?.cgImage?.height == 186)
         }
         let url = root.appending(path: "clip.mov")
@@ -280,7 +308,7 @@ enum LocalTripTests {
         }
     }
 
-    @MainActor private static func verifyCameraDelivery(_ device: Device, login: Login, other: TripStore,
+    @MainActor private static func verifyCameraDelivery(_ device: Device, login: Login, alternate: Login, other: TripStore,
                                                         wire: Wire, jpeg: Data) async throws {
         let tag = PhotoLocation(latitude: -32.123456, longitude: 142.987654, altitude: -0.75)!
         precondition(PhotoLocation(latitude: .nan, longitude: 1) == nil)
@@ -384,8 +412,109 @@ enum LocalTripTests {
         for name in row.files {
             precondition(!FileManager.default.fileExists(atPath: vault.folder.appending(path: name + ".sealed").path))
         }
-        _ = try await store.keep(jpeg, video: false, share: false, location: position, raw: raw)
+        // Expire the session on this actor before its already-authorized
+        // camera write can start. Neither the old session nor a different
+        // member can see the shot, and it must never enter the upload queue.
+        try store.saveDraft(.init(text: "Keep my draft too"))
+        let shutter = Date(timeIntervalSince1970: 1757416920)
+        let save = try store.saveCapture(jpeg, video: false, location: position, raw: raw, capturedAt: shutter)
+        try store.close(discardWork: false)
+        device.token = nil
+        let rescued = try await save.value
+        precondition(store.work.empty && store.trip == nil)
+        do { _ = try await store.localMedia(rescued); preconditionFailure() } catch is CancellationError {}
+        try verifySealed(device.root, excluding: [Data("latitude".utf8), Data("Nest Test CFA".utf8), jpeg.prefix(128)])
+        let stranger = try device.open(alternate)
+        await stranger.synchronize()
+        precondition(stranger.work.empty)
+        try stranger.close(discardWork: true)
+        store = try device.open(login)
+        precondition(store.work.empty)
+        await store.synchronize()
+        let recovered = store.work.media.first!
+        precondition(recovered.id == rescued && recovered.location == position && recovered.state == .saved)
+        precondition(recovered.includeLocation == false && recovered.capturedAt == shutter)
+        precondition(store.work.queued == 0 && store.work.media.count == 1)
+        precondition(store.work.draft?.text == "Keep my draft too")
+        let recoveredPhoto = try await store.localMedia(rescued)
+        precondition(recoveredPhoto == jpeg)
+        #if os(iOS)
+        let preview = await store.localThumbnail(rescued)
+        precondition(preview?.cgImage?.width == 186)
+        device.workLocked = true
+        let protectedPreview = await store.localThumbnail(rescued)
+        precondition(protectedPreview == nil)
+        device.workLocked = false
+        #endif
+        if let raw {
+            let recoveredRAW = try await store.rawPhoto(rescued)
+            precondition(recoveredRAW == raw)
+        }
+        let receipt = vault.folder.appending(path: recovered.captureReceipt + ".sealed")
+        precondition(!FileManager.default.fileExists(atPath: receipt.path))
+
+        // A crash after the index write can leave a duplicate receipt.
+        // Bad receipts are isolated: preserve the inaccessible original,
+        // refuse sharing state, and keep ordinary edits and chat writable.
+        let binding = Data(scope.utf8)
+        let encoded = try JSONEncoder().encode(recovered)
+        try vault.write(encoded, name: recovered.captureReceipt, binding: binding)
+        var unsafe = recovered
+        unsafe.id = UUID()
+        unsafe.state = .queued
+        unsafe.includeLocation = true
+        try vault.write(try JSONEncoder().encode(unsafe), name: unsafe.captureReceipt, binding: binding)
+        var damaged = recovered
+        damaged.id = UUID()
+        try vault.write(jpeg, name: damaged.filename, binding: binding)
+        try vault.write(Data([1]), name: damaged.captureReceipt, binding: binding)
+        store = try device.open(login)
+        precondition(store.writable && store.storageIssue != nil)
+        precondition(store.work.media.map(\.id) == [rescued] && store.work.queued == 0)
+        precondition(!FileManager.default.fileExists(atPath: receipt.path))
+        let protected = try vault.read(name: damaged.filename, binding: binding)
+        precondition(protected == jpeg)
+        try store.saveDraft(.init(text: "Editing during recovery"))
+        precondition(store.storageIssue != nil)
+        try vault.remove(unsafe.captureReceipt)
+        if let raw { try vault.write(raw, name: damaged.rawFilename, binding: binding) }
+        try vault.write(try JSONEncoder().encode(damaged), name: damaged.captureReceipt, binding: binding)
+        await store.synchronize()
+        precondition(store.storageIssue == nil && store.work.media.map(\.id) == [rescued, damaged.id])
+        precondition(store.work.draft?.text == "Editing during recovery" && store.work.queued == 0)
+        try store.removeLocal(damaged.id)
+        try vault.write(encoded, name: recovered.captureReceipt, binding: binding)
+        try store.removeLocal(rescued)
+        #if os(iOS)
+        let deletedPreview = await store.localThumbnail(rescued)
+        precondition(deletedPreview == nil)
+        #endif
+        store = try device.open(login)
+        precondition(store.work.media.isEmpty)
+
+        // Reopening with the same verified account can race the previous
+        // worker. The new session must never clean up its staged files.
+        let returning = store.trip!
+        let pending = try store.saveCapture(jpeg, video: false, location: position, raw: raw)
+        try store.close(discardWork: false)
+        try device.vault("cache").save(returning, token: login.bytes)
+        store = try device.open(login)
+        try store.saveDraft(.init(text: "New session"))
+        let finished = try await pending.value
+        await store.synchronize()
+        precondition(store.work.media.map(\.id) == [finished] && store.work.queued == 0)
+        precondition(store.work.draft?.text == "New session")
+        let returnedPhoto = try await store.localMedia(finished)
+        precondition(returnedPhoto == jpeg)
+        try store.removeLocal(finished)
+
+        // A deliberate sign-out wins even when the capture hasn't finished.
+        let discard = try store.saveCapture(jpeg, video: false, location: position, raw: raw)
+        try store.close(discardWork: false)
+        try device.vault("cache").save(returning, token: login.bytes)
+        store = try device.open(login)
         try store.close(discardWork: true)
+        do { _ = try await discard.value; preconditionFailure() } catch is CancellationError {}
         precondition(!FileManager.default.fileExists(atPath: vault.folder.path) && device.keys.isEmpty)
     }
 
@@ -810,7 +939,7 @@ enum LocalTripTests {
         await recovered.uploadQueued()
         precondition(recovered.work.empty && recovered.album.items.first?.id == locked.uuidString.lowercased())
         try await recovered.removeShared(recovered.album.items[0])
-        try await verifyCameraDelivery(Device(fixture.dir + "/camera", wire), login: replacement,
+        try await verifyCameraDelivery(Device(fixture.dir + "/camera", wire), login: replacement, alternate: fixture.admin,
                                        other: recovered, wire: wire, jpeg: photo)
         #if NEST_LARGE_MEDIA_TEST
         // Exercise a full 64-part upload on loopback. The synthetic JPEG

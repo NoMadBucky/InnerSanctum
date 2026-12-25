@@ -2,13 +2,19 @@ import { exampleGraph } from './knowledge-example.js'
 import { knowledgeScene } from './knowledge-scene.js'
 
 const inks = ['#ffc774', '#53e5d9', '#a1e387', '#bfabff', '#ff9185', '#73baff', '#f4a9d7', '#f0e592']
+const evidence = {
+  Markdown: 'Markdown', resource: 'Resource', 'sources[].resource': 'Source', computation: 'Computation',
+  'executor.resource': 'Executor', 'attester.resource': 'Attester', superseded_by: 'Superseded by',
+}
 const quantity = (n, noun) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`
 const alphabetical = (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
 const byDegree = (a, b) => b.neighbors.size - a.neighbors.size || alphabetical(a, b)
+const searchable = text => text.normalize('NFC').toLowerCase()
+const maxPoints = 1500, maxLinks = 3000
 
 // Keep the complete index separate from the mutable subset given to D3.
 export function indexConcepts({ nodes, links }) {
-  const types = new Map(), byId = new Map()
+  const types = new Map(), byId = new Map(), titles = new Map()
   for (const item of nodes) {
     if (!types.has(item.type)) {
       const i = types.size
@@ -16,8 +22,12 @@ export function indexConcepts({ nodes, links }) {
     }
     const type = types.get(item.type)
     type.count++
-    byId.set(item.id, { ...item, color: type.color, incoming: [], outgoing: [], neighbors: new Set(),
-      search: [item.title, item.type, item.id, item.description, ...item.tags].join(' ').toLowerCase() })
+    const title = searchable(item.title)
+    const node = { ...item, color: type.color, incoming: [], outgoing: [], neighbors: new Set(),
+      search: searchable([title, item.type, `/${item.id}.md`, item.description, ...item.tags].join(' ')) }
+    if (titles.has(title)) node.duplicateTitle = titles.get(title).duplicateTitle = true
+    titles.set(title, node)
+    byId.set(item.id, node)
   }
   const edges = []
   for (const { source, target, via } of links) {
@@ -47,14 +57,14 @@ export function neighborhood(model, selected, depth) {
     for (const node of frontier) included.add(node)
   }
   if (!depth) for (const node of model.nodes.slice().sort(byDegree)) included.add(node)
-  const nodes = [...included].slice(0, 800)
+  const nodes = [...included].slice(0, maxPoints)
   const visible = new Set(nodes)
   const edges = model.edges.filter(({ from, to }) => visible.has(from) && visible.has(to))
-  if (edges.length > 3000) {
+  if (edges.length > maxLinks) {
     const direct = edge => Number(edge.from === selected || edge.to === selected)
     edges.sort((a, b) => direct(b) - direct(a))
   }
-  return { nodes, links: edges.slice(0, 3000), limited: nodes.length < included.size || edges.length > 3000 }
+  return { nodes, links: edges.slice(0, maxLinks), limited: nodes.length < included.size || edges.length > maxLinks }
 }
 
 export function bindKnowledge({ element, icon, signal, request, available = false }) {
@@ -62,7 +72,7 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
   const $ = selector => panel.querySelector(selector)
   const body = $('.kg-body'), host = $('#kg-scene'), expanded = $('#kg-expanded'), guide = $('#kg-guide')
   const message = $('#kg-message'), query = $('#kg-query'), type = $('#kg-type')
-  const detail = $('#kg-detail'), results = $('#kg-results'), matches = $('#kg-matches')
+  const inspector = $('#kg-inspector'), detail = $('#kg-detail'), results = $('#kg-results'), matches = $('#kg-matches')
   const personal = $('#kg-personal'), example = $('#kg-example')
   let load, scene, model, selected, depth, personalOpen, trail = []
 
@@ -96,6 +106,12 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
   expanded.oncancel = event => { event.preventDefault(); expand(false) }
   $('#kg-help').onclick = () => guide.showModal()
   $('#kg-guide button').onclick = () => guide.close()
+  $('#kg-details').onclick = () => {
+    closeSearch()
+    detail.scrollTop = 0
+    detail.querySelector('h2').focus({ preventScroll: true })
+    inspector.scrollIntoView({ block: 'start' })
+  }
   $('#kg-privacy').textContent = available
     ? 'Personal OKF opens only on request. The graph reads summaries and links. Leaving the graph, closing Personal or locking clears the view.'
     : 'You’re exploring a fictional marine survey. Personal OKF access is off.'
@@ -125,7 +141,10 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
   function row(node, via) {
     const target = button('', () => choose(node, true), 'kg-row')
     const name = element('span', node.title)
-    name.append(element('small', via ? `${node.type} · ${via.join(', ')}` : `${node.type} · ${node.id}.md`))
+    const source = element('small', `${node.type} · ${via ? via.map(key => evidence[key] ?? key).join(', ') : `${node.id}.md`}`)
+    if (via) source.title = via.join(', ')
+    name.append(source)
+    if (via && node.duplicateTitle) name.append(element('small', `${node.id}.md`))
     target.append(dot(node), name, icon('right'))
     target.onmouseenter = () => scene?.highlight(node)
     target.onmouseleave = () => scene?.highlight(null)
@@ -133,19 +152,22 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
     target.onblur = target.onmouseleave
     return target
   }
-  function search() {
-    detail.hidden = false
+  function search(event) {
+    const reveal = results.hidden || !event
     results.hidden = false
     detail.hidden = true
     $('#kg-browse').setAttribute('aria-pressed', 'true')
-    const text = query.value.trim().toLowerCase(), words = text.split(/\s+/)
+    const text = searchable(query.value.trim()), words = text.split(/\s+/)
     const found = model.nodes.filter(node => (!type.value || node.type === type.value)
       && words.every(word => node.search.includes(word)))
-    const rank = node => node.title.toLowerCase().startsWith(text) ? 0 : 1
+    const rank = node => searchable(node.title).startsWith(text) ? 0 : 1
     if (text) found.sort((a, b) => rank(a) - rank(b))
     $('#kg-match').textContent = found.length ? quantity(found.length, 'concept') : 'No matches. Try a shorter name or another type.'
     list(matches, found, node => row(node))
     matches.scrollTop = 0
+    // On phones the input can be visible below the graph while every result
+    // is offscreen. Reveal the list on opening, without moving it as we type.
+    if (reveal) inspector.scrollIntoView({ block: 'nearest' })
   }
   function browse(filter = '') {
     query.value = ''
@@ -156,8 +178,18 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
   $('#kg-browse').onclick = () => results.hidden ? browse() : closeSearch()
   $('#kg-cancel').onclick = () => { closeSearch(); query.focus() }
   query.oninput = type.onchange = search
-  $('#kg-inspector').onkeydown = event => {
-    if (event.isComposing || results.hidden) return
+  inspector.onkeydown = event => {
+    if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
+    const row = event.target
+    if (row.matches('.kg-row, .kg-more') && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault()
+      if (event.key === 'ArrowDown') row.nextElementSibling?.focus()
+      else if (row.previousElementSibling) row.previousElementSibling.focus()
+      else if (!results.hidden) query.focus()
+      else $('.kg-direction[aria-pressed=true]').focus()
+      return
+    }
+    if (results.hidden) return
     if (event.key === 'Escape') {
       event.preventDefault()
       closeSearch()
@@ -174,6 +206,12 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
     const heading = element('div')
     heading.className = 'kg-kind'
     heading.append(dot(node), element('strong', node.type))
+    const showGraph = button('Graph', () => {
+      host.focus({ preventScroll: true })
+      host.scrollIntoView({ block: 'start' })
+    }, 'kg-return')
+    showGraph.prepend(icon('up'))
+    heading.append(showGraph)
     if (trail.length) {
       const back = button('Back', () => choose(trail.pop(), true, false), 'kg-back')
       back.prepend(icon('arrow-left'))
@@ -228,7 +266,10 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
     selected = node
     closeSearch()
     const title = inspect()
-    if (focus) title.focus({ preventScroll: true })
+    if (focus) {
+      title.focus({ preventScroll: true })
+      inspector.scrollIntoView({ block: 'nearest' })
+    }
     draw(true)
   }
   for (const control of $('#kg-depth').children) control.onclick = () => {
@@ -288,6 +329,7 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
     const legend = $('#kg-legend')
     for (const item of model.types.slice(0, 8)) {
       const key = button('', () => browse(item.name), 'kg-key')
+      key.title = `Browse ${item.name}`
       key.append(dot(item), element('span', item.name), element('small', item.count.toLocaleString()))
       legend.append(key)
     }
@@ -297,6 +339,7 @@ export function bindKnowledge({ element, icon, signal, request, available = fals
     const fallback = $('#kg-fallback')
     function unavailable() {
       if (active.aborted) return
+      if (expanded.open) expand(false)
       scene = null
       host.replaceChildren()
       fallback.hidden = false

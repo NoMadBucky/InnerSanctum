@@ -2,6 +2,12 @@
 
 ## 2026-12-25
 
+* **[Knowledge graph](workspace/README.md#knowledge-graph) · preview.**
+  Added a separate 3D view of OKF concepts, with bundled strands between
+  types, one- and two-hop neighborhoods and searchable connection lists.
+  Tested the offline marine survey in Chromium and WebKit. Used disposable
+  bundles to check the guarded reader, refresh and clearing on lock.
+  Personal access remains off by default. No live rollout or bundle changes.
 * **[Household finance](workspace/finance.md) · fictional trial.**
   Added daily and weekly review, changes in net worth, cash and debt,
   owner and source labels, refunds, monthly spending comparisons and

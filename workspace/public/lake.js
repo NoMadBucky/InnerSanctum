@@ -54,16 +54,21 @@ function water(ctx, reflection, center, line, diameter, phase, surface) {
   const horizon = surface ? height - surface.height : Math.ceil(line - lift * diameter)
   const bottom = surface ? height : line + (.5 - lift) * diameter
   const size = reflection.width
-  // Limit the finest detail to two or more pixel rows per wave.
-  const detail = Math.min(25, Math.floor(Math.sqrt(Math.PI * diameter)))
+  // Keep the same frequencies as the marble turns. Fade each short wave
+  // between three and two rows per crest, including the foreshortening
+  // in the distance (dz / dy = (1 - z)² / diameter).
+  function chop(cycles, z, offset) {
+    const rows = turn * diameter / (cycles * (1 - z)) ** 2
+    return rows <= 2 ? 0 : Math.min(1, rows - 2) * wave(cycles, z, phase, offset)
+  }
   // Crests travel from the far bank towards us, across the entire strip.
   // Perspective compresses them in the distance. The resting line is z = 0.
   for (let y = horizon; y < bottom; y++) {
     const offset = (y - line) / diameter
     const z = offset / (1 + offset)
     const rise = swell(z, phase)
-    const cross = wave(12, z, phase) + (detail >= 18 ? .56 * wave(18, z, phase, .9) : 0)
-    const tilt = wave(13, z, phase, 1.5) + (detail >= 19 ? .5 * wave(19, z, phase, 3.2) : 0)
+    const cross = chop(12, z) + .56 * chop(18, z, .9)
+    const tilt = chop(13, z, 1.5) + .5 * chop(19, z, 3.2)
     if (surface) {
       const row = y - horizon
       const depth = row / surface.height
@@ -76,7 +81,7 @@ function water(ctx, reflection, center, line, diameter, phase, surface) {
     if (distance < 0 || distance >= .5) continue
     // A change in mirror height moves the virtual image twice as far.
     // Tilt breaks up the reflection more as the path to the glass lengthens.
-    const ripple = wave(detail, z, phase, .8)
+    const ripple = chop(25, z, .8)
     const spread = .004 + .095 * distance
     const sample = (waterline - distance + 2 * (lift - rise) - spread * (tilt + .66 * ripple)) * size - 1
     const x = center - diameter / 2 + diameter * spread * (cross - .65 * ripple)
@@ -170,7 +175,7 @@ function inset(ctx, plate, mirror, phase, lakePhase = phase) {
     ctx.restore()
     // Only reflect outside the wet rim. Draw in whole pixel rows, and
     // skip the reflection entirely once it's too small to resolve.
-    if (diameter >= 12) {
+    if (diameter >= 16) {
       ctx.beginPath()
       ctx.rect(-.1, 0, 1.2, 1.25)
       ctx.ellipse(.5, waterline, .46, .077, 0, 0, turn)

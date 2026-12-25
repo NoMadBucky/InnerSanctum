@@ -51,17 +51,36 @@ private struct AlbumCamera: UIViewControllerRepresentable {
             // Keep the picker’s file alive until the copy is complete.
             // Reading a movie or encoding a full camera image can be slow.
             picker.view.isUserInteractionEnabled = false
-            let tag = location?.photo(info[.mediaMetadata] as? NSDictionary)
+            let metadata = info[.mediaMetadata] as? NSDictionary
+            let tag = location?.photo(metadata)
             location?.stop()
             location = nil
             if let url = info[.mediaURL] as? URL {
                 readMovie(url, picker: picker)
             } else if let image = info[.originalImage] as? UIImage {
-                Task { [weak self] in
-                    let result = await AlbumSelection.captured(image, location: tag)
-                    self?.finish(result)
-                }
+                encodePhoto(image, tag: tag, at: CameraLocation.shutterTime(metadata), picker: picker)
             } else { finish(nil) }
+        }
+
+        private func encodePhoto(_ image: UIImage, tag: PhotoLocation?, at shutter: Date, picker: UIImagePickerController) {
+            Task { [weak self, weak picker] in
+                let value = await AlbumSelection.captured(image, location: tag, at: shutter)
+                guard let self, let picker else { return }
+                if value.preview != nil && (1...AlbumSelection.limit).contains(value.bytes.count) {
+                    finish(value)
+                } else {
+                    // Keep the only copy and the original shutter metadata
+                    // with the picker until the user chooses what to do.
+                    let alert = UIAlertController(title: "Couldn’t prepare this photo",
+                                                  message: "Retry to keep this photo. Discarding loses this shot.",
+                                                  preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak self, weak picker] _ in
+                        if let picker { self?.encodePhoto(image, tag: tag, at: shutter, picker: picker) }
+                    })
+                    alert.addAction(UIAlertAction(title: "Discard", style: .destructive) { [weak self] _ in self?.finish(nil) })
+                    picker.present(alert, animated: true)
+                }
+            }
         }
 
         private func readMovie(_ url: URL, picker: UIImagePickerController) {
@@ -111,7 +130,8 @@ struct AlbumScreen: View {
     @State private var draft: AlbumSelection?
     @State private var local: UUID?
     @State private var viewing: AlbumItem?
-    @State private var photo: UIImage?
+    private var photo: UIImage? { draft?.preview }
+    @State private var inspectingPhoto = false
     @State private var player: AVPlayer?
     @State private var file: URL?
     @State private var rawFile: RawFile?
@@ -143,7 +163,8 @@ struct AlbumScreen: View {
                     if store.offline || store.work.queued > 0 || !store.writable || store.storageIssue != nil {
                         SyncStatus(store: store)
                     }
-                    if working { ProgressView() }
+                    if saving { ProgressView("Saving privately…") }
+                    else if working { ProgressView() }
                     if draft == nil { feedback }
                     if showingDetail {
                         detail(layout)
@@ -160,7 +181,7 @@ struct AlbumScreen: View {
                 }
                 .frame(maxWidth: layout.wide ? 1290 : 680)
                 .padding()
-                .disabled(working)
+                .disabled(working || saving)
             }
             // A photo selected after scrolling should open with its back
             // control visible, including in a small iPad window.
@@ -175,15 +196,15 @@ struct AlbumScreen: View {
         .refreshable { await store.refreshAlbum() }
         .onDisappear {
             store.albumVisible = false
-            guard camera == nil && !importing && !exportingRaw else { return }
+            guard camera == nil && !importing && !exportingRaw && !inspectingPhoto else { return }
             // A save outlives navigation. Keep the review disabled until it
             // completes so its callback cannot reset a newer selection.
             if saving { stopPlayback(); return }
             operation?.cancel()
             working = false
-            // A new camera capture has no copy in Photos. Keep it in memory
-            // across tab changes until the person saves or discards it.
-            if unsavedCapture { stopPlayback() } else { reset() }
+            // Continue reviewing a capture after a quick look at Chat or
+            // Trip. A recording too large to save may still be the only copy.
+            if cameraReview { stopPlayback() } else { reset() }
             older = []
             more = nil
         }
@@ -198,6 +219,9 @@ struct AlbumScreen: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("The file is missing or damaged. You can choose the original again from Photos or Files. Removing this entry deletes its local data and leaves the shared album alone.")
+        }
+        .fullScreenCover(isPresented: $inspectingPhoto) {
+            if let photo { PhotoViewer(image: photo) }
         }
         .fullScreenCover(item: $camera) { capture in
             if capture == .raw {
@@ -251,6 +275,7 @@ struct AlbumScreen: View {
     private func systemCamera(_ capture: Capture) -> some View {
         AlbumCamera(movie: capture == .video, tagLocation: tagCamera, finish: finishCamera)
             .ignoresSafeArea()
+            .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
     }
 
     private func finishCamera(_ picked: AlbumSelection?) {
@@ -289,7 +314,7 @@ struct AlbumScreen: View {
                 }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("camera-location")
-                Text("Applies to photos taken here. You choose whether to share each location.")
+                Text("New captures are saved privately here. You choose whether to share each photo and its location.")
                     .foregroundStyle(.secondary).font(.footnote)
             }
             Text("Share up to 32 MB each. Review before sharing.").foregroundStyle(.secondary).font(.footnote)
@@ -310,25 +335,24 @@ struct AlbumScreen: View {
         if store.offline || store.albumUnavailable {
             Label(store.album.items.isEmpty ? "Connect to load the shared album." : "Saved previews. Connect to open the full files.",
                   systemImage: "wifi.slash").font(.footnote)
-        } else if store.album.items.isEmpty && !working {
+        } else if store.album.items.isEmpty && !working && store.writable {
             ContentUnavailableView("No shared moments yet", systemImage: "photo.on.rectangle.angled",
                                    description: Text("Choose a photo to share it with the family."))
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130))], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 230 : 130))], spacing: 16) {
             ForEach(store.album.items + older) { item in
                 Button { open(item) } label: {
                     VStack(alignment: .leading) {
-                        if let image = UIImage(data: item.thumbnail) {
-                            Color.clear.aspectRatio(1, contentMode: .fit)
-                                .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .overlay { if item.kind == "video" {
-                                    Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4)
-                                } }
-                        }
+                        Color.clear.aspectRatio(1, contentMode: .fit)
+                            .overlay { SharedPreview(item: item).scaledToFill() }
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay { if item.kind == "video" {
+                                Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4)
+                            } }
                         Text(item.person.capitalized).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                         Text(Date(timeIntervalSince1970: item.sent), format: .dateTime.month().day().hour().minute())
                             .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .buttonStyle(.plain)
@@ -388,13 +412,15 @@ struct AlbumScreen: View {
                     run {
                         do {
                             let bytes = item.byteCount == 0 ? Data() : try await store.localMedia(item.id)
-                            let value = AlbumSelection(bytes: bytes, video: item.video, location: item.location)
+                            let value = await AlbumSelection.reopened(bytes, item: item)
+                            try Task.checkCancellation()
                             prepare(value, localID: item.id)
                         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileReadCorruptFile {
                             guard !Task.isCancelled else { return }
                             if item.rawByteCount != nil {
                                 // A broken JPEG must never hide a good DNG.
-                                prepare(AlbumSelection(bytes: Data(), video: false, location: item.location), localID: item.id)
+                                prepare(AlbumSelection(bytes: Data(), video: false, location: item.location,
+                                                       capturedAt: item.capturedAt), localID: item.id)
                             } else if item.state == .queued { notice = "Pause sharing to remove this unreadable file." }
                             else { unreadable = item.id }
                         } catch { if !Task.isCancelled { notice = "Couldn’t open this local copy." } }
@@ -404,7 +430,7 @@ struct AlbumScreen: View {
                         LocalThumbnail(store: store, item: item)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.video ? "Video" : item.rawByteCount != nil ? "RAW photo" : "Photo").font(.headline)
-                            Text(item.created, format: .dateTime.month().day().hour().minute()).font(.caption)
+                            Text(item.capturedAt ?? item.created, format: .dateTime.month().day().hour().minute()).font(.caption)
                             switch item.state {
                             case .saved: Text("Only on this \(nestDeviceName)")
                             case .shared: Text("Saved here · Shared")
@@ -472,9 +498,28 @@ struct AlbumScreen: View {
 
     private func reviewCapture(_ value: AlbumSelection, requestedRAW: Bool = false) {
         prepare(value)
-        cameraReview = draft != nil
-        unsavedCapture = draft != nil
+        guard let draft else { return }
+        cameraReview = true
+        unsavedCapture = true
         if requestedRAW && value.raw == nil { notice = "RAW capture failed. Only the JPEG is available." }
+        // Unlike an import, this can be the only copy. Seal it immediately
+        // so a relaunch or expired login during review doesn't lose a shot.
+        // Only an explicit Share can put this private item into the outbox.
+        guard draft.oversizedMovie == nil else { return }
+        do {
+            let write = try store.saveCapture(draft.bytes, video: draft.video, location: draft.location, raw: draft.raw,
+                                              capturedAt: draft.capturedAt)
+            saving = true
+            Task {
+                defer { saving = false }
+                do {
+                    local = try await write.value
+                    unsavedCapture = false
+                    // Reopen the protected DNG only for export.
+                    self.draft?.raw = nil
+                } catch { notice = "Couldn’t save on this device. Check available storage." }
+            }
+        } catch { notice = "Couldn’t save on this device. Check available storage." }
     }
 
     @ViewBuilder private func detail(_ layout: TripLayout) -> some View {
@@ -490,6 +535,14 @@ struct AlbumScreen: View {
                  ? "This is the only copy. Save the recording to Photos before leaving."
                  : rawSize != nil ? "This is the only RAW original. Save the DNG or keep it on this device first."
                  : "This is the only copy. Choose Keep on this \(nestDeviceName) or Save to Photos to keep it.")
+        }
+        if cameraReview, localItem?.state == .saved {
+            Label("Saved privately on this \(nestDeviceName)", systemImage: "lock.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.nest)
+                .accessibilityIdentifier("capture-saved")
+        } else if unsavedCapture && !saving && draft?.oversizedMovie == nil {
+            Label("This capture isn’t saved. Keep it here or export it before closing the app.",
+                  systemImage: "exclamationmark.triangle").font(.callout.weight(.semibold))
         }
         if layout.wide {
             HStack(alignment: .top, spacing: 24) {
@@ -509,14 +562,22 @@ struct AlbumScreen: View {
         if let photo {
             Image(uiImage: photo).resizable().scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel("Family photo")
+                .onTapGesture { inspectingPhoto = true }
+                .overlay(alignment: .bottomTrailing) {
+                    Button { inspectingPhoto = true } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                            .foregroundStyle(.white).background(.black.opacity(0.65), in: Circle())
+                    }
+                    .accessibilityLabel("View full screen")
+                    .padding(8)
+                }
         } else if rawSize != nil {
             ContentUnavailableView("RAW original", systemImage: "camera.aperture",
                                    description: Text("JPEG preview unavailable."))
         }
         if let viewing, draft == nil {
-            if let thumbnail = UIImage(data: viewing.thumbnail) {
-                Image(uiImage: thumbnail).resizable().scaledToFit().accessibilityLabel("Saved preview")
-            }
+            SharedPreview(item: viewing).scaledToFit().accessibilityLabel("Saved preview")
             if download != nil {
                 ProgressView(viewing.kind == "video" ? "Opening video…" : "Opening photo…")
             } else if !store.reachable {
@@ -579,21 +640,10 @@ struct AlbumScreen: View {
                     } else if !draft.bytes.isEmpty { shareNotice }
                     if item.state == .queued {
                         Button("Pause sharing") { changeLocal(local, pause: true) }
-                    } else {
-                        if item.state != .shared && item.state != .removed && !draft.bytes.isEmpty {
-                            Button(item.state == .saved ? "Share with family" : "Retry sharing", systemImage: "person.3") {
-                                changeLocal(local, withLocation: item.state == .saved && includeLocation)
-                            }.buttonStyle(.borderedProminent).tint(.nestFill).disabled(store.uploading == local)
-                        }
-                        Button("Delete local copy", role: .destructive) { removing = true }
-                            .disabled(store.uploading == local)
-                            .confirmationDialog(rawSize == nil ? "Delete from this \(nestDeviceName)?" : "Delete this local RAW original and its JPEG?",
-                                                isPresented: $removing, titleVisibility: .visible) {
-                                Button("Delete local copy", role: .destructive) {
-                                    do { try store.removeLocal(local); reset() }
-                                    catch { notice = "Couldn’t remove this copy." }
-                                }
-                            }
+                    } else if item.state != .shared && item.state != .removed && !draft.bytes.isEmpty {
+                        Button(item.state == .saved ? "Share with family" : "Retry sharing", systemImage: "person.3") {
+                            changeLocal(local, withLocation: item.state == .saved && includeLocation)
+                        }.buttonStyle(.borderedProminent).tint(.nestFill).disabled(store.uploading == local)
                     }
                 } else if local == nil && !draft.bytes.isEmpty {
                     shareNotice
@@ -621,6 +671,20 @@ struct AlbumScreen: View {
             }
             feedback
             Text("Exported copies remain after sign-out and may sync with iCloud.").font(.caption).foregroundStyle(.secondary)
+            if let local, let item = localItem, item.state != .queued {
+                Button("Delete local copy", role: .destructive) { removing = true }
+                    .frame(minHeight: 44)
+                    .disabled(store.uploading == local)
+                    .confirmationDialog(rawSize == nil ? "Delete from this \(nestDeviceName)?" : "Delete this local RAW original and its JPEG?",
+                                        isPresented: $removing, titleVisibility: .visible) {
+                        Button("Delete from this \(nestDeviceName)", role: .destructive) {
+                            do { try store.removeLocal(local); reset() }
+                            catch { notice = "Couldn’t remove this copy." }
+                        }
+                    } message: {
+                        Text("This may be your only copy. Shared items and exports to Photos or Files will stay there.")
+                    }
+            }
         }
         if let viewing {
             Text("Shared by \(viewing.person.capitalized)")
@@ -699,7 +763,6 @@ struct AlbumScreen: View {
         draft = nil
         local = nil
         viewing = nil
-        photo = nil
         notice = ""
     }
 
@@ -711,12 +774,10 @@ struct AlbumScreen: View {
                 throw CocoaError(.fileReadTooLarge)
             }
             var selection = value
-            if !value.video {
-                photo = UIImage(data: value.bytes)
-                if photo == nil {
-                    guard raw else { throw CocoaError(.fileReadCorruptFile) }
-                    selection = AlbumSelection(bytes: Data(), video: false, location: value.location, raw: value.raw)
-                }
+            if !value.video && value.preview == nil {
+                guard raw else { throw CocoaError(.fileReadCorruptFile) }
+                selection = AlbumSelection(bytes: Data(), video: false, location: value.location, raw: value.raw,
+                                           capturedAt: value.capturedAt)
             }
             viewing = item
             local = localID
@@ -729,7 +790,7 @@ struct AlbumScreen: View {
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
-        guard !working else { return }
+        guard !working, !saving else { return }
         working = true
         notice = ""
         operation = Task {
@@ -779,20 +840,20 @@ struct AlbumScreen: View {
     }
 
     private func keep(_ value: AlbumSelection, share: Bool) {
-        guard !working else { return }
+        guard !saving, !working else { return }
         // A deliberate save must finish if the family switches tabs while
         // the protected file is being written. The store guards the login.
-        working = true
         saving = true
         // The camera can produce the only copy of this moment. Record
         // retention in the same write that queues the upload.
         let keepCapture = cameraReview
         let tagged = share && includeLocation
         Task {
-            defer { saving = false; working = false }
+            defer { saving = false }
             do {
                 try await store.keep(value.bytes, video: value.video, share: share, keepAfterSharing: keepCapture,
-                                     location: value.location, includeLocation: tagged, raw: value.raw)
+                                     location: value.location, includeLocation: tagged, raw: value.raw,
+                                     capturedAt: value.capturedAt)
                 reset()
             } catch { notice = "Couldn’t save on this device. Check available storage." }
         }
@@ -833,6 +894,7 @@ struct AlbumScreen: View {
                 // main-actor closure traps at runtime under Swift 6.
                 try await PHPhotoLibrary.shared().performChanges { @Sendable in
                     let create = PHAssetCreationRequest.forAsset()
+                    if let captured = value.capturedAt { create.creationDate = captured }
                     if let location = value.location { create.location = location.assetLocation }
                     if let recording = value.oversizedMovie {
                         create.addResource(with: .video, fileURL: recording.url, options: nil)
@@ -859,6 +921,22 @@ struct AlbumScreen: View {
     }
 }
 
+private struct SharedPreview: View {
+    let item: AlbumItem
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable() }
+            else { Color.nest.opacity(0.08).aspectRatio(1, contentMode: .fit) }
+        }
+        .task(id: item.id) {
+            let result = await AlbumSelection.sharedPreview(item.thumbnail)
+            if !Task.isCancelled { image = result }
+        }
+    }
+}
+
 private struct LocalThumbnail: View {
     let store: TripStore
     let item: TripWork.Media
@@ -874,8 +952,7 @@ private struct LocalThumbnail: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityHidden(true)
         .task(id: item.id) {
-            guard !item.video, let bytes = try? await store.localMedia(item.id) else { return }
-            let thumbnail = await AlbumSelection.thumbnail(bytes)
+            let thumbnail = await store.localThumbnail(item.id)
             if !Task.isCancelled { photo = thumbnail }
         }
     }

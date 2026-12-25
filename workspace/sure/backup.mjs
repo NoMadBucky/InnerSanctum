@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { validFinanceSettings } from '../finance.mjs'
 import { savePrivateJSON } from '../preferences.mjs'
 import { connection } from './connection.mjs'
-import { ensure, privateDirectory, provision, removeRehearsal, testTarget, validState } from './service.mjs'
+import { ensure, exclusive, privateDirectory, provision, removeRehearsal, testTarget, validState } from './service.mjs'
 
 const names = ['database', 'uploads', 'queue']
 const format = 'Inner Sanctum Finance backup 1'
@@ -182,8 +182,10 @@ async function restore(app, { state, counts, reader }, parts, replacement) {
 export async function recover(directory, key, target, replacement) {
   return withArchive(directory, key, async (manifest, parts) => {
     const app = provision(target, manifest.state)
-    try { await restore(app, manifest, parts, replacement) } finally { app.stop() }
-    return app
+    return exclusive(target.directory, async () => {
+      try { await restore(app, manifest, parts, replacement) } finally { app.stop() }
+      return app
+    })
   })
 }
 

@@ -262,12 +262,16 @@
           <section id="project-shelf" aria-label="Project posters" hidden>
             <div class="split">
               <h2>Project shelf</h2>
-              <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
-              <a class="map-door" href="#knowledge"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph</a>
-              <button id="show-updates" class="text-button" aria-pressed="false" aria-controls="project-updates">Updates</button>
-              <button id="all-projects" class="text-button">View all projects<svg aria-hidden="true"><use href="#right"/></svg></button>
-              <button id="previous-posters" aria-label="Previous projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
-              <button id="next-posters" aria-label="Next projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+              <div class="shelf-maps">
+                <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
+                <a class="map-door" href="#knowledge"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph</a>
+              </div>
+              <div class="shelf-actions">
+                <button id="show-updates" class="text-button" aria-pressed="false" aria-controls="project-updates">Updates</button>
+                <button id="all-projects" class="text-button">View all projects<svg aria-hidden="true"><use href="#right"/></svg></button>
+                <button id="previous-posters" aria-label="Previous projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+                <button id="next-posters" aria-label="Next projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+              </div>
             </div>
             <div id="project-updates" aria-label="Dated project updates" role="region" hidden></div>
           </section>
@@ -901,14 +905,14 @@
           <p id="finance-status" role="status" tabindex="-1"></p>
           <a id="finance-offline" href="#finance=retirement" hidden>Compare retirement dates without loading accounts →</a>
           <div id="finance-setup" hidden>
-            <h2>Choose your first accounts</h2>
-            <p>Sure is ready. No accounts have been selected, so there’s no household total yet.</p>
+            <h2>Start with one checking statement</h2>
+            <p>No accounts are selected. You can compare retirement dates below without giving the dashboard access to your accounts.</p>
             <ol>
-              <li><b>Start with one statement.</b> In Sure on the Mac, add a manual checking account with the opening balance and date. Enter or import posted transactions once.</li>
-              <li><b>Choose what appears here.</b> On the Mac, run <code>node workspace/sure/manage.mjs select</code> from the Inner Sanctum folder. Select the account and leave the verification date blank until the statement agrees.</li>
-              <li><b>Refresh Finance.</b> Check the opening and closing balances and posted entries. Add savings, cards, loans and other assets as you verify them. Count joint accounts once.</li>
+              <li><b>Before entering real figures,</b> confirm security updates for your Sure version and test a separate backup copy with the recovery key. Leave bank sync off.</li>
+              <li><b>Open Sure</b> and sign in separately. Date the opening balance the day before the statement starts. Add posted transactions by hand or import a CSV. For blank templates and instructions, search Home for <b>Sure manual CSV</b>.</li>
+              <li><b>Check each entry and the closing balance.</b> Make a fresh verified backup. Sign out of Sure separately.</li>
+              <li><b>Choose what appears here.</b> Review which browsers have access. From the Inner Sanctum folder on the Mac, run <code>node workspace/sure/manage.mjs select</code>, choose the verified account, then refresh Finance.</li>
             </ol>
-            <p>Sure has its own sign-in. Sign out of Sure separately when you finish. You can compare retirement dates below before selecting any accounts.</p>
           </div>
           <div id="finance-body" hidden>
             <div id="finance-nav" role="navigation" aria-label="Finance sections">
@@ -1166,14 +1170,15 @@
                   <button data-camera="fit" aria-label="Fit graph" title="Fit graph (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
                 </div>
                 <div class="kg-caption">
-                  <span id="kg-count"></span>
+                  <span id="kg-count" role="status"></span>
                   <span id="kg-hint">Drag to orbit · Scroll or pinch to zoom</span>
+                  <button id="kg-details" aria-controls="kg-inspector">Details<svg aria-hidden="true"><use href="#down"/></svg></button>
                 </div>
-                <p id="kg-fallback" hidden></p>
+                <p id="kg-fallback" role="status" hidden></p>
               </div>
               <div id="kg-legend" role="group" aria-label="Browse by concept type"></div>
             </div>
-            <aside id="kg-inspector" aria-label="Concept explorer">
+            <div id="kg-inspector" role="region" aria-label="Concept explorer">
               <div class="kg-find">
                 <label><svg aria-hidden="true"><use href="#find"/></svg>
                   <input id="kg-query" type="search" placeholder="Find a concept" aria-label="Find a concept" aria-controls="kg-matches" autocomplete="off" maxlength="180">
@@ -1186,7 +1191,7 @@
                 <p id="kg-match" role="status"></p>
                 <div id="kg-matches"></div>
               </div>
-            </aside>
+            </div>
           </div>
           <dialog id="kg-expanded" aria-label="Expanded knowledge graph"></dialog>
           <dialog id="kg-guide" aria-labelledby="kg-guide-title">

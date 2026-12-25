@@ -61,7 +61,8 @@ struct TripChat: View {
                     Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") {
                         composing = false
                     }
-                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("hide-chat-keyboard")
+                    .keyboardShortcut(".", modifiers: .command)
                 } else {
                     Button("About trip chat", systemImage: "info.circle") { about = true }
                 }
@@ -111,7 +112,7 @@ struct TripChat: View {
                             .disabled(history != nil || store.offline)
                     }
                     if history != nil { ProgressView() }
-                    if page.messages.isEmpty && store.work.sends.isEmpty {
+                    if page.messages.isEmpty && store.work.sends.isEmpty && store.writable {
                         ContentUnavailableView("Family chat", systemImage: "bubble.left.and.bubble.right",
                             description: Text(store.offline ? "No messages saved yet. You can still write to the family."
                                               : "Send the first message to everyone on this trip."))
@@ -265,28 +266,34 @@ struct TripChat: View {
                     .foregroundStyle(bodyText.utf16.count > 2000 ? Color.red : .secondary)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Message the family", text: $draft.text, axis: .vertical)
+                TextField("Message the family", text: $draft.text, prompt: Text("Message").foregroundColor(.secondary),
+                          axis: .vertical)
                     .accessibilityIdentifier("chat-draft").lineLimit(1...5).focused($composing)
                     .disabled(!store.writable)
                     .padding(.horizontal, 16).padding(.vertical, 11)
                     .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-                Button("Send message", systemImage: "arrow.up.circle.fill") {
-                    do {
-                        try store.send(draft.text, parent: draft.parent)
-                        draft = .init()
-                        reference = nil
-                        draftProblem = false
-                        showLatest()
-                        problem = ""
-                    } catch { problem = store.storageIssue ?? "Couldn’t save the message. Your draft is still here." }
-                }
-                .accessibilityIdentifier("send-message")
-                .keyboardShortcut(.return, modifiers: .command)
-                .labelStyle(.iconOnly).font(.system(size: 38)).frame(minWidth: 44, minHeight: 44)
-                .disabled(!store.writable || bodyText.isEmpty || bodyText.utf16.count > 2000)
+                Button("Send message", systemImage: "arrow.up.circle.fill", action: send)
+                    .accessibilityIdentifier("send-message")
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                    .labelStyle(.iconOnly).font(.system(size: 38)).frame(minWidth: 44, minHeight: 44)
+                    .disabled(!canSend)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    private var canSend: Bool { store.writable && !bodyText.isEmpty && bodyText.utf16.count <= 2000 }
+
+    private func send() {
+        guard canSend else { return }
+        do {
+            try store.send(draft.text, parent: draft.parent)
+            draft = .init()
+            reference = nil
+            draftProblem = false
+            showLatest()
+            problem = ""
+        } catch { problem = store.storageIssue ?? "Couldn’t save the message. Your draft is still here." }
     }
 
     private func persistDraft() {
@@ -327,4 +334,5 @@ struct TripChat: View {
         }
     }
 }
+
 #endif

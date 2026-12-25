@@ -5,30 +5,32 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
+from mdit_py_plugins.footnote import footnote_plugin
 
 from . import handover, readiness, writer
 from .schema import Refused, document, read_text
 
 
-MARKDOWN = MarkdownIt("commonmark").enable("table")
+MARKDOWN = MarkdownIt("commonmark").enable("table").use(footnote_plugin, inline=False, move_to_end=False)
 MAX_REFERENCES = 50_000
 
 
 def destination(value, path):
-    if not isinstance(value, str) or not value or value.startswith("//") or any(c.isspace() for c in value):
+    if (not isinstance(value, str) or not value or value.startswith("//") or not value.isprintable()
+            or any(c.isspace() for c in value)):
         return None
     try:
         uri = urlsplit(value)
-        if (uri.scheme or uri.netloc or not uri.path.endswith(".md")
+        if (uri.scheme or uri.netloc or not uri.path
                 or re.search(r"%(?![0-9a-f]{2})|%2f|%5c", uri.path, re.I)):
             return None
         decoded = unquote(uri.path, errors="strict")
     except ValueError:
         return None
-    if "\\" in decoded or not decoded.isprintable():
+    if not decoded.endswith(".md") or "\\" in decoded or not decoded.isprintable():
         return None
     target = writer.link_destination(value, path)
-    if not target or target == path or any(part.startswith(".") for part in target.split("/")):
+    if not target or any(part.startswith(".") for part in target.split("/")):
         return None
     return target
 
@@ -53,11 +55,17 @@ def snapshot(root, successor=None):
     writer.check_authority(root, successor)
     readiness.require_idle(root)
     entries = readiness.inventory(root)
+    device = root.stat().st_dev
     total = 0
 
     def read(path):
         nonlocal total
-        file = writer.safe_target(root, path)
+        # The inventory already rejects symlinks and case-equivalent names.
+        # Pin that entry instead of rescanning every sibling for each read.
+        file = root / path
+        before = file.lstat()
+        if before.st_dev != device or handover.stamp(before) != entries[path][1]:
+            raise Refused("Bundle changed while reading the graph.")
         raw = writer.read_file(file)
         total += len(raw)
         if total > readiness.MAX_MARKDOWN_BYTES:

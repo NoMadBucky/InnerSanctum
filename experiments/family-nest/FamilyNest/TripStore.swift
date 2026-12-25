@@ -1,6 +1,9 @@
 #if NEST_PREVIEW
 import Foundation
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 struct TripMessage: Codable, Equatable, Identifiable, Sendable {
     struct Reaction: Codable, Equatable, Sendable { let person, symbol: String }
@@ -79,12 +82,22 @@ struct TripWork: Codable {
         var rawByteCount: Int?
         var keepAfterSharing: Bool?
         var location: PhotoLocation?
+        var capturedAt: Date?
         var includeLocation: Bool?
         var attempted: Bool?
         var finalAttempted = false
         var problem: String?
         var filename: String { "media-\(id.uuidString)" }
         var rawFilename: String { filename + "-raw" }
+        var captureReceipt: String { "capture-\(id.uuidString)" }
+        var privateCapture: Bool {
+            guard state == .saved, keepAfterSharing == true, includeLocation == false,
+                  attempted != true, !finalAttempted, problem == nil,
+                  let byteCount, (0...TripStore.mediaLimit).contains(byteCount),
+                  byteCount > 0 || rawByteCount != nil, rawByteCount.map({ $0 > 0 }) ?? true,
+                  !video || (rawByteCount == nil && location == nil) else { return false }
+            return true
+        }
         var files: [String] {
             (byteCount == 0 ? [] : [filename]) + (rawByteCount == nil ? [] : [rawFilename])
         }
@@ -116,6 +129,7 @@ final class TripStore {
     private var journal: TripVault?
     private var binding = Data()
     private var closed = false
+    private var discarded = false
     private(set) var rejected = false
     private(set) var trip: SavedTrip?
     private(set) var days: [SavedTrip.Day] = []
@@ -131,10 +145,11 @@ final class TripStore {
     private(set) var uploading: UUID?
     private(set) var progress = 0.0
     private var workIssue: String?
+    private var captureIssue: String?
     private var cacheIssue: String?
     private var chatIssue: String?
     private var albumIssue: String?
-    var storageIssue: String? { workIssue ?? cacheIssue ?? chatIssue ?? albumIssue }
+    var storageIssue: String? { workIssue ?? captureIssue ?? cacheIssue ?? chatIssue ?? albumIssue }
     var passesChanged = false
     private(set) var documentsPending = false
     var albumNotice = ""
@@ -157,7 +172,13 @@ final class TripStore {
     @ObservationIgnored private var lastAlbumRead = Date.distantPast
     @ObservationIgnored private var retryUploadAfter = Date.distantPast
     @ObservationIgnored private var seen = 0
+    #if os(iOS)
+    @ObservationIgnored private var previews = LocalPreviews()
+    #endif
     @ObservationIgnored private(set) var monitorID = UUID()
+    // A new verified session may open this vault before the last camera
+    // write finishes. Track only active writes, scoped to the work folder.
+    private static var captures: [URL: [UUID: Task<UUID, Error>]] = [:]
 
     init(identity: FamilyIdentity, profile: FamilyIdentity.Profile, token: Data, cache: TripVault,
          currentToken: @escaping () throws -> Data?, vaultForWork: @escaping (String) -> TripVault,
@@ -199,18 +220,17 @@ final class TripStore {
         binding = Data(scope.utf8)
         let vault = vaultForWork(scope)
         do {
-            if let data = try vault.read(name: "work", binding: binding) {
-                work = try JSONDecoder().decode(TripWork.self, from: data)
-            }
+            work = try vault.read(name: "work", binding: binding)
+                .map { try JSONDecoder().decode(TripWork.self, from: $0) } ?? TripWork()
             journal = vault
             workIssue = nil
-            // A crash can leave a file between committing the media and
-            // committing its index, or after recording an acknowledgement.
-            let keep = Set(work.media.flatMap(\.files).map { $0 + ".sealed" })
-            for url in (try? FileManager.default.contentsOfDirectory(at: vault.folder, includingPropertiesForKeys: nil)) ?? []
-            where url.pathExtension == "staged" || (url.lastPathComponent.hasPrefix("media-") &&
-                url.pathExtension == "sealed" && !keep.contains(url.lastPathComponent)) {
-                try? FileManager.default.removeItem(at: url)
+            if let pending = Self.captures[vault.folder] {
+                Task { [weak self] in
+                    for write in pending.values { _ = await write.result }
+                    self?.recoverCaptures()
+                }
+            } else {
+                recoverCaptures(clean: true)
             }
         } catch {
             // Never initialize a blank outbox over an unreadable one.
@@ -221,6 +241,52 @@ final class TripStore {
         if let data = try? cache.read(name: "album", binding: cacheBinding),
            let page = try? JSONDecoder().decode(AlbumPage.self, from: data) { album = page }
         documentsPending = (try? cache.read(name: "travel-update", binding: cacheBinding)) != nil
+    }
+
+    // A receipt is written only for a private camera save that finished
+    // after expiry. A broken receipt must neither stop unrelated chat and
+    // edits nor let orphan cleanup delete an original we couldn't recover.
+    private func recoverCaptures(clean: Bool = false) {
+        guard let journal, (try? check()) != nil else { return }
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: journal.folder, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile { return }
+        catch {
+            captureIssue = "Couldn’t check saved photos. Unlock this device and retry."
+            return
+        }
+        var recovered: [TripWork.Media] = []
+        var consumed: [String] = []
+        captureIssue = nil
+        for url in files where url.lastPathComponent.hasPrefix("capture-") && url.pathExtension == "sealed" {
+            let name = url.deletingPathExtension().lastPathComponent
+            guard let data = try? journal.read(name: name, binding: binding),
+                  let item = try? JSONDecoder().decode(TripWork.Media.self, from: data),
+                  item.captureReceipt == name, item.privateCapture else {
+                captureIssue = "Couldn’t restore a private capture. Unlock this device and retry before signing out."
+                continue
+            }
+            if !work.media.contains(where: { $0.id == item.id }) { recovered.append(item) }
+            consumed.append(name)
+        }
+        do {
+            if !recovered.isEmpty {
+                try commit { $0.media.append(contentsOf: recovered.sorted { $0.created < $1.created }) }
+            }
+            // Install the index first. Recovery after a crash between this
+            // write and receipt removal is idempotent, including after Share.
+            for name in consumed { try journal.remove(name) }
+        } catch {
+            captureIssue = "Couldn’t finish restoring private captures. Check available storage and retry."
+        }
+        guard clean, captureIssue == nil else { return }
+        let keep = Set(work.media.flatMap(\.files).map { $0 + ".sealed" })
+        for url in files
+        where url.pathExtension == "staged" || (url.lastPathComponent.hasPrefix("media-") &&
+            url.pathExtension == "sealed" && !keep.contains(url.lastPathComponent)) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     // A small refresh can report a new schedule or pass book just before
@@ -327,6 +393,7 @@ final class TripStore {
         guard !closed else { return }
         let currentWork = trip?.tripID.map { vaultForWork("\(profile.account.uuidString)/\($0)") }
         closed = true
+        discarded = discardWork
         pause()
         trip = nil
         days = []
@@ -334,7 +401,13 @@ final class TripStore {
         album = AlbumPage()
         work = TripWork()
         journal = nil
+        #if os(iOS)
+        previews = LocalPreviews()
+        #endif
         if discardWork {
+            if let currentWork, let pending = Self.captures.removeValue(forKey: currentWork.folder) {
+                for write in pending.values { write.cancel() }
+            }
             do { try currentWork?.clear() }
             catch { try? cache.clear(); throw error }
         }
@@ -729,6 +802,7 @@ final class TripStore {
         defer { syncing = false }
         if full { lastChatRead = .distantPast }
         if journal == nil, trip?.tripID != nil { attach(); rebuild() }
+        else if captureIssue != nil { recoverCaptures() }
         let chat = requestChat()
         await synchronizeTrip(full: full)
         // First sign-in needs an authenticated snapshot before any chat
@@ -765,38 +839,100 @@ extension TripStore {
 
     @discardableResult
     func keep(_ bytes: Data, video: Bool, share: Bool, keepAfterSharing: Bool = false,
-              location: PhotoLocation? = nil, includeLocation: Bool = false, raw: Data? = nil) async throws -> UUID {
+              location: PhotoLocation? = nil, includeLocation: Bool = false, raw: Data? = nil,
+              capturedAt: Date? = nil) async throws -> UUID {
+        let item = try media(bytes, video: video, share: share, keepAfterSharing: keepAfterSharing,
+                             location: location, includeLocation: includeLocation, raw: raw, capturedAt: capturedAt)
+        return try await storeMedia(item, bytes: bytes, raw: raw)
+    }
+
+    // Authorize the one private capture synchronously, before yielding to
+    // encryption. Expiry can then lock the entire session immediately. The
+    // worker has permission to finish just these files, never to queue a
+    // share, read the old journal or recreate it after a deliberate sign-out.
+    func saveCapture(_ bytes: Data, video: Bool, location: PhotoLocation?, raw: Data?,
+                     capturedAt: Date? = nil) throws -> Task<UUID, Error> {
+        let item = try media(bytes, video: video, share: false, keepAfterSharing: true,
+                             location: location, includeLocation: false, raw: raw, capturedAt: capturedAt)
+        guard let journal else { throw SavedTrip.Failure.invalid }
+        let receipt = try journal.writer(item.captureReceipt, binding: binding)
+        let files = try item.files.map { try journal.writer($0, binding: binding) }
+        let folder = journal.folder
+        let write = Task {
+            defer {
+                Self.captures[folder]?[item.id] = nil
+                if Self.captures[folder]?.isEmpty == true { Self.captures[folder] = nil }
+            }
+            try Task.checkCancellation()
+            return try await storeMedia(item, bytes: bytes, raw: raw, capture: (receipt, files))
+        }
+        Self.captures[folder, default: [:]][item.id] = write
+        return write
+    }
+
+    private func media(_ bytes: Data, video: Bool, share: Bool, keepAfterSharing: Bool,
+                       location: PhotoLocation?, includeLocation: Bool, raw: Data?, capturedAt: Date?) throws -> TripWork.Media {
         try check()
-        guard let journal, !bytes.isEmpty || (!share && raw != nil), bytes.count <= Self.mediaLimit,
+        guard journal != nil, !bytes.isEmpty || (!share && raw != nil), bytes.count <= Self.mediaLimit,
               raw?.isEmpty != true, !video || (location == nil && raw == nil),
               !includeLocation || (share && location != nil) else { throw FamilyIdentity.Failure.invalid }
-        let item = TripWork.Media(video: video, created: .now, state: share ? .queued : .saved,
-                                  byteCount: bytes.count, rawByteCount: raw?.count,
-                                  keepAfterSharing: !share || keepAfterSharing || location != nil || raw != nil,
-                                  location: location, includeLocation: includeLocation)
+        return TripWork.Media(video: video, created: .now, state: share ? .queued : .saved,
+                              byteCount: bytes.count, rawByteCount: raw?.count,
+                              keepAfterSharing: !share || keepAfterSharing || location != nil || raw != nil,
+                              location: location, capturedAt: capturedAt, includeLocation: includeLocation)
+    }
+
+    private func storeMedia(_ item: TripWork.Media, bytes: Data, raw: Data?,
+                            capture: (receipt: TripVault.ProtectedFile, files: [TripVault.ProtectedFile])? = nil) async throws -> UUID {
         // The DNG has its own protected file and never enters the transfer
         // path. Publish a single journal entry only after both files land.
         var pending: [(TripVault.ProtectedFile, URL)] = []
         defer { for (_, path) in pending { try? FileManager.default.removeItem(at: path) } }
-        for name in item.files {
-            try check()
-            let file = try journal.writer(name, binding: binding)
+        for (index, name) in item.files.enumerated() {
+            let file: TripVault.ProtectedFile
+            if let capture {
+                guard !discarded else { throw CancellationError() }
+                file = capture.files[index]
+            } else {
+                try check()
+                guard let journal else { throw SavedTrip.Failure.invalid }
+                file = try journal.writer(name, binding: binding)
+            }
             let data = name == item.rawFilename ? raw : bytes
             guard let data else { throw SavedTrip.Failure.invalid }
             pending.append((file, try await file.stage(data)))
         }
-        try check()
+        try Task.checkCancellation()
+        guard !discarded else { throw CancellationError() }
+        let expired = closed || rejected || profile.expires <= Date.now.timeIntervalSince1970
+        if !expired || capture == nil { try check() }
         do {
             for (file, path) in pending { try file.install(path) }
+            if expired, let capture {
+                try capture.receipt.write(JSONEncoder().encode(item))
+                return item.id
+            }
             try commit { $0.media.append(item) }
         } catch {
-            for name in item.files { try? journal.remove(name) }
+            for (file, _) in pending { try? FileManager.default.removeItem(at: file.url) }
             throw error
         }
+        let share = item.state == .queued
         albumNotice = share ? "Saved here. Waiting to share." : "Saved privately on this device."
         if share { startTransfers() }
         return item.id
     }
+
+    #if os(iOS)
+    func localThumbnail(_ id: UUID) async -> UIImage? {
+        guard (try? check()) != nil, let journal,
+              let item = work.media.first(where: { $0.id == id }), !item.video, item.byteCount != 0,
+              let file = try? journal.reader(item.filename, binding: binding) else { return nil }
+        let result = await previews.thumbnail(file, id: id)
+        guard (try? check()) != nil, work.media.contains(where: { $0.id == id }) else { return nil }
+        return result
+    }
+    #endif
 
     func localMedia(_ id: UUID) async throws -> Data {
         try check()
@@ -850,8 +986,11 @@ extension TripStore {
     }
 
     func removeLocal(_ id: UUID) throws {
+        try check()
         guard let item = work.media.first(where: { $0.id == id }), uploading != id, item.state != .queued
         else { throw FamilyIdentity.Failure.conflict }
+        // Never leave a stale recovery receipt behind a deliberate delete.
+        try journal?.remove(item.captureReceipt)
         try commit { $0.media.removeAll { $0.id == id } }
         for name in item.files { try journal?.remove(name) }
         albumNotice = "Local copy removed."

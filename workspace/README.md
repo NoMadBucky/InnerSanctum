@@ -8,9 +8,11 @@ Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
 Signing in with a passkey or a [remembered browser](#stay-signed-in-on-a-personal-browser)
 opens the entire dashboard. There are no additional dashboard passkey prompts.
-Both addresses offer the same configured features. The Mac handles device
-connections, Bluetooth and local services. On a phone or tablet, connect
-to Tailscale and use the full private HTTPS address with its own passkey.
+The Mac handles device connections, Bluetooth and local services. On a
+phone or tablet, connect to Tailscale and use the full private HTTPS address
+with its own passkey. [Finance](#household-finance) and the
+[Personal knowledge graph](#personal-graph-access) can each be limited
+to localhost. The separate Sure editor is available only on the Mac.
 
 ## Home and the Orb of the Secret Fire
 
@@ -27,17 +29,20 @@ the map from any page when no other dialog is open.
 
 The twelve stationary marbles lead to Home Hub and eleven projects.
 Choose a project marble to explore its map or its name to read project
-details. **Project map** opens all projects together. Type to find sections, places, active
+details. **Project map** opens all projects together. **[Knowledge graph](#knowledge-graph)**
+opens a separate view of linked concepts. Type to find sections, places, active
 interests, guides and project briefs. Try `Inbox`, `Bluesky`, `Headlines`,
 `Media assets`, `Locations` or `USB drives`. Search `Canon RAW` to open
 Gather photos. Enter opens the first match. Use the
 arrow keys to choose another result. Escape closes the map. The central
-sunset returns home.
+sunset returns home. On phones, search sits above the marbles and matches
+appear just below the field. A book marks a guide.
 
-The Orb floats on a level lake in the banner. The light changes with
-your device's local time, without using your location. The silent
-30-second loop shows twelve scenes orbiting the sunset. In the banner,
-look inside the sunset for the same shore, a floating Orb and its reflection.
+The Orb rises gently with waves crossing the lake. The setting sun
+glows behind the glass. Look inside the sunset marble to see the same
+backlit Orb, wooded shore and shifting reflection. The light changes
+with your device's local time, without using your location. The silent
+30-second loop shows twelve scenes orbiting the sunset.
 The stationary Orb in navigation and on the map shares that view. The
 public artwork contains no private project names or files.
 At sign-in, select the Orb to pause
@@ -56,18 +61,33 @@ Select it to open **Looking ahead**. On projects and search results,
 the trail shows the page name and a **Home** link. **Inner Sanctum**
 also returns home.
 
-Choose a layout in the Home banner on desktop or phone, or in the Orb.
-You can also type its name in the Orb and press Enter:
+Use the first row on phones to browse **Projects**, **Areas**, **Files**
+and **Media assets**. The second row groups tools and photo actions.
+On desktops the same groups share a row when space allows. Home search
+and the Orb find the same enabled destinations.
 
-- **Daily** starts with [Home Hub](#home-hub), highlighted tasks and, on wide
-  desktops, the calendar. Recent photos and the project shelf follow.
-- **Gallery** leads with Home Hub, photos and project posters. Choosing
-  it switches the project shelf back from Updates to posters.
-- **Agenda** puts tasks and calendar events first.
+On Home, type a name like `weekly review`, `project map` or `retirement`
+and press Enter to open it. A broader search like `project` keeps the
+results open. **Go to** shows the first eight destinations and **Guides**
+shows the first five guides. Expand a list to see more. Use Down to
+select the first match, the arrows to move through destinations, files
+and guides, and Enter to open one. Escape returns to the field; press
+Escape there to clear it.
+
+Choose a layout in the Home banner or type its name in the Orb:
+
+- **Daily** starts with [Home Hub](#home-hub), highlighted tasks and, on
+  wide desktops, the calendar. Services and optional Finance follow.
+- **Gallery** puts photos and project posters first on phones. On desktop,
+  photos sit beside Home Hub above the posters. Choosing Gallery switches
+  the shelf back from Updates to posters.
+- **Agenda** puts highlighted tasks and calendar events first, followed
+  by planning links and optional Finance.
 
 Open **Sections** and choose a name under **Jump to** to move directly
-to a panel. Under **Show on Home**, use the checkboxes to hide or show
-optional panels. Selecting a panel's name reveals it and moves focus
+to a panel. Under **Optional sections**, use the checkboxes or choose
+**Hide optional** for a shorter page. The count shows how many optional
+panels are visible. Select a panel's name to reveal it and move focus
 there. **Show all** restores the available panels. Hiding a panel leaves
 its connection settings alone. Hiding Inbox also clears its preview.
 Scroll past the banner to keep **Top**, **Explore** and **Sections**
@@ -83,8 +103,9 @@ again for posters. **View all projects** opens the full grid.
 
 ### Conditions, traffic and services
 
-The row above Home Hub stays in the same place in Daily, Gallery and
-Agenda. Select a view to open it, then select it again to collapse it.
+The services row follows each layout's main panels. Jump there through
+**Sections** or find a view by name in the Orb. Select a view to open
+it, then select it again to collapse it.
 
 - **Conditions** (`/#conditions`) shows the latest National Weather Service
   observations near the house and cabin. The two large temperatures are
@@ -286,6 +307,86 @@ and a bundled 30-second Orb film. It never connects to dashboard accounts.
 live playback and end-to-end performance still need a hands-on test.
 `Dashboard/` shows the web checkout with sample files and simulated services.
 
+## Knowledge graph
+
+Choose **Knowledge graph** from the Orb, the project shelf or Connections,
+or open `/#knowledge` after unlocking. The first view is a fictional marine
+survey. For a standalone copy, run these commands from the repository root:
+
+```sh
+npm --prefix workspace ci --ignore-scripts
+node workspace/knowledge-sample.mjs
+```
+
+Open the printed `Knowledge.html` file. It includes the fonts, artwork, example
+and [3d-force-graph](https://github.com/vasturiano/3d-force-graph) renderer.
+The example works offline and makes no requests to the dashboard.
+
+Try **The night survey → 1 hop → Lantern Sound**. Select **Incoming** to see
+what points there. **Back** retraces selections. **2 hops** includes the next
+set of neighbors in either direction. **All** includes unlinked concepts.
+Point size reflects the number of neighbors, and color indicates type.
+Strands gather between clusters of the same two types. Choose a point to
+separate its links and see their direction. The positions are for readability.
+
+Drag to orbit, right-drag to pan and pinch or scroll to zoom. With the graph
+focused, use the arrow keys to rotate, `+` or `-` to zoom and `0` to fit.
+**Expand graph** gives the view more room; Escape closes it. On a phone,
+**Details** jumps to the selected concept and **Graph** returns to the map.
+Use **Find a concept** to search titles, types, descriptions, tags and paths.
+Choose a type in the key or **Browse all concepts**. Use the up and down
+arrow keys in search results and connection lists, then Enter to select.
+These lists work even when WebGL is unavailable. The drawing shows up to
+1,500 concepts and 3,000 links at once. The count flags a limited view.
+Search and both connection lists still cover the entire result.
+
+### Personal graph access
+
+Personal access defaults to off and is independent of Tasks and Mac files.
+The Studio owner approved read-only access on localhost and private
+Tailscale HTTPS, including remembered browsers. The graph starts with the
+example on both addresses. Choose **Open Personal OKF** to read Personal.
+Only after separate approval, the owner can enable the [reader](knowledge.mjs)
+with `knowledge-access.json` (mode `0600`) in the Mac's private directory,
+`~/Library/Application Support/Inner Sanctum/`. Set `personal` to `read`,
+`adoption` to the SHA-256 of the approved Personal adoption receipt and
+`access` to `local` for localhost. `both`
+also permits signed-in browsers on the private Tailscale dashboard and
+requires explicit approval for that scope. Remembered tabs have the same
+access as other unlocked tabs on their origin. Unlock again after enabling.
+
+**Open Personal OKF** requests a read-only snapshot and starts one hop from
+the concept with the most neighbors. **Refresh** rereads the bundle and
+keeps the selection if its path still exists. Closing Personal, leaving
+the graph or locking clears the tab's copy. To disable the reader, remove
+the permission file and lock all browsers to clear already loaded copies.
+The server rechecks permission for each read.
+
+The [guarded CLI reader](../src/innersanctum/graph.py) uses the checkout's
+`.venv` (`uv sync --locked` from the repository root) and requires a
+settled, adopted OKF 0.3 bundle and matching receipt. The checkout guard
+checks both data roots for nested Git metadata. The scan holds the same
+exclusive marker lock as other Personal CLI operations. If a read or write
+reports that the marker is busy, retry after the scan finishes.
+The graph reads concepts
+only from `OKF/`. It scans visible Markdown and follows the
+[OKF link rules](../OKF_SPEC/SPEC.md#6-links-and-paths).
+Markdown and recognized path fields from one concept to another share a
+single directed link with the contributing fields listed. Missing local
+Markdown targets are counted. Links never trigger a file read or network
+request. The tab receives bundle-relative paths, types, titles, bounded
+descriptions and tags, links and counts. Bodies, other metadata, Work OKF
+and `SourceFiles/` stay out of the response. No graph data goes to Chat,
+dashboard search, URLs or persistent browser storage.
+
+For testing, use `uv run --locked innersanctum graph --bundle <directory>`
+on a disposable standalone fixture outside repositories and SynologyDrive.
+The reader checks for changes and refuses pending writes, visible symlinks,
+unsafe Markdown files, individual Markdown inputs over 1 MiB,
+more than 10,000 visible entries, more than 64 MiB of
+scanned Markdown or more than 50,000 distinct references. The dashboard
+limits a read to 60 seconds and 8 MiB of JSON.
+
 ## Browse the library
 
 Choose **Inner Sanctum** in the upper left to return home and clear search
@@ -410,6 +511,40 @@ supported media. Extracted text is capped at 2,000,000 bytes.
 
 ## Household finance
 
+Use **Finance** for the [household review](finance.md#review-the-household).
+On an authorized dashboard, the optional **Household finance** card opens
+the summary, **Transactions** or **Retirement**. Home shows no balances.
+Hiding this card in **Sections** leaves Finance in the tools row.
+
+| To do this | Where to start |
+| --- | --- |
+| Check what changed | **Summary** (`/#finance`) shows current net worth beside activity for the selected month. Open today, the last seven days or **Needs review** to see matching entries. |
+| Find a purchase | **Transactions** (`/#finance=transactions`). Search by name or category, then narrow by account, day or activity. Quick filters count matches in the chosen account and search. Press a quick filter again to clear it. |
+| Check what you own and owe | **Accounts** (`/#finance=accounts`). Choose an account for its transactions. Review its verification date separately from the time of the last read. |
+| Understand spending | **Spending** (`/#finance=spending`). Select a category or a balance change to see its entries. Open the [monthly limit](finance.md#check-a-monthly-spending-limit) (`/#finance=limit`) to test a target. |
+| Check a bank, card or loan statement | **Statement** (`/#finance=statement`). A new comparison starts with the selected eligible account. [Compare balances and posted lines](finance.md#check-a-statement) before changing anything in Sure. |
+| Compare two retirement dates | **Retirement** (`/#finance=retirement`). Open it directly from Home or the Orb to [plan without loading accounts](finance.md#compare-retirement-dates). Enter your own after-tax assumptions. |
+
+The section bar follows you as you scroll. After opening a list of entries
+from an account or spending category, use Back to return to that section.
+Jumps within Finance keep the month, filters and unfinished forms. A plan
+started in **Retirement** stays open when you choose **Household summary**,
+even if Sure is unavailable. URLs contain only the destination.
+
+**Change months** returns to the period selector. Refreshing or changing
+the period starts a new read and clears the forms. Closing a form clears
+its inputs. Leaving Finance or locking clears the entire view.
+
+The [Mac operator guide](sure/README.md) covers the persistent service,
+access, backup, recovery and rollback. The Studio owner approved Finance
+on localhost and private Tailscale HTTPS, including remembered browsers.
+The household starts empty. Until accounts are selected, both dashboards
+show setup instructions and the retirement planner. The Sure editor stays
+on the Mac. Bank sync is off. Before [manual entry or a CSV import](finance.md#prepare-a-manual-import),
+confirm [patch support and recovery](finance.md#next-household-checks).
+
+### Try Finance offline
+
 The [Sure trial](finance.md) uses fictional records. To repeat it on a
 Mac with Docker Desktop running and the workspace dependencies installed:
 
@@ -435,7 +570,7 @@ temporary folder. Open it locally with fictional figures only:
    how a lower car estimate affects the household. **Next 30 days** shows
    three future entries. With **Include previous month** selected, open
    **Compare spending** and select a category amount to see its entries.
-2. Open **Check a monthly spending limit** under **Spending by category**.
+2. Under **Spending & activity**, open **Check a monthly spending limit**.
    Select **Groceries**, enter `40` and choose **Check limit**. Select the
    December amount to see the three entries behind the $5.25 overage.
 3. Clear **Include previous month**. Open **Check a statement** →
@@ -448,34 +583,36 @@ temporary folder. Open it locally with fictional figures only:
 
 Delete the temporary folder when done. Omit `--preview` for checks alone.
 
-**Finance** (`/#finance`) appears on both private dashboards only when
-the [reader](finance.mjs) is configured at startup.
-The trial leaves this setting alone. The following describes the design
-for a separately approved connection:
+### Finance access and limits
 
-- Use a dedicated local Sure endpoint at `http://127.0.0.1:3077` with a
-  **read** key. Verify that the intended service exclusively owns the port
-  before enabling the reader. The browser cannot specify a URL, key or
-  account ID. Sure permissions constrain what the key can read.
-- In the owner-only [workspace directory](#access-and-data), `sure.json`
-  (mode `0600`) holds `key` and `accounts`. Each account has a distinct
-  Sure `id` (UUID). Optional `owner` and `source` labels accept up to 64
-  characters each. Optional `through` (`YYYY-MM-DD`) records the latest
-  statement or valuation the owner verified. Missing dates display as
-  unknown. A read or comparison never advances that date.
+- The [reader](finance.mjs) checks the configured audience at unlock and
+  the settings on every read. Choose localhost only or localhost and
+  private HTTPS, including remembered browsers at those addresses. An
+  empty connection has no API key. The Mac uses a certificate-pinned
+  TLS reader at `127.0.0.1:3078`. **Open Sure** on localhost opens the
+  separate editor at `http://127.0.0.1:3077/`. Sign out there separately.
+- The [operator](sure/README.md#connect-and-choose-accounts) manages
+  `sure.json` in the owner-only [workspace directory](#access-and-data).
+  It stores the installation identity, certificate, audience, selection
+  and, once accounts are chosen, a 90-day read key. Sure grants access
+  to the owner's data. The Mac restricts the dashboard to the selection.
+  The browser cannot choose a URL, key or account ID. **Through** records
+  the last statement or valuation the owner verified. A read or comparison
+  never advances that date.
 - Only the selected active USD accounts in Sure reports count. Unlisted
   accounts stay outside the view. The reader accepts up to 32 accounts
   and 2,000 source transactions per month, including excluded entries.
   It withholds all figures on incomplete pages, missing accounts, invalid
   amounts or mixed currencies. Select one or two adjacent months within
-  the current and previous eleven months. Balances always stay current.
-- Optional `netWorthHistory: true` in `sure.json` compares the same selected
+  the current and previous eleven months. Balances show the latest values
+  in Sure. A dashboard refresh does not contact the bank.
+- Optional **historical net worth** compares the same selected
   accounts over the loaded period. It reuses bank, card and loan histories
   and reads one prior close for a completely quiet account. Other accounts
   need two closing values, one before the period and one through its end.
   If any history is missing, Finance names the accounts to check and
   withholds the comparison.
-- Optional `upcoming: true` in `sure.json` adds one request for transactions
+- Optional **Next 30 days** adds one request for transactions
   dated tomorrow through day 30 when viewing the current month. It skips
   excluded entries and split parents. If there are more than 100 source
   records or no remaining quota, Finance shows a notice instead of a partial
@@ -493,11 +630,10 @@ for a separately approved connection:
   These inputs never go to the server or Sure. Only the offline preview
   provides sample buttons. The retirement calculation uses manual inputs
   and never takes the household balance sheet as available savings.
-- A remembered browser at either address can open Finance. Leaving Finance
-  or locking clears the view. No financial rows go to Home, the Orb, Chat,
-  OKF or browser storage. To disconnect,
-  lock open sessions, remove the private configuration and revoke the
-  read key in Sure. The next dashboard start hides the shortcut.
+- No financial rows go to Home, the Orb, Chat, OKF or browser storage.
+  To [disconnect](sure/README.md#renew-or-withdraw-access), lock open
+  sessions and use the operator to remove the link and revoke the
+  reader. Unlock again to see the updated shortcuts.
 
 ## Tasks and highlights
 
@@ -1552,9 +1688,14 @@ Ordinary tabs lock on reload, close or 15 minutes of inactivity.
 ## Persistent access on the host Mac
 
 The owner-approved installation uses the user LaunchAgent
-`local.innersanctum.workspace` in `~/Library/LaunchAgents/`. It starts the
-dual-listener command below from the Studio checkout at login and restarts it on
-exit. Tailscale Serve runs in background mode (`--bg`) on HTTPS port 8765.
+`local.innersanctum.workspace` in `~/Library/LaunchAgents/`. It starts at
+login and restarts on exit. The pinned installation runs the tested
+`workspace/server.mjs` under `~/Library/Application Support/InnerSanctum Recovery/`.
+The Studio checkout remains the working directory for native readers,
+task commands, media previews and the private NAS settings. The release
+contains its own dashboard code, guides and Node dependencies. Editing
+the checkout or restarting the job does not publish a new dashboard build.
+Tailscale Serve runs in background mode (`--bg`) on HTTPS port 8765.
 The Mac must be awake, the user logged in and Tailscale connected. No
 terminal needs to stay open. Do not start a second copy on those ports.
 
@@ -1696,6 +1837,10 @@ editing during a refresh, delayed saves, cover replacement, preview
 cancellation and lock cleanup. See the tests
 for [grouping](clusters.test.mjs), [project links](bridges.test.mjs),
 [map persistence](universe-http.test.mjs) and [Trending](trending.test.mjs).
+The [knowledge graph tests](knowledge.test.mjs) cover access, duplicate
+titles, neighborhoods and drawing limits. [Reader tests](../tests/test_graph.py)
+exercise a disposable OKF bundle. The browser tests check offline navigation
+in Chromium and WebKit, and passkey access, refresh and cleanup in Chromium.
 The [Finance tests](finance.test.mjs) check cents, splits, posting, refunds,
 changes in net worth, future entries, monthly limits, spending over equal
 date ranges, duplicate-sensitive matching and retirement targets at

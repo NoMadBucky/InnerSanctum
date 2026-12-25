@@ -10,10 +10,12 @@ the phone's own profile and an opaque session token.
 ## Private iPhone preview
 
 The [December 21 service release](../publishing/README.md#surf-map-and-family-sharing)
-enabled the native trip snapshot, location and album APIs. The local
-[0.2 (7) candidate](#local-iphone-trip-viewer) adds native chat and
-itinerary changes. It needs a [coordinated release](../publishing/README.md#native-trip-candidate).
-TestFlight distribution is on hold. The history below concerns the calendar pilot.
+enabled the native trip snapshot, location and album APIs. The
+[0.2 (7) candidate](#local-iphone-trip-viewer) supports iPhone and iPad,
+offline chat and itinerary changes, private camera locations and RAW
+capture on compatible devices. It needs a [coordinated release](../publishing/README.md#native-trip-candidate).
+See the [build 7 release record](#nest-preview-02-7). The history below
+concerns the calendar pilot.
 
 On 2026-12-18 **Nest Preview 0.2 (6)** was installed and launched on the
 iPhone 16e. The [preview target](../NestPreview.xcconfig) uses
@@ -95,6 +97,46 @@ the same host now serves the private trip. Any build, device or service
 reversal requires separate approval. The [trip rollback](../publishing/README.md#rollback-to-days2)
 keeps calendar access and leaves TestFlight and installed apps alone.
 
+### Nest Preview 0.2 (7)
+
+On 2026-12-25, App Store Connect showed **0.2 (6)** in **Testing**
+with the **Internal** and **Family** groups. Internal used **Manual for
+Xcode Builds**. Family had four testers and no public link. Approval for
+build 7 covered validation, upload and verification only. Leave beta
+review, group assignments, invitations, installed apps and the service
+unchanged.
+
+Xcode uploaded the validated universal 0.2 (7) archive on December 25
+at 17:22 CST. App Store Connect reported **Complete** and
+[build 7](https://appstoreconnect.apple.com/apps/6849313823/testflight/ios/ae5ff04b-ebff-490c-b163-1dbebcb1dbcc)
+showed **Ready to Submit**, **Groups (0)** and **Individual Testers (0)**.
+No beta review or invitations were requested. Build 6 remained in testing.
+Apple confirmed a validated arm64 binary for iPhone and iPad, iOS 18.0
+minimum, with symbols and `get-task-allow` disabled.
+
+The signed app matched build 6's team, bundle ID, Keychain access,
+public HTTPS origin and Google iOS client.
+The archive and matching debug symbols are in Xcode Organizer. The app
+uses the operating system's HTTPS, Keychain and CryptoKit, including
+AES-GCM for local files. The Signal lab and simulator trip fixtures are
+excluded. See Apple's [encryption documentation requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/).
+
+For an approved upload, check the latest version, build uploads and
+automatic distribution settings in [TestFlight](https://appstoreconnect.apple.com/apps/6849313823/testflight)
+first. Use Xcode-managed signing with `manageAppVersionAndBuildNumber`
+set to `false`. For Xcode 27.2 use `destination=upload` with
+`method=validation` to validate, then `method=app-store-connect` for the
+approved upload. Check **Build Uploads** for processing errors, then
+verify the version, build, device families and group access. If a transfer
+is interrupted, check Apple’s record before attempting another upload.
+
+On a failed check, stop before adding testers, preserve build 6 and leave
+the new build unassigned. Expiring a build requires separate approval.
+Before family testing, verify the [service update](../publishing/README.md#native-trip-candidate)
+and [physical devices](#verify-the-native-candidate). The signed-out
+sample shows only the calendar. Keep private trip details out of review
+notes and screenshots.
+
 ## Shared calendar reader
 
 The signed `calendar-reader` executable sits beside the deployed server
@@ -168,9 +210,11 @@ See [Google's backend verification guidance](https://developers.google.com/ident
 
 The [directory](directory.mjs) atomically pins Google's stable `sub`.
 Signing in again must match both the original subject and the approved
-address. Each sign-in replaces that person's previous 12-hour app session.
-The server stores only the token hash. The phone keeps the token in
-device-only Keychain and rechecks it on launch and return from background.
+address. Each native sign-in replaces that person's previous 12-hour app
+session, including a session on another iPhone or iPad. Browser sign-in
+is independent. Finish syncing before switching devices. The server
+stores only the token hash. The app keeps the token in device-only
+Keychain and rechecks it on launch and return from background.
 It clears the local session on sign-out. Neither a new phone nor a new
 Google account at a recycled address can overwrite a DID.
 
@@ -363,11 +407,50 @@ The native camera limits recordings to 60 seconds. Photos and Files imports
 use the system pickers. The app converts selected photos, including HEIC,
 to JPEG. Playback uses temporary protected files on iOS and revocable
 in-memory URLs in the browser. Build 7 caches the first 12 previews
-separately from the trip. Keeping a photo or video stores a protected
-private copy. Explicit sharing queues it for upload. After acknowledgement,
-the app keeps previously saved items and camera captures that have no
-other copy. It removes temporary copies of directly shared imports.
-Export to Photos requests add-only permission.
+separately from the trip. As camera review opens, the app saves a protected
+private copy. Check for **Saved privately** before closing the app. If
+storage fails, keep reviewing and retry or export. A recording over
+32 MiB stays in a protected temporary file for direct export to Photos.
+Save it before leaving the app or the session ends. For imports and
+downloads, **Keep** saves a private copy. Only **Share with family**
+queues delivery. The app retains prior saves and camera captures after
+acknowledgement and releases temporary copies of directly shared imports.
+Export to Photos requests add-only permission. Review and the
+[full-screen viewer](../FamilyNest/PhotoViewer.swift) use the same
+orientation-correct image, decoded off the main thread at up to 4,096
+pixels on its long side. Zooming never opens the DNG or fetches another
+copy. Private thumbnails decode one at a time with a bounded, in-memory
+cache for each login.
+
+#### Camera location and RAW
+
+With **Keep camera locations** on and When In Use permission, the
+[still camera](../FamilyNest/CameraLocation.swift) samples location only
+while open in the foreground. It uses available shutter metadata or a
+recent fix near the shot. Approximate fixes can be several kilometers
+away; Wi-Fi iPads may have no fix. Denial, opting out or a missing fix
+still allows a photo. This never starts a live map share. The app keeps
+the shutter time in its encrypted media index, using the capture callback
+time if the camera provides no timestamp. Photos exports keep the capture
+time and available coordinates. Each family share starts with **Include
+location with family** off, including a new share of a downloaded copy.
+
+The [RAW camera](../FamilyNest/RawCamera.swift) checks the rear 1× camera
+for Apple ProRAW and then Bayer RAW. The encrypted DNG can exceed the
+album limit. **Save RAW to Photos** and **Save DNG to Files** export that
+original, which may contain GPS. **Save JPEG to Photos** exports the
+companion. A missing JPEG still permits recovery of an intact DNG. Only
+the JPEG can be uploaded. Exports may sync via iCloud.
+
+The app keeps private coordinates in the encrypted index, separate from
+the JPEG upload. The upload omits the private capture time.
+An explicit opt-in sends `cameraGPS` on the last part
+of a trip-bound native photo upload. Pause and retry preserve the choice.
+The server validates the coordinates and adds EXIF GPS to the normalized
+full JPEG only. A tagged download carries `X-Photo-Location: included`
+and the web viewer warns the recipient. Lists and thumbnails omit GPS.
+The server and authorized recipients can read shared coordinates.
+Removal cannot revoke a recipient's saved copy.
 
 The [album service](album.mjs) requires local FFmpeg with the `fd` input
 protocol and `mjpeg`, `libx264` and `aac` encoders. The Mac uses
@@ -383,7 +466,8 @@ after 120 seconds without progress. Input and shared copies are each
 limited to 32 MiB per item. The shared quota including thumbnails is 2 GiB.
 
 Originals use unlinked temporary files. FFmpeg strips supplied metadata
-and creates a JPEG thumbnail plus a JPEG or H.264/AAC MP4. Images and
+and creates a JPEG thumbnail plus a JPEG or H.264/AAC MP4 before the
+optional [camera location](#camera-location-and-raw) is applied. Images and
 audio can still reveal personal information. The host can read shared
 media. Keep `album/` beside `plans.sqlite` outside the web root, with
 directories `0700` and files `0600`. Back up both together with the
@@ -404,7 +488,10 @@ refresh fails to protect a good saved copy. Chat, check-ins, location,
 album, guide data and credentials are excluded.
 
 Build 7 opens [Trip](../FamilyNest/TripScreen.swift) first and saves the
-snapshot automatically. The service now includes the verified person,
+snapshot automatically. It runs natively on iPhone and iPad from OS 18.
+The single resizable iPad scene supports all four orientations. At 720
+points or wider, Trip and Album use two columns unless accessibility text
+is selected. The service now includes the verified person,
 role, trip ID and plan versions. The ID is created once in `native_trip`
 in `plans.sqlite`. Preserve the database, including `native_plan_receipt`,
 when upgrading the same trip. Start a new database and album for a new
@@ -421,8 +508,9 @@ snapshot even when the same reservation still owns the passes. Polls
 omit the PDF and passenger list. `/v1/chat` uses the same
 trip ID and web room. Only the author receives their own retry IDs.
 An unchanged chat page or album list can be refreshed without resending
-message bodies or thumbnails. The current phone sends the trip ID on
-every album operation. Existing album clients remain compatible.
+message bodies or thumbnails. The current client sends the trip ID on
+every album operation. Existing album clients remain compatible. Chat
+and uploads can proceed while a replacement PDF downloads.
 
 The [store](../FamilyNest/TripStore.swift) uses two [protected stores](../FamilyNest/SavedTrip.swift)
 with AES-GCM, device-only Keychain keys, complete file protection and
@@ -444,6 +532,13 @@ backup exclusion:
   can reopen this work after downloading the same trip. **Sign out and
   clear** discards it. App deletion and phone replacement lose local work.
   Check the waiting count before removing a build.
+
+A camera save authorized before expiry can finish sealing the capture
+after the session locks. An encrypted receipt lets the next verified login
+for the same member and trip recover the private item exactly once. This
+never queues sharing. A damaged receipt leaves the protected originals
+in place and displays a warning without blocking unrelated work. Explicit
+sign-out cancels outstanding saves for that trip, even from an earlier login.
 
 There is no general background sync or push. Location has its own
 explicit consent and expiry. For longer journeys, use [separate PDFs](../FamilyNest/TripPDF.swift)
@@ -481,21 +576,51 @@ interruptions, battery use and member sign-ins on physical devices before
 distribution. The API release left TestFlight, installed apps and provider
 settings unchanged.
 
-### Verify the iPhone candidate
+### Verify the native candidate
 
 Run the [Swift and loopback checks](../README.md#verify-without-a-simulator)
 and `npm test` in `identity/` with FFmpeg and FFprobe. Use Xcode with the
 resolved package versions. From `experiments/family-nest`, set `SIM` to
-the ID of a **disposable iPhone Simulator** and `BUILD` to an external
-temporary directory. The tests save a fictional image to simulator Photos.
+the ID of a **disposable simulator** and `BUILD` to an external temporary
+directory. Use one simulator at a time. Tests save fictional JPEG and DNG
+files to simulator Photos and change location permissions. For the window
+test use an iPadOS 26+ simulator with windowing enabled and normal text.
+The large-text test checks the single-column layout on iPhone and at
+the largest text size on iPad. On iPadOS 27.2 it confirms reported clipping
+against the rendered text, because the accessibility audit flags some
+fully visible labels. If the last line extends below the Trip list,
+the test scrolls, requires the full label to fit in the list and checks
+the rendered words again. Missing text still fails.
+
+On 2026-12-25, 111 of 112 UI checks passed on the first run across
+iPhone 16e, iPhone SE (3rd generation), iPad Air 11-inch (M4) and iPad
+mini (A17 Pro), all on 27.2. The mini's initial screenshot ended before
+the last word of the one-hour sign-in warning. After the test scrolled
+to reveal it, the focused rerun passed. Vision confirmed the full warning
+in the second image and rejected the original crop. Neither run had
+skips or runtime warnings. The signed app was unchanged.
+
+Run the simulator checks in a separate shell so a failed test also shuts down
+the device you booted. Use a fresh, stopped test device for each run.
 
 ```sh
+SIM="${SIM:?}" BUILD="${BUILD:?}" /bin/sh -e <<'SH'
+xcrun simctl boot "$SIM"
+trap 'xcrun simctl shutdown "$SIM"' EXIT
+xcrun simctl bootstatus "$SIM"
 xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
-  -configuration Debug -destination "platform=iOS Simulator,id=${SIM:?}" \
-  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}/Debug" \
+  -configuration Debug -destination "platform=iOS Simulator,id=$SIM" \
+  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$BUILD/Debug" \
   FAMILY_GOOGLE_CLIENT_ID=123-test.apps.googleusercontent.com \
   FAMILY_IDENTITY_ORIGIN=https://offline.invalid \
   -parallel-testing-enabled NO test
+SH
+```
+
+Repeat on both iPhone and iPad. The unsigned device build runs once,
+without a simulator:
+
+```sh
 xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
   -configuration Release -destination 'generic/platform=iOS' \
   -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}/Release" \
@@ -505,14 +630,16 @@ xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
 
 For manual runs use `-sample-trip` in Debug on the simulator. Use **Go
 offline** or relaunch with `-sample-trip -sample-offline` after saving
-the trip. The [fixture](../FamilyNest/TripRehearsal.swift) has a separate
+the trip. Add `-sample-camera` to exercise location permission and
+`-sample-raw` for a [synthetic sensor chart](../FamilyNest/SampleDNG.swift).
+The [fixture](../FamilyNest/TripRehearsal.swift) has a separate
 Keychain namespace and an in-memory server that resets on process exit.
 The [UI tests](../NestPreviewUITests/TripUITests.swift) use unique sample
 IDs, and cancel the Files pickers to avoid writing to a synced provider.
 Neither the fixture nor its controls ship in the Release app.
 
-On Apple silicon, also run the HTTP and PDF tests inside a booted
-disposable simulator. The Swift client talks to a temporary loopback
+On Apple silicon, also run the HTTP and PDF tests inside a disposable
+simulator. The Swift client talks to a temporary loopback
 service with its own database. The test uses in-memory keys; the UI tests
 above exercise the simulator Keychain separately. The iOS client also
 tests [photo and movie import](../FamilyNest/AlbumMedia.swift), including
@@ -521,27 +648,55 @@ rotated HEIC and JPEG images with fictional GPS metadata.
 ```sh
 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios18.0-simulator \
   -swift-version 6 -D NEST_PREVIEW \
-  FamilyNest/{TripStore,SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed,PhoneSecrets,AlbumMedia}.swift \
+  FamilyNest/{TripStore,SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed,PhoneSecrets,AlbumMedia,CameraLocation}.swift \
   Tests/LocalTripTests.swift -o "${BUILD:?}/ios-native-sync"
 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios18.0-simulator \
   -swift-version 6 -D NEST_PREVIEW \
   FamilyNest/{SavedTrip,TripPDF,FamilyIdentity,GoogleCalendar,CalendarFeed,PhoneSecrets}.swift \
   Tests/SavedTripTests.swift -o "${BUILD:?}/ios-pdf-tests"
+SIM="${SIM:?}" BUILD="${BUILD:?}" /bin/sh -e <<'SH'
+xcrun simctl boot "$SIM"
+trap 'xcrun simctl shutdown "$SIM"' EXIT
+xcrun simctl bootstatus "$SIM"
 for zone in America/Chicago Pacific/Honolulu; do
   TMPDIR="$BUILD" SIMCTL_CHILD_TZ="$zone" node Tests/LocalTrip.mjs \
-    xcrun simctl spawn "${SIM:?}" "$BUILD/ios-native-sync" || exit 1
+    xcrun simctl spawn "$SIM" "$BUILD/ios-native-sync"
   SIMCTL_CHILD_TMPDIR="$BUILD/" SIMCTL_CHILD_TZ="$zone" \
-    xcrun simctl spawn "$SIM" "$BUILD/ios-pdf-tests" || exit 1
+    xcrun simctl spawn "$SIM" "$BUILD/ios-pdf-tests"
 done
+SH
 ```
 
-Before travel use, verify an approved signed build on real phones. Sign
-in as two authorized members against an approved test service, check
-the camera, microphone, Photos and Files permissions, lock and relaunch
-in airplane mode, then reconnect over cellular. Check a competing edit,
-a paused upload, expiry and an actual scan of each test pass. Review
-the app's privacy, encryption and location disclosures separately before
-distribution. A fictional unsigned build cannot be installed on an iPhone.
+For the large-file run, also compile the first command with `-O`,
+`-D NEST_LARGE_MEDIA_TEST` and `FamilyNest/SampleDNG.swift`. Inspect the
+Release `Info.plist` for device families 1 and 2, four iPad orientations,
+OS 18 minimum, permissions, version and expected origin. Confirm that the
+[privacy manifest](../PrivacyInfo.xcprivacy) is in the app and declares
+`CA92.1` for the camera location preference in the app's own defaults.
+Check the binary and resources for test controls, lab endpoints, credentials
+and databases.
+An unsigned verification build cannot be installed on a physical device.
+
+Before travel use, verify a separately approved signed build and service:
+
+1. Use two invited test members on iPhone and iPad. Verify replacement
+   login with the same member, offline relaunch, locked-device protection
+   and recovery by the original member after expiry. Check a competing
+   edit, private draft, queued send and paused upload over cellular.
+2. Save both PDFs to local Files. Verify them offline after sign-out and
+   scan each fictional pass with a second device. Rotate and resize the
+   iPad with a pass open. Check large text, VoiceOver and keyboard controls.
+3. Test camera, microphone, Photos and location denial and approval,
+   including reduced accuracy. Check a real fix and an unavailable fix.
+   Verify untagged and explicitly tagged JPEG downloads, thumbnails,
+   capture times on private exports, offline zoom and the separate live
+   map controls.
+4. Check ProRAW, Bayer RAW and unsupported hardware. Rotate the device,
+   interrupt capture, and try full screen if multitasking blocks access.
+   Inspect original DNG orientation, metadata and editability in a RAW
+   editor. Verify the companion upload, low storage and oversized video
+   export. Review privacy, encryption and location disclosures before
+   distribution.
 
 ### Weather and daylight
 

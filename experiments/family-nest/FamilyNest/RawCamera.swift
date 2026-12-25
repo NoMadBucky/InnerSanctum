@@ -92,14 +92,16 @@ private actor RawSession {
             throw Failure.unavailable
         }
         session.addOutput(output)
+        if session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
         if output.isAppleProRAWSupported { output.isAppleProRAWEnabled = true }
         device = camera
     }
 
     private func format() throws -> OSType {
         guard output.availableRawPhotoFileTypes.contains(.dng), output.availablePhotoFileTypes.contains(.jpg),
+              output.availablePhotoCodecTypes.contains(.jpeg),
               output.supportedPhotoCodecTypes(for: .jpg).contains(.jpeg) else { throw Failure.unsupported }
-        let formats = output.supportedRawPhotoPixelFormatTypes(for: .dng)
+        let formats = output.supportedRawPhotoPixelFormatTypes(for: .dng).filter(output.availableRawPhotoPixelFormatTypes.contains)
         if let pro = formats.first(where: AVCapturePhotoOutput.isAppleProRAWPixelFormat) { return pro }
         if let bayer = formats.first(where: AVCapturePhotoOutput.isBayerRAWPixelFormat) { return bayer }
         throw Failure.unsupported
@@ -110,7 +112,7 @@ private actor RawSession {
         let pixel = try format()
         try Task.checkCancellation()
         if !source.session.isRunning { source.session.startRunning() }
-        guard source.session.isRunning else { throw Failure.unavailable }
+        guard source.session.isRunning, !source.session.isInterrupted else { throw Failure.unavailable }
         return AVCapturePhotoOutput.isAppleProRAWPixelFormat(pixel) ? "Apple ProRAW" : "Bayer RAW"
     }
 
@@ -193,6 +195,7 @@ struct RawCamera: View {
         }
         .padding(.vertical).background(.black).tint(.white).preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
+        .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
         .task(id: phase == .background) {
             if phase == .background {
                 location.stop()
@@ -210,7 +213,8 @@ struct RawCamera: View {
             } catch RawSession.Failure.unsupported {
                 problem = "This camera doesn’t offer RAW. Choose Photo in the album to take a JPEG."
             } catch {
-                problem = "Close other camera apps and try again, or choose Photo in the album."
+                format = nil
+                problem = "Close other camera apps and open Family Nest full screen, or choose Photo in the album."
             }
         }
         .onDisappear { location.stop(); Task { await camera.stop() } }
@@ -219,13 +223,14 @@ struct RawCamera: View {
     private func takePhoto() {
         guard !busy else { return }
         busy = true
+        let shutter = Date.now
         let tag = location.photo(nil)
         let angle = camera.source.angle
         location.stop()
         Task {
             let pair = try? await camera.capture(angle: angle, location: tag)
             await camera.stop()
-            if let pair, let value = await AlbumSelection.cameraPair(dng: pair.dng, jpeg: pair.jpeg, location: tag) {
+            if let pair, let value = await AlbumSelection.cameraPair(dng: pair.dng, jpeg: pair.jpeg, location: tag, at: shutter) {
                 finish(value)
             } else {
                 busy = false

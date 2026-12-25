@@ -7,6 +7,7 @@ sources:
   - resource: /workspace/public/index.html
   - resource: /workspace/public/app.js
   - resource: /workspace/public/home.js
+  - resource: /workspace/public/finance.js
   - resource: /workspace/public/house.js
   - resource: /workspace/public/airthings.js
   - resource: /workspace/public/projector.js
@@ -32,7 +33,7 @@ sources:
     resource: https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion
   - id: carousel
     resource: https://www.w3.org/WAI/ARIA/apg/patterns/carousel/
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
 ---
 
 # Designing Home
@@ -49,11 +50,21 @@ and Keychain tests use simulated services.
 
 ## The Orb of the Secret Fire
 
-The Orb floats on a level lake in the signed-in banner. The waterline
-stays fixed as the Orb rises and settles. The clock and the light use
-the device's local time, without a location request. The lake takes on
-warmer light from 05:00 to 08:00 and 17:00 to 21:00, daylight in between
-and night lighting from 21:00 to 05:00.
+In the signed-in banner, a low sun sits behind the Orb. Its amber glow
+shows around the glass and on the lake. Look inside the sunset marble
+and the same shore, backlit Orb and reflection repeat at smaller scales.
+The sun stays hidden in each view.
+
+Wind sends small waves from the far bank toward the viewer. The Orb
+rises and falls with the longer waves, moving less than one percent of
+its diameter from rest. A thin meniscus follows the glass. Shorter waves
+break up the reflections of the Orb and trees. The moving marbles and
+fire change the reflected light. They cause too little motion of the
+shell relative to the water to send out a steady train of rings.
+
+The clock and the light use the device's local time, without a location
+request. The lake takes on warmer light from 05:00 to 08:00 and 17:00
+to 21:00, daylight in between and night lighting from 21:00 to 05:00.
 
 Click or tap the Orb to open a still map. Hover or give the Orb keyboard
 focus to see the **Explore** tooltip and shortcut. **Ctrl+K** or
@@ -66,6 +77,9 @@ Type to find a place, section, guide, brief or active interest. Interests
 appear by name, even beyond Home's first four highlights. Selecting one
 focuses it in **Areas**. Enter opens the first match. Down and Up move
 through results; Escape closes the dialog and restores focus.[^dialog]
+On a phone the search box sits above the marbles. As you type, the
+matches appear directly below it. A matching project keeps its marble
+available below the list. The whole dialog scrolls together.
 
 The [project map](../workspace/library-design.md#each-marble-is-a-world)
 carries the selected artwork into the project, its groups and files.
@@ -77,11 +91,9 @@ image can become a private cover across the shelf, Orb and map.
 At sign-in, the Orb controls playback. After sign-in, use **Pause emblem
 animation** or **Play emblem animation** in the footer. The silent public
 30-second loop contains the sunset and twelve smaller marbles. The
-[lake](../workspace/public/lake.js) follows that loop: ripples spread
-from the Orb, reflections shift and two groups of birds cross the sky.
-The sunset marble repeats the banner shore, floating Orb and its reflection.
-A second miniature sits inside the first. The stationary navigation image
-uses the opening frame of that scene, even when playback is paused.
+[lake](../workspace/public/lake.js) and two groups of birds use the same
+playback clock. The stationary navigation image uses the opening frame
+of that scene, even when playback is paused.
 Pause holds the scene still. The lake stops drawing when the banner
 scrolls out of view or the tab is hidden. Reduce Motion starts with a
 still image and disables the water, flight and floating effects.[^motion]
@@ -90,19 +102,23 @@ still image and disables the water, flight and floating effects.[^motion]
 
 | Layout | Desktop | Phone | Where it earns its space |
 | --- | --- | --- | --- |
-| Daily | At 1340 CSS pixels and above: Home Hub, highlighted tasks and calendar across the top. Recent photos and project posters share the second row. | Home Hub, priorities, planning shortcuts, photos, calendar, posters. | Start the day with the next commitment and a choice of projects. The initial layout in each tab. |
-| Gallery | Home Hub and recent photos lead. A full-width poster shelf follows. | Home Hub, photos and posters come before the lists. | Choose by sight. Upcoming commitments are farther down. |
-| Agenda | Highlighted tasks beside the calendar, followed by planning, Home Hub, photos and posters. | Priorities first, then events and planning. | Check deadlines and appointments quickly, even on a small screen. |
+| Daily | At 1340 CSS pixels and above: Home Hub, highlighted tasks and calendar across the top. Services and optional Finance follow, then photos beside project posters. | Home Hub and priorities first. Services, optional Finance and planning come before photos, calendar and posters. | Start the day with the next commitment and a choice of projects. The initial layout in each tab. |
+| Gallery | Home Hub and recent photos lead. A full-width poster shelf follows. | Photos and project posters come first, then Home Hub. | Choose by sight. Upcoming commitments are farther down. |
+| Agenda | Highlighted tasks beside the calendar, then planning and optional Finance. Home Hub and photos follow. | Priorities first, then events and planning. | Check deadlines and appointments quickly, even on a small screen. |
 
 On narrower desktops Daily pairs Home Hub with tasks, then photos
-with the calendar. The sections move in the document so keyboard order
-follows the layout. Empty sections give back their space. Changing layout
-reuses the signed-in views and leaves the saved plans and highlights alone.
+with the calendar below the planning links. At 760 CSS pixels and below
+the panels stack. The sections move in the document so keyboard order
+follows the layout. Resizing keeps focus on the same control. Empty
+sections give back their space. Changing layout reuses the signed-in
+views and leaves saved plans and highlights alone.
 
 Choose a layout in the Home banner on desktop or phone. From any page,
 open the Orb and choose a layout, or type its name and press Enter.
-On small phones the cube beside Connections opens Containers, leaving
-the six main destinations together in one row.
+On phones, **Projects**, **Areas**, **Files** and **Media assets** share
+the first row. The next row groups the available tools with the photo
+shortcuts. At 540 CSS pixels and below the cube beside **Connections**
+opens **Containers**, when available.
 
 Use the shelf arrows or swipe to browse projects.[^carousel] A poster
 opens the project; its count opens **Media assets** or **Project files**.
@@ -124,13 +140,32 @@ The Synology card keeps its own counts and recent previews.
 
 ## Finding a section
 
+Use **Search dashboard** on Home or open the Orb from anywhere. Both
+look for enabled tools, layouts, projects and active interests by name
+before using descriptions. A book marks a guide in the Orb.
+
+On Home, type `Agenda` or `Project shelf` and press Enter to go there.
+A broader search such as `project` leaves the results open. **Go to**
+shows up to eight destinations, followed by matching files and up to
+five guides. Expand either list for more. Down selects the first result;
+use the arrows to move and Enter to open it. Escape returns to the
+field, where Escape clears the search. On a phone the banner contracts
+to make room for matches.
+
+Searching for `retirement` opens the
+[planner](../workspace/finance.md#compare-retirement-dates) on Enter
+without reading any accounts. No household figures appear on Home or
+in search results.
+
 **Sections** lists the available panels in layout order within two groups.
 **Jump to** moves focus to a main section such as the calendar or project
-shelf. Under **Show on Home**, check or uncheck Recent files, Inbox,
-Bluesky, Headlines, Active areas & connections, Project plans or Cloudflare.
-Select a name to reveal that panel and move focus to it. **Show all**
-restores the available panels without changing the layout or credentials.
-Hiding Inbox also clears the preview.
+shelf. Under **Optional sections**, use a checkbox to show or hide a
+panel, or select its name to reveal it and move focus there. **Hide
+optional** clears all the checkboxes. **Show all** restores them. The
+count shows how many optional panels are visible in this tab. As data
+arrives, the list updates in place and honors the visibility choice.
+Hiding Inbox clears the preview. Hiding the Household finance card leaves
+the Finance link in the tools row. These choices leave connections unchanged.
 
 Once the banner scrolls out of view, **Top**, **Explore** and **Sections**
 stay at the top of Home. The Orb can take you directly to Inbox, Bluesky

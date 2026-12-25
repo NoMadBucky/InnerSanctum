@@ -88,6 +88,7 @@ actor SampleRoom {
     private var items = [String: Data]()
     private var edits = Set<String>()
     private var competingEdit = ProcessInfo.processInfo.arguments.contains("-sample-conflict")
+    private var tripUnavailable = ProcessInfo.processInfo.arguments.contains("-sample-trip-unavailable")
     private var revised = false
     private var revision: String { revised ? "new" : "original" }
     private var next = 3
@@ -100,6 +101,7 @@ actor SampleRoom {
 
     func setOffline(_ value: Bool) {
         if offline && !value {
+            tripUnavailable = false
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-sample-pass-update") || args.contains("-sample-pass-interrupted") { revised = true }
             if args.contains("-sample-remove-parent"), !messages.isEmpty { messages[0]["text"] = "" }
@@ -162,6 +164,7 @@ actor SampleRoom {
         case "locations":
             return try json(["me": "sam", "people": ["sam", "river"], "now": now, "pins": [], "checkins": []])
         case "trip":
+            if tripUnavailable { throw FamilyIdentity.Failure.unavailable }
             if revised && ProcessInfo.processInfo.arguments.contains("-sample-pass-interrupted") {
                 throw FamilyIdentity.Failure.unavailable
             }

@@ -2,35 +2,60 @@
 // Project the strands onto a transparent layer behind the spheres so a whole
 // fan of links can share a bend and still meet its individual endpoints.
 const tau = Math.PI * 2
+const goldenAngle = Math.PI * (3 - Math.sqrt(5))
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x))
+const stretchFor = aspect => clamp(aspect * 1.24, .74, 2.55)
+
+function radialOrder([center, ...neighbors]) {
+  // Give each type a label before filling the remaining space. Spread the
+  // first few labels around the ring even when a phone can only show six.
+  const types = new Set([center.type]), priority = new Set()
+  for (const item of neighbors) if (!types.has(item.type)) {
+    types.add(item.type)
+    priority.add(item)
+  }
+  for (const item of neighbors) priority.add(item)
+  const angle = new Map([...priority].map((item, i) => [item, i * goldenAngle % tau]))
+  return { priority, items: [center, ...neighbors.sort((a, b) => angle.get(a) - angle.get(b))] }
+}
 
 function arrange(view, depth, aspect) {
   const groups = new Map()
-  for (const item of view.nodes) {
-    const key = view.nodes.length >= 16 ? item.type : ''
+  const radial = depth === 1 && view.nodes.length <= 48 ? radialOrder(view.nodes) : null
+  for (const item of radial?.items ?? view.nodes) {
+    const key = !radial && view.nodes.length >= 16 ? item.type : ''
     if (!groups.has(key)) groups.set(key, { items: [] })
     groups.get(key).items.push(item)
   }
   const clusters = [...groups.values()].sort((a, b) => b.items.length - a.items.length)
-  const ring = clusters.length >= 5 && clusters.length < 10
+  const ring = clusters.length >= 5 && clusters.length <= 14
   const nodes = [], byItem = new Map()
   const radius = 165 * Math.max(1, Math.cbrt(view.nodes.length / 180))
-  const stretch = clamp(aspect, .68, 1.9)
+  const stretch = stretchFor(aspect)
+  const pointScale = clamp(2.6 - view.nodes.length * .16, 1, 2.3)
   for (const [i, group] of clusters.entries()) {
     const angle = Math.PI + (i - Number(ring)) * tau / (clusters.length - Number(ring)) + (ring ? -.29 : .12)
-    const scale = clusters.length === 1 || (ring && !i) ? 0 : clusters.length > 9 ? Math.sqrt((i + 1) / clusters.length) : 1
-    const a = clusters.length > 9 ? i * 2.4 : angle
+    const scale = clusters.length === 1 || (ring && !i) ? 0 : clusters.length > 14 ? Math.sqrt(i / clusters.length) : 1
+    const a = clusters.length > 14 ? i * goldenAngle : angle
     group.x = Math.cos(a) * scale * radius * stretch
     group.y = Math.sin(a) * scale * radius
-    group.z = Math.sin(a * 2 + .4) * radius * .38
+    group.z = Math.sin(a * 2 + .4) * scale * radius * .38
     group.order = i
-    group.items.sort((a, b) => b.neighbors.size - a.neighbors.size || a.id.localeCompare(b.id))
+    if (!radial) group.items.sort((a, b) => b.neighbors.size - a.neighbors.size || a.id.localeCompare(b.id))
     for (const [j, item] of group.items.entries()) {
-      const t = j * 2.4 + i, spread = 12 * Math.sqrt(j)
+      const t = j * goldenAngle + i, spread = 12 * Math.sqrt(j)
       const node = {
-        id: nodes.length, item, group,
+        id: nodes.length, item, group, anchor: group,
         x: group.x + Math.cos(t) * spread, y: group.y + Math.sin(t) * spread, z: group.z + Math.sin(j * 4.8) * spread * .64,
-        r: 1.4 + Math.min(5, .65 * Math.pow(item.neighbors.size, .68)),
+        r: (1.4 + Math.min(5, .65 * Math.pow(item.neighbors.size, .68))) * pointScale,
+      }
+      if (radial && j) {
+        // A pair or a chain of three reads along the long side of the screen.
+        const tilt = group.items.length > 3 ? .2 : aspect < 1 ? 1.22 : .54
+        const bearing = (j - 1) * tau / (group.items.length - 1) + tilt
+        const distance = 118 * (j % 2 ? 1 : .78)
+        node.anchor = { x: Math.cos(bearing) * distance * stretch, y: Math.sin(bearing) * distance, z: Math.sin(3 * bearing) * 41 }
+        Object.assign(node, node.anchor)
       }
       if (depth && clusters.length === 1 && item === view.nodes[0]) node.fx = node.fy = node.fz = 0
       nodes.push(node)
@@ -38,20 +63,33 @@ function arrange(view, depth, aspect) {
     }
   }
   const links = view.links.map(({ from, to }) => ({ source: byItem.get(from), target: byItem.get(to) }))
-  return { nodes, links, byItem, clusters }
+  return { nodes, links, byItem, clusters, radial, view, depth, stretch }
 }
 
-function strand(ctx, source, target, active, bundled, faint) {
+function strand(ctx, source, target, { active, bundled, faint, opacity }) {
   const a = source.point, b = target.point
   if (!a || !b) return
+  if (source === target) {
+    const r = Math.max(12, a.r * 1.45)
+    ctx.strokeStyle = source.item.color
+    ctx.globalAlpha = active ? .9 : .35
+    ctx.lineWidth = active ? 1.4 : .95
+    ctx.beginPath()
+    ctx.arc(a.x + r, a.y, r, 0, tau)
+    ctx.moveTo(a.x + 2 * r - 3, a.y - 3)
+    ctx.lineTo(a.x + 2 * r, a.y + 2)
+    ctx.lineTo(a.x + 2 * r + 3, a.y - 3)
+    ctx.stroke()
+    return
+  }
   const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy)
   const across = source.group !== target.group
   const ink = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
   ink.addColorStop(0, source.item.color)
   ink.addColorStop(1, target.item.color)
   ctx.strokeStyle = ink
-  ctx.lineWidth = active ? 1.35 : .86
-  ctx.globalAlpha = active ? .86 : faint ? .075 : across ? .38 : .24
+  ctx.lineWidth = active ? .85 + .55 * opacity : .95
+  ctx.globalAlpha = active ? .92 * opacity : faint ? .075 : across ? .46 : .27
   ctx.beginPath()
   ctx.moveTo(a.x, a.y)
   const p = source.group.point, q = target.group.point
@@ -79,7 +117,7 @@ function strand(ctx, source, target, active, bundled, faint) {
   ctx.translate(s * s * a.x + 2 * s * t * x + t * t * b.x, s * s * a.y + 2 * s * t * y + t * t * b.y)
   ctx.rotate(Math.atan2(v, u))
   ctx.fillStyle = target.item.color
-  ctx.globalAlpha = active ? 1 : .66
+  ctx.globalAlpha = active ? Math.sqrt(opacity) : .66
   ctx.beginPath()
   ctx.moveTo(size * .65, 0)
   ctx.lineTo(-size * .6, size * .52)
@@ -99,18 +137,20 @@ function glow(ctx, { x, y }, r, color, opacity) {
 
 export function knowledgeScene(host, signal, select, unavailable) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const stacked = matchMedia('(max-width: 900px)')
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   let layout, selected, hover, width, height, fitDistance, frame, pause, ready = false
-  let start, stopped = false
+  let start, stopped = false, playing = true
   const labels = document.createElement('div')
+  const buttons = new Map()
   labels.className = 'kg-labels'
   const graph = new window.ForceGraph3D(host, { controlType: 'orbit' })
     .backgroundColor('rgba(0,0,0,0)').showNavInfo(false).enableNodeDrag(false)
     .enablePointerInteraction(false).nodeLabel(null).linkLabel(null)
     .nodeColor(node => node.item.color).nodeOpacity(1).nodeRelSize(1).nodeVal(node => node.r ** 3)
     .optimizeNodeRendering(true).linkVisibility(false)
-    .warmupTicks(75).cooldownTicks(0).onEngineStop(() => {
+    .cooldownTicks(0).onEngineStop(() => {
       if (stopped || !layout) return
       ready = true
       fit()
@@ -126,22 +166,31 @@ export function knowledgeScene(host, signal, select, unavailable) {
   host.append(labels)
   graph.d3Force('center', null)
   graph.d3Force('charge').strength(-38).distanceMax(125)
-  graph.d3Force('link').distance(28).strength(({ source, target }) => source.group === target.group ? .13 : .004)
+  graph.d3Force('link').distance(28).strength(({ source, target }) =>
+    source.anchor !== source.group || target.anchor !== target.group ? .01 : source.group === target.group ? .13 : .004)
   graph.d3Force('cluster', alpha => {
     for (const node of layout.nodes) {
       const k = alpha * .064
-      node.vx += (node.group.x - node.x) * k
-      node.vy += (node.group.y - node.y) * k
-      node.vz += (node.group.z - node.z) * k
+      node.vx += (node.anchor.x - node.x) * k
+      node.vy += (node.anchor.y - node.y) * k
+      node.vz += (node.anchor.z - node.z) * k
     }
   })
 
   // A settled graph is a still picture. Wake only while the camera is in use.
+  function rest() {
+    playing = false
+    graph.pauseAnimation()
+  }
   function wake() {
     if (stopped || document.hidden) return
     clearTimeout(pause)
-    pause = setTimeout(() => graph.pauseAnimation(), 650)
-    graph.resumeAnimation()
+    pause = setTimeout(rest, 650)
+    // resumeAnimation dispatches the first controls change synchronously.
+    if (!playing) {
+      playing = true
+      graph.resumeAnimation()
+    }
     repaint()
   }
   function repaint() {
@@ -160,7 +209,8 @@ export function knowledgeScene(host, signal, select, unavailable) {
       center[key] = (Math.min(...values) + Math.max(...values)) / 2
     }
     const f = height * .5 / Math.tan(camera.fov * Math.PI / 360)
-    const horizontal = Math.max(width * .34, width * .5 - 48), vertical = Math.max(height * .26, height * .5 - 74)
+    const horizontal = Math.max(width * .34, width * .5 - 48)
+    const vertical = Math.max(height * .26, height * .5 - (stacked.matches ? 95 : 74))
     fitDistance = Math.max(135, ...layout.nodes.map(n => n.z - center.z +
       f * Math.max((Math.abs(n.x - center.x) + n.r) / horizontal, (Math.abs(n.y - center.y) + n.r) / vertical)))
     position(center, center.clone().set(0, 0, fitDistance))
@@ -189,28 +239,65 @@ export function knowledgeScene(host, signal, select, unavailable) {
     canvas.height = Math.round(height * ratio)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     graph.width(width).height(height)
-    fit()
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    // Reflow after a large aspect change (for example rotating a phone).
+    // Small changes just refit the existing arrangement.
+    const stretch = stretchFor(width / height)
+    if (layout && Math.abs(stretch - layout.stretch) > .4) arrangeScene(layout.view, layout.depth)
+    else fit()
     wake()
   }
 
+  function arrangeScene(view, depth) {
+    ready = false
+    layout = arrange(view, depth, width / height)
+    // The anchors already establish the clusters. Bound the synchronous
+    // simulation work for large overviews before drawing the first frame.
+    graph.warmupTicks(Math.min(75, Math.ceil(42000 / layout.nodes.length)))
+      .graphData({ nodes: layout.nodes, links: layout.links })
+  }
+
   function drawLabels() {
-    const candidates = new Set([hover, selected, ...layout.clusters.map(g => g.items[0]), ...selected.neighbors, ...layout.byItem.keys()])
+    const dense = layout.nodes.length >= 40 && layout.clusters.length > 1
+    const selectedPoint = layout.byItem.get(selected).point
+    const candidates = new Set([hover, selected])
+    if (dense) {
+      for (let i = 0; i < 12; i++) for (const group of layout.clusters) {
+        if (group.items[i]) candidates.add(group.items[i])
+      }
+    } else if (layout.radial) {
+      for (const item of layout.radial.priority) candidates.add(item)
+    } else for (const item of [...selected.neighbors, ...layout.byItem.keys()]) candidates.add(item)
     const rects = []
-    const limit = Math.min(20, Math.max(4, Math.round(width * height / 45500)))
+    const shown = new Set()
+    const visible = new Set()
+    const limit = Math.min(22, Math.max(6, Math.round(width * height / (dense ? 61000 : 32000))))
     for (const item of candidates) {
-      const p = layout.byItem.get(item)?.point
+      const node = layout.byItem.get(item), p = node?.point
       if (!p || p.x < 0 || p.y < 0 || p.x > width || p.y > height) continue
       const main = item === selected, active = main || item === hover
+      if (dense && !active && shown.has(node.group)) continue
       const h = main ? 30 : 24, d = Math.ceil(p.r) + (active ? 10 : 4)
-      const name = item.title.length > 24 ? item.title.slice(0, 23) + '…' : item.title
-      ctx.font = `${main ? 650 : 550} ${main ? 14 : 13}px "DM Sans", sans-serif`
+      const name = item.title.length > 24 ? [...item.title].slice(0, 23).join('') + '…' : item.title
+      ctx.font = `${main || dense && !active ? 650 : 550} ${main ? 14 : 13}px "DM Sans", sans-serif`
       const w = Math.min(width - 16, Math.ceil(ctx.measureText(name).width) + (main ? 24 : 12))
-      const spots = [[-w / 2, -h - d], [-w / 2, d], [d, -h / 2], [-w - d, -h / 2]]
+      // Place labels outside a one-hop ring so they do not obscure the arrows.
+      const spots = [[-w / 2, -h - d], [-w / 2, d]]
+      if (layout.radial && p.y > selectedPoint?.y) spots.reverse()
+      spots.push([d, -h / 2], [-w - d, -h / 2])
+      if (!active) {
+        for (const offset of [28, 44, 60, 78, 96]) {
+          spots.push([-w / 2, -h - offset], [-w / 2, offset], [offset, -h / 2], [-w - offset, -h / 2])
+        }
+      }
       let rect
       for (const [dx, dy] of spots) {
         const x = Math.round(clamp(p.x + dx, 6, width - w - 6)), y = Math.round(p.y + dy)
+        if (Math.hypot(clamp(p.x, x, x + w) - p.x, clamp(p.y, y, y + h) - p.y) < p.r + 2) continue
         if (y < 6 || y + h > height - 6 || (y < 66 && (x < 230 || x + w > width - 70))
-          || (y + h > height - 173 && x + w > width - 65) || (y + h > height - 47 && x < 410)) continue
+          || (y + h > height - 173 && x + w > width - 65) || (y + h > height - 47 && x < 410)
+          || (stacked.matches && y + h > height - 90 && x < 125)) continue
         if (rects.some(r => x < r.x + r.w + 9 && x + w + 9 > r.x && y < r.y + r.h + 5 && y + h + 5 > r.y)) continue
         if (!active && layout.nodes.some(({ point: other }) => other && other !== p && other.x > x - 4
           && other.x < x + w + 4 && other.y > y - 3 && other.y < y + h + 3)) continue
@@ -218,23 +305,46 @@ export function knowledgeScene(host, signal, select, unavailable) {
         break
       }
       if (!rect) continue
-      let label = labels.children[rects.length]
+      shown.add(node.group)
+      if (!active) {
+        const x = clamp(p.x, rect.x, rect.x + w), y = clamp(p.y, rect.y, rect.y + h)
+        if (Math.hypot(x - p.x, y - p.y) > d + 2) {
+          ctx.strokeStyle = item.color
+          ctx.lineWidth = .85
+          ctx.globalAlpha = .7
+          ctx.beginPath()
+          ctx.moveTo(p.x, p.y)
+          ctx.lineTo(x, y)
+          ctx.stroke()
+        }
+      }
+      // Keep keyboard focus and clicks attached to the same concept when
+      // hovering a different node changes the order of visible labels.
+      visible.add(item)
+      let label = buttons.get(item)
       if (!label) {
         label = document.createElement('button')
+        label.textContent = name
+        label.title = item.duplicateTitle ? `${item.title} · ${item.id}.md` : item.title
+        label.setAttribute('aria-label', label.title)
+        label.style.setProperty('--tint', item.color)
+        label.onclick = () => select(item)
+        buttons.set(item, label)
         labels.append(label)
       }
-      label.className = main ? 'current' : active ? 'lit' : ''
+      label.className = main ? 'current' : active ? 'lit' : dense ? 'lead' : ''
+      if (main) label.setAttribute('aria-current', 'true')
+      else label.removeAttribute('aria-current')
       label.style.translate = `${rect.x}px ${rect.y}px`
       label.style.width = `${w}px`
       label.style.height = `${h}px`
-      label.style.setProperty('--tint', item.color)
-      if (label.textContent !== name) label.textContent = name
-      label.title = item.title
-      label.onclick = () => select(item)
       rects.push(rect)
       if (rects.length >= limit) break
     }
-    while (labels.childElementCount > rects.length) labels.lastElementChild.remove()
+    for (const [item, label] of buttons) if (!visible.has(item)) {
+      label.remove()
+      buttons.delete(item)
+    }
   }
   function paint() {
     frame = 0
@@ -249,21 +359,27 @@ export function knowledgeScene(host, signal, select, unavailable) {
     }
     ctx.clearRect(0, 0, width, height)
     for (const node of layout.nodes) node.point = project(node)
+    const halo = Math.min(width, height) * .39 * Math.min(1, Math.sqrt(14 / layout.clusters.length))
     for (const group of layout.clusters) {
       group.point = project(group)
-      if (group.point) glow(ctx, group.point, Math.min(width, height) * .39, group.items[0].color, .085)
+      if (group.point) glow(ctx, group.point, halo, group.items[0].color, .085)
     }
     const focus = hover || selected
     const incident = []
+    const background = { bundled: !layout.radial && layout.nodes.length >= 16, faint: !!hover }
     for (const link of layout.links) {
       if (link.source.item === focus || link.target.item === focus) incident.push(link)
-      else strand(ctx, link.source, link.target, false, layout.nodes.length >= 16, !!hover)
+      else strand(ctx, link.source, link.target, background)
     }
-    for (const { source, target } of incident) strand(ctx, source, target, true, false, false)
+    // At a hub hundreds of incident strands can obscure the points. Restore
+    // contrast as zoom separates the strands, or when inspecting a neighbor.
+    const zoom = fitDistance / camera.position.distanceTo(controls.target)
+    const foreground = { active: true, opacity: Math.min(1, (96 * Math.max(1, zoom) / Math.max(1, incident.length)) ** .7) }
+    for (const { source, target } of incident) strand(ctx, source, target, foreground)
     for (const { item, point: p } of layout.nodes) {
       if (!p) continue
       const active = item === focus || item === selected
-      glow(ctx, p, Math.max(7, p.r * (active ? 5.6 : 3.6)), item.color, active ? .52 : .31)
+      glow(ctx, p, Math.max(8, p.r * (active ? 5.6 : 3.9)), item.color, active ? .59 : .4)
       if (active) {
         ctx.globalAlpha = .95
         ctx.strokeStyle = item.color
@@ -286,7 +402,9 @@ export function knowledgeScene(host, signal, select, unavailable) {
     return best
   }
   function highlight(item) {
-    hover = layout?.byItem.has(item) ? item : null
+    const next = layout?.byItem.has(item) ? item : null
+    if (hover === next) return
+    hover = next
     renderer.domElement.style.cursor = hover ? 'pointer' : ''
     repaint()
   }
@@ -309,7 +427,7 @@ export function knowledgeScene(host, signal, select, unavailable) {
   surface.addEventListener('pointermove', event => {
     if (!event.buttons && event.pointerType !== 'touch') highlight(hit(event))
   }, options)
-  surface.addEventListener('pointerleave', () => highlight(null), options)
+  host.addEventListener('pointerleave', () => highlight(null), options)
   surface.addEventListener('pointercancel', () => { start = null }, options)
   surface.addEventListener('pointerup', event => {
     if (start && start.pointerId === event.pointerId && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 5) {
@@ -322,11 +440,13 @@ export function knowledgeScene(host, signal, select, unavailable) {
   observer.observe(host)
   resize()
   document.fonts.ready.then(repaint)
-  document.addEventListener('visibilitychange', () => document.hidden ? graph.pauseAnimation() : wake(), options)
+  document.addEventListener('visibilitychange', () => document.hidden ? rest() : wake(), options)
   function stop() {
     if (stopped) return
     stopped = true
+    signal.removeEventListener('abort', stop)
     observer.disconnect()
+    buttons.clear()
     clearTimeout(pause)
     cancelAnimationFrame(frame)
     events.abort()
@@ -350,9 +470,7 @@ export function knowledgeScene(host, signal, select, unavailable) {
         position(target, offset.clampLength(70, fitDistance * .72), true)
         return
       }
-      ready = false
-      layout = arrange(view, depth, width / height)
-      graph.graphData({ nodes: layout.nodes, links: layout.links })
+      arrangeScene(view, depth)
       wake()
     },
   }

@@ -33,10 +33,26 @@ the curation of that database. Check individual citations in Gramps Web.
   birth year. Estimates retain their qualifiers. Ranges, open-ended
   dates, baptisms and deaths do not supply a birth year. The longest
   line can reach a different ancestor, including one with no known date.
-* Select a relative to center the diagram on them. For direct ancestors,
-  the path above the diagram links each intervening person.
-  **Previous person** retraces your steps. **Back to me** returns to
-  the starting record. The banner counts the entire visible tree.
+* **Family** shows the selected person, their parents, grandparents and
+  households. Select a card or choose **Parents**, **Children**, **Siblings**
+  or **Partners or co-parents** to move to a relative. With the selected
+  person in focus, use ↑, ↓, ← or → respectively. Where there are several
+  choices, move through the list with ↑ and ↓, then press Enter.
+* **Whole tree** shows every visible person once, including unlinked
+  people and separate groups. Each diamond connects members of one
+  family. Dashed lines flag a link spanning uneven generation levels.
+  Select a person to highlight their immediate family in green and the
+  path back to the starting person in gold when they are a direct ancestor.
+  The path above the diagram links each intervening person.
+* **Expand** gives the diagram more room. Drag to pan, pinch to zoom or
+  use **+** and **−**. **Fit all** shows the entire tree. **Center** brings
+  the selected person into readable view. With a card in focus, press
+  `0` to fit or `1` to center. Escape closes the relative list first,
+  then the expanded view. **Restore** returns to the panel.
+* Both views use the same selection, search and history. **Previous person**
+  retraces your steps. **Back to me** returns to your record. After you
+  choose a different start, **Starting person** returns to that person.
+  Changing the start resets the path and history for this visit.
 
 Both dashboards use the optional owner-only Mac preference
 `~/Library/Application Support/Inner Sanctum/genealogy-start.json`

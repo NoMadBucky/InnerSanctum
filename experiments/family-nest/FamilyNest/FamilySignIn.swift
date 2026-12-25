@@ -175,10 +175,12 @@ struct FamilySignIn: View {
                                 .toolbar { Button("Done") { example = false } }
                         }
                     }
-                Text(notice == nil
-                     ? "This \(nestDeviceName) keeps a protected copy for offline use. Shared changes sync when connected. Signing in replaces your previous app session on another device."
-                     : "Traveling offline? Look in Files → On My \(nestDeviceName) for any itinerary and QR passes you saved earlier.")
+                Text("Signing in replaces your previous app session on another device.")
                     .font(.footnote).foregroundStyle(.secondary).padding(.top, 12)
+                Text(notice == nil
+                     ? "This \(nestDeviceName) keeps a protected copy for offline use. Reopen the app when you reconnect to sync changes."
+                     : "Traveling offline? Look in Files → On My \(nestDeviceName) for any itinerary and QR passes you saved earlier.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 #else
                 Text("New phone? Sign in with the same Google account to restore your profile. Your message history stays encrypted.")
                     .font(.footnote).foregroundStyle(.secondary).padding(.top, 12)
@@ -231,7 +233,7 @@ struct FamilySignIn: View {
                     open(identity, local, token: data, saved: saved)
                 }
             }
-            if store?.cached == true { locked = false }
+            if store?.trip != nil { locked = false }
             let verified = try await identity.resume(String(decoding: data, as: UTF8.self))
             guard generation == attempt else { return }
             guard try PhoneSecrets.load(identity.keychainName) == data else { throw FamilyIdentity.Failure.denied }
@@ -255,26 +257,39 @@ struct FamilySignIn: View {
         } catch {
             #if NEST_PREVIEW
             guard generation == attempt else { return }
-            if let store, store.cached, let data = try? PhoneSecrets.load(identity.keychainName),
+            // A failed refresh can leave the latest verified trip in memory
+            // while an older snapshot is still on disk. Keep the current
+            // editor and outbox available for the rest of this login.
+            if let store, let data = try? PhoneSecrets.load(identity.keychainName),
                store.matches(data), store.profile.expires > Date.now.timeIntervalSince1970 {
                 store.disconnected()
                 return
             }
             store?.pause()
             store = nil
-            if let deadline, deadline <= Date.now.timeIntervalSince1970 { locations.reset() }
+            locations.reset()
             #endif
             profile = nil
             #if NEST_PREVIEW
-            // Older, read-only snapshots have no signed-in member name.
+            // Only older, read-only snapshots lack a verified member name.
             offline = nil
             do {
-                if let token = try PhoneSecrets.load(identity.keychainName) {
-                    offline = try TripVault.device(identity).load(token: token)
+                if let token = try PhoneSecrets.load(identity.keychainName),
+                   let saved = try await TripVault.openDeviceCopy(identity, token: token) {
+                    guard generation == attempt, try PhoneSecrets.load(identity.keychainName) == token else { return }
+                    if let person = saved.person {
+                        let local = FamilyIdentity.Profile(account: saved.account, person: person, did: nil, expires: saved.expires)
+                        open(identity, local, token: token, saved: saved)
+                        store?.disconnected()
+                        return
+                    }
+                    offline = saved
                 }
             } catch SavedTrip.Failure.expired {
-                try? TripVault.device(identity).clear()
+                if generation == attempt { expire() }
+                return
             } catch { /* Stay signed out if the protected copy is inaccessible. */ }
+            guard generation == attempt else { return }
             #endif
             retry = true
             notice = "Couldn’t check your account. Unlock this device and check your connection."

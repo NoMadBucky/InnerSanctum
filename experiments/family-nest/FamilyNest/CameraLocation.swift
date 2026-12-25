@@ -21,8 +21,10 @@ extension PhotoLocation {
 
     // Mirror the tag in the Photos library as well as in the original JPEG.
     var assetLocation: CLLocation {
+        // A negative horizontal accuracy marks the whole coordinate invalid.
+        // Use CLLocation's coordinate-only default when EXIF has no accuracy.
         CLLocation(coordinate: .init(latitude: latitude, longitude: longitude),
-                   altitude: altitude ?? 0, horizontalAccuracy: -1,
+                   altitude: altitude ?? 0, horizontalAccuracy: 0,
                    verticalAccuracy: altitude == nil ? -1 : 0, timestamp: .now)
     }
 
@@ -137,6 +139,19 @@ final class CameraLocation: NSObject, @preconcurrency CLLocationManagerDelegate 
         return Self.position(metadata, samples: fixes, precise: precise && source.accuracyAuthorization == .fullAccuracy)
     }
 
+    // A camera review can stay open for minutes. The original photo time
+    // also belongs to an untagged photo when it is later saved to Photos.
+    nonisolated static func shutterTime(_ metadata: NSDictionary?, now: Date = .now) -> Date {
+        guard let exif = metadata?[kCGImagePropertyExifDictionary] as? NSDictionary,
+              let date = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return now }
+        let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String ?? ""
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy:MM:dd HH:mm:ss" + (offset.isEmpty ? "" : "XXX")
+        guard let time = format.date(from: date + offset), time.timeIntervalSince(now) <= 1 else { return now }
+        return time
+    }
+
     // The picker can spend some time in review. Prefer its shutter metadata
     // and the fix nearest the shot over a later position at “Use Photo”.
     nonisolated static func position(_ metadata: NSDictionary?, samples: [CLLocation],
@@ -144,15 +159,7 @@ final class CameraLocation: NSObject, @preconcurrency CLLocationManagerDelegate 
         if precise, let tag = PhotoLocation(gps: metadata?[kCGImagePropertyGPSDictionary] as? NSDictionary) {
             return tag
         }
-        var shutter = now
-        if let exif = metadata?[kCGImagePropertyExifDictionary] as? NSDictionary,
-           let date = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-            let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String ?? ""
-            let format = DateFormatter()
-            format.locale = Locale(identifier: "en_US_POSIX")
-            format.dateFormat = "yyyy:MM:dd HH:mm:ss" + (offset.isEmpty ? "" : "XXX")
-            if let time = format.date(from: date + offset) { shutter = time }
-        }
+        let shutter = shutterTime(metadata, now: now)
         let candidates = samples.filter {
             (0...5000).contains($0.horizontalAccuracy) && $0.timestamp.timeIntervalSince(now) <= 1 &&
                 (-15...5).contains($0.timestamp.timeIntervalSince(shutter)) && CLLocationCoordinate2DIsValid($0.coordinate)

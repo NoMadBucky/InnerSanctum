@@ -215,10 +215,12 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   response.setHeader('Referrer-Policy', 'no-referrer')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  // Only the three fixed styles injected by the pinned 3d-force-graph bundle.
+  // The pinned 3d-force-graph build appends empty style elements, then fills
+  // them with three fixed styles. Allow just those four exact contents.
   response.setHeader('Content-Security-Policy',
     "default-src 'self'; img-src 'self' blob: data:; media-src blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; " +
-    "style-src-elem 'self' 'sha256-0/4q5IwejFb2zgHlQwwtwmGHS8ZbXE1kmz/TkRFlZ7M=' 'sha256-9xjtvxMT1ApHlgn9ohbh2FNfvK5Tqtzy94BjfXBeMSY=' 'sha256-yfc2FhpkFR0EAy3T+zDsaAFGXSP9B3ELNvaJKDzNhkk='")
+    "style-src-elem 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' " +
+    "'sha256-0/4q5IwejFb2zgHlQwwtwmGHS8ZbXE1kmz/TkRFlZ7M=' 'sha256-9xjtvxMT1ApHlgn9ohbh2FNfvK5Tqtzy94BjfXBeMSY=' 'sha256-yfc2FhpkFR0EAy3T+zDsaAFGXSP9B3ELNvaJKDzNhkk='")
   if (shortcut && headers.host === shortcut.host && url === '/' && ['GET', 'HEAD'].includes(method)) {
     // The short name is only a convenience. No credentials or fragments travel through it.
     return response.writeHead(302, { Location: `${shortcut.origin}/#` }).end()
@@ -564,7 +566,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
     projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(),
-    finance: dashboardFinance(directory), knowledge: knowledgeSource(directory),
+    finance: dashboardFinance(directory, name), knowledge: knowledgeSource(directory),
     gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
     networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource() : undefined,

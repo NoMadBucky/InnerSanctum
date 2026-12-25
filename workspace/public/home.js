@@ -256,6 +256,12 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       daybook.append(tasks)
       library.append(photos, feature, calendar)
       tools.after(daybook, systems, finance, planning, library, shelf)
+    } else if (layout === 'gallery' && small.matches) {
+      // In a single column the full house controls can fill a screen.
+      // Put the two visual destinations together where the layout starts.
+      daybook.prepend(photos, feature, shelf)
+      library.append(tasks, calendar)
+      tools.after(daybook, systems, finance, planning, library)
     } else {
       daybook.append(photos, feature)
       library.append(tasks, calendar)
@@ -268,12 +274,16 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       item.quick.setAttribute('aria-pressed', selected)
     }
     restoreFocus(focused)
+    if (sections.open) showSections()
     // The shelf can lose its scroll position without changing width.
     if (!collection.hidden && !shelf.hidden && !cards.hidden) adjust()
   }
   arrange()
   wide.addEventListener('change', () => {
     if (collection.dataset.layout === 'daily') arrange()
+  }, { signal })
+  small.addEventListener('change', () => {
+    if (collection.dataset.layout === 'gallery') arrange()
   }, { signal })
 
   // Use the actual panels in their current layout order. A display choice
@@ -322,6 +332,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     target.scrollIntoView({ block: 'start' })
   }
   function showSections() {
+    const focused = document.activeElement
+    const previous = focused.closest('#section-list [data-panel]')?.dataset.panel
     index.replaceChildren()
     const targets = [...collection.querySelectorAll('[data-section]:not([hidden])')]
     for (const optional of [false, true]) {
@@ -333,6 +345,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       for (const target of group) {
         const { section, glyph } = target.dataset
         const row = element('div')
+        row.dataset.panel = target.id
         const button = element('button', section)
         button.prepend(icon(glyph))
         button.append(icon('right'))
@@ -355,13 +368,21 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       }
     }
     sectionActions()
+    if (sections.open) {
+      if (previous) {
+        const control = index.querySelector(`[data-panel="${previous}"] ${focused.localName}`) ?? sections.querySelector('.dialog-top button')
+        control.focus()
+      }
+      return
+    }
     sections.showModal()
     sections.scrollTop = 0
   }
   function toggleOptional(visible) {
-    for (const input of index.querySelectorAll('input')) {
-      if (input.checked !== visible) input.click()
-    }
+    // Panels such as project plans can still be loading when the dialog opens.
+    for (const panel of collection.querySelectorAll('[data-optional]')) display(panel, visible)
+    for (const input of index.querySelectorAll('input')) input.checked = visible
+    sectionActions()
     // Keep keyboard focus on the action that reverses the change.
     const undo = visible ? reduce : reset
     undo.focus({ preventScroll: true })
@@ -370,6 +391,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   reduce.onclick = () => toggleOptional(false)
   sections.querySelector('.dialog-top button').onclick = () => sections.close()
   sections.onclose = () => { if (!sections.open) index.replaceChildren() }
+  const availability = new MutationObserver(() => { if (sections.open) showSections() })
+  for (const [id] of panels) availability.observe(document.getElementById(id), { attributeFilter: ['hidden'] })
   $('#home-sections').onclick = $('#scroll-sections').onclick = showSections
   $('#scroll-top').onclick = () => {
     $('#go-home').focus({ preventScroll: true })
@@ -387,8 +410,14 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       run: () => go(`#project=${project.alias}`),
     })),
   ]
+  const related = {
+    '#tasks': 'Highlighted tasks priorities', '#overview': 'Project plans',
+    '#ahead': 'Schedule upcoming events', '#photos': 'Synology Photos personal shared timeline',
+    '#nas': 'Synology File Station',
+  }
   const shortcuts = [
-    { name: 'Home sections', goal: 'show hide optional panels customize', run() {
+    { name: 'Home', run: () => $('#go-home').click() },
+    { name: 'Home sections', also: ['sections'], goal: 'show hide optional panels customize', run() {
       if (tools.hidden) $('#go-home').click()
       $('#home-sections').focus({ preventScroll: true })
       showSections()
@@ -404,18 +433,18 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       run: () => { choose('house'); drawPlace(); homatics.traffic() } }] : []),
     ...(air ? [{ name: 'Home · Indoor air', goal: 'Airthings Wave Plus radon carbon dioxide CO2 VOC temperature humidity pressure',
       run: () => { choose('house'); drawPlace(); air.open() } }] : []),
-    ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, goal: 'Gramps Web verified family tree research',
+    ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, also: ['genealogy'], goal: 'Gramps Web verified family tree research',
       run: () => go('#genealogy') }] : []),
     ...(data.weather ? [{ name: 'Conditions', goal: 'Weather observations and hourly forecast', run: () => go('#conditions') }] : []),
     ...(data.networkDevices ? [{ name: 'Traffic', goal: 'Network devices gateway bandwidth',
       run: () => { jumpTo($('#home-systems')); dashboard.open('traffic') } }] : []),
     { name: 'Services', goal: 'Hosts and route checks', run: () => { jumpTo($('#home-systems')); dashboard.open('services') } },
     ...(data.finance ? [
-      { name: 'Finance', goal: 'Sure household summary net worth income', run: () => go('#finance') },
+      { name: 'Finance', also: ['household finance', 'household summary', 'finance summary'], goal: 'Sure net worth income', run: () => go('#finance') },
       { name: 'Finance · Transactions', goal: 'Sure daily activity purchases payments review', run: () => go('#finance=transactions') },
       { name: 'Finance · Accounts', goal: 'Sure assets debts balances', run: () => go('#finance=accounts') },
       { name: 'Finance · Spending', goal: 'Sure refunds categories expenses', run: () => go('#finance=spending') },
-      { name: 'Finance · Check a statement', goal: 'Sure bank card loan statements reconcile', run: () => go('#finance=statement') },
+      { name: 'Finance · Check a statement', also: ['statement', 'finance statement'], goal: 'Sure bank card loan statements reconcile', run: () => go('#finance=statement') },
       { name: 'Finance · Spending limit', goal: 'Sure budget monthly limits categories', run: () => go('#finance=limit') },
       { name: 'Finance · Retirement', goal: 'compare retirement dates savings plan', run: () => go('#finance=retirement') },
     ] : []),
@@ -425,16 +454,17 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     { name: 'Locations and copies', run: () => go('#explore/locations') },
     { name: 'Data sources', run: () => go('#explore/sources') },
     ...layouts,
-    ...[['home-calendar', data.calendar], ['file-shortcuts', data.macFiles], ['inbox-panel', data.mailbox],
+    ...[['project-shelf', true], ['home-planning', true], ['desk', true],
+      ['home-calendar', data.calendar, ['google calendar']], ['file-shortcuts', data.macFiles], ['inbox-panel', data.mailbox],
       ['bluesky-panel', data.bluesky], ['headlines-panel', data.reading], ['trending-panel', data.trending],
       ['cloud-panel', data.cloudflare]]
-      .filter(([, enabled]) => enabled).map(([id]) => {
+      .filter(([, enabled]) => enabled).map(([id, , also]) => {
         const panel = document.getElementById(id)
-        return { name: `${panel.dataset.section} · Home`, goal: id === 'trending-panel' ? 'Python monthly rankings' : '', run: () => jumpTo(panel) }
+        return { name: `${panel.dataset.section} · Home`, also, goal: id === 'trending-panel' ? 'Python monthly rankings' : '', run: () => jumpTo(panel) }
       }),
-    { name: 'Gather photos · Files, folders and videos', goal: 'Canon RAW CR2', run: () => go('#photos=gather') },
+    { name: 'Gather photos · Files, folders and videos', also: ['gather photos'], goal: 'Canon RAW CR2', run: () => go('#photos=gather') },
     { name: 'Photo review', goal: 'All photos · Image library · Progress by location · Integrated', run: () => go('#photos=review') },
-    { name: 'Photos · Sample library', run: () => go('#photos=sample') },
+    { name: 'Photos · Sample library', also: ['sample photos'], run: () => go('#photos=sample') },
     ...Object.entries({ cabin: 'Cabin', house: 'Home' }).map(([key, title]) => ({
       name: `${title} · ${places[key].name}`, run: () => openPlace(key),
     })),
@@ -442,11 +472,12 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       name: tab.firstChild.textContent.trim(), run() {
         $('.library-tools input').value = ''
         tab.click()
+        $('.library-title h1').focus({ preventScroll: true })
       },
     })),
     ...[...document.querySelectorAll('#plan-nav a, #open-tasks, #open-containers, #browse-photos, #browse-nas, .library-title a, #open-chat')]
       .filter(link => !link.hidden).map(link => ({
-        name: link.textContent.trim(), run: () => go(link.hash),
+        name: link.textContent.trim(), goal: related[link.hash], run: () => go(link.hash),
       })),
   ]
   const guides = [
@@ -469,47 +500,111 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     row.onfocus = row.onmouseenter = () => highlight(item)
     return row
   }
-  // Home search and the Orb share the same enabled destinations. Search
-  // only their static labels and descriptions, never the records behind them.
-  function matchingTools(query, items) {
+  // Use the same names people see on the banner, section list and detail
+  // pages. Reserve Enter on Home for a full name or one of these labels.
+  function namedDestination(item, query) {
+    const name = item.name.toLowerCase()
+    return name === query || item.layout === query || item.also?.includes(query) ||
+      name === `${query} · home` || name.endsWith(` · ${query}`) || name.replaceAll(' · ', ' ') === query
+  }
+  function matches(query, items, describe = item => item.goal) {
     const words = query.split(/\s+/)
-    const names = [], descriptions = []
+    const exact = [], labels = [], names = [], descriptions = []
     for (const item of items) {
       const name = item.name.toLowerCase()
-      const text = `${name} ${item.goal?.toLowerCase() ?? ''}`
-      if (words.every(word => name.includes(word))) names.push(item)
-      else if (words.every(word => text.includes(word))) descriptions.push(item)
+      if (name === query) exact.push(item)
+      else if (namedDestination(item, query)) labels.push(item)
+      else if (words.every(word => name.includes(word))) names.push(item)
+      else {
+        const text = `${name} ${item.also?.join(' ') ?? ''} ${describe(item)?.toLowerCase() ?? ''}`
+        if (words.every(word => text.includes(word))) descriptions.push(item)
+      }
     }
-    return names.concat(descriptions)
+    return exact.concat(labels, names, descriptions)
   }
-  function toolMatches(query) {
-    const box = $('#tool-matches')
-    const results = query.length >= 2 ? matchingTools(query, [destinations[0], ...shortcuts]) : []
-    box.hidden = !results.length
-    const hint = matchMedia('(pointer: fine)').matches ? ' · ↓ to select' : ''
-    $('#tool-hint').textContent = results.length ? `${results.length} ${results.length === 1 ? 'destination' : 'destinations'}${hint}` : ''
-    toolList.replaceChildren(...results.map(item => {
-      const button = element('button', item.name)
-      button.append(icon('right'))
-      button.onclick = item.run
-      return button
+  // Both searches use the same destination names. Keep notes, feed phrases
+  // and account data out. Re-read names so paused interests disappear.
+  function destinationMatches(query) {
+    const panels = tasks.querySelector('li') ? [
+      { name: 'Highlighted tasks · Home', goal: 'priorities', run: () => jumpTo(tasks) },
+    ] : []
+    const interests = desk.areas().filter(area => !area.paused).map(({ name, id }) => ({
+      name: `Interest · ${name}`, run: () => desk.showAreas(id),
     }))
-    return results.length
+    return matches(query, [...destinations, ...shortcuts, ...panels, ...interests])
+  }
+  function showMatches(list, buttons, count, noun) {
+    list.replaceChildren(...buttons.slice(0, count))
+    if (buttons.length <= count) return
+    const extra = buttons.length - count
+    const details = element('details'), rest = element('div')
+    rest.append(...buttons.slice(count))
+    details.append(element('summary', `${extra} more ${noun}${extra > 1 ? 's' : ''}`), rest)
+    list.append(details)
   }
   const homeSearch = $('.library-tools input')
   const toolList = $('#tool-matches > div')
-  homeSearch.onkeydown = event => {
-    if (event.isComposing || event.key !== 'ArrowDown' || !toolList.firstElementChild) return
-    event.preventDefault()
-    toolList.firstElementChild.focus()
+  const pinned = data.files.filter(guide => guide.text)
+  function searchHome(query) {
+    query = query.replace(/\s+/g, ' ')
+    const box = $('#tool-matches')
+    const results = query.length >= 2 ? destinationMatches(query) : []
+    box.hidden = !results.length
+    // Enter is a shortcut for a named destination. A broader library search
+    // must never launch an arbitrary tool just because its description matched.
+    const direct = results.length && namedDestination(results[0], query)
+    const hint = matchMedia('(pointer: fine)').matches
+      ? `${direct ? ` · Enter opens ${results[0].name}` : ''} · ↓ to select` : ''
+    $('#tool-hint').textContent = results.length ? `${results.length} ${results.length === 1 ? 'destination' : 'destinations'}${hint}` : ''
+    showMatches(toolList, results.map((item, i) => {
+      const button = element('button', item.name)
+      if (!i && direct) button.setAttribute('aria-keyshortcuts', 'Enter')
+      button.append(icon('right'))
+      button.onclick = item.run
+      return button
+    }), 8, 'destination')
+    const list = $('#guide-matches')
+    const found = query.length >= 2 ? matches(query, pinned, guide => `${guide.path} ${guide.text}`) : []
+    list.hidden = !found.length
+    showMatches(list, found.map(guide => {
+      const button = element('button', guide.name)
+      button.prepend(icon('book'))
+      button.onclick = () => show(guide)
+      return button
+    }), 5, 'guide')
+    if (found.length) list.prepend(element('h2', 'Guides'))
+    return results.length + found.length
   }
-  toolList.onkeydown = event => {
+  function searchChoices() {
+    const results = collection.querySelectorAll(':is(#tool-matches, #file-matches, #guide-matches) :is(a, button, summary)')
+    return [...results].filter(choice => choice.getClientRects().length)
+  }
+  homeSearch.onkeydown = event => {
+    if (!collection.classList.contains('at-home') || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const first = toolList.firstElementChild
+    if (event.key === 'Enter' && !event.repeat && first?.hasAttribute('aria-keyshortcuts')) {
+      event.preventDefault()
+      first.click()
+    } else if (event.key === 'ArrowDown') {
+      const choice = searchChoices()[0]
+      if (!choice) return
+      event.preventDefault()
+      choice.focus()
+    } else if (event.key === 'Escape' && homeSearch.value) {
+      event.preventDefault()
+      homeSearch.value = ''
+      homeSearch.dispatchEvent(new Event('input'))
+    }
+  }
+  function moveThroughMatches(event) {
     if (event.isComposing || !['Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
-    const next = ['ArrowDown', 'ArrowRight'].includes(event.key) ? event.target.nextElementSibling : event.target.previousElementSibling
+    const choices = searchChoices()
+    const next = choices[choices.indexOf(event.target) + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1)]
     if (event.key === 'Escape' || !next) homeSearch.focus()
     else next.focus()
   }
+  for (const list of [toolList, $('#file-matches'), $('#guide-matches')]) list.onkeydown = moveThroughMatches
   // On phones, keep the search field above the map and put matches directly
   // under the field as soon as someone types. Move the real map so Tab follows
   // the visible order, including when a project matches and its marble works.
@@ -525,26 +620,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   }
   small.addEventListener('change', placeOrbit, { signal })
   function filter() {
-    const query = jump.value.trim().toLowerCase()
-    const words = query.split(/\s+/)
-    // Use the current names only. Notes and feed phrases stay out of the
-    // map, and a renamed or paused interest disappears on the next search.
-    const interests = query ? desk.areas().filter(area => !area.paused).map(({ name, id }) => ({
-      name: `Interest · ${name}`, run: () => desk.showAreas(id),
-    })) : []
-    const matches = text => words.every(word => text.includes(word))
-    // Keep direct destinations first. Within the guides, a title match
-    // takes precedence over a mention in another project's description.
-    const results = query ? matchingTools(query, [...destinations, ...shortcuts, ...interests]) : destinations
-    if (query) {
-      const mentions = []
-      for (const guide of guides) {
-        const title = guide.name.toLowerCase()
-        if (matches(title)) results.push(guide)
-        else if (guide.goal && matches(`${title} ${guide.goal.toLowerCase()}`)) mentions.push(guide)
-      }
-      results.push(...mentions)
-    }
+    const query = jump.value.trim().toLowerCase().replace(/\s+/g, ' ')
+    const results = query ? destinationMatches(query).concat(matches(query, guides)) : destinations
     for (const item of destinations) if (item.marble) item.marble.disabled = !results.includes(item)
     list.replaceChildren(...results.map(item => {
       const row = item.row ?? choice(item)
@@ -679,11 +756,12 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   signal.addEventListener('abort', () => {
     resize.disconnect()
     edge.disconnect()
+    availability.disconnect()
     clearTimeout(minute)
     close()
   }, { once: true })
   return {
-    close, jumpTo, toolMatches,
+    close, jumpTo, searchHome,
     house() {
       choose('house')
       drawPlace()

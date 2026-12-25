@@ -13,6 +13,10 @@ struct AlbumSelection: Transferable {
     var location: PhotoLocation?
     var raw: Data?
     var oversizedMovie: RecordedMovie?
+    var capturedAt: Date?
+    // Keep compressed originals for storage and export. Review and zoom
+    // share one orientation-correct display image, decoded off the UI thread.
+    var preview: UIImage?
 
     private static func read(_ url: URL, video: Bool) throws -> Self {
         let file = try FileHandle(forReadingFrom: url)
@@ -26,10 +30,11 @@ struct AlbumSelection: Transferable {
         if video { return Self(bytes: data, video: true) }
         // Export the display image, including orientation, without the
         // original HEIC container, location tags or Live Photo companion.
-        guard let jpeg = image(data, pixels: 2560)?.jpegData(compressionQuality: 0.9) else {
+        guard let preview = image(data, pixels: 2560, forDisplay: true),
+              let jpeg = preview.jpegData(compressionQuality: 0.9) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        return Self(bytes: jpeg, video: false)
+        return Self(bytes: jpeg, video: false, preview: preview)
     }
 
     private static func image(_ data: Data, pixels: Int, embedded: Bool = false, forDisplay: Bool = false) -> UIImage? {
@@ -37,34 +42,46 @@ struct AlbumSelection: Transferable {
                                        kCGImageSourceCreateThumbnailFromImageIfAbsent: embedded,
                                        kCGImageSourceCreateThumbnailWithTransform: true,
                                        kCGImageSourceThumbnailMaxPixelSize: pixels]
-        // Imports are immediately re-encoded on this worker. Only the
-        // thumbnails handed to SwiftUI need an eager display decode.
+        // Avoid a full-size decoded copy alongside the thumbnail.
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         if forDisplay { options[kCGImageSourceShouldCacheImmediately] = true }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard !data.isEmpty, !Task.isCancelled,
+              let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
     }
 
-    @concurrent static func thumbnail(_ data: Data) async -> UIImage? { image(data, pixels: 186, forDisplay: true) }
+    static func thumbnail(_ data: Data) -> UIImage? { image(data, pixels: 186, forDisplay: true) }
 
-    @concurrent static func captured(_ image: UIImage, location: PhotoLocation? = nil) async -> Self {
+    @concurrent static func sharedPreview(_ data: Data) async -> UIImage? {
+        image(data, pixels: 320, forDisplay: true)
+    }
+
+    @concurrent static func reopened(_ bytes: Data, item: TripWork.Media) async -> Self {
+        Self(bytes: bytes, video: item.video, location: item.location, capturedAt: item.capturedAt,
+             preview: item.video ? nil : image(bytes, pixels: 4096, forDisplay: true))
+    }
+
+    @concurrent static func captured(_ image: UIImage, location: PhotoLocation? = nil, at date: Date = .now) async -> Self {
         // Start with pixels and orientation alone. Keep the tag separately
         // so sharing without location never uploads the original metadata.
         let clean = image.cgImage.map { UIImage(cgImage: $0, scale: image.scale, orientation: image.imageOrientation) }
         var jpeg = (clean ?? image).jpegData(compressionQuality: 0.9) ?? Data()
         if jpeg.count > limit { jpeg = Self.image(jpeg, pixels: 4096)?.jpegData(compressionQuality: 0.9) ?? jpeg }
-        return Self(bytes: jpeg, video: false, location: location)
+        return Self(bytes: jpeg, video: false, location: location, capturedAt: date,
+                    preview: Self.image(jpeg, pixels: 4096, forDisplay: true))
     }
 
     // AVFoundation delivers the two resources separately, in either order.
     // Only the processed, orientation-correct JPEG can be shared. Even when
     // processing fails, allow the family to recover a valid RAW original.
-    @concurrent static func cameraPair(dng: Data?, jpeg: Data?, location: PhotoLocation?) async -> Self? {
+    @concurrent static func cameraPair(dng: Data?, jpeg: Data?, location: PhotoLocation?, at date: Date = .now) async -> Self? {
         let raw = dng.flatMap { $0.isEmpty ? nil : $0 }
-        let preview = jpeg.flatMap { image($0, pixels: 2560) } ?? raw.flatMap { image($0, pixels: 2560, embedded: true) }
+        let preview = jpeg.flatMap { image($0, pixels: 2560, forDisplay: true) }
+            ?? raw.flatMap { image($0, pixels: 2560, embedded: true, forDisplay: true) }
         let bytes = preview?.jpegData(compressionQuality: 0.9) ?? Data()
         guard raw != nil || !bytes.isEmpty else { return nil }
-        return Self(bytes: bytes, video: false, location: location, raw: raw)
+        return Self(bytes: bytes, video: false, location: location, raw: raw, capturedAt: date, preview: preview)
     }
 
     @concurrent static func received(_ bytes: Data, video: Bool) async throws -> Self {
@@ -73,12 +90,12 @@ struct AlbumSelection: Transferable {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary? else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        guard let gps = properties[kCGImagePropertyGPSDictionary] as? NSDictionary else {
-            return Self(bytes: bytes, video: false)
-        }
+        let gps = properties[kCGImagePropertyGPSDictionary] as? NSDictionary
         // A downloaded photo can be kept and shared again. A prior sender's
         // choice must never silently carry through to that new share.
-        return Self(bytes: try PhotoLocation.jpeg(bytes, location: nil), video: false, location: PhotoLocation(gps: gps))
+        let clean = gps == nil ? bytes : try PhotoLocation.jpeg(bytes, location: nil)
+        guard let preview = image(clean, pixels: 4096, forDisplay: true) else { throw CocoaError(.fileReadCorruptFile) }
+        return Self(bytes: clean, video: false, location: PhotoLocation(gps: gps), preview: preview)
     }
 
     @concurrent func forPhotos() async throws -> Data {
@@ -104,6 +121,25 @@ struct AlbumSelection: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { try read($0.file, video: true) }
         FileRepresentation(importedContentType: .image) { try read($0.file, video: false) }
+    }
+}
+
+// A long scroll must not decrypt a full-size photo for every visible
+// row at once. Each login gets a small, evictable cache of display pixels.
+actor LocalPreviews {
+    private let cache = NSCache<NSUUID, UIImage>()
+
+    init() { cache.countLimit = 32 }
+
+    func thumbnail(_ file: TripVault.ProtectedFile, id: UUID) -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        if let known = cache.object(forKey: id as NSUUID) { return known }
+        return autoreleasepool {
+            guard let bytes = try? file.read(), bytes.count <= AlbumSelection.limit,
+                  let image = AlbumSelection.thumbnail(bytes) else { return nil }
+            cache.setObject(image, forKey: id as NSUUID)
+            return image
+        }
     }
 }
 

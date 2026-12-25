@@ -1,4 +1,4 @@
-#open-finance { color: var(--muted); font-weight: 560; padding-block: .75rem }
+#open-finance { display: inline-flex; align-items: center; color: var(--muted); font-weight: 560; padding-block: .75rem }
 #open-finance:hover { color: var(--brass) }
 #home-finance {
   display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.2rem;
@@ -149,8 +149,9 @@ html:has(#finance-body:not([hidden])) { scroll-padding-top: 4.2rem }
 #finance-comparison .finance-table :is(th, td) { padding: .4rem .45rem; font-size: .84rem }
 #finance-comparison .finance-table th:first-child { white-space: normal; min-width: 5rem; max-width: 11rem }
 #finance-comparison button { text-decoration: underline; text-underline-offset: .2rem; padding-block: .2rem }
-#finance-categories { max-height: 18rem; overflow-y: auto; font-size: .94rem }
-#finance-categories > div {
+#finance-categories { font-size: .94rem }
+#finance-categories summary { padding-block: .7rem; font-size: .9rem; color: var(--brass) }
+#finance-categories div {
   display: grid; grid-template-columns: minmax(8.15rem, 32%) minmax(0, 1fr) minmax(4.5rem, auto); align-items: center;
   gap: clamp(.4rem, 2vw, .9rem);
 }
@@ -228,19 +229,7 @@ html:has(#finance-body:not([hidden])) { scroll-padding-top: 4.2rem }
   #finance-nav button { font-size: .86rem }
 }
 @media (max-width: 760px) {
-  /* Keep the way home and all three session controls in reach above the figures. */
-  #workspace:has(#finance:not([hidden])) header {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .25rem; padding-block: .65rem .25rem;
-  }
-  #workspace:has(#finance:not([hidden])) header::after {
-    background: linear-gradient(90deg, #061e27e6 18%, transparent 50%, #061e27e6 82%), linear-gradient(transparent 60%, #061e27de);
-  }
-  #workspace:has(#finance:not([hidden])) :is(#today, #trail > svg, #trail span) { display: none }
-  #workspace:has(#finance:not([hidden])) .brand { align-self: center }
-  #workspace:has(#finance:not([hidden])) #go-home { font-size: clamp(1.4rem, 6vw, 2rem); white-space: normal }
-  #workspace:has(#finance:not([hidden])) header .emblem { grid-area: 1 / 2; width: clamp(3.4rem, 16vw, 5rem); margin: 0 }
-  #workspace:has(#finance:not([hidden])) .session-actions { grid-area: 1 / 3; gap: 0 }
-  #workspace:has(#finance:not([hidden])) #trail { grid-row: 2; justify-self: start }
+  #workspace:has(#finance:not([hidden])) :is(#trail > svg, #trail span) { display: none }
 }
 @media (max-width: 630px) {
   #finance-nav { display: grid; grid-template-columns: repeat(3, 1fr); padding-block: .12rem }
@@ -289,7 +278,6 @@ html:has(#finance-body:not([hidden])) { scroll-padding-top: 4.2rem }
   .finance-span { font-size: .82rem; min-height: 2.5rem; margin: 0 }
 }
 @media (max-width: 370px) {
-  #workspace:has(#finance:not([hidden])) :is(#open-inbox, #open-chat, #relock) { min-width: 2.36rem }
   .finance-filters { grid-template-columns: minmax(0, 1fr) }
   #finance-clear { padding-inline: 0; font-size: .83rem }
 }

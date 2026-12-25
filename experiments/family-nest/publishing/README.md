@@ -10,8 +10,9 @@ without JavaScript.
 For the private planner, see the [December 23 website release](#travel-day-release)
 and [rollback to swell1a](#rollback-to-swell1a). The [December 21 service release](#surf-map-and-family-sharing)
 enabled the [native trip APIs](#private-trip-route).
-The [native trip candidate](#native-trip-candidate) is local. The iPhone
-trip features remain on hold for TestFlight.
+The [native trip candidate](#native-trip-candidate) needs a service update.
+The [TestFlight upload](../identity/README.md#nest-preview-02-7) is separate
+from giving testers access.
 
 ## First publication
 
@@ -572,7 +573,7 @@ rollback. Build and verify only the approved subset. For a site-only
 change, compare the image, [proxy](nginx.conf) and import URLs with the
 running release. Leave the Mac service, private settings and native routes
 unchanged. App distribution, provider changes and push delivery need
-separate approval. TestFlight is on hold during iPhone design work.
+separate approval. Build 7 has [upload-only approval](../identity/README.md#nest-preview-02-7).
 
 Before an approved service change, preserve the running site image, service
 modules, job settings and private trip configuration. With identity
@@ -593,8 +594,12 @@ reconciliation of later writes.
 
 ## Native trip candidate
 
-The local **Nest Preview 0.2 (7)** client needs a coordinated service and
-proxy change. The last recorded release is still [travel1](#travel-day-release).
+The **Nest Preview 0.2 (7)** client for iPhone and iPad needs a
+coordinated service, proxy and planner update. The last recorded release
+is [travel1](#travel-day-release). The candidate changes `trip.html`,
+`trip.js` and `album.js` to load the `travel2` scripts and flag shared
+photos with a location. The stylesheet, itinerary and map stay on their
+previous versions. See [camera privacy](../identity/README.md#camera-location-and-raw).
 
 On 2026-12-25 the isolated image passed the [proxy checks](#local-verification)
 for all five native trip routes. Only the album forwarded a base64-encoded
@@ -605,6 +610,9 @@ and upgraded again. It preserved the phone session, trip ID, original and
 added plans, chat message, remaining photo, retired upload ID and retry
 receipts. Both databases passed SQLite integrity checks. This used fictional
 accounts and local files. The deployed installation was not inspected.
+The local image `sha256:e168bbbafbaeb62ad01438e227a00811573ca9eed42a3806c0eb9a8e0dd20a18`
+matched the candidate proxy and all 90 static files. The digest of its
+ordered checksum lines was `468fc0ba9533c9af0e07aada313ce7fa13c8e491f8ddbc5b87f16830ab87c816`.
 
 The following is a proposed scope, subject to the [approval boundaries](#approval-boundaries).
 
@@ -615,11 +623,13 @@ The following is a proposed scope, subject to the [approval boundaries](#approva
    and album together. Update `service.mjs`, `trip.mjs`, `chat.mjs` and
    `album.mjs` together, preserving `calendar-reader`, OAuth and trip
    configuration. Restart the service. Recreate only `site` in
-   `familynest-site` with the reviewed `nginx.conf` and unchanged public
-   assets. Leave the tunnel and waitlist alone.
+   `familynest-site` with the reviewed `nginx.conf` and `travel2` planner
+   files. Leave the story, tunnel and waitlist alone.
 2. **Verify:** before activation run the [isolated proxy](#local-verification),
-   [web](#travel-day-release) and [native](../identity/README.md#verify-the-iphone-candidate)
-   checks. Use a disposable trip for writes and retries. After activation
+   [web](#travel-day-checks) and [native](../identity/README.md#verify-the-native-candidate)
+   checks. Use a disposable trip for writes and retries. Confirm a tagged
+   JPEG is disclosed on full download and has no GPS in the preview.
+   Verify both `travel2` scripts load after a fresh page load. After activation
    check the five native trip routes over loopback and HTTPS. Require
    `private, no-store`, rejection of unsigned, browser or mixed credentials,
    and no unexpected routes. Verify the story, invitation, planner,
@@ -632,8 +642,10 @@ The following is a proposed scope, subject to the [approval boundaries](#approva
    the calendar pilot and web planner. Preserve current databases, album
    and the additional `native_trip`, `native_plan_receipt` and
    `removed_media` tables. Reconcile any album removals made during
-   rollback before resuming interrupted uploads. Leave queued work on
-   phones intact. Device installation and TestFlight changes require
+   rollback before resuming interrupted uploads. Previously shared GPS
+   remains in tagged JPEGs. The older web viewer lacks a location notice;
+   alert members to that risk before reverting. Leave queued work on
+   devices intact. Device installation and TestFlight changes require
    their own approval, checks and rollback.
 
 ## Preview and artwork

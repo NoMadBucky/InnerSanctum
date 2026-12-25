@@ -9,7 +9,7 @@ assistant can help maintain, without moving the knowledge out of Markdown.
 | --- | --- | --- |
 | **OKF Builder** | An LLM-led conversation that works out what the user wants to collect, what belongs in scope, and how to structure the bundle. | Deferred; use a small hand-authored fixture first. |
 | **OKF Clerk** | Finds and edits concepts, explains validation findings, and guides review against sources. | Guarded CLI CRUD and schema checks exist. The Clerk workflow and trust features are proposed. |
-| **OKF Viewer** | A web interface for exploring the bundle through cards, facets, and connection graphs, with trust and source details where available. | Proposed here; existing Personal and BHO reader evidence is separate. |
+| **OKF Viewer** | A web interface for exploring the bundle through cards, facets, and connection graphs, with trust and source details where available. | The [knowledge graph](workspace/README.md#knowledge-graph) has an offline example and an optional read-only Personal reader. Cards, trust details and the Clerk handoff are proposed. |
 
 **First milestone:** On a disposable bundle, find a concept in a card view,
 review and apply an edit through the Clerk, then see the canonical change in
