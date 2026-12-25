@@ -1,0 +1,108 @@
+#home-systems {
+  --blue: #346b92;
+  --teal: #248276;
+  --warm: #a24e2b;
+  font-variant-numeric: tabular-nums;
+  margin-top: .95rem;
+  overflow-wrap: anywhere;
+}
+.system-modes {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #e9ede3; border: 1px solid #d5ddd1; border-radius: 1rem; padding: .27rem;
+}
+.system-modes:has(.system-tree) { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.system-modes > :is(button, a) {
+  text-align: left; display: grid; gap: 0; justify-content: start; align-content: center;
+  padding: .6rem clamp(.65rem, 1.8vw, 1.75rem); border-radius: .78rem; line-height: 1.3;
+}
+.system-modes > :hover { background: #fafbf4 }
+.system-modes > [aria-expanded=true] { color: white; background: var(--ink) }
+#home-systems small { display: block; color: var(--muted); font-size: .79rem; line-height: 1.45; font-weight: 450 }
+#home-systems .system-modes small { margin-top: .17rem }
+#home-systems .system-modes .attention { color: #983f28; font-weight: 700 }
+#home-systems .system-modes [aria-expanded=true] small { color: #d3ece4 }
+#home-systems .system-tree[aria-expanded=false] { color: #704622; background: #f8f0df }
+#home-systems .system-tree[aria-expanded=false]:hover { background: #fff9ec }
+.system-network, .system-services, .system-weather {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.8vw, 2.85rem); padding: 1.1rem .5rem 1.4rem; border-bottom: 1px solid var(--line);
+}
+#home-systems :is(h3, h4) { margin: .5rem 0 .25rem }
+#home-systems h3 { font: 500 1.65rem/1.1 var(--serif) }
+#home-systems :is(.system-network, .system-services) { font-size: .9rem }
+#home-systems :is(.system-network, .system-services) :is(a, button) {
+  display: inline-flex; padding: .45rem 0; margin-right: 1rem; font-size: .84rem; font-weight: 650; color: var(--brass);
+}
+#home-systems :is(.system-network, .system-services) :is(a, button):hover { text-decoration: underline }
+.system-meter { display: flex; gap: 2px; border-radius: .23rem; overflow: hidden; margin: .55rem 0 .35rem }
+.system-meter span { height: .48rem; background: #a6aea9 }
+.system-meter :is([data-state=on], [data-state=up], [data-state=running], [data-state=healthy], [data-state=success]) { background: var(--teal) }
+.system-meter :is([data-state=down], [data-state=failure]) { background: #b04e38 }
+.system-meter :is([data-state=pending], [data-state=degraded], [data-state=stale]) { background: #d1973c }
+.system-lane { display: grid; grid-template-columns: 5rem 1fr 2rem; gap: .55rem; align-items: center; margin: .7rem 0 }
+.system-lane > span { display: flex; flex-wrap: wrap; gap: .34rem }
+.system-lane i { display: block; width: .67rem; height: .67rem; background: var(--teal); border-radius: 50% }
+.system-lane .smart { border-radius: .1rem; transform: rotate(45deg) scale(.87); background: var(--brass) }
+#home-systems details { border-top: 1px solid var(--line); padding-block: .7rem; margin-top: .7rem }
+#home-systems summary { cursor: pointer; font-weight: 650 }
+#home-systems summary small { display: inline }
+#home-systems summary > span + span { font-weight: 550; margin-right: .6rem }
+.system-warning { display: block; font-weight: 600; color: #993d27; margin-top: .2rem }
+#home-systems details[open] .system-warning { display: none }
+.system-list { max-height: 16rem; overflow: auto }
+.system-list > div { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; border-bottom: 1px solid var(--line); padding-block: .38rem }
+.system-list small { grid-column: 1 / -1 }
+.system-list :is([data-state=down], [data-state=failure], [data-state=stale], [data-state=degraded]) { color: var(--warm) }
+.system-network .hint { margin: .6rem 0; font-size: .84rem }
+.system-series { display: grid; gap: .4rem; margin-block: .6rem }
+.system-series > div { display: grid; align-items: end; gap: 2px; height: 2.6rem; background: #e6ebe2 }
+.system-series i { display: block; background: currentColor; border-radius: 3px 3px 0 0 }
+#home-systems .sending { color: var(--blue) }
+#home-systems .receiving { color: var(--teal) }
+.system-rates { display: grid; grid-template-columns: minmax(0, 1.2fr) 6rem 1fr; align-items: center; gap: 0 .7rem; border-top: 1px solid var(--line); padding-block: .4rem }
+.system-rates strong { grid-row: span 2 }
+.system-rates i { display: block; height: .48rem; background: currentColor; border-radius: 1rem }
+#home-systems select { background: var(--paper); border: 1px solid var(--line); padding: .35rem; border-radius: .45rem; margin: .3rem 0 }
+.system-weather { align-items: center; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) }
+.system-weather .text-button { font-size: .86rem; color: var(--brass); font-weight: 650; padding-block: .45rem }
+.system-weather .text-button:hover, .weather-dial a { text-decoration: underline }
+.weather-dial {
+  min-width: 0; padding: .85rem 1.1rem .6rem; border-radius: 1.1rem;
+  background: linear-gradient(90deg, #0c212b, #203e4d 6%, #294e5a 50%, #183545 94%, #0b222b);
+  box-shadow: inset 0 1px 3px #e4f9ff96, inset 0 -2px 5px #06121a60; color: white;
+}
+#home-systems .weather-dial small { color: #dbe8e9 }
+#home-systems .weather-dial small:last-child { margin-top: .4rem; opacity: .85 }
+.weather-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; margin: .45rem 0; font-weight: 600 }
+.weather-readout strong { font: 500 1.8rem var(--serif) }
+.weather-readout :nth-child(2) { color: #ffc572 }
+.weather-readout :nth-child(3) { color: #8cd7ff }
+.weather-readout :nth-child(4) { color: #83e8ce }
+.weather-dial svg { width: 100%; height: auto; display: block; stroke: none; font-size: 16px; cursor: crosshair; touch-action: pan-y }
+#home-systems .weather-dial input {
+  width: calc(78.4% + 16px); margin: .3rem calc(10.8% - 8px) 0; height: 2.25rem; padding: 0;
+  border: 0; background: transparent; accent-color: #ffcc80; cursor: ew-resize;
+}
+.weather-picker { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .6rem; margin-bottom: .85rem }
+.weather-picker button {
+  display: grid; gap: .2rem; padding: .75rem; text-align: left; justify-content: start; border: 1px solid var(--line);
+  border-radius: .85rem; line-height: 1.2; font-size: .91rem;
+}
+.weather-picker button[aria-pressed=true] { background: #e1eee6; border-color: #468677 }
+.weather-picker strong { font: 500 2rem/1 var(--serif) }
+.weather-picker span { align-self: end }
+.weather-metrics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: .65rem 0; padding: .55rem 0; border-block: 1px solid var(--line) }
+.weather-metrics strong { font-size: .95rem }
+@media (max-width: 820px) {
+  .system-network, .system-services, .system-weather { grid-template-columns: minmax(0, 1fr); padding-inline: 0 }
+  .system-modes:has(.system-tree) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .system-modes > :is(button, a) { padding: .5rem; font-size: .9rem }
+  #home-systems .system-modes small { font-size: .71rem }
+  .weather-dial { padding-inline: .75rem }
+  .weather-readout { gap: .4rem .75rem; font-size: .85rem }
+  .weather-dial svg { font-size: 20px }
+}
+@media (max-width: 560px) {
+  .weather-picker button { padding: .55rem }
+  .weather-dial { order: 1 }
+}

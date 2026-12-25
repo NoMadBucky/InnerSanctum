@@ -230,11 +230,19 @@ def preview(parent, request, device, parts, folder=""):
         if mode == "office":
             sys.stdout.buffer.write(office_text(fd))
         elif mode in {"pdf", "pdf-text", "image", "poster"}:
-            if mode == "poster":
+            if mode == "poster" or (mode == "image" and request.get("thumbnail")):
                 digest = hashlib.sha256()
-                while chunk := os.read(fd, 256 * 1024):
+                remaining = info.st_size
+                while remaining:
+                    chunk = os.read(fd, min(remaining, 256 * 1024))
+                    if not chunk:
+                        raise ValueError("Short read")
                     digest.update(chunk)
-                if digest.hexdigest() != request["digest"]:
+                    remaining -= len(chunk)
+                if mode == "image":
+                    sys.stdout.buffer.write(digest.digest())
+                    sys.stdout.buffer.flush()
+                elif digest.hexdigest() != request["digest"]:
                     raise ValueError("Unreviewed artwork")
                 os.lseek(fd, 0, os.SEEK_SET)
             # The renderer gets the already checked descriptor, never a user path.

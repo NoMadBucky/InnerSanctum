@@ -78,6 +78,57 @@ On the project shelf, swipe or use the arrows to browse. Choose **Updates**
 for the latest dated registry entry per project, newest first. Choose it
 again for posters. **View all projects** opens the full grid.
 
+### Conditions, traffic and services
+
+The row above Home Hub stays in the same place in Daily, Gallery and
+Agenda. Select a view to open it, then select it again to collapse it.
+
+- **Conditions** (`/#conditions`) shows the latest National Weather Service
+  observations near the house and cabin. The two large temperatures are
+  station readings. Select a location, then drag the graph or use the
+  slider's arrow keys to compare the **forecast** for the same hour.
+  The lines show temperature and sea-level pressure. Blue bars show
+  precipitation probability. Times use Central time. Indoor sensors
+  are unconnected.
+- **Traffic** reuses the [gateway device list](#explore-project-connections). Each
+  dot represents an active device. Diamonds flag possible IoT devices
+  based on their names. Expand a group for the evidence. **Start live
+  traffic** shows recent internet rates and a separate ranking of local
+  clients and ports by total, sending or receiving. Switching views stops
+  sampling. Only the gateway on the Mac's network supplies these readings.
+- **Services** reads configured local containers and route checks on
+  opening. Expand the bars to see each record. Cloudflare shares the
+  existing Home check. Deployment results, running containers, NAS Photos
+  sessions and successful route checks each answer different questions.
+  There is no NAS package inventory.
+- **Genealogy** (`/#genealogy`) opens the
+  [verified tree](gramps/README.md) on either private dashboard. Sign
+  in separately with Gramps. The diagram opens on your matching record.
+  Select **Browse** for the furthest generation and filter by parent.
+  **Earliest birth** jumps to the earliest dated ancestor. Choose any
+  generation, follow the path between relatives, or search by name or
+  Gramps ID. **Previous person** retraces your steps. **Back to me**
+  returns to your starting record. **Close tree**
+  clears this tab's copy. It also clears on lock, reload or after 15 minutes.
+  **Open research** lists matching areas and open Personal tasks while
+  the tree is closed. Leads never contribute to the diagram or counts.
+
+The [weather reader](weather.mjs) checks Madison (KMSN) and Eagle River
+(KEGV) for regional observations. [Open-Meteo](https://open-meteo.com/)
+provides the next 24 hourly forecasts at public points for Madison and
+Lake Laura, Wisconsin. Conditions at each property can differ. The Mac
+sends only fixed station or forecast queries. It never sends a property
+address, browser location or dashboard credentials. Home refreshes every
+five minutes while visible. **Refresh weather** can reuse a result less
+than a minute old. The reader selects the newest of eight station
+reports with a valid temperature. It labels an earlier report, a reading
+over 90 minutes old or data from a failed refresh as previous. It drops
+observations after six hours and forecasts after two hours.
+
+Run `node workspace/systems-preview.mjs` from the repository root to
+generate a self-contained HTML preview with a fictional family and
+sample weather. Append `--genealogy` to open the tree first.
+
 ### Home Hub
 
 Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
@@ -85,7 +136,14 @@ Switch between **Angled** and **Top down**. Choose an upper or lower level
 and adjust **Exterior opacity** to see how the footprint fits the shell.
 The sections are illustrative. **Open SimLake** requires its own sign-in.
 **Home** selects the separate house. It shows **Model pending** and links
-to the plans. Device readings and controls remain [future work](home-assistant.md).
+to the plans. On a paired Mac, choose **Home → Projector remote** or search
+the Orb for **Projector**. The [local remote](projector/README.md) has
+playback, app, volume and input controls, plus Cast details, data usage
+and privacy checks. **Cast** can loop either
+[private SimLake movie](projector/README.md#simlake-video) when available.
+The [background player](projector/README.md#background-playback) runs
+independently of the dashboard.
+Other [Home Assistant plans](home-assistant.md) remain separate.
 
 The Mac keeps six reviewed WebPs and an optional `house.json` with `name`
 and `city` in `~/Library/Application Support/Inner Sanctum Artwork/`.
@@ -417,6 +475,22 @@ If a refresh fails, the unlocked tab keeps its previous snapshot and marks
 it as such. The reader uses no router credentials, follows no redirects
 and saves no device records to disk.
 
+Choose **Start live traffic** to see household internet download and upload
+rates and a separate table of Wi-Fi clients and Ethernet ports, busiest first.
+Sending and receiving are from the device's perspective. Local transfers count
+too, so the rows need not add up to internet usage. An Ethernet port combines
+everything behind it. Names come from matching IP addresses in the device list;
+use **Refresh** if addresses have changed.
+
+The Mac reads the BGW320's broadband and LAN statistics independently, waiting
+five seconds after each successful response. Rates average two readings;
+`—` indicates a missing baseline or a counter reset. On December 25, 2026,
+the home gateway took about 40 seconds per LAN read. Allow about 90 seconds
+for initial device rates and 45 seconds between updates. Failed reads retry
+after 30 seconds. Stop, leave the panel, hide the tab or lock to end polling.
+A pending read can finish. The server shares samples across unlocked tabs
+and discards each baseline after 90 seconds without a successful update.
+
 **Route Health** opens `/#connection=route-health` when the
 [Gatus pilot](gatus/README.md) is enabled. It reads the latest checks for
 selected hosted routes from the Mac's loopback service.
@@ -497,8 +571,9 @@ installed, run `node workspace/photo-samples/offline.mjs --review`. The
 printed `Photo-review.html` path is a temporary, owner-only file. Open it
 without a server. It uses 14 public example records in three locations,
 simulated camera details and no network access. Search for `bluebird` and
-mark one copy reviewed, then integrated. The second copy keeps its own
-status. Practice progress files stay separate from dashboard records.
+mark one copy reviewed. Choose **All** to see both copies again and
+integrate the reviewed one. The second copy keeps its own status.
+Practice progress files stay separate from dashboard records.
 
 ### Find images
 
@@ -538,11 +613,11 @@ Use Gather to inspect videos, sidecars and possible pairs.
 1. Add unopened drives, cloud libraries, cards, phones or physical albums
    under **Still to inventory**. These reminders have no image count.
    Remove a reminder once its records are listed.
-2. Choose **Needs review** to work through the remaining records. Mark
-   an image **Reviewed** after inspection. Choose **Integrated** once a
-   preview works and you are satisfied with its organization. For a batch,
-   select images at the same stage and confirm the change. **Reset**
-   returns an image to the queue.
+2. Review opens in **Needs review**. Choose **Reviewed** to leave an
+   inspected image out, or **Mark integrated** to pick it directly once
+   the preview works. Both decisions remove it from the queue. Choose
+   **All** to see all stages. **Reset** returns an image to Needs review.
+   Select several images to review or integrate them together.
 3. The chart counts image records across all listed locations, including
    earlier listings outside the current view. A location reaches **Reviewed**
    or **Integrated** only with a complete listing and all its records at
@@ -551,20 +626,60 @@ Use Gather to inspect videos, sidecars and possible pairs.
    RAW and JPEG, edits, exports and overlapping locations can all count
    separately. [Archive coverage](global-photos.md#measuring-photo-review)
    and verification of copies are separate questions.
-4. **Add checkpoint** records the counts in the unlocked tab. **Save
-   progress** adds a checkpoint and downloads an unencrypted JSON file.
-   Keep it in private storage you control and check the download before
-   locking or reloading. **Open progress** asks before replacing decisions
-   and history. Reopen the relevant inventories or list sources again to
-   display images. Closing, locking or reloading clears unsaved work.
+4. Decisions, reminders and review tags **autosave** after a short pause.
+   Wait for **Autosaved privately** before locking or reloading. Browsing
+   alone does not save a new listing. **Save progress** saves immediately
+   and adds a checkpoint. Photo Review restores the workspace host’s
+   private copy on first opening after unlock. A stale tab cannot overwrite
+   another tab’s save; **Load saved progress** restores the latest copy.
+5. **Import progress** opens an existing progress download in the current
+   tab. Confirming the import enables autosave for those decisions. **Export
+   progress** makes an optional unencrypted backup. Reopen inventories or
+   list sources again for previews. Offline practice still saves and opens
+   files, and locking or reloading discards unsaved work.
 
 The [progress file](public/photo-progress.js) holds labels, reminders,
-record identifiers, decisions and up to 365 checkpoints. Limits are 20 MiB,
+record identifiers, decisions, review tags, copy identifiers and up to
+365 checkpoints. Limits are 20 MiB,
 250,000 image records, 2,000 listed locations and 2,000 reminders. It omits
 file rows, media, credentials, checksums and access handles. Folder names
 from File Station appear only while connected. Their short labels in the
 file match **Saved as** in the details pane. Treat user-entered labels as
 private. The file cannot authorize reads or certify a backup.
+
+**Duplicates.** Needs review hides known exact copies of reviewed or
+integrated files. Uncheck **Hide exact copies** to see them. Each copy
+keeps its own decision and tags. Matching uses a derived identifier from
+the full file’s SHA-256 when available: Mac thumbnail reads, whole-file
+File Station previews and checksummed Gather entries. Older decisions can
+gain identifiers when you reopen their previews. Unknown matches, similar
+photos and preview-only sources stay visible. No separate archive scan runs.
+
+**Bulk tags.** Check images or **Select page**, then choose **Tag selected**.
+Enter comma-separated tags and choose **Add tags** or **Remove tags**.
+Search by tag in the grid. Each record can have 32 review tags of up to
+64 characters each. These tags appear in album exports and leave the
+source files and provider tags unchanged.
+
+### File a curated album
+
+1. In **Curated album**, choose **Show album picks** to clear other
+   filters and see Integrated images in the open listings. Reviewed images
+   stay where they are and are excluded. Leave inaccessible images in
+   **Needs review**.
+2. Choose **Export album picks** for an unencrypted JSON handoff of only
+   Integrated records across all locations, including earlier batches.
+   Open listings can supply filenames, paths or folder labels, size and
+   modification time where available. If a pick has only a review ID, relist
+   the source and export again. A Gather inventory can describe a file that
+   is disconnected. This export is separate from **Save progress** and
+   contains no images or access handles.
+3. In the approved private Synology folder, reuse exact copies and copy
+   only missing files. Read each NAS copy back and compare it against the
+   source by size and SHA-256. File the album details and verified NAS paths
+   in Personal OKF through the guarded writer. Keep the files on the NAS.
+   The Review page prepares the handoff; it does not perform the transfer or
+   file the OKF record.
 
 ## Gather photos
 
@@ -1428,6 +1543,7 @@ Run `npm --prefix workspace test`. To include the WebAuthn browser tests, set
 is absent. Tests use virtual authenticators, ephemeral loopback ports,
 disposable state directories, a simulated Keychain, sample calendar events
 and simulated responses from publishers, Hacker News, Studio, Bluesky,
+[Gramps](gramps.test.mjs), [weather providers](conditions.test.mjs),
 Synology Photos, File Station and Cloudflare. They never read the real DSM credentials
 or enroll a key on the user's page. The task browser
 integration uses synthetic stores and a disposable BHO registry;

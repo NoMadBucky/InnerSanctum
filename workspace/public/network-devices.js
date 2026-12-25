@@ -2,7 +2,97 @@ import { dataTable, metrics, statusBadge } from './connection-data.js'
 
 const states = { on: 'Reported on', off: 'Reported off', unknown: 'Unknown' }
 
-export function networkInventory({ request, element, icon, report }) {
+export function rate(bits) {
+  if (bits === null) return '—'
+  const scale = bits >= 1e9 ? 3 : bits >= 1e6 ? 2 : bits >= 1e3 ? 1 : 0
+  return `${Number((bits / 1000 ** scale).toPrecision(3))} ${['bps', 'Kbps', 'Mbps', 'Gbps'][scale]}`
+}
+
+export function trafficPanel({ request, element, devices, chart }) {
+  const panel = element('section')
+  const toggle = element('button', 'Start live traffic')
+  toggle.className = 'text-button'
+  const body = element('div')
+  panel.append(toggle, body)
+  let controller
+
+  function stop() {
+    controller?.abort()
+    controller = undefined
+    toggle.textContent = 'Start live traffic'
+    body.replaceChildren()
+    chart?.reset()
+  }
+
+  async function poll(action, output, signal) {
+    const internet = action === 'internet'
+    let delay = 5000
+    try {
+      const response = await request('/network-devices', { action }, signal)
+      if (!response.ok) throw new Error()
+      const { checked, rows, seconds } = await response.json()
+      if (signal.aborted) return
+      const stamp = new Date(checked).toLocaleTimeString()
+      const note = element('p', `${internet ? 'Internet' : 'Local network'} · ${stamp}` +
+        (seconds ? ` · ${seconds}s average` : '') +
+        (rows.some(row => row.sending === null) ? ' · Waiting for a second reading where shown as —' : ''))
+      note.className = 'hint'
+      if (chart) {
+        output.replaceChildren(note, chart.draw(action, rows, devices()))
+      } else if (internet) {
+        output.replaceChildren(note, metrics(element, [
+          ['Download', rate(rows[0].receiving)], ['Upload', rate(rows[0].sending)],
+        ]))
+      } else {
+        const names = new Map()
+        for (const device of devices()) {
+          if (device.status !== 'on') continue
+          const [ip, alias] = device.address?.split(/\s*\/\s*/) ?? []
+          names.set(ip, device.name || alias)
+        }
+        output.replaceChildren(note, dataTable(element, 'Live traffic',
+          ['Wi-Fi device or port', 'Sending', 'Receiving'], rows.map(({ label, sending, receiving }) => {
+            const name = names.get(label)
+            return [name ? `${name} · ${label}` : label, rate(sending), rate(receiving)]
+          })))
+      }
+    } catch {
+      if (signal.aborted) return
+      delay = 30000
+      output.replaceChildren(element('p', `${internet ? 'Internet' : 'Wi-Fi client and Ethernet port'} counters unavailable. Retrying in 30 seconds.`))
+    }
+    if (!signal.aborted) setTimeout(() => {
+      if (!signal.aborted) poll(action, output, signal)
+    }, delay)
+  }
+
+  toggle.onclick = () => {
+    if (controller) return stop()
+    controller = new AbortController()
+    const { signal } = controller
+    toggle.textContent = 'Stop live traffic'
+    const internet = element('div', 'Checking internet traffic…')
+    const lan = element('div', 'Checking devices and ports… Allow about 90 seconds for the first rates.')
+    const hint = element('p', 'Local rates include transfers within the home. Each Ethernet port combines all devices behind it.')
+    hint.className = 'hint'
+    body.append(internet, hint, lan)
+    if (!chart) body.append(element('h3', 'Device list'))
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop() }, { signal })
+    window.addEventListener('pagehide', stop, { signal })
+    const observer = new MutationObserver(() => {
+      if (!panel.isConnected || panel.closest('[hidden]')) stop()
+    })
+    for (let node = panel; node; node = node.parentElement) {
+      observer.observe(node, { childList: true, attributeFilter: ['hidden'] })
+    }
+    signal.addEventListener('abort', () => observer.disconnect())
+    poll('internet', internet, signal)
+    poll('lan', lan, signal)
+  }
+  return panel
+}
+
+export function networkInventory({ request, element, icon, report, dashboard }) {
   const section = element('section')
   section.id = 'network-inventory'
   const toolbar = element('div')
@@ -28,8 +118,9 @@ export function networkInventory({ request, element, icon, report }) {
   warning.role = 'status'
   const results = element('div')
   const totals = element('div')
-  section.append(totals, toolbar, summary, warning, results)
   let snapshot
+  const traffic = trafficPanel({ request, element, devices: () => snapshot?.devices ?? [] })
+  section.append(traffic, totals, toolbar, summary, warning, results)
 
   function render() {
     if (!snapshot) return
@@ -56,6 +147,7 @@ export function networkInventory({ request, element, icon, report }) {
       const response = await request('/network-devices')
       if (!response.ok) throw new Error()
       snapshot = await response.json()
+      dashboard?.devices(snapshot)
       const counts = Map.groupBy(snapshot.devices, device => device.status)
       const online = counts.get('on')?.length ?? 0
       totals.replaceChildren(metrics(element, [['Known devices', snapshot.devices.length], ['Reported on', online],
@@ -64,6 +156,7 @@ export function networkInventory({ request, element, icon, report }) {
       warning.textContent = ''
       render()
     } catch {
+      dashboard?.devices(snapshot, true)
       if (!snapshot) summary.textContent = ''
       warning.textContent = snapshot
         ? 'Gateway check failed. Showing the previous snapshot.'
@@ -75,6 +168,7 @@ export function networkInventory({ request, element, icon, report }) {
   }
 
   refresh.onclick = load
+  if (dashboard) dashboard.refreshDevices = () => refresh.click()
   search.oninput = filter.onchange = render
   load()
   return section

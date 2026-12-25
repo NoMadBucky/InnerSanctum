@@ -18,6 +18,20 @@ function check(ok) {
   if (!ok) throw new Error('Invalid photo progress file')
 }
 
+export function validReviewTags(tags) {
+  return Array.isArray(tags) && tags.length <= 32 &&
+    tags.every(tag => validLabel(tag) && tag === tag.trim() && tag.length <= 64 && !tag.includes(',')) &&
+    new Set(tags.map(tag => tag.normalize().toLowerCase())).size === tags.length
+}
+
+export function reviewedCopies(book) {
+  const matches = new Set()
+  for (const { states, matches: known } of book.places.values()) {
+    for (const [id, match] of known) if (states.get(id)) matches.add(match)
+  }
+  return matches
+}
+
 export function reviewBook() {
   return { places: new Map(), plans: [], history: [] }
 }
@@ -52,7 +66,9 @@ export function observeImages(book, sources) {
     if (listedKeys) check(items.every(item => listedKeys.has(item.reviewKey)))
     if (!prior && !states.size) continue
     if (older && !added) continue
-    const place = older ? { ...prior, complete: false, states } : { key, label, checked, complete, states }
+    const keep = map => new Map([...(map ?? [])].filter(([id]) => states.has(id)))
+    const place = older ? { ...prior, complete: false, states } :
+      { key, label, checked, complete, states, tags: keep(prior?.tags), matches: keep(prior?.matches) }
     if (added || before !== states.size || place.complete !== prior?.complete || place.label !== prior?.label) changed = true
     next.set(key, place)
   }
@@ -88,9 +104,12 @@ export function recordProgress(book, time = Date.now()) {
 }
 
 export function writeProgress(book) {
-  const places = Array.from(book.places.values(), ({ key, label, checked, complete, states }) =>
-    ({ key, label, checked, complete, records: [...states] }))
-  const text = JSON.stringify({ version: 1, places, plans: book.plans, history: book.history })
+  const places = Array.from(book.places.values(), ({ key, label, checked, complete, states, tags, matches }) => ({
+    key, label, checked, complete,
+    records: Array.from(states, ([id, stage]) => tags.has(id) || matches.has(id)
+      ? [id, stage, tags.get(id) ?? [], matches.get(id) ?? null] : [id, stage]),
+  }))
+  const text = JSON.stringify({ version: 2, places, plans: book.plans, history: book.history })
   check(new TextEncoder().encode(text).length <= maxReviewBytes)
   return text
 }
@@ -98,7 +117,7 @@ export function writeProgress(book) {
 export function readProgress(text) {
   check(typeof text === 'string' && text.length <= maxReviewBytes && new TextEncoder().encode(text).length <= maxReviewBytes)
   const data = JSON.parse(text)
-  check(fields(data, ['version', 'places', 'plans', 'history']) && data.version === 1)
+  check(fields(data, ['version', 'places', 'plans', 'history']) && [1, 2].includes(data.version))
   check(Array.isArray(data.places) && data.places.length <= maxPlaces)
   check(Array.isArray(data.history) && data.history.length <= maxHistory)
   check(Array.isArray(data.plans) && data.plans.length <= maxPlaces)
@@ -112,13 +131,19 @@ export function readProgress(text) {
     check(timestamp(checked) && typeof complete === 'boolean' && Array.isArray(records))
     n += records.length
     check(n <= maxRecords)
-    const states = new Map()
+    const states = new Map(), tags = new Map(), matches = new Map()
     for (const row of records) {
-      check(Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && digest.test(row[0])
+      check(Array.isArray(row) && (row.length === 2 || data.version === 2 && row.length === 4)
+        && typeof row[0] === 'string' && digest.test(row[0])
         && !states.has(row[0]) && [0, 1, 2].includes(row[1]))
       states.set(row[0], row[1])
+      if (row.length === 4) {
+        check(validReviewTags(row[2]) && (row[3] === null || row[1] > 0 && typeof row[3] === 'string' && digest.test(row[3])))
+        if (row[2].length) tags.set(row[0], row[2])
+        if (row[3]) matches.set(row[0], row[3])
+      }
     }
-    book.places.set(key, { key, label, checked, complete, states })
+    book.places.set(key, { key, label, checked, complete, states, tags, matches })
   }
   for (const point of data.history) {
     check(fields(point, ['time', 'stages', 'finished', 'locations', 'planned']) && timestamp(point.time))

@@ -114,7 +114,7 @@ export function catalog() {
     { path: 'workspace/graph-research.md', status: 'Research',
       goal: 'Compare Groma, PyGraphistry, Graphiti and Gephi for private graph queries, visual exploration and dated evidence.' },
     { path: 'workspace/finance.md', status: 'Proposed',
-      goal: 'Finance Plan: compare Sure, Actual Budget, Portfolio Performance, GnuCash and Firefly III for budgeting and investments.' },
+      goal: 'Finance Plan: compare Sure, Wealthfolio and Actual Budget for daily transactions, net worth, retirement planning and sharing selected investments.' },
     { path: 'workspace/atproto-spaces.md', status: 'Research',
       goal: 'Check ATProto Spaces membership and private channels. Review Airspace and Colibri with the read-only provider.' },
     { path: 'workspace/knowledge-sources.md', status: 'Future',

@@ -1,0 +1,69 @@
+name: innersanctum-gramps
+
+x-app: &app
+  image: ghcr.io/gramps-project/grampsweb@sha256:f56a7e70b249b7cf2c740ae18efe90a736f9c1405e9e29656447cc84956bdba0
+  restart: unless-stopped
+  environment:
+    GRAMPSWEB_TREE: Verified Wisconsin
+    GRAMPSWEB_BASE_URL: http://127.0.0.1:5055
+    GRAMPSWEB_CELERY_CONFIG__broker_url: redis://queue:6379/0
+    GRAMPSWEB_CELERY_CONFIG__result_backend: redis://queue:6379/0
+    GRAMPSWEB_RATELIMIT_STORAGE_URI: redis://queue:6379/1
+  volumes:
+    - users:/app/users
+    - index:/app/indexdir
+    - thumbnails:/app/thumbnail_cache
+    - cache:/app/cache
+    - secret:/app/secret
+    - database:/root/.gramps/grampsdb
+    - media:/app/media
+    - temporary:/tmp
+
+services:
+  web:
+    <<: *app
+    ports: ["${GRAMPS_BIND_IP:-127.0.0.1}:5055:5000"]
+    depends_on:
+      queue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=4)"]
+      interval: 30s
+      start_period: 90s
+      start_interval: 5s
+  worker:
+    <<: *app
+    command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=2
+    depends_on:
+      web:
+        condition: service_healthy
+  queue:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    volumes:
+      - queue:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      start_period: 15s
+      start_interval: 2s
+
+volumes:
+  users:
+    name: innersanctum-gramps_verified_users
+  index:
+    name: innersanctum-gramps_verified_index
+  thumbnails:
+    name: innersanctum-gramps_verified_thumbnails
+  cache:
+    name: innersanctum-gramps_verified_cache
+  secret:
+    name: innersanctum-gramps_verified_secret
+  database:
+    name: innersanctum-gramps_verified_database
+  media:
+    name: innersanctum-gramps_verified_media
+  temporary:
+    name: innersanctum-gramps_verified_temporary
+  queue:
+    name: innersanctum-gramps_verified_queue

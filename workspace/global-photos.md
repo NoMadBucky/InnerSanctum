@@ -167,8 +167,14 @@ to one dashboard grant. Reuse checks the file identity again. Grant
 revocation, replacement or expiry of the Mac index clears the applicable
 entries. A listing alone leaves the index lifetime unchanged; opening
 previews uses the existing file reader. Browser previews clear on departure
-from Review. **Save progress** is a separate, explicit download. This
-design requires no permanent Studio thumbnail directory or photo database.
+from Review. Decisions and searchable review tags autosave in private
+workspace state. **Save progress** also records a checkpoint. **Needs
+review** hides known exact copies of earlier picks and reviewed images
+using identifiers derived from full-file checksums. Unknown copies stay
+visible, and each occurrence retains its own stage. Downloads are
+optional backups. The saved
+progress contains no media, file paths, or reader handles. This design
+requires no permanent Studio thumbnail directory or photo database.
 
 ## What Gather can show
 

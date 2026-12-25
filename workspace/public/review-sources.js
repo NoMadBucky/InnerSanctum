@@ -15,6 +15,8 @@ async function localKey(...parts) {
   return Array.from(new Uint8Array(result), b => b.toString(16).padStart(2, '0')).join('')
 }
 
+const copyKey = sha => /^[a-f0-9]{64}$/.test(sha) ? localKey('review-copy-v1', sha) : undefined
+
 export async function gatherImages(selections, examples = false) {
   const sources = []
   for (const { id, label, kind, added, observedAt, items } of selections) {
@@ -28,6 +30,7 @@ export async function gatherImages(selections, examples = false) {
       items: await Promise.all(images.map(async item => ({
         ...item, local: true, format: describePhoto(item).format, preview: !!item.thumb,
         reviewKey: await localKey(id, item.id, item.path, item.size, item.modified),
+        match: examples ? await localKey('practice', item.id) : await copyKey(item.sha256),
         display: item.cameraJpeg ? 'Embedded camera JPEG' : 'Selected image',
         issue: item.attached ? item.issue : 'Saved only · Reconnect in Gather',
       }))),
@@ -151,7 +154,7 @@ export async function readImage(item, large, { request, nas }, signal) {
   if (!item.preview) return {}
   if (item.local) return { blob: large ? await item.open?.(signal) : item.thumb }
   if (!item.nas) {
-    const response = await request('/library/preview', { id: item.id, thumbnail: !large }, signal)
+    const response = await request('/library/preview', { id: item.id, thumbnail: !large, ...(!large && { review: true }) }, signal)
     if (!response.ok || !/^image\/(?:png|jpeg|webp|gif|bmp|avif|x-icon)$/.test(response.headers.get('Content-Type'))) return {}
     const blob = await response.blob()
     signal.throwIfAborted()
@@ -159,7 +162,7 @@ export async function readImage(item, large, { request, nas }, signal) {
     // as source metadata. Only parse supported byte-for-byte originals.
     const meta = large && ['JPG', 'JPEG', 'JFIF', 'PNG', 'WEBP'].includes(item.format)
       ? await photoMetadata(blob, signal) : undefined
-    return { blob, meta }
+    return { blob, meta, match: await copyKey(response.headers.get('X-Image-SHA256')) }
   }
   if (item.space) {
     const { image } = nasResult(await nas.picture(item.id, large ? 'xl' : 'sm', signal), signal)
@@ -169,7 +172,7 @@ export async function readImage(item, large, { request, nas }, signal) {
     const { image } = nasResult(await nas.camera(item.id, 'preview', signal), signal)
     return { blob: image }
   }
-  const result = nasResult(await (item.camera ? nas.camera(item.id, 'tile', signal) : nas.render(item.id, signal)), signal)
+  const result = nasResult(await (item.camera ? nas.camera(item.id, 'tile', signal) : nas.render(item.id, signal, true)), signal)
   const photo = await studioPhoto(item, result, signal)
-  return { blob: photo.thumb, meta: photo.meta, inspection: photo.blob }
+  return { blob: photo.thumb, meta: photo.meta, inspection: photo.blob, match: await copyKey(result.sha256) }
 }

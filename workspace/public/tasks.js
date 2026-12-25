@@ -18,7 +18,7 @@ function deadline(item, element) {
   return stamp
 }
 
-export function bindTasks({ projects, request, element, icon, signal }) {
+export function bindTasks({ projects, request, element, icon, signal, onRefresh }) {
   const panel = $('#tasks')
   const homePanel = $('#home-tasks')
   const refresh = $('#refresh-tasks')
@@ -220,6 +220,7 @@ export function bindTasks({ projects, request, element, icon, signal }) {
       refresh.disabled = false
       add.disabled = stale
       plans?.draw()
+      onRefresh?.()
     }
   }
   function ready() {

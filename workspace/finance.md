@@ -1,88 +1,226 @@
 ---
 type: Reference
 title: Choosing financial apps
-description: Compare Sure, Actual Budget, Portfolio Performance, GnuCash and Firefly III for a private monthly review.
-tags: [finance, planning, research, privacy]
+description: Compare Sure, Actual Budget and Wealthfolio for household finances, investment tracking, retirement planning and sharing selected portfolios.
+tags: [finance, investments, retirement, planning, research, privacy]
 sources:
+  - resource: Household finance and investment collaboration goals, 2026-12-25
+  - resource: /workspace/README.md
   - resource: https://github.com/we-promise/sure
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.9
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.22-alpha
+  - resource: https://github.com/we-promise/sure/blob/943203a8f19bd91b660a1497947e1293371ba76f/app/controllers/retirement_plans_controller.rb
   - resource: https://github.com/we-promise/sure/security
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/config/routes.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/db/schema.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/family.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/account_sharings_controller.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/accounts/_account.json.jbuilder
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/compose.example.yml
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/docker.md
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/preview-feedback.md
+  - resource: https://docs.sure.am/guides/app-features/api-keys
   - resource: https://docs.sure.am/guides/app-features/budgets
+  - resource: https://docs.sure.am/guides/app-features/family-sharing
   - resource: https://docs.sure.am/guides/key-concepts/investment-accounts
+  - resource: https://docs.sure.am/guides/key-concepts/transfers
   - resource: https://docs.sure.am/guides/app-features/csv-imports
+  - resource: https://docs.sure.am/providers/simplefin
+  - resource: https://docs.sure.am/providers/snaptrade
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb
-  - resource: https://actualbudget.org/
+  - resource: https://github.com/actualbudget/actual/releases/tag/v26.12.0
+  - resource: https://actualbudget.org/docs/accounts/
+  - resource: https://actualbudget.org/docs/accounts/reconciliation
+  - resource: https://actualbudget.org/docs/getting-started/tracking-budget
+  - resource: https://actualbudget.org/docs/api/
+  - resource: https://actualbudget.org/docs/api/reference
+  - resource: https://actualbudget.org/docs/config/multi-user
+  - resource: https://actualbudget.org/docs/experimental/monte-carlo-analysis
+  - resource: https://github.com/wealthfolio/wealthfolio/releases/tag/v3.14.1
+  - resource: https://github.com/wealthfolio/wealthfolio/blob/60ce4477a90067bbe70ace3e4b3af031a171a3b8/apps/server/src/api/goals.rs
+  - resource: https://wealthfolio.app/docs/guide/spending-budgets/
+  - resource: https://wealthfolio.app/docs/concepts/performance-metrics/
+  - resource: https://wealthfolio.app/docs/guide/retirement-planning/
+  - resource: https://wealthfolio.app/docs/guide/data-export/
+  - resource: https://wealthfolio.app/connect/
+  - resource: https://pypi.org/project/owlplanner/2026.11.19/
   - resource: https://www.portfolio-performance.info/en/
   - resource: https://github.com/Gnucash/gnucash/blob/stable/README
   - resource: https://www.firefly-iii.org/
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
 ---
 
 # Choosing financial apps
 
-**Finance Plan · December 23, 2026 · Research only.** Keep
-[Actual Budget](https://actualbudget.org/) for local-first envelope budgeting
-and [Portfolio Performance](https://www.portfolio-performance.info/en/)
-for time-weighted returns and internal rate of return. Shortlist
-[Sure](https://github.com/we-promise/sure) if one monthly review of spending,
-net worth and individual investments would save work. Actual already reports
-cash flow and net worth; the added value to test is seeing trades and cost
-basis alongside the household budget.
+**Finance Plan · December 25, 2026 · Research only.** **Sure** is the
+preferred candidate for a single household ledger behind a native Inner
+Sanctum Finance view. Compare **Wealthfolio** if investment returns or
+retirement projections prove difficult to reproduce. Reconsider **Actual
+Budget** if detailed budgeting becomes a priority. No app trial, import,
+invitation or connection has been made for this review.
 
-Consider [GnuCash](https://github.com/Gnucash/gnucash/blob/stable/README)
-if the priority is a local double-entry ledger, or
-[Firefly III](https://www.firefly-iii.org/) for transaction rules, a separate
-data importer and a REST API.
+The December 23 comparison favored Actual plus Portfolio Performance for
+envelope budgeting and returns. Starting fresh changes the choice: the
+priorities are knowing what the household owns and owes, following daily
+transactions, planning retirement and learning about investments together.
+Running both Sure and Actual would require matching imports, transfers and
+corrections across two ledgers without resolving portfolio sharing.
+
+## Finance in Inner Sanctum
+
+Use one entry in the Orb. The owner should be able to answer four questions
+without leaving the dashboard:
+
+| View | What it should show |
+| --- | --- |
+| What do we own and owe? | Cash, brokerage and retirement accounts, property, vehicles, other valuables, cards and loans. Show owner, valuation source and date. Count a joint asset once. Flag missing or stale values. |
+| What changed today? | Recent purchases, income, upcoming bills, possible duplicates, uncategorized entries and the last statement checked for each account. Distinguish spending, savings, debt payments and transfers. |
+| How are investments doing? | Holdings, allocation, cash, contributions, dividends, fees, cost basis and gains by account. Separate growth from deposits. Compare investment returns with a benchmark over the same dates. |
+| What could fund retirement? | Select eligible balances by owner and tax treatment. Compare retirement dates, spending, pensions, inflation and poor early returns. Show yearly shortfalls and assumptions. Exclude other people's money and practice portfolios. Count home equity only in a scenario that releases it. |
+
+Start with manual valuations and statement imports. Show **Current through**
+on each account so a monthly import cannot look like today's activity.
+Consider [SimpleFIN](https://docs.sure.am/providers/simplefin) for banking
+or [SnapTrade](https://docs.sure.am/providers/snaptrade) for brokerage
+accounts only after checking institution coverage, costs, consent and
+overlap with imported history. Each connection needs a separate decision.
 
 ## What Sure offers
 
-Sure is an [AGPLv3](https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE)
-community fork of Maybe. It combines [monthly category limits](https://docs.sure.am/guides/app-features/budgets)
-with [investment tracking](https://docs.sure.am/guides/key-concepts/investment-accounts).
-The latest stable release reviewed, [v2026.12.9](https://github.com/we-promise/sure/releases/tag/v2026.12.9),
-labels the consolidated holdings table a preview. The full returns dashboard
-is unfinished in that release. [v2026.12.22-alpha](https://github.com/we-promise/sure/releases/tag/v2026.12.22-alpha)
-is a prerelease. The [Mac client](https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md)
-needs a server. Self-hosting means maintaining the web app, worker, PostgreSQL and Redis.
+[Sure](https://github.com/we-promise/sure), an [AGPLv3](https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE)
+community fork of Maybe, combines [monthly category limits](https://docs.sure.am/guides/app-features/budgets)
+with [holdings, trades, dividends and cost basis](https://docs.sure.am/guides/key-concepts/investment-accounts).
+The [HTTP API in v2026.12.9](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/config/routes.rb#L850-L891)
+can supply accounts, balances, cash flow, transactions, holdings and trades
+to Inner Sanctum. Use a [read-only key](https://docs.sure.am/guides/app-features/api-keys)
+on the Mac. Follow the [Genealogy reader](README.md#conditions-traffic-and-services)
+pattern: load on demand, clear on lock or expiry and keep secrets out of the
+browser. Keep financial data out of Home previews, search, Chat and OKF.
 
-The [security page](https://github.com/we-promise/sure/security) listed no
-published advisories and named only 0.7.0 and 0.7.1 as supported. Confirm
-patch coverage before a trial. The [hosting guide](https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/docker.md)
-treats installations using old public `SECRET_KEY_BASE` defaults as compromised.
+Use Sure for account setup, imports, reconciliation and sharing permissions
+initially. The API supports transaction edits and splits, but account and
+budget routes only list and retrieve records. Consider confirmed category
+and split edits in Finance after read-only checks pass. Keep trading and
+money movement at the financial institution.
+
+**Limits.** In [v2026.12.9](https://github.com/we-promise/sure/releases/tag/v2026.12.9)
+consolidated holdings are a preview and the returns dashboard is incomplete.
+The [December 22 alpha](https://github.com/we-promise/sure/releases/tag/v2026.12.22-alpha)
+has a [preview retirement planner](https://github.com/we-promise/sure/blob/943203a8f19bd91b660a1497947e1293371ba76f/app/controllers/retirement_plans_controller.rb#L1-L38).
+Keep retirement scenarios independent of that prerelease. For a US household,
+evaluate [Owl](https://pypi.org/project/owlplanner/2026.11.19/) locally for
+Social Security, taxes, required distributions and withdrawal sequences.
+Pass only approved planning inputs and dated totals. A scenario must never
+post transactions or change an account balance.
+
+The [Mac client](https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md)
+still needs the web app, worker, PostgreSQL and Redis. Confirm patch coverage
+before a trial: the [security policy](https://github.com/we-promise/sure/security)
+listed only 0.7.0 and 0.7.1 as supported at review.
+
+## Investing together
+
+The [workspace](README.md) has one owner. An unlocked session opens the
+whole dashboard. Give collaborators a separate sign-in to a space limited
+to investment research. Start with a shared watchlist, notes on why a fund
+is interesting, and three fictional portfolios with the same starting
+balance. Compare allocations and returns against a common benchmark. These
+are proposed features. No one needs to disclose a real balance to join.
+
+For real accounts, [Sure's family sharing](https://docs.sure.am/guides/app-features/family-sharing)
+supports view only, annotation and full control per account. Even view only
+reveals balances, transactions, holdings and trades. Merchant information
+is shared across a family, and administrators can see provider connections.
+Keep the household ledger separate from the collaboration space. For a
+percentages-only discussion, share a deliberately prepared summary. Use a
+separate investment-only group if the owners choose full account visibility.
+
+Two defaults in the stable release need explicit tests:
+
+1. [Sharing defaults to shared](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/db/schema.rb#L853-L857).
+   [Joining a family can grant access to existing accounts](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/family.rb#L282-L310).
+   Choose private **before inviting anyone**, inspect existing grants and
+   share individual accounts as view only by explicit choice.
+2. [New shares count in the recipient's finances](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/account_sharings_controller.rb#L10-L39)
+   by default. The [account response](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/accounts/_account.json.jbuilder)
+   omits owner and share inclusion. Maintain an explicit list of accounts
+   for household totals and a separate selection for retirement. Leave new
+   accounts uncounted until reviewed. Enforce access on the server before
+   sending any rows or totals to a viewer.
+
+## When another tool fits better
+
+* **[Wealthfolio v3.14.1](https://github.com/wealthfolio/wealthfolio/releases/tag/v3.14.1)**
+  is the strongest alternative if returns and retirement lead. It combines
+  [spending and budgets](https://wealthfolio.app/docs/guide/spending-budgets/),
+  [time-weighted and money-weighted returns](https://wealthfolio.app/docs/concepts/performance-metrics/)
+  and [retirement scenarios](https://wealthfolio.app/docs/guide/retirement-planning/).
+  Its [web server has planning routes](https://github.com/wealthfolio/wealthfolio/blob/60ce4477a90067bbe70ace3e4b3af031a171a3b8/apps/server/src/api/goals.rs#L517-L570).
+  Verify read-only integration before relying on them. The advertised
+  [Connect Duo](https://wealthfolio.app/connect/) household plan covers two
+  people. A three-person group would still need a separate way to collaborate.
+* **[Actual Budget v26.12.0](https://github.com/actualbudget/actual/releases/tag/v26.12.0)**
+  is the best fit for [statement reconciliation](https://actualbudget.org/docs/accounts/reconciliation),
+  envelope or [tracking budgets](https://actualbudget.org/docs/getting-started/tracking-budget)
+  and [import previews](https://actualbudget.org/docs/api/reference#importtransactions).
+  Its [Node client](https://actualbudget.org/docs/api/) works on a local copy.
+  [Off-budget accounts](https://actualbudget.org/docs/accounts/) track balances;
+  individual positions need another tool. [Access](https://actualbudget.org/docs/config/multi-user)
+  is by budget file. [Monte Carlo analysis](https://actualbudget.org/docs/experimental/monte-carlo-analysis)
+  is experimental.
+* **[Portfolio Performance](https://www.portfolio-performance.info/en/)**
+  can independently check returns. Time-weighted return measures investment
+  performance across deposits; internal rate of return reflects the timing
+  of the investor's cash flows. Keep [GnuCash](https://github.com/Gnucash/gnucash/blob/stable/README)
+  for a double-entry requirement and [Firefly III](https://www.firefly-iii.org/)
+  for a transaction rules and import workflow.
 
 ## Local comparison if separately approved
 
-Use only invented data, outside the repository and private stores. Time the
-same monthly review in Sure and in Actual plus Portfolio Performance.
+Start with Sure alone. Use only invented data, outside the repository and
+private stores. Compare the same month in Sure and a read-only Inner Sanctum
+view. Record any missing figures, manual corrections and steps that require
+leaving the dashboard. Repeat with Wealthfolio only if a gap warrants it.
 
-1. **Isolate a disposable instance.** Pin a reviewed stable release. The
+1. **Isolate a disposable instance.** Pin a reviewed stable release.
+   Require loopback only, closed registration after setup, fresh secrets
+   and separate encryption keys. Block internet access and verify isolation
+   for both browser and containers. Skip bank and broker connections, AI,
+   PDF uploads and analytics. Sure's
    [Compose example](https://github.com/we-promise/sure/blob/v2026.12.9/compose.example.yml)
    publishes the web port without a loopback restriction and specifies public
-   DNS. Require loopback only, closed registration after setup, fresh secrets
-   and separate encryption keys. Block internet access and verify isolation
-   for both browser and containers. Skip bank and broker connections, AI, PDF
-   uploads and analytics. Pass `POSTHOG_FEEDBACK_ENABLED=false` to web and
+   DNS. Follow the [hosting guide](https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/docker.md);
+   old public `SECRET_KEY_BASE` defaults are compromised. Pass
+   `POSTHOG_FEEDBACK_ENABLED=false` to web and
    worker to disable [shared preview feedback](https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/preview-feedback.md).
    Turn off scheduled market data in Settings → Self-Hosting.
-2. **Reconcile the month.** Sure's [CSV importer](https://docs.sure.am/guides/app-features/csv-imports)
-   accepts Actual transaction history and separate trade files. Check for
-   duplicates and verify envelope carryover independently. Start with $1,000
-   in checking, split a $50 purchase across two categories, transfer $200 to
-   a brokerage and buy $180 of shares with a $2 fee. At unchanged prices,
-   expect $750 in checking, $18 brokerage cash, $182 cost basis and $948 net
-   worth. The transfer should add no spending.
-3. **Test export and recovery.** Inspect the [export ZIP](https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb)
+2. **Reconcile the month.** In Sure, switch off [Count investing as spending](https://docs.sure.am/guides/key-concepts/transfers)
+   for a living-cost estimate. Start with $1,000 in checking, split a $50
+   card purchase across two categories, pay the card, transfer $200 to a
+   brokerage and buy $180 of shares with a $2 fee. At unchanged prices,
+   expect $750 in checking, zero card debt, $18 brokerage cash, $182 cost
+   basis and $948 net worth. Living costs are $50. Repeat the [CSV import](https://docs.sure.am/guides/app-features/csv-imports)
+   and check for duplicates. Then add a $3 dividend: cash and net worth
+   should rise by $3, with contributions unchanged.
+3. **Check performance and planning.** A deposit at unchanged prices with
+   no fees or income should give zero investment return. Mark a home at
+   $300,000 with a $100,000 mortgage. Net worth rises by $200,000 while
+   retirement funding stays unchanged. Compare two retirement dates and
+   a market decline in year one. Check the first year's cash flow by hand.
+4. **Test three sign-ins.** Share one practice account with one viewer.
+   Check lists, details, totals, searches and exports for all three. Revoke
+   access and recheck an open tab. Any unintended visibility, change to
+   household wealth or retained access blocks use with private records.
+5. **Test export and recovery.** Inspect Sure's [export ZIP](https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb)
    and re-import `all.ndjson` into a fresh instance. Compare CSVs, splits,
    balances and holdings. The ZIP lists attachments but omits their contents.
    Separately restore an encrypted backup of the database, uploads, configuration
-   and keys. Delete the test copies.
+   and keys. If comparing Wealthfolio, test a [restorable backup](https://wealthfolio.app/docs/guide/data-export/)
+   separately from its CSV and JSON exports. Delete the test copies.
 
-Favor Sure only if the figures reconcile, the data stays local and the time
-saved outweighs server upkeep. Retain each specialist app until Sure can
-reproduce its required budget or return calculations.
+Proceed only if the figures reconcile, sharing stays within the agreed
+boundaries, recovery works and the time saved justifies the upkeep.
+Revisit the comparison when Sure ships stable performance and retirement
+features or Wealthfolio documents a three-person sharing option.

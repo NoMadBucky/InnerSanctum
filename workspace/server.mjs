@@ -14,13 +14,17 @@ import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { createLibrary } from './library.mjs'
 import { networkDeviceSource } from './network-devices.mjs'
+import { projectorSource } from './projector.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
 import { preferences, privateFile, privateJSON, updatePreferences } from './preferences.mjs'
+import { reviewProgress, reviewRequestLimit } from './review-store.mjs'
 import { readPreview } from './previews.mjs'
 import { photoSample } from './photo-samples/catalog.mjs'
 import { readingSource, suggestions } from './reading.mjs'
 import { routeHealthSource } from './route-health.mjs'
+import { genealogySource, grampsStatus, verifiedTree } from './gramps.mjs'
+import { weatherSource } from './weather.mjs'
 import { trendingSource } from './trending.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
@@ -34,6 +38,9 @@ const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
   ['/home.js', ['text/javascript', read('public/home.js')]],
+  ['/projector.js', ['text/javascript', read('public/projector.js')]],
+  ['/projector-commands.js', ['text/javascript', read('public/projector-commands.js')]],
+  ['/projector.css', ['text/css', read('public/projector.css')]],
   ['/lake.js', ['text/javascript', read('public/lake.js')]],
   ['/home.css', ['text/css', read('public/home.css')]],
   ['/photo-sample.js', ['text/javascript', read('public/photo-sample.js')]],
@@ -65,6 +72,11 @@ const assets = new Map([
   ['/tasks.js', ['text/javascript', read('public/tasks.js')]],
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
   ['/network-devices.js', ['text/javascript', read('public/network-devices.js')]],
+  ['/systems.js', ['text/javascript', read('public/systems.js')]],
+  ['/conditions.js', ['text/javascript', read('public/conditions.js')]],
+  ['/genealogy.js', ['text/javascript', read('public/genealogy.js')]],
+  ['/genealogy.css', ['text/css', read('public/genealogy.css')]],
+  ['/systems.css', ['text/css', read('public/systems.css')]],
   ['/route-health.js', ['text/javascript', read('public/route-health.js')]],
   ['/packet-diagnostics.js', ['text/javascript', read('public/packet-diagnostics.js')]],
   ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
@@ -95,12 +107,12 @@ const assets = new Map([
   ['/sans.woff2', ['font/woff2', read('node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2')]],
 ])
 
-async function body(request) {
+async function body(request, limit = 65_536) {
   const chunks = []
   let length = 0
   for await (const chunk of request) {
     length += chunk.length
-    if (length > 65_536) throw new Denied()
+    if (length > limit) throw new Denied()
     chunks.push(chunk)
   }
   let input
@@ -111,8 +123,10 @@ async function body(request) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/containers', '/network-devices', '/route-health', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
-  '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/tasks', '/universe',
+  '/projector',
+  '/weather', '/genealogy',
+  '/containers', '/network-devices', '/route-health', '/gramps', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
+  '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress', '/tasks', '/universe',
   '/planning', '/reading', '/trending', '/bluesky', '/calendar', '/inbox', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
 ])
 const localChat = createChat()
@@ -176,8 +190,8 @@ function placeArtwork(directory) {
   return { images, house, views }
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers,
-  networkDevices, routeHealth, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector,
+  networkDevices, routeHealth, gramps, genealogy, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -206,10 +220,15 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     return response.writeHead(404).end()
   }
   if (headers.origin !== keys.origin || headers['content-type'] !== 'application/json') throw new Denied()
-  const input = await body(request)
+  if (url === '/photo-progress') {
+    const session = grants.get(headers['x-workspace-grant'])
+    if (!session || session.expires <= Date.now()) throw new Denied()
+  }
+  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : undefined)
   response.setHeader('Content-Type', 'application/json')
   if (privateRoutes.has(url)) {
     const { grant, id } = input
+    if (url === '/photo-progress' && grant !== headers['x-workspace-grant']) throw new Denied()
     const session = grants.get(grant)
     if (!session || session.expires <= Date.now()) {
       revoke(grants, grant)
@@ -223,8 +242,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return result?.type === 'text/plain' && previewDigest(result.content) === source.digest ? result : null
       },
     })
-    if (['/containers', '/network-devices', '/route-health', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
-      '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe'].includes(url)) {
+    if (['/containers', '/network-devices', '/route-health', '/gramps', '/genealogy', '/weather', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
+      '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -234,6 +253,12 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       const job = AbortSignal.any([signal, controller.signal])
       let result
       try {
+        if (url === '/projector') {
+          if (!projector) return response.writeHead(404).end()
+          const reply = await projector(input, job)
+          check()
+          return response.writeHead(reply.status).end(JSON.stringify(reply.result))
+        }
         if (url === '/universe') {
           const ids = []
           if (input.action === 'file' || input.action === 'reset-file') ids.push(input.id)
@@ -282,8 +307,22 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         } else if (url === '/inbox') {
           if (input.action !== 'load' || Object.keys(input).length !== 2) return response.writeHead(400).end()
           result = await mailbox?.(job)
+        } else if (url === '/genealogy') {
+          const { username, password } = input
+          if (Object.keys(input).length !== 3 || typeof username !== 'string' || !username.trim() || username.length > 256
+              || typeof password !== 'string' || !password || password.length > 1024) return response.writeHead(400).end()
+          result = await genealogy?.({ username: username.trim(), password }, job)
+        } else if (url === '/weather') {
+          if (Object.keys(input).length !== 1) return response.writeHead(400).end()
+          result = await weather?.()
+        } else if (url === '/gramps') {
+          if (Object.keys(input).length !== 1) return response.writeHead(400).end()
+          result = await gramps?.(job)
         } else if (url === '/containers') result = await containers()
-        else if (url === '/network-devices' || url === '/route-health') {
+        else if (url === '/network-devices' && ['internet', 'lan'].includes(input.action)) {
+          if (Object.keys(input).length !== 2) return response.writeHead(400).end()
+          result = await networkDevices?.[input.action]?.()
+        } else if (url === '/network-devices' || url === '/route-health') {
           if (Object.keys(input).length !== 1) return response.writeHead(400).end()
           result = await (url === '/network-devices' ? networkDevices : routeHealth)?.()
         } else if (url === '/cloudflare') result = await cloudflare?.(input, job)
@@ -318,6 +357,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return response.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end(result.content)
       }
       if (url === '/library/preview') {
+        if (result.sha256 && input.thumbnail && input.review === true) response.setHeader('X-Image-SHA256', result.sha256)
         if (result.type === 'text/plain') {
           const token = randomBytes(18).toString('base64url')
           if (session.previews.size >= 64) session.previews.delete(session.previews.keys().next().value)
@@ -329,6 +369,10 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         return response.writeHead(200, { 'Content-Type': result.type, 'X-Page-Count': result.pages }).end(result.content)
       }
       return response.end(JSON.stringify(result))
+    }
+    if (url === '/photo-progress') {
+      const { status, result } = reviewProgress(directory, input)
+      return response.writeHead(status).end(JSON.stringify(result))
     }
     if (url === '/preferences') {
       const { status, settings } = updatePreferences(directory, input, session.pages)
@@ -405,7 +449,9 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
     macFiles: !!library, networkDevices: !!networkDevices, routeHealth: !!routeHealth, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces,
-    tasks: !!tasks, calendar: !!calendar,
+    tasks: !!tasks, calendar: !!calendar, gramps: !!gramps,
+    projector: projector ? { wake: projector.wake, tour: projector.tour, winter: projector.winter } : undefined,
+    genealogy: !!genealogy, verifiedTree: genealogy || gramps ? verifiedTree : undefined, weather: !!weather,
     bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
     verified: true })) // Compatibility for tabs running the previous dashboard during a restart.
 }
@@ -417,8 +463,8 @@ function tailnetOrigin(name) {
   return `https://${name}:8765`
 }
 
-export async function start(directory, port = 8765, { tailnet, redirectTo, artworkDirectory, chat = localChat, containers, cloudflare, photos, spaces,
-  networkDevices, routeHealth, library, tasks, reading = readingSource(), trending, bluesky, calendar, mailbox } = {}) {
+export async function start(directory, port = 8765, { tailnet, redirectTo, artworkDirectory, chat = localChat, containers, cloudflare, photos, spaces, projector,
+  networkDevices, routeHealth, gramps, genealogy, weather, library, tasks, reading = readingSource(), trending, bluesky, calendar, mailbox } = {}) {
   if (tailnet && redirectTo) throw new Error('Only the local listener can redirect a shortcut.')
   const external = tailnet && tailnetOrigin(tailnet)
   const redirect = redirectTo && tailnetOrigin(redirectTo)
@@ -434,7 +480,9 @@ export async function start(directory, port = 8765, { tailnet, redirectTo, artwo
     const keys = new Passkeys(tailnet ? join(directory, tailnet) : directory, origin)
     const grants = new Map()
     const workspace = { keys, browsers: new TrustedBrowsers(keys), host, shortcut, grants, directory,
+      projector: tailnet ? undefined : projector,
       artwork: placeArtwork(artworkDirectory), chat, containers, networkDevices, routeHealth,
+      gramps: tailnet ? undefined : gramps, genealogy, weather,
       cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }
     listeners.add(workspace)
     server.once('close', () => {
@@ -465,6 +513,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
+    projector: projectorSource(),
+    gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
     networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource() : undefined,
     routeHealth: process.env.INNER_SANCTUM_GATUS === '1' ? routeHealthSource() : undefined,

@@ -1,8 +1,10 @@
+import { bindProjector } from './projector.js'
+
 const $ = selector => document.querySelector(selector)
 
 // Use the same project identities and previews as the library. All names
 // and artwork come from this signed-in tab. Nothing is persisted on lock.
-export function bindHome({ data, briefs, desk, element, icon, image, show, signal, enterMap, universe }) {
+export function bindHome({ data, briefs, desk, element, icon, image, show, request, signal, enterMap, universe }) {
   const { places } = data
   const scene = $('#place')
   const compass = $('#compass')
@@ -47,6 +49,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   placeContainers()
   phone.addEventListener('change', placeContainers, { signal })
   let selected = 'cabin'
+  const projector = data.projector && bindProjector({ element, icon, request, signal, gateway: data.networkDevices,
+    wake: data.projector.wake, tour: data.projector.tour, winter: data.projector.winter })
   let level = 'outer'
   let projection = 'angle'
   const header = $('#workspace header')
@@ -117,6 +121,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   }
   function drawPlace() {
     const place = places[selected]
+    if (projector) projector.select(selected)
     const views = place.views
     for (const button of document.querySelectorAll('[data-place]')) {
       button.setAttribute('aria-pressed', String(button.dataset.place === selected))
@@ -186,6 +191,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   }
 
   function close() {
+    if (projector) projector.close()
     scene.close()
     compass.close()
     sections.close()
@@ -237,6 +243,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
       if (layout === 'gallery') tools.after(daybook, shelf, planning, library)
       else tools.after(library, planning, daybook, shelf)
     }
+    tools.after($('#home-systems'))
     for (const item of layouts) {
       const selected = String(item.layout === layout)
       item.button.setAttribute('aria-pressed', selected)
@@ -254,6 +261,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
   // Use the actual panels in their current layout order. A display choice
   // never overwrites a provider's hidden state or affects another tab.
   const panels = [
+    ['home-systems', data.genealogy ? 'Conditions, traffic, services and genealogy' : 'Conditions, traffic and services', 'nodes'],
     ['hub', 'Home Hub', 'home'], ['home-tasks', 'Highlighted tasks', 'star'],
     ['home-calendar', 'Calendar', 'calendar'], ['photos-row', 'Synology Photos', 'photos'],
     ['sample-spot', 'Sample photos', 'photos'], ['project-shelf', 'Project shelf', 'albums'],
@@ -345,6 +353,12 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, signa
     })),
   ]
   const shortcuts = [
+    ...(projector ? [{ name: 'Home · Projector remote',
+      goal: `TV Cast privacy data usage${data.projector.tour ? ' SimLake drone lake tour' : ''}${data.projector.winter ? ' SimLake winter holiday Christmas snowmobile' : ''}`,
+      run: () => { choose('house'); drawPlace(); projector.open() } }] : []),
+    ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, goal: 'Gramps Web verified family tree research',
+      run: () => go('#genealogy') }] : []),
+    ...(data.weather ? [{ name: 'Conditions', goal: 'Weather observations and hourly forecast', run: () => go('#conditions') }] : []),
     { name: 'Project map', run: () => go('#explore') },
     { name: 'Project progress', run: () => go('#explore/progress') },
     { name: 'Locations and copies', run: () => go('#explore/locations') },

@@ -1,13 +1,55 @@
 import assert from 'node:assert/strict'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
-import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, writeProgress } from './public/photo-progress.js'
+import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, reviewedCopies, writeProgress } from './public/photo-progress.js'
 import { gatherImages, macImages, nasBatch, nasImages, readImage } from './public/review-sources.js'
+import { reviewProgress } from './review-store.mjs'
 
 const key = n => n.toString(16).padStart(64, '0')
 const item = n => ({ reviewKey: key(n), id: `temporary-${n}`, name: `test-${n}.jpg`, path: `Pictures/test-${n}.jpg` })
 const pictures = { key: 'mac:Pictures', label: 'Mac · Pictures', checked: 12, complete: true }
 const folder = { key: `folder:${key(2)}`, label: 'NAS folder', checked: 23, complete: false }
 const signal = new AbortController().signal
+
+test('Legacy decisions can acquire tags and copy identifiers without changing the status of another occurrence', () => {
+  const legacy = { version: 1, history: [], plans: [], places: [{ ...pictures, records: [[key(1), 2], [key(2), 0]] }] }
+  const book = readProgress(JSON.stringify(legacy))
+  const place = book.places.get(pictures.key)
+  place.tags.set(key(1), ['Travel', 'Winter'])
+  place.matches.set(key(1), key(33))
+  const copy = readProgress(writeProgress(book))
+  assert.deepEqual([...reviewedCopies(copy)], [key(33)])
+  assert.deepEqual(copy.places.get(pictures.key).tags.get(key(1)), ['Travel', 'Winter'])
+  assert.deepEqual(reviewCounts(copy).stages, [1, 0, 1])
+  observeImages(copy, [{ ...pictures, checked: 13, items: [item(2)] }])
+  assert.equal(reviewedCopies(copy).size, 0)
+  assert.equal(copy.places.get(pictures.key).tags.size, 0)
+})
+
+test('Saved review progress is owner-only, rejects practice data and cannot overwrite a newer save', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'photo-progress-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const load = () => reviewProgress(directory, { grant: 'test', action: 'load' })
+  const save = (revision, progress) => reviewProgress(directory, { grant: 'test', action: 'save', revision, progress })
+  const file = join(directory, 'photo-review-progress.json')
+  const book = reviewBook()
+  observeImages(book, [{ ...pictures, items: [item(1)] }])
+  const progress = JSON.parse(writeProgress(book))
+  assert.deepEqual(load().result, { revision: 0, progress: null })
+  assert.equal(save(0, { ...progress, places: [{ ...progress.places[0], key: `example:${key(3)}` }] }).status, 400)
+  assert.equal(save(0, { ...progress, path: 'Pictures/test-1.jpg' }).status, 400)
+  assert.deepEqual(save(0, progress), { status: 200, result: { revision: 1 } })
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.equal(save(0, { ...progress, places: [] }).status, 409)
+  assert.deepEqual(load().result, { revision: 1, progress })
+  const before = readFileSync(file)
+  chmodSync(file, 0o644)
+  assert.equal(load().status, 503)
+  assert.equal(save(1, progress).status, 503)
+  assert.deepEqual(readFileSync(file), before)
+})
 
 test('Progress tracks individual occurrences and keeps earlier work visible across incomplete source listings', () => {
   const book = reviewBook()
@@ -52,7 +94,9 @@ test('Malformed progress, duplicate IDs, excessive counts and attempts to add re
   recordProgress(book)
   const saved = writeProgress(book)
   for (const corrupt of [
-    p => { p.version = 2 },
+    p => { p.version = 3 },
+    p => { p.places[0].records[0].push(['Lake', 'lake'], null) },
+    p => { p.places[0].records[0].push([], key(2)) },
     p => { p.places[0].key = 'mac:Secrets' },
     p => { p.places[0].checked = 1e17 },
     p => { p.places[0].label = 'a\nb' },

@@ -377,7 +377,7 @@ export function bindPhotos({ request, element, icon, signal }) {
         picture: (id, size, job) => send({ action: 'preview', connection: key, size, id }, job),
         details: (id, job) => send({ action: 'details', connection: key, id }, job),
         list: (id, offset) => send({ action: 'list', connection: key, id, offset, review: true }, job, '/nas'),
-        render: (id, job) => send({ action: 'render', connection: key, id }, job, '/nas'),
+        render: (id, job, review = false) => send({ action: 'render', connection: key, id, ...(review && { review: true }) }, job, '/nas'),
         camera: (id, kind, job) => send({ action: 'camera', connection: key, id, kind }, job, '/nas'),
       }
     },

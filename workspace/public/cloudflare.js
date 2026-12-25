@@ -30,7 +30,7 @@ function alerts({ tunnels, pages }) {
   return messages.join(' · ')
 }
 
-export function bindCloudflare({ request, element, signal }) {
+export function bindCloudflare({ request, element, signal, dashboard }) {
   const panel = $('#cloud-panel')
   const status = $('#cloud-status')
   const warning = $('#cloud-warning')
@@ -98,6 +98,7 @@ export function bindCloudflare({ request, element, signal }) {
   function display(result) {
     const changed = result.suffix !== snapshot?.suffix
     snapshot = result
+    dashboard?.cloud(result)
     warning.textContent = ''
     status.textContent = result.connected ? `Account …${result.suffix} · Checks every 30s`
       : 'See your domains, Workers, Pages and tunnels here.'
@@ -144,6 +145,7 @@ export function bindCloudflare({ request, element, signal }) {
     } catch (cause) {
       if (active.aborted || signal.aborted) return
       status.textContent = snapshot?.connected ? 'Showing the previous check' : 'Connection unavailable'
+      dashboard?.cloud(null)
       $('#cloud-alerts').textContent = ''
       warning.textContent = errors[cause.message] ?? errors.unavailable
       refresh.hidden = false

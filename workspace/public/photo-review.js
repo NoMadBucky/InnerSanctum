@@ -1,5 +1,5 @@
 import { mediaURL } from './photo-files.js'
-import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, reviewStages, writeProgress } from './photo-progress.js'
+import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, reviewedCopies, reviewStages, validReviewTags, writeProgress } from './photo-progress.js'
 import { gatherImages, macImages, nasBatch, nasImages, nasResult, readImage } from './review-sources.js'
 
 const pageSize = 12
@@ -17,27 +17,41 @@ const order = {
   name: (a, b) => byName.compare(a.name, b.name),
 }
 
-// The book outlives the grid, but never the unlocked tab. Its records have
-// no access to the separate, short-lived readers in `active`.
+// Persist decisions separately from the short-lived readers in `active`.
 export function bindPhotoReview({ element, icon, signal, request, projects, mac, synology, offline = false }) {
   const panel = document.getElementById('photo-review')
   const $ = id => document.getElementById('review-' + id)
   const grid = $('grid'), detail = $('detail'), query = $('query'), format = $('format')
   const dialog = $('dialog'), body = $('body'), notice = $('notice')
   const active = new Map(), tiles = new Map(), chosen = new Set(), cursors = new Map()
-  let book = reviewBook(), scope = '', stage = -1, page = 0, selected, results = []
+  let book = reviewBook(), scope = '', stage = 0, page = 0, selected, results = []
   let view, listing, sheet, rendering, zoom, nas, macStamp, pendingMac, timer, opening, dirty = false
+  let revision = null, loadingSaved = false, saving = false, changes = 0
+  let autosave, pendingSave = false, matches = new Set()
+  $('export').hidden = $('reload').hidden = offline
+  if (offline) $('open').textContent = 'Open progress'
   const state = item => book.places.get(item.source).states.get(item.reviewKey)
+  const tagsFor = item => book.places.get(item.source).tags.get(item.reviewKey) ?? []
   const placeName = key => active.get(key)?.folder ? `NAS folder · ${active.get(key).folder}` : book.places.get(key).label
   function button(text, run) {
     const b = element('button', text)
     b.onclick = run
     return b
   }
-  function changed() {
+  function scheduleSave() {
+    clearTimeout(autosave)
+    if (!offline && revision !== null && !saving && !loadingSaved && !signal.aborted && pendingSave) {
+      autosave = setTimeout(() => save(false), 700)
+    }
+  }
+  function changed(auto = true) {
+    changes++
     dirty = true
+    if (auto && !offline) pendingSave = true
+    scheduleSave()
     $('save-note').textContent = offline ? 'Practice · Save your changes before reloading.' :
-      'Unsaved · Save progress before locking or reloading.'
+      revision === null ? 'Autosave paused · Load saved progress before saving.' :
+        pendingSave ? 'Saving changes…' : 'New listing · Edits save automatically.'
   }
   function close() {
     zoom?.abort()
@@ -77,6 +91,8 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
   function chart() {
     const { stages, total, places, finished } = reviewCounts(book)
     $('total').textContent = `${number(stages[2])} of ${count(total, 'image')} integrated`
+    $('album-count').textContent = count(stages[2], 'album pick')
+    $('album-view').disabled = $('album-export').disabled = !stages[2]
     // Rounding to 100% while a single record is outstanding is misleading.
     $('percent').textContent = total ? `${Math.floor(stages[2] * 100 / total)}%` : '—'
     $('meter').replaceChildren(bar(stages))
@@ -115,8 +131,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       row.setAttribute('aria-label', `${when(point.time)} · ${description}`)
       history.append(row)
     }
-    $('record').disabled = !places.length && !book.plans.length
-    $('save').disabled = !!listing || $('record').disabled && !book.history.length
+    progressButtons()
     const list = $('places')
     list.replaceChildren()
     for (const p of [{ key: '', label: 'All locations', total }, ...places]) {
@@ -158,6 +173,14 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       $('planned').append(line)
     }
   }
+  function progressButtons() {
+    const empty = !book.places.size && !book.plans.length
+    const busy = !!listing || loadingSaved || saving
+    $('record').disabled = saving || loadingSaved || empty
+    $('save').disabled = busy || (!offline && revision === null) || (empty && !book.history.length)
+    $('export').disabled = busy || (empty && !book.history.length)
+    $('open').disabled = $('reload').disabled = busy
+  }
   $('plan').onclick = () => {
     if (!planLocation(book, $('name').value.trim())) {
       notice.textContent = 'Use a different location name.'
@@ -172,45 +195,125 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     recordProgress(book)
     changed()
     chart()
-    notice.textContent = 'Checkpoint added. Save progress to keep it.'
+    notice.textContent = offline ? 'Checkpoint added. Save progress to keep it.' : 'Checkpoint added.'
   }
-  $('save').onclick = () => confirm('Save private progress?',
-    'Download location labels, record identifiers, decisions and the last 365 checkpoints. The file is unencrypted. Keep it private.' +
+  function download(text, filename) {
+    const link = element('a')
+    const url = mediaURL(new Blob([text], { type: 'application/json' }), view.signal)
+    link.href = url
+    link.download = filename
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  }
+  function exportProgress() {
+    confirm('Save private progress?',
+    'Download location labels, record identifiers, decisions, review tags, copy identifiers and the last 365 checkpoints. The file is unencrypted. Keep it private.' +
       (offline ? ' Open it here to resume your practice.' : ' Save Gather inventories separately to match selected files again.'),
     'Download progress', () => {
-      const link = element('a')
       const next = { ...book, history: [...book.history] }
-      recordProgress(next)
+      if (offline) recordProgress(next)
       let text
       try { text = writeProgress(next) } catch {
         notice.textContent = 'The progress file exceeds 20 MiB. Your changes remain in this tab.'
         return
       }
-      const url = mediaURL(new Blob([text], { type: 'application/json' }), view.signal)
-      link.href = url
-      link.download = `Photo-${offline ? 'practice' : 'progress'}-${new Date().toISOString().slice(0, 10)}.json`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 30_000)
-      book = next
-      dirty = false
-      $('save-note').textContent = 'Download requested · Check your saved file.'
-      chart()
+      download(text, `Photo-${offline ? 'practice' : 'progress'}-${new Date().toISOString().slice(0, 10)}.json`)
+      if (offline) {
+        book = next
+        dirty = false
+        $('save-note').textContent = 'Download requested · Check your saved file.'
+        chart()
+      } else notice.textContent = 'Backup download requested.'
     })
+  }
+  $('export').onclick = exportProgress
+  $('save').onclick = offline ? exportProgress : () => save(true)
+  async function save(checkpoint) {
+    if (signal.aborted || saving || loadingSaved || offline || revision === null || !checkpoint && !pendingSave) return
+    clearTimeout(autosave)
+    pendingSave = false
+    const stamp = changes
+    const next = { ...book, history: [...book.history] }
+    if (checkpoint) recordProgress(next)
+    saving = true
+    progressButtons()
+    try {
+      const response = await request('/photo-progress', { action: 'save', revision, progress: JSON.parse(writeProgress(next)) }, signal)
+      signal.throwIfAborted()
+      if (response.status === 409) {
+        revision = null
+        $('save-note').textContent = 'A newer save exists. Export your changes if needed, then load saved progress.'
+        return
+      }
+      if (!response.ok) throw new Error()
+      const saved = await response.json()
+      signal.throwIfAborted()
+      if (!Number.isSafeInteger(saved.revision) || saved.revision !== revision + 1) throw new Error()
+      revision = saved.revision
+      book.history = next.history
+      dirty = changes !== stamp
+      $('save-note').textContent = dirty ? 'Saved earlier changes · New edits are unsaved.' :
+        checkpoint ? 'Progress saved privately.' : 'Autosaved privately.'
+    } catch {
+      if (!signal.aborted) $('save-note').textContent = 'Couldn’t save progress. Your changes are still in this tab.'
+    } finally {
+      saving = false
+      scheduleSave()
+      if (!signal.aborted && !panel.hidden) chart()
+    }
+  }
+  async function loadSaved(job, announce = false) {
+    const stamp = changes
+    clearTimeout(autosave)
+    loadingSaved = true
+    progressButtons()
+    try {
+      const response = await request('/photo-progress', { action: 'load' }, job)
+      if (!response.ok) throw new Error()
+      const saved = await response.json()
+      job.throwIfAborted()
+      if (changes !== stamp) return
+      if (!Number.isSafeInteger(saved.revision) || saved.revision < 0) throw new Error()
+      const next = saved.progress ? readProgress(JSON.stringify(saved.progress)) : reviewBook()
+      const updated = observeImages(next, active.values())
+      book = next
+      revision = saved.revision
+      pendingSave = false
+      dirty = false
+      chosen.clear()
+      $('save-note').textContent = saved.progress ? 'Saved decisions restored · Autosave on.' : 'Private · Autosave on.'
+      if (updated) changed(false)
+      if (announce) clear(0)
+    } catch {
+      if (!job.aborted) $('save-note').textContent = 'Couldn’t load saved progress. Your current decisions are unchanged.'
+    } finally {
+      if (!job.aborted || view?.signal === job) {
+        loadingSaved = false
+        scheduleSave()
+        if (!signal.aborted && !panel.hidden) progressButtons()
+      }
+    }
+  }
+  $('reload').onclick = () => {
+    const load = () => loadSaved(view.signal, true)
+    if (dirty) confirm('Load saved progress?', 'This replaces unsaved decisions in this tab. Export progress first if you want a backup.', 'Load saved decisions', load)
+    else load()
+  }
   $('open').onclick = () => $('file').click()
   $('file').onchange = async () => {
     const [file] = $('file').files
     $('file').value = ''
-    if (!file || panel.hidden || listing) return
+    if (!file || panel.hidden || $('open').disabled) return
     const job = view.signal
     opening = file
     try {
       if (file.size > maxReviewBytes) throw new Error()
       const bytes = await file.arrayBuffer()
-      if (job.aborted || opening !== file || dialog.open) return
+      if (job.aborted || opening !== file || dialog.open || $('open').disabled) return
       const next = readProgress(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
       if ([...next.places.keys()].some(key => key.startsWith('example:') !== offline)) throw new Error()
       const { total, stages } = reviewCounts(next)
-      confirm('Open saved progress?', `${count(total, 'image')} · ${number(stages[2])} integrated. This replaces the current decisions and history, then matches records against open listings. ${dirty ? 'You have unsaved changes.' : ''}`,
+      confirm('Open saved progress?', `${count(total, 'image')} · ${number(stages[2])} integrated. This replaces the current decisions and history, then matches records against open listings. ${offline ? '' : 'Imported decisions will autosave. '}${dirty ? 'You have unsaved changes.' : ''}`,
         'Use this progress', () => {
           let updated
           try { updated = observeImages(next, active.values()) } catch { return invalidFile() }
@@ -218,10 +321,10 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
           chosen.clear()
           dirty = false
           $('save-note').textContent = offline ? 'Practice progress opened.' : 'Saved decisions · Availability needs a current listing.'
-          if (updated) changed()
+          if (updated || !offline) changed()
           notice.textContent = offline ? 'Your practice decisions and checkpoints are restored.' :
             'Progress opened. List each source again to see its images. New records start in Needs review.'
-          clear()
+          clear(0)
         })
     } catch { if (!job.aborted && opening === file) invalidFile() }
     finally { if (opening === file) opening = null }
@@ -236,12 +339,56 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     chart()
     filter()
   }
-  function clear() {
+  function clear(next = -1) {
     scope = format.value = query.value = ''
-    stage = -1
+    stage = next
     resetPage()
   }
-  $('clear').onclick = clear
+  $('clear').onclick = () => clear()
+  $('hide').onchange = resetPage
+  $('album-view').onclick = () => {
+    scope = format.value = query.value = ''
+    stage = 2
+    resetPage()
+    $('browse').click()
+  }
+  $('album-export').onclick = () => confirm('Export private album picks?',
+    'Download only Integrated records from all locations. Open listings can supply filenames and source details; earlier picks may have only a review ID. This unencrypted list contains no photos. Keep it private.',
+    'Download album list', async () => {
+      const job = view.signal
+      const current = book
+      const hasNasPicks = [...active.values()].some(source => onNas(source.key) && source.items.some(item => state(item) === 2))
+      if (hasNasPicks && !await stillConnected(job)) return
+      if (job.aborted || current !== book) return
+      const picks = []
+      let unlisted = 0
+      for (const { key, label, states, tags } of book.places.values()) {
+        const source = active.get(key)
+        const listed = new Map()
+        for (const item of source?.items ?? []) if (states.get(item.reviewKey) === 2) listed.set(item.reviewKey, item)
+        for (const [reviewId, status] of states) {
+          if (status !== 2) continue
+          const item = listed.get(reviewId)
+          if (!item) unlisted++
+          // Explicitly project display metadata; never serialize a reader row.
+          picks.push({
+            reviewId, sourceKey: key, location: label, reviewTags: tags.get(reviewId),
+            availability: !item ? 'needs-listing' : item.local && !item.attached ? 'inventory-only' : 'listed',
+            name: item?.name, sourcePath: item?.path, nasFolderLabel: item && source.folder,
+            bytes: item?.size, modified: item?.modified,
+          })
+        }
+      }
+      const exportedAt = new Date().toISOString()
+      const text = JSON.stringify({ type: 'curated-photo-album-picks', version: 1, practice: offline, exportedAt, picks })
+      if (new TextEncoder().encode(text).length > maxReviewBytes) {
+        notice.textContent = 'The album list exceeds 20 MiB. Your album picks remain in this tab.'
+        return
+      }
+      download(text, `Photo-album-${offline ? 'practice-' : ''}${exportedAt.slice(0, 10)}.json`)
+      notice.textContent = `Album download requested · ${count(picks.length, 'pick')}.` +
+        (unlisted ? ` Relist sources to recover file details for ${count(unlisted, 'pick')}.` : '')
+    })
   $('browse').onclick = () => {
     $('results').focus({ preventScroll: true })
     panel.querySelector('.pr-images').scrollIntoView({ block: 'start' })
@@ -256,6 +403,9 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
   }
   function filter() {
     clearTimeout(timer)
+    matches = reviewedCopies(book)
+    $('copies').hidden = stage !== 0
+    let hidden = 0
     const terms = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
     results = []
     for (const source of active.values()) {
@@ -266,9 +416,13 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
           item.fileDate ??= when(item.modified ?? (item.time * 1000))
           const text = normalize([item.path || item.name, source.label, source.path || source.folder,
             item.meta?.camera, item.meta?.date, item.meta?.lens, item.location, item.tags?.join(' '),
-            item.fields?.flat().join(' '), item.fileDate]
+            item.fields?.flat().join(' '), item.fileDate, tagsFor(item).join(' ')]
             .filter(Boolean).join(' '))
           if (!terms.every(term => text.includes(term))) continue
+        }
+        if (stage === 0 && $('hide').checked && matches.has(item.match)) {
+          hidden++
+          continue
         }
         results.push(item)
       }
@@ -279,7 +433,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     const start = page * pageSize
     const items = results.slice(start, start + pageSize)
     $('results').textContent = [scope && placeName(scope), stage >= 0 && reviewStages[stage],
-      `${count(results.length, 'image')} here`].filter(Boolean).join(' · ')
+      `${count(results.length, 'image')} here`, hidden && `${count(hidden, 'duplicate')} hidden`].filter(Boolean).join(' · ')
     $('clear').hidden = !(scope || terms.length || format.value || stage >= 0)
     $('pages').hidden = pages <= 1
     $('prev').disabled = !page
@@ -389,7 +543,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       const i = state(item)
       pick.setAttribute('aria-pressed', String(item === selected))
       pick.title = `${item.name} · ${placeName(item.source)}`
-      badge.textContent = `${item.format} · ${reviewStages[i]}`
+      badge.textContent = [item.format, reviewStages[i], ...tagsFor(item)].join(' · ')
       badge.dataset.stage = i
     }
     batch()
@@ -400,8 +554,9 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     $('all').checked = !!tiles.size && items.length === tiles.size
     $('all').indeterminate = !!items.length && !$('all').checked
     for (const [item, entry] of tiles) entry.check.checked = chosen.has(item)
-    $('bulk').disabled = !items.length || items.some(item => state(item) !== 0)
-    $('integrate').disabled = !items.length || items.some(item => state(item) !== 1 || !tiles.get(item).url)
+    $('bulk').disabled = !items.length || items.some(item => state(item) !== 0 || !tiles.get(item).url)
+    $('integrate').disabled = !items.length || items.some(item => state(item) === 2 || !tiles.get(item).url)
+    $('tag').disabled = !items.length
     const pending = pendingPreviews()
     $('render').hidden = !rendering && !pending.length
     $('render').textContent = rendering ? 'Stop after this image' : `Preview ${count(pending.length, 'NAS image')} on this page`
@@ -435,8 +590,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
         }
         if (job.aborted) return
         rendering = null
-        batch()
-        inspect()
+        filter()
       })
   }
   $('all').onchange = () => {
@@ -463,9 +617,15 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     if (!job || job.aborted || !items.length) return
     if (value === 2 && items.some(item => item.nas) && !await stillConnected(job)) return
     if (job.aborted || current !== book || items.some(item => !tiles.has(item) || !book.places.get(item.source)?.states.has(item.reviewKey)
-        || (value === 2 && (state(item) !== 1 || !tiles.get(item).url)))) return
+        || (value === 1 && !state(item) && !tiles.get(item).url)
+        || (value === 2 && (state(item) === 2 || !tiles.get(item).url)))) return
     const fromKeyboard = detail.contains(control) && control === document.activeElement && control.matches(':focus-visible')
-    for (const item of items) book.places.get(item.source).states.set(item.reviewKey, value)
+    for (const item of items) {
+      const place = book.places.get(item.source)
+      place.states.set(item.reviewKey, value)
+      if (value && item.match) place.matches.set(item.reviewKey, item.match)
+      if (!value) place.matches.delete(item.reviewKey)
+    }
     chosen.clear()
     changed()
     chart()
@@ -482,13 +642,57 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     const items = [...chosen]
     const job = sheet.signal
     confirm(`Mark ${count(items.length, 'image')} ${reviewStages[value].toLowerCase()}?`,
-      'This changes only your review progress. Files, albums and backups stay as they are.',
+      value === 2 ? 'Add these images to your curated album picks. No files will be copied or deleted.' :
+        'Record these images as inspected. They stay outside the curated album.',
       'Confirm selection', () => {
-        if (!job.aborted && items.every(item => tiles.has(item) && chosen.has(item) && state(item) === value - 1)) mark(items, value)
+        if (!job.aborted && items.every(item => tiles.has(item) && chosen.has(item) && state(item) < value)) mark(items, value)
       })
   }
   $('bulk').onclick = () => bulk(1)
   $('integrate').onclick = () => bulk(2)
+  $('tag').onclick = () => {
+    const items = [...chosen], job = sheet.signal
+    const label = element('label', 'Review tags, separated by commas')
+    const input = element('input')
+    input.id = 'review-tag-input'
+    input.autocomplete = 'off'
+    input.maxLength = 2100
+    label.append(input)
+    const error = element('small')
+    error.role = 'alert'
+    function apply(remove) {
+      if (job.aborted || !items.length || !items.every(item => tiles.has(item) && chosen.has(item))) {
+        close()
+        notice.textContent = 'The selection changed. Select the images again to tag them.'
+        return
+      }
+      const tags = input.value.split(',').map(tag => tag.trim()).filter(Boolean)
+      const keys = new Set(tags.map(normalize))
+      const updates = items.map(item => {
+        const prior = tagsFor(item)
+        const old = new Set(prior.map(normalize))
+        return remove ? prior.filter(tag => !keys.has(normalize(tag))) : [...prior, ...tags.filter(tag => !old.has(normalize(tag)))]
+      })
+      if (!tags.length || !validReviewTags(tags) || !updates.every(validReviewTags)) {
+        error.textContent = 'Use up to 32 distinct tags per image, each 1–64 characters.'
+        return
+      }
+      items.forEach((item, i) => {
+        const map = book.places.get(item.source).tags
+        if (updates[i].length) map.set(item.reviewKey, updates[i])
+        else map.delete(item.reviewKey)
+      })
+      close()
+      chosen.clear()
+      changed()
+      filter()
+      notice.textContent = `Review tags updated for ${count(items.length, 'image')}. Originals are unchanged.`
+    }
+    modal(`Tag ${count(items.length, 'image')}`, label, error,
+      element('small', 'Search these private tags in Review. Album exports include them. Source tags stay unchanged.'),
+      button('Add tags', () => apply(false)), button('Remove tags', () => apply(true)), button('Cancel', close))
+    input.focus()
+  }
 
   async function thumbnail(entry, job) {
     const { item, image } = entry
@@ -500,7 +704,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       if (selected === item) inspect()
     }
     try {
-      const { blob, meta, inspection } = await readImage(item, false, { request, nas }, job)
+      const { blob, meta, inspection, match } = await readImage(item, false, { request, nas }, job)
       job.throwIfAborted()
       if (!blob) throw new Error()
       const img = element('img')
@@ -509,6 +713,14 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       await img.decode()
       job.throwIfAborted()
       Object.assign(entry, { url: img.src, blob, inspection })
+      if (match) item.match = match
+      if (state(item) && item.match) {
+        const known = book.places.get(item.source).matches
+        if (known.get(item.reviewKey) !== item.match) {
+          known.set(item.reviewKey, item.match)
+          changed()
+        }
+      }
       if (meta) item.meta = meta
       image.replaceChildren(img)
     } catch (error) {
@@ -518,6 +730,8 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       image.textContent = 'Preview unavailable'
     }
     entry.loading = false
+    if (stage === 0 && $('hide').checked && !rendering && ![...tiles.values()].some(tile => tile.loading) &&
+        [...tiles.keys()].some(row => matches.has(row.match))) return filter()
     if (selected === item) inspect()
     batch()
   }
@@ -526,8 +740,8 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     const entry = tiles.get(selected)
     if (!entry) {
       detail.append(element('h2', 'How to review'), element('p', 'Select a thumbnail to see the file, its location and available capture details.'),
-        element('p', 'Mark a record Reviewed after inspecting it. Choose Integrated when the preview works and the image is organized to your satisfaction.'),
-        element('small', 'These decisions record your progress. They do not certify an original or a backup.'))
+        element('p', 'Mark a record Reviewed after inspecting it. Choose Integrated to pick it for your curated album once its preview works.'),
+        element('small', 'Review decisions do not verify a NAS copy or backup.'))
       return
     }
     const { item, url } = entry
@@ -564,16 +778,20 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     }
     const actions = element('div')
     actions.className = 'pr-actions'
-    if (status === 0) actions.append(button('Mark reviewed', () => mark([item], 1)))
-    if (status === 1) {
+    if (status === 0) {
+      const reviewed = button('Mark reviewed', () => mark([item], 1))
+      reviewed.disabled = !url
+      actions.append(reviewed)
+    }
+    if (status < 2) {
       const done = button('Mark integrated', () => mark([item], 2))
       done.disabled = !url
       actions.append(done)
     }
     if (status === 2) actions.append(button('Back to reviewed', () => mark([item], 1)))
     if (status) actions.append(button('Reset', () => mark([item], 0)))
-    detail.append(actions, element('small', status === 1 && !url ? 'View a working preview before integrating.' :
-      'Integrated means you can view this image and have organized it. No file or backup changes.'))
+    detail.append(actions, element('small', status < 2 && !url ? 'A working preview is required to review or integrate this photo.' :
+      'Only Integrated photos are included in your curated album picks.'))
     const list = element('dl')
     const add = (term, value) => {
       if (value) list.append(element('dt', term), element('dd', value))
@@ -593,6 +811,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     add('Dimensions', item.dimensions || meta.width && meta.height && `${meta.width} × ${meta.height}`)
     add('Place', item.location)
     add('Tags', item.tags?.join(' · '))
+    add('Review tags', tagsFor(item).join(', '))
     add('Listed', when(source.checked))
     add('Preview', url && item.display)
     for (const [name, value] of item.fields ?? []) add(name, value)
@@ -649,7 +868,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
   // Admission from each reader is atomic. An unavailable source keeps its
   // progress and loses all live rows and image URLs.
   function attach(sources, choose = false, replaceMac = false) {
-    if (observeImages(book, sources)) changed()
+    if (observeImages(book, sources)) changed(false)
     if (dialog.open) close()
     if (replaceMac) for (const key of active.keys()) if (key.startsWith('mac:')) active.delete(key)
     for (const source of sources) {
@@ -686,8 +905,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     listing = null
     pendingMac = null
     for (const node of $('sources').querySelectorAll('button')) node.disabled = false
-    $('open').disabled = false
-    $('save').disabled = $('record').disabled && !book.history.length
+    progressButtons()
     $('cancel').hidden = true
   }
   $('cancel').onclick = () => {
@@ -700,7 +918,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     listing = new AbortController()
     const job = listing.signal
     for (const node of $('sources').querySelectorAll('button')) node.disabled = true
-    $('open').disabled = $('save').disabled = true
+    progressButtons()
     $('cancel').hidden = false
     notice.textContent = message
     try {
@@ -798,6 +1016,8 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
   }
   $('folders').onclick = () => folders()
   async function enter(job, selection) {
+    if (!offline && revision === null && !dirty) await loadSaved(job)
+    job.throwIfAborted()
     const local = await gatherImages(selection.local, offline)
     job.throwIfAborted()
     attach(local)
@@ -822,7 +1042,9 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     if (mac && !selection.local.length) $('index').click()
   }
   function leave() {
+    if (!signal.aborted && pendingSave) save(false)
     view?.abort()
+    loadingSaved = false
     opening = null
     stopListing()
     clearTimeout(timer)
@@ -832,14 +1054,20 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
     clearReaders()
     selected = macStamp = null
     results = []
-    for (const name of ['places', 'planned', 'history', 'format', 'results', 'index-info', 'notice', 'stages', 'total', 'coverage', 'meter', 'percent']) {
+    for (const name of ['places', 'planned', 'history', 'format', 'results', 'index-info', 'notice', 'stages', 'total', 'coverage', 'meter', 'percent', 'album-count']) {
       $(name).replaceChildren()
     }
+    $('album-view').disabled = $('album-export').disabled = true
     $('name').value = query.value = scope = ''
     page = 0
-    stage = -1
+    stage = 0
+    $('hide').checked = true
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && pendingSave) save(false)
+  }, { signal })
   signal.addEventListener('abort', () => {
+    clearTimeout(autosave)
     leave()
     book = reviewBook()
     panel.replaceChildren()

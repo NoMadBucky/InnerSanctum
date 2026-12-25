@@ -16,6 +16,8 @@ sources:
   - resource: /workspace/public/xray.js
   - resource: /workspace/public/universe.js
   - resource: /workspace/server.mjs
+  - resource: /workspace/weather.mjs
+  - resource: /workspace/gramps.mjs
   - resource: /workspace/library.mjs
   - resource: /workspace/library.py
   - resource: /workspace/mac-locations.mjs
@@ -68,7 +70,7 @@ requests **Mac files** coverage when enabled. **Locations
 and copies** opens the project matrix with the same project selected.
 **Project registry** opens Connections. **Planning** and **Gather photos**
 have separate cards. Depending on the enabled features, the view adds
-Synology Photos and File Station, Tasks, Calendar, Inbox, Bluesky, Reading,
+Synology Photos and File Station, Tasks, Calendar, Genealogy, Conditions, Inbox, Bluesky, Reading,
 GitHub Trending, Spaces, Cloudflare and Containers. Open a card to check
 its reader. Home shortcuts
 reveal their panels; GitHub still waits for **Load rankings**. The cards
@@ -252,9 +254,12 @@ neither a change history nor proof of a file's contents.
 | [Projects and Connections](README.md#explore-project-connections) | The [signed-in catalog](catalog.mjs) includes selected guides, registry entries, components and exact shared hosts and checkouts. [Operating links](connections.mjs) require a matching component, date and quoted evidence. | Fixed [posters and highlights](previews.mjs) have their own reader. Guide paths, common locations and owner links grant no additional file or service access. Recorded use does not establish a current requirement. |
 | [Plans and saved reading](README.md#planning-and-reading) | Progress note, state, goal, one current milestone, selected task, next step, dates, saved references and notes. | Private `planning.json` with revision checks. The [Progress view](library-design.md#progress-across-projects) can fall back to registry evidence. Follow-ups leave original task due dates unchanged. |
 | [Personal and BHO tasks](README.md#tasks-and-highlights) | Two separately authorized lists. Monthly archives stay read-only. The task adapters have no general knowledge or attachment browser. | Access defaults off. Per-store read or write setting, verified Personal adoption and registered Work identity. Guarded writes stay in the original store. Work changes require confirmation. |
-| [Home Hub](README.md#home-hub) | Illustrative cabin views from six reviewed renders when available, optional house labels and planning links. | The Mac validates pinned artwork separately. SimLake requires its own sign-in. Device readings and controls remain proposed. |
+| [Conditions](README.md#conditions-traffic-and-services) | NWS observations at nearby stations and hourly Open-Meteo forecasts at two regional points. | The Mac sends fixed queries while Home is visible, with a shared in-memory cache. No browser location or indoor sensors. Check times and previous-data labels. |
+| [Genealogy](gramps/README.md) | Visible people, life dates, family links and generation counts from Verified Wisconsin only. Research leads stay outside the tree. | After a separate Gramps sign-in, the Mac matches the private starting preference against the local tree. The tab clears its read-only copy on close, lock, reload or after 15 minutes. |
+| [Home Hub](README.md#home-hub) | Illustrative cabin views from six reviewed renders when available, optional house labels and planning links. | The Mac validates pinned artwork separately. SimLake requires its own sign-in. |
+| [Home projector](projector/README.md) | Optional Android TV remote, Cast controls, current app, playback, connection usage and privacy flags. | Signed-in localhost or the [Mac loop script](projector/README.md#background-playback). A separate pairing binds one projector. Each loop serves one verified SimLake movie temporarily over LAN HTTP to that address. Transfer totals stay in memory. Gateway counters cover shared connections. |
 | [Docker Desktop](README.md#explore-project-connections) | Running and stopped container summaries on the local engine. A failed refresh can leave dated results. | Fixed local socket and limited listing command. No logs, environments, mounts or controls. The socket itself is privileged. |
-| [Network Devices](network-devices.mjs) | When enabled, unlock and explicit refresh read the local gateway's device list. | No router credentials or changes. The unlocked tab can retain the last successful list after a failed refresh. |
+| [Network Devices](network-devices.mjs) | When enabled, unlock and refresh read the local gateway's device list. Start live traffic polls broadband and LAN counters while the panel is visible. | No router credentials or changes. The tab can retain the last list after a failed refresh. The server keeps counter baselines, including Wi-Fi MAC addresses, in memory for up to 90 seconds after the last successful sample. |
 | [Route Health](route-health.mjs) and [Packet Diagnostics](gatus/README.md#packet-diagnostics) | Route Health reads the enabled local Gatus service. Packet Diagnostics displays a summary chosen in this tab. | Opening a health view uses configured routes. The browser keeps the selected packet summary local. Neither adds file locations. |
 | [Local Chat](README.md#chat-with-unsloth-on-the-mac) | Conversation and explicitly chosen project summaries or reviewed text excerpts. A project selection grants no automatic file access. | Dedicated inference-only key in Mac Keychain for local Unsloth. The server rechecks selected preview text on send. No automatic map, plans, NAS, feed or task context and no cloud fallback. |
 
@@ -265,7 +270,7 @@ neither a change history nor proof of a file's contents.
 | [Synology File Station](file-station.md) | One requested folder at a time, 48 entries per page. Totals can include excluded entries. No recursive NAS inventory. | [Mac DSM session](README.md#dsm-sign-in-on-the-mac) and File Station rights. Selecting an eligible file up to 32 MiB delivers its bytes to the browser. **Save a copy** persists a download. |
 | [Synology Photos](synology-photos.md) | Personal and Shared spaces, albums, metadata and still previews as permitted. Home can load recent items automatically. Counts cover the Photos index. | Same DSM session, separate Photos rights. Use DSM for originals and playback. A preview alone cannot establish access to native bytes. |
 | [Gather photos](README.md#gather-photos) | Up to 500 entries per tab across chosen files or folders, examples, restored records and NAS previews. The [Photos sample](README.md#try-the-photos-sample) uses bundled examples. | Selecting cloud or network files can cause a download. The tab can use local selections, examples and reopened lists in Locations. |
-| [Photo review](README.md#photo-review) | Still images in the existing Mac index, selected Gather files and inventories, requested Photos timelines and individual File Station folders. Counts keep separate occurrences. | The grid loads up to 12 previews. File Station reads require a preview request. [Mac thumbnails](global-photos.md#measuring-photo-review) have a five-minute RAM limit. An optional private progress download preserves decisions and counts. It grants no access to files. |
+| [Photo review](README.md#photo-review) | Still images in the existing Mac index, selected Gather files and inventories, requested Photos timelines and individual File Station folders. Counts keep separate occurrences. | The grid loads up to 12 previews. File Station reads require a preview request. [Mac thumbnails](global-photos.md#measuring-photo-review) have a five-minute RAM limit. Decisions, review tags and copy identifiers autosave in the host’s private state. Optional progress and album exports grant no access to files. |
 | [NAS previews in Gather](README.md#add-nas-previews) | Photos supplies up to 24 still previews per timeline page. File Station allows up to 12 selected stills per page, 24 Studio items per view including failures. | **Camera JPEG** uses bounded CR2 reads, including originals over 32 MiB. The Mac reads other eligible stills in full, up to 32 MiB. Leaving Gather clears NAS previews. They stay out of Locations, checksums, reconnection, saved inventories and Chat. |
 
 **Save inventory** downloads an unencrypted [Gather list](public/photo-inventory.js)

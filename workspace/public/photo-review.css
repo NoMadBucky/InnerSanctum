@@ -54,6 +54,10 @@
 }
 #review-history time { color: #dde6df }
 .pr-notes { padding-block: .72rem 1.25rem }
+.pr-album { border: 1px solid var(--line); border-radius: 1rem; padding: .75rem 1rem; margin-bottom: 1rem }
+.pr-album ol { margin-block: .45rem; padding-inline-start: 1.5rem }
+.pr-album li + li { margin-top: .25rem }
+.pr-album small { margin-top: .35rem }
 #photo-review #review-save-note, #review-notice { color: var(--brass) }
 #review-notice:not(:empty) { font-size: .91rem; margin-bottom: 1rem }
 .pr-layout { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,3fr) minmax(18rem,1.55fr); gap: 1.45rem; align-items: start }
@@ -77,6 +81,9 @@
 #review-name { margin-top: .36rem }
 .pr-filters { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .45rem }
 .pr-filters .search { width: 100% }
+#review-copies { margin-top: .6rem; font-size: .87rem }
+#review-copies input { vertical-align: middle }
+#review-tag-input { display: block; width: 100%; margin-block: .5rem }
 .pr-filters select, #review-pages input { border: 1px solid #c3cec5; background: #fffdf7; padding: .65rem }
 .pr-scope, #review-pages { font-size: .9rem }
 .pr-scope { min-height: 2.8rem }

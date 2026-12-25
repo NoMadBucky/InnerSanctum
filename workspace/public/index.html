@@ -13,6 +13,9 @@
   <link rel="stylesheet" href="/trending.css">
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/projector.css">
+  <link rel="stylesheet" href="/systems.css">
+  <link rel="stylesheet" href="/genealogy.css">
   <link rel="stylesheet" href="/explore.css">
   <link rel="stylesheet" href="/locations.css">
   <link rel="stylesheet" href="/xray.css">
@@ -166,6 +169,7 @@
               <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
           </div>
+          <section id="home-systems" aria-label="Conditions, traffic and services" hidden></section>
           <div id="daybook" hidden>
             <section id="hub" aria-label="Home Hub">
               <div class="place-bar">
@@ -436,8 +440,10 @@
             <div class="pr-actions">
               <a href="#photos=gather" id="review-gather"><svg aria-hidden="true"><use href="#plus"/></svg>Gather photos</a>
               <a href="#explore/locations" id="review-locations">Locations and copies</a>
-              <button id="review-open">Open progress</button>
+              <button id="review-open">Import progress</button>
               <input type="file" id="review-file" accept=".json" hidden>
+              <button id="review-export" hidden>Export progress</button>
+              <button id="review-reload" hidden>Load saved progress</button>
               <button class="primary compact" id="review-save">Save progress</button>
             </div>
           </div>
@@ -455,8 +461,24 @@
           </div>
           <div class="pr-line pr-notes">
             <small>Progress covers listed images only. Copies count separately. The size of the whole archive is still unknown.</small>
-            <small id="review-save-note">Private · Save progress before locking or reloading.</small>
+            <small id="review-save-note" role="status">Private · Save progress to resume later.</small>
           </div>
+          <section class="pr-album" aria-labelledby="review-album-title">
+            <div class="pr-line">
+              <h2 id="review-album-title">Curated album</h2>
+              <strong id="review-album-count" role="status"></strong>
+            </div>
+            <ol>
+              <li>Inspect each image. Choose <strong>Reviewed</strong> to leave it out or <strong>Integrated</strong> to include it. Leave inaccessible images in <strong>Needs review</strong>.</li>
+              <li>Use <strong>Tag selected</strong> to add or remove searchable review tags across several images.</li>
+              <li>Export the picks for filing. Reuse matching Synology copies or copy missing files to your approved private NAS folder, verify the files by checksum, then record the verified NAS paths in Personal OKF.</li>
+            </ol>
+            <div class="pr-actions">
+              <button id="review-album-view" disabled>Show album picks</button>
+              <button id="review-album-export" disabled>Export album picks</button>
+            </div>
+            <small>The album export is a private list, with no images or file transfers.</small>
+          </section>
           <div id="review-notice" role="status"></div>
           <div class="pr-layout">
             <aside class="pr-places" aria-label="Review locations">
@@ -489,7 +511,7 @@
             <div class="pr-images">
               <div class="pr-filters">
                 <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
-                  <input id="review-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search image records" placeholder="Name, folder, camera, date">
+                  <input id="review-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search image records" placeholder="Name, folder, tag, camera, date">
                 </label>
                 <select id="review-format" aria-label="Image format"></select>
                 <select id="review-sort" aria-label="Sort images">
@@ -497,6 +519,7 @@
                   <option value="recent">Newest file</option><option value="size">Largest file</option>
                 </select>
               </div>
+              <label id="review-copies"><input type="checkbox" id="review-hide" checked> Hide exact copies of reviewed or integrated photos</label>
               <div class="pr-line pr-scope"><strong id="review-results" tabindex="-1" role="status"></strong><button id="review-clear">Clear filters</button></div>
               <button id="review-render" hidden>Preview NAS images on this page</button>
               <div id="review-pages" class="pr-line">
@@ -509,6 +532,7 @@
                 <label><input type="checkbox" id="review-all"> Select page</label>
                 <button id="review-bulk" disabled>Review selected</button>
                 <button id="review-integrate" disabled>Integrate selected</button>
+                <button id="review-tag" disabled>Tag selected</button>
               </div>
               <p id="review-empty"></p>
             </div>

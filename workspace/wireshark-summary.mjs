@@ -10,7 +10,9 @@ const maxFrames = 50_000
 const fields = ['frame.time_epoch', 'frame.len', 'ip.src', 'ip.dst', 'ipv6.src', 'ipv6.dst',
   'tcp.flags.reset', 'tcp.analysis.retransmission', 'tcp.analysis.fast_retransmission', 'tcp.analysis.spurious_retransmission']
 
-export function summarizeFrames(text) {
+export function summarizeFrames(text, device) {
+  if (device !== undefined && !isIP(device)) throw new Error('Expected a device IP address.')
+  const usage = device ? { device, sent: 0, received: 0, packets: 0 } : null
   let frames = 0
   let bytes = 0
   let resets = 0
@@ -38,6 +40,12 @@ export function summarizeFrames(text) {
     const [source, destination] = ipv4Source && ipv4Destination
       ? [ipv4Source, ipv4Destination] : [ipv6Source, ipv6Destination]
     if (!isIP(source) || !isIP(destination)) continue
+    if (usage) {
+      if (source === device) usage.sent += size
+      if (destination === device) usage.received += size
+      if (source === device || destination === device) usage.packets++
+      continue
+    }
     const [a, b] = [source, destination].sort()
     const key = `${a} ${b}`
     const pair = pairs.get(key) ?? { a, b, frames: 0, bytes: 0 }
@@ -45,11 +53,13 @@ export function summarizeFrames(text) {
     pair.bytes += size
     pairs.set(key, pair)
   }
-  return { version: 1, frames, bytes, durationMs: frames ? Math.round(last - first) : 0, resets, retransmissions,
+  const durationMs = frames ? Math.round(last - first) : 0
+  if (usage) return { version: 1, durationMs, ...usage }
+  return { version: 1, frames, bytes, durationMs, resets, retransmissions,
     pairs: [...pairs.values()].sort((a, b) => b.bytes - a.bytes).slice(0, 20) }
 }
 
-async function summarizeCapture(path) {
+async function summarizeCapture(path, device) {
   if (!path || !['.pcap', '.pcapng'].includes(extname(path).toLowerCase())) {
     throw new Error('Usage: node workspace/wireshark-summary.mjs capture.pcapng')
   }
@@ -68,12 +78,16 @@ async function summarizeCapture(path) {
     if (error.code === 'ENOENT') throw new Error('Install Wireshark.app in /Applications first.')
     throw new Error('TShark could not read the capture within the analysis limits.')
   }
-  return summarizeFrames(output.stdout)
+  return summarizeFrames(output.stdout, device)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const summary = await summarizeCapture(process.argv[2])
+    const [, , path, flag, device] = process.argv
+    if (process.argv.length > 3 && (flag !== '--device' || !isIP(device) || process.argv.length !== 5)) {
+      throw new Error('Usage: node workspace/wireshark-summary.mjs capture.pcapng [--device IP]')
+    }
+    const summary = await summarizeCapture(path, device)
     console.log(JSON.stringify(summary, null, 2))
   } catch (error) {
     console.error(error.message)

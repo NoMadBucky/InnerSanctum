@@ -1,0 +1,252 @@
+.system-genealogy {
+  --gilt: #e9c786;
+  --thread: #b79b65;
+  --edge: #dcd4c1;
+  --vellum: #fffdf7;
+  --gutter: clamp(.8rem, 2.1vw, 1.8rem);
+  display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(16rem, 1fr);
+  margin: .85rem 0 1.65rem; font-size: .92rem; border-radius: 1.15rem;
+  background: var(--vellum); border: 1px solid var(--edge); box-shadow: 0 8px 20px #3c32280a;
+}
+.tree-banner {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: clamp(.85rem, 2vw, 1.55rem);
+  padding: 1rem var(--gutter); position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 1.1rem 1.1rem 0 0; color: #fff9e9;
+  background: radial-gradient(ellipse 60% 190% at 6% 20%, #2b5b4f, transparent), #123832;
+  border-bottom: 2px solid #c3a56d;
+}
+.tree-banner::before, .tree-banner::after {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: repeating-radial-gradient(ellipse 55% 155% at 46% 245%, transparent 0 6px, #e1c28724 7px, transparent 8px);
+  mask-image: linear-gradient(90deg, #0007, transparent 28%, #000 48%, transparent 72%);
+}
+.tree-banner::after { transform: scaleX(-1) rotate(-7deg) scale(1.2); opacity: .75 }
+.tree-seal { width: clamp(4.2rem, 7.6vw, 6.5rem); height: auto; color: var(--gilt); flex: none }
+#home-systems .tree-banner h3 { margin: .4rem 0 0; font-size: clamp(1.85rem, 3.3vw, 3rem); letter-spacing: -.035em }
+#home-systems .tree-banner > div:first-of-type small {
+  display: flex; align-items: center; gap: .65rem; text-transform: uppercase;
+  font-size: .69rem; line-height: 1.2; font-weight: 650; letter-spacing: .2em; color: var(--gilt);
+}
+.tree-banner > div:first-of-type small::after { content: ''; width: 2.5rem; height: 1px; background: #d5b577a6 }
+.tree-totals { margin-left: auto; display: flex; align-items: center; text-align: center }
+.tree-totals:empty, .tree-related:empty { display: none }
+.tree-totals > div { padding-inline: clamp(.65rem, 1.5vw, 1.3rem) }
+.tree-totals > div + div { border-left: 1px solid #e2ca8f44 }
+.tree-totals strong { font: 460 clamp(1.6rem, 2.4vw, 2.25rem)/1 var(--serif); color: #ffe7b5 }
+#home-systems .tree-totals small { color: #cde2d6; padding-top: .12rem; font-size: .76rem }
+.tree-panel, .tree-sidebar { min-width: 0; padding: var(--gutter) }
+.tree-panel { border-radius: 0 0 0 1.1rem; background: linear-gradient(#f9f6edaa, #f6f2e6) }
+.tree-sidebar { border-left: 1px solid var(--edge) }
+.tree-sidebar h3 { display: flex; gap: .7rem; align-items: center }
+.tree-sidebar h3::after { content: ''; height: 1px; flex: 1; background: linear-gradient(to right, var(--thread), transparent) }
+.tree-related:not(:empty) { margin-bottom: 1.8rem }
+.tree-related > button, .tree-results .tree-person { width: 100%; text-align: left; margin-top: .45rem }
+.tree-research button {
+  display: grid; width: 100%; gap: .15rem; justify-items: start; justify-content: stretch;
+  text-align: left; padding: .9rem 0; line-height: 1.4; border-bottom: 1px solid var(--edge);
+}
+#home-systems .tree-research button small { grid-row: 1; color: var(--brass); font-weight: 650; font-size: .73rem; letter-spacing: .04em }
+.tree-research > small { margin-top: 1rem }
+.tree-research > p { padding-top: .7rem; color: var(--muted) }
+.tree-panel a { display: inline-block; margin-top: .9rem; font-weight: 640; color: var(--brass) }
+.tree-research button:hover, .tree-panel a:hover, :is(.tree-tools, .tree-nav) button:enabled:hover { text-decoration: underline }
+#home-systems .tree-panel h4 { font: 500 1.65rem/1.15 var(--serif); letter-spacing: -.02em }
+.tree-panel p { color: var(--muted); line-height: 1.45 }
+.tree-panel input {
+  width: 100%; min-width: 0; font-size: 1rem; border: 1px solid #cdc6b4;
+  border-radius: .55rem; background: var(--vellum); padding: .6rem .75rem;
+}
+.tree-panel form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin: 1.25rem 0 .85rem }
+.system-genealogy .tree-panel form label { display: grid; margin: 0; gap: .3rem; font-size: .82rem; font-weight: 650 }
+.tree-panel form .primary { padding: .65rem 1rem; min-height: 44px }
+.tree-panel form [role=status] { align-self: center }
+.tree-tools, .tree-nav { display: flex; gap: .85rem; align-items: center; flex-wrap: wrap; font-size: .83rem }
+.tree-tools { justify-content: space-between; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--edge) }
+.tree-nav input { flex: 1 1 13rem }
+.tree-tools button, .tree-nav button { min-height: 2rem; color: #704622; font-weight: 660 }
+.tree-nav button:disabled { color: #746f63; opacity: 1; cursor: default; font-weight: 450 }
+.tree-results { max-height: 16rem; overflow-y: auto }
+.tree-results:not(:empty) { padding: .65rem .4rem }
+
+/* A single starting person stays in view while the diagram moves. */
+.system-genealogy:has(.tree-totals:not(:empty)) .tree-research,
+.system-genealogy:has(.tree-picker:not(:empty)) :is(.tree-family, .tree-sidebar, .tree-nav button),
+.tree-picker:empty, .tree-explorer:empty, .tree-trail:empty { display: none }
+.tree-picker:not(:empty), .tree-overview > div, .tree-pages {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem 1rem;
+}
+.tree-picker:not(:empty) { margin-top: .9rem }
+:is(.tree-overview > div, .tree-picker, .tree-pages) button, .tree-explorer > button {
+  color: #704622; font-size: .8rem; font-weight: 650; min-height: 2rem;
+}
+:is(.tree-overview, .tree-picker, .tree-pages, .tree-trail) button:enabled:hover, .tree-explorer > button:hover { text-decoration: underline }
+.tree-overview {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  margin-top: .7rem; padding-top: .5rem; border-top: 1px solid var(--edge);
+}
+.tree-overview > div { grid-column: 1 / -1; font-size: .84rem }
+.tree-overview > button {
+  display: grid; gap: .18rem; align-content: center; justify-content: start;
+  text-align: left; min-width: 0; padding: .6rem 0 .35rem;
+}
+.tree-overview > button:only-of-type { grid-column: 1 / -1 }
+.tree-overview > button strong { font: 500 clamp(1.42rem,2.5vw,2rem)/1.1 var(--serif); letter-spacing: -.035em }
+#home-systems .tree-overview button small { color: #7d5327; font-weight: 640 }
+.tree-overview .tree-earliest { border-left: 1px solid var(--edge); padding-left: clamp(.8rem,2vw,1.5rem) }
+.tree-overview .tree-depth { padding-right: .5rem }
+.tree-depth[aria-expanded=true] strong { color: var(--brass) }
+.tree-explorer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .8rem;
+  border: 1px solid var(--edge); background: #f1eee2; border-radius: .9rem;
+  margin-top: .9rem; padding: .65rem .9rem .9rem;
+}
+#home-systems .tree-explorer select { flex: 1 1 12rem; min-width: 0; width: 100%; max-width: 100%; font-size: .85rem; margin: 0 }
+.tree-explorer > button { margin-left: auto }
+.tree-list, .tree-explorer > small { width: 100% }
+.tree-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem),1fr)); gap: .5rem }
+.tree-list .tree-person { text-align: left }
+.tree-pages { grid-column: 1 / -1; gap: .2rem; font-size: .8rem }
+.tree-pages button:disabled { cursor: default }
+.tree-chart { margin-bottom: 1.55rem }
+.tree-chart > div { overflow: auto; max-height: 23rem; padding: .25rem 0 }
+.tree-chart button {
+  display: grid; width: 100%; grid-template-columns: 1.55rem minmax(0, 1.85fr) minmax(0, 1fr) auto;
+  text-align: left; gap: .5rem; font-size: .81rem; line-height: 1.2; min-height: 2.65rem; padding: .4rem 0;
+}
+.tree-chart button + button { border-top: 1px solid #e6e0d1 }
+.tree-chart button:focus-visible { outline-offset: -2px }
+.tree-chart button:hover { background: #f7f3e7 }
+#home-systems .tree-chart button small {
+  border-radius: 50%; background: #f3eedc; color: #805723; font-weight: 650;
+  text-align: center; padding-block: .2rem; font-size: .73rem;
+}
+.tree-chart button span:last-of-type { background: #ebeee8; border-radius: 1rem }
+.tree-chart i { display: block; min-width: 3px; height: .5rem; border-radius: 1rem; background: linear-gradient(90deg,#236052,#57947e) }
+.tree-chart button:last-child i { background: #aa7e37 }
+.tree-chart > small { margin-top: .4rem }
+.tree-trail { border-top: 1px solid var(--edge); margin-top: .85rem; padding-top: .85rem }
+#home-systems .tree-trail small { color: var(--brass); font-weight: 650 }
+.tree-trail > div { display: flex; flex-wrap: wrap; max-height: 9rem; overflow: auto; align-items: center; font-size: .83rem }
+.tree-trail button, .tree-trail strong { min-height: 2rem; text-align: left; display: inline-flex; align-items: center }
+.tree-trail button { padding-right: .65rem; color: #235f53 }
+.tree-trail button::after { content: '›'; color: var(--brass); font-size: 1.1rem }
+.tree-trail button:focus-visible { outline-offset: -2px }
+
+/* Only branches within the same parent family share a connector. */
+.tree-branch {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+  border-block: 1px solid var(--edge); margin: 1rem 0; padding: 1.5rem .15rem;
+  background: radial-gradient(ellipse, #ebdfc52e, transparent 74%), radial-gradient(#97794421 .8px, transparent .9px) center / 13px 13px;
+}
+.tree-ancestors, .tree-pair, .tree-descendants, .tree-children { display: flex; width: 100%; justify-content: center }
+.tree-ancestors, .tree-descendants, .tree-children { flex-wrap: wrap; gap: .8rem }
+.tree-pair { flex: 1 1 18rem; position: relative; padding-bottom: 1.9rem }
+.tree-pair > div { position: relative; flex: 1; min-width: 0; display: grid; justify-items: center; align-content: end }
+.tree-pair::after, .tree-descendants > div::before, .tree-children::before {
+  position: absolute; content: ''; height: 1.9rem; width: 1px; bottom: 0; left: 50%; background: var(--thread);
+}
+.tree-pair:has(> div + div)::after { height: 1rem }
+.tree-pair > div:not(:only-child)::after {
+  position: absolute; content: ''; width: 50%; height: .9rem; top: 100%; left: 50%;
+  border: solid var(--thread); border-width: 0 0 1px 1px; border-radius: 0 0 0 .65rem;
+}
+.tree-pair > div + div::after { transform: translateX(-100%) scaleX(-1); left: 50% }
+.tree-pair > div > .tree-person { width: min(calc(100% - .6rem), 15rem) }
+.tree-pair .tree-pair .tree-person { padding-inline: .35rem }
+.tree-descendants > div {
+  position: relative; min-width: 0; flex: 1 1 14rem;
+  display: flex; flex-direction: column; align-items: center; padding-top: 1.9rem;
+}
+.tree-descendants > div::before, .tree-children::before { bottom: auto; top: 0 }
+/* Multiple households branch from the selected person along the left.
+   A short family should never run a line through the next household. */
+.tree-descendants:has(> div + div) {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
+  margin-top: 2rem; padding-left: 1rem; gap: 1rem;
+}
+.tree-descendants:has(> div + div)::before {
+  content: ''; position: absolute; bottom: calc(100% + 1rem); right: 50%; height: 1rem; width: 50%;
+  border: solid var(--thread); border-width: 0 1px 1px 0; border-bottom-right-radius: .65rem;
+}
+.tree-descendants > div:not(:only-child) { padding: .8rem; border-radius: 1rem; border: 1px solid var(--edge) }
+.tree-descendants > div:not(:only-child)::before { top: calc(-1rem - 1px); left: calc(-1rem - 1px); height: auto; bottom: -1px }
+.tree-descendants > div:not(:only-child):last-child::before { bottom: 50% }
+.tree-descendants > div:not(:only-child)::after {
+  content: ''; position: absolute; top: 50%; left: calc(-1rem - 1px); width: 1rem; height: 1px; background: var(--thread);
+}
+.tree-descendants > div > .tree-person { border-color: #bbab88; width: min(100%, 18rem) }
+.tree-children { position: relative; gap: .55rem }
+.tree-person + .tree-children { margin-top: 1.9rem }
+.tree-person + .tree-children::before { top: -1.9rem }
+.tree-children:first-child::before { display: none }
+.tree-children .tree-person { flex: 1 1 9.5rem; max-width: 15rem }
+/* A fork for two children; larger groups wrap inside one shared frame. */
+.tree-children:has(> :nth-child(2):last-child) { max-width: 30.55rem; flex-wrap: nowrap }
+.tree-children:has(> :nth-child(2):last-child)::after {
+  content: ''; position: absolute; inset: -1rem calc(25% - .14rem) 100%;
+  border: solid var(--thread); border-width: 1px 1px 0; border-radius: .65rem .65rem 0 0;
+}
+.tree-person + .tree-children:has(> :nth-child(2):last-child)::before { height: .95rem }
+.tree-descendants > div:only-child:has(> .tree-children:first-child > :nth-child(2):last-child)::before { height: .95rem }
+.tree-descendants > div:not(:only-child) > .tree-children:first-child::after { display: none }
+.tree-children:has(> :nth-child(3)) { border: 1px solid var(--edge); border-top-color: var(--thread); border-radius: .8rem; padding: .6rem }
+.tree-person {
+  display: grid; gap: .2rem; min-width: 0; max-width: 100%; padding: .7rem; justify-content: stretch; align-content: center;
+  border-radius: .7rem; border: 1px solid var(--edge); background: var(--vellum); text-align: center;
+  box-shadow: 0 2px 3px #4530050a, 0 5px 12px #45300506;
+}
+.tree-person strong { font: 520 1.19rem/1.14 var(--serif); letter-spacing: -.01em }
+#home-systems .tree-person small { font-size: .73rem }
+#home-systems .tree-person small:first-child {
+  text-transform: uppercase; font-size: .62rem; color: #85612e; letter-spacing: .12em; font-weight: 650;
+}
+button.tree-person:hover { border-color: var(--thread); background: #fff9e9; box-shadow: 0 4px 12px #855e2217 }
+.tree-focus {
+  width: min(100%, 24rem); grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; align-items: center; text-align: left;
+  background: linear-gradient(115deg, #275849, #123c36); color: var(--vellum); border-radius: .85rem; padding: 1rem 1.25rem;
+  border: 1px solid #14352b; outline: 1px solid #edce8c70; outline-offset: -5px; box-shadow: 0 6px 16px #1b463329;
+}
+.tree-focus span {
+  grid-row: span 2; display: grid; place-items: center; width: 3.1rem; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid #e9c78699; background: #feebab0c; font: 500 1.32rem/1 var(--serif); color: var(--gilt);
+}
+.tree-focus strong { font-size: 1.65rem }
+#home-systems .tree-focus small { color: #d0e9e4 }
+@media (prefers-reduced-motion: no-preference) {
+  button.tree-person { transition: transform 160ms ease, box-shadow 160ms ease }
+  button.tree-person:hover { transform: translateY(-2px) }
+}
+@media (max-width: 960px) {
+  .system-genealogy { grid-template-columns: minmax(0, 1fr) }
+  .tree-sidebar { border-left: none; border-top: 1px solid var(--edge) }
+  .tree-panel { border-radius: 0 }
+  .tree-banner { flex-wrap: wrap }
+}
+@media (max-width: 700px) {
+  .tree-banner { gap: .65rem }
+  .tree-banner > div:first-of-type { flex: 1 1 0; min-width: 0 }
+  .tree-totals { width: 100%; justify-content: space-around; padding-top: .85rem; border-top: 1px solid #e2ca8f44 }
+  .tree-totals > div { padding-inline: .2rem; flex: 1 }
+  .tree-nav { gap: .4rem; justify-content: space-between }
+  .tree-nav input { flex-basis: 100% }
+  .tree-panel form { grid-template-columns: minmax(0, 1fr); gap: .5rem }
+  .tree-branch { padding-block: .95rem }
+  .tree-pair .tree-pair { flex-direction: column; align-items: center; gap: .3rem; padding-bottom: 1rem }
+  .tree-pair .tree-pair > div { width: 100% }
+  .tree-pair .tree-pair > div::after { display: none }
+  .tree-person { padding: .6rem .4rem }
+  .tree-focus { padding: .8rem .9rem; gap: .15rem .7rem }
+  .tree-focus span { width: 2.45rem; font-size: 1.1rem }
+  .tree-focus strong { font-size: 1.4rem }
+  .tree-pair .tree-pair .tree-person strong { font-size: 1rem }
+  .tree-children .tree-person { flex-basis: 7rem }
+}
+@media (max-width: 520px) {
+  .tree-overview { grid-template-columns: minmax(0, 1fr) }
+  .tree-overview .tree-earliest { border: none; display: flex; flex-wrap: wrap; padding: .5rem 0 0; gap: .15rem .6rem }
+  .tree-overview .tree-earliest strong { font-size: 1.15rem }
+  .tree-explorer { padding: .65rem }
+  .tree-totals:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: .75rem }
+  .tree-totals > div:nth-child(odd) { border-left: none }
+  .tree-totals strong { font-size: 1.4rem }
+}

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { hash, randomUUID } from 'node:crypto'
 import { canonStream } from './canon-stream.mjs'
 import { studioPreview, studioExtension } from './studio-preview.mjs'
 
@@ -88,7 +88,8 @@ export function fileStation(call) {
         try {
           const preview = await studioPreview(result.content, job, studioExtension(ref.name))
           job.throwIfAborted()
-          return { jpeg: preview.content.toString('base64'), meta: preview.meta }
+          return { jpeg: preview.content.toString('base64'), meta: preview.meta,
+            ...(review && { sha256: hash('sha256', result.content) }) }
         } catch {
           job.throwIfAborted()
           return { error: 'decode' }

@@ -1,5 +1,45 @@
 # InnerSanctum Change Log
 
+## 2026-12-25
+
+* **[Finance Plan](workspace/finance.md) · research only.** Compared
+  Sure, Wealthfolio and Actual Budget for a single household ledger,
+  retirement scenarios and investment collaboration. Documented sharing
+  defaults and proposed checks with fictional accounts. No financial
+  software was installed and no accounts were connected.
+* **[Genealogy](workspace/gramps/README.md), [Conditions](workspace/README.md#conditions-traffic-and-services)
+  and [TV controls](workspace/projector/README.md) · private release at 11:17 CST.**
+  Both dashboards now show station observations and synchronized hourly
+  forecasts. The read-only Verified Wisconsin tree requires a separate
+  Gramps sign-in and clears on lock, close or after 15 minutes. The paired
+  projector remote is available only on unlocked localhost. Local passkey
+  setup is still pending. Verified both weather stations and 24 aligned
+  forecast hours. Tested family navigation with 5,000 fictional people
+  and the remote with simulated devices. No live Gramps sign-in, projector
+  command or pairing change. Monitoring and Photo Review remain available.
+  Snapshot `5429884f558ee111` passed 346 dashboard, 226 repository Python,
+  10 projector Python and two Spaces tests. Preserved the previous release
+  and rehearsed rollback before restarting only `local.innersanctum.workspace`.
+  The entry page and 70 assets matched on localhost, the loopback backend
+  and private HTTPS. Each returned 404 for 180 private paths and 403 for
+  33 anonymous POSTs. Fresh browsers stayed locked. Both listeners remained
+  on loopback, Tailscale routes stayed unchanged and Funnel stayed off.
+* **[Home](workspace/README.md#conditions-traffic-and-services) and
+  [Photo Review](workspace/README.md#photo-review) · private release at 07:26 CST.**
+  Restarted only `local.innersanctum.workspace` on the Mac Studio.
+  Home now shows simulated conditions, opt-in traffic and service checks.
+  Genealogy is local to the Mac. Photo Review adds autosave, bulk tags,
+  exact-copy filtering and a curated album limited to Integrated images.
+  Snapshot `e3f43560daee5b83` passed 324 dashboard tests, 226 Python
+  tests and two Spaces tests. On localhost, the loopback backend and
+  private HTTPS, the entry page and all 65 assets matched. Each returned
+  404 for 143 private paths and 403 for 30 requests without a grant.
+  Fresh browsers showed the existing local setup and HTTPS passkey screens
+  without requesting private data. Tailscale routes stayed unchanged and
+  Funnel stayed off. Retained the previous release and rehearsed its
+  restore on a disposable copy. No live sign-in, progress import, NAS
+  transfer or changes to Gramps records or Personal OKF accompanied the release.
+
 ## 2026-12-24
 
 * **[Photo review](workspace/README.md#photo-review) · private release at 10:12 CST.**

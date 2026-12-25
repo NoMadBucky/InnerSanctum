@@ -70,7 +70,7 @@ the exact target, action, verification and rollback.
 | --- | --- |
 | [Notion, Logseq and Obsidian](../workspace/knowledge-sources.md) | Can I find a page, block, database row or vault note and follow its links back to the right source? |
 | [Logic Pro](../workspace/logic-pro.md) | Can I listen to a mix, locate the session on an offline drive and restore an editable copy? |
-| [Finance Plan](../workspace/finance.md) | How does Sure compare with Actual Budget and Portfolio Performance for a fictional household's spending and investments? |
+| [Finance Plan](../workspace/finance.md) | Can one ledger support daily spending, net worth and retirement planning in Inner Sanctum while keeping shared investment portfolios separate? Compare Sure, Wealthfolio and Actual Budget with fictional accounts. |
 | [AT Protocol Spaces](../workspace/atproto-spaces.md#airspace-and-colibri) | Can a read-only channel view retain group boundaries and authorship with synthetic Colibri records? |
 | [Graph research](../workspace/graph-research.md) | Can a corrected link keep its earlier evidence and effective date without sending private data off the Mac? |
 | [Family contributions and sharing](../workspace/media-archive.md#remote-family-access) | Can family members submit originals directly to private NAS storage and browse selected albums securely from elsewhere? |

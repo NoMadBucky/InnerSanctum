@@ -113,14 +113,15 @@ export function thumbnailCache(verify) {
       return null
     }
     if (owner.aborted || signal?.aborted) return null
-    if (find(owner, id) === entry) return { pages: entry.pages, content: Buffer.from(entry.content) }
+    if (find(owner, id) === entry) return { pages: entry.pages, content: Buffer.from(entry.content),
+      ...(entry.sha256 && { sha256: entry.sha256 }) }
   }
-  function store(owner, id, { pages, content }) {
+  function store(owner, id, { pages, content, sha256 }) {
     if (!(owner instanceof AbortSignal) || owner.aborted || content.length > maxBytes || find(owner, id)) return
     while (entries.size >= maxThumbnails || bytes + content.length > maxBytes) discard(entries.values().next().value)
     // Keep an exact-sized private copy, independent of the renderer buffer
     // and any response sent to the caller.
-    const entry = { owner, id, pages, content: Buffer.alloc(content.length), expires: Date.now() + lifetime }
+    const entry = { owner, id, pages, sha256, content: Buffer.alloc(content.length), expires: Date.now() + lifetime }
     content.copy(entry.content)
     entry.timer = setTimeout(discard, lifetime, entry).unref()
     entry.listener = addAbortListener(owner, () => discard(entry))

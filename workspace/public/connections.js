@@ -9,7 +9,7 @@ const relations = { requires: 'Hosting requirements', used: 'Recorded use' }
 const shared = item => item.kind === 'host' || item.kind === 'checkout'
 const title = item => item.kind === 'checkout' ? item.name.replace(/^\.\.\//, '') : item.name
 
-export function bindConnections({ data, projects, element, icon, show, projectLink, request }) {
+export function bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard }) {
   const search = $('#connection-search')
   const filters = $('#connection-filters')
   const results = $('#connection-results')
@@ -24,14 +24,18 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   }
   const network = data.networkDevices ? {
     id: 'network-devices', kind: 'operation', name: 'Network Devices', entries: [],
-    detail: 'Wi-Fi and wired devices reported by the home gateway.',
+    detail: 'Wi-Fi and wired devices, live traffic and internet bandwidth.',
   } : null
-  const networkPanel = network && networkInventory({ request, element, icon, report: report(network.id) })
+  const networkPanel = network && networkInventory({ request, element, icon, report: report(network.id), dashboard })
   const routeHealth = data.routeHealth ? {
     id: 'route-health', kind: 'operation', name: 'Route Health', entries: [],
     detail: 'Recent Gatus checks for selected hosted routes.',
   } : null
   let healthPanel
+  const gramps = data.gramps ? {
+    id: 'gramps', kind: 'operation', name: 'Gramps Web', entries: [],
+    detail: 'Private genealogy and family tree research on this Mac.',
+  } : null
   const packetDiagnostics = {
     id: 'packet-diagnostics', kind: 'operation', name: 'Packet Diagnostics', entries: [],
     detail: 'Open a Wireshark packet summary in this tab.',
@@ -100,6 +104,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     if (item.inventory) words.push('containers compose')
     if (item === network) words.push(item.detail, 'LAN router')
     if (item === routeHealth) words.push(item.detail, 'uptime')
+    if (item === gramps) words.push(item.detail)
     if (item === packetDiagnostics) words.push(item.detail, 'network traffic capture')
     if (item.project) words.push(item.project.name, item.project.alias, item.detail)
     else for (const entry of item.entries) {
@@ -136,7 +141,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   function index() {
     const query = search.value.trim().toLowerCase().split(/\s+/)
     results.replaceChildren()
-    const localData = [network, routeHealth, engine, packetDiagnostics].filter(Boolean)
+    const localData = [network, routeHealth, engine, packetDiagnostics, gramps].filter(Boolean)
     const groups = [
       ['operation', 'Monitoring and inventory', localData, dataCard],
       ['operation', 'Recorded operations', data.connections.filter(item => item.kind === 'operation' && item !== engine)],
@@ -197,7 +202,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   }
 
   function open(id) {
-    const item = [network, routeHealth, packetDiagnostics, ...data.connections].find(entry => entry && entry.id === id)
+    const item = [network, routeHealth, packetDiagnostics, gramps, ...data.connections].find(entry => entry && entry.id === id)
     const back = $('#connections-back')
     back.href = item ? '#connections' : '#library'
     back.replaceChildren(icon('arrow-left'), item ? 'All connections' : 'Library')
@@ -209,6 +214,33 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         ? 'This connection is missing from the current catalog. Search the available connections below.'
         : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
       index()
+    } else if (item === gramps) {
+      intro.textContent = 'Gramps Web runs on this Mac and has its own sign-in. Your tree stays in Gramps. Locking this dashboard leaves Gramps signed in.'
+      const status = element('p')
+      status.role = 'status'
+      const link = element('a', 'Open Gramps Web')
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      const refresh = element('button', 'Check again')
+      refresh.className = 'text-button'
+      refresh.prepend(icon('reload'))
+      results.replaceChildren(status, link, refresh)
+      refresh.onclick = async () => {
+        refresh.disabled = link.hidden = true
+        status.textContent = 'Checking Gramps Web…'
+        try {
+          const response = await request('/gramps')
+          if (!response.ok) throw new Error()
+          link.href = (await response.json()).address
+          link.hidden = false
+          status.textContent = 'Gramps Web is available on this Mac.'
+        } catch {
+          status.textContent = 'Gramps Web unavailable. Check that the service is running on this Mac.'
+        } finally {
+          refresh.disabled = false
+        }
+      }
+      refresh.click()
     } else if (item === network) {
       intro.textContent = 'Device status comes from the home gateway. This list includes previously seen devices and does not identify the services they run.'
       results.replaceChildren(networkPanel)

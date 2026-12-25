@@ -808,8 +808,9 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       return {
         local: local().map(({ id, kind, label, added, observedAt, items }) => ({
           id, kind, label, added, observedAt,
-          items: items.map(({ id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, file, blob }) => ({
+          items: items.map(({ id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, file, blob, sha256 }) => ({
             id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, attached: !!file,
+            sha256,
             open: blob && (job => displayPhoto({ blob, cameraJpeg }, job)),
           })),
         })),

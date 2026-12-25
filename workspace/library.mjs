@@ -239,6 +239,8 @@ export function createLibrary(home = homedir()) {
       let content = await worker({ home, roots, mode, path, stamp, page, limit, thumbnail },
         signal, thumbnail ? 4 * MB : limit + 1024)
       if (!content.length || (owner && signal.aborted) || current?.byID.get(id) !== record) return null
+      const fingerprint = imageThumbnail ? { sha256: content.subarray(0, 32).toString('hex') } : {}
+      if (imageThumbnail) content = content.subarray(32)
       let pages = 1
       if (mode === 'pdf' || mode === 'image') {
         const split = content.indexOf(10)
@@ -247,8 +249,8 @@ export function createLibrary(home = homedir()) {
         content = content.subarray(split + 1)
         if (!Number.isSafeInteger(pages) || pages < page || content.readUInt32BE() !== 0x89504e47) return null
       }
-      if (owner) thumbnails.store(owner, id, { pages, content })
-      return { type, content, pages, name: basename(path) }
+      if (owner) thumbnails.store(owner, id, { pages, content, ...fingerprint })
+      return { type, content, pages, name: basename(path), ...fingerprint }
     } catch {
       return null
     } finally {

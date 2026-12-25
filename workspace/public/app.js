@@ -1,5 +1,6 @@
 import { bindChat } from './chat.js'
 import { bindCloudflare } from './cloudflare.js'
+import { bindSystems } from './systems.js'
 import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindExplorer, exploreHash } from './explore.js'
@@ -78,7 +79,8 @@ let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
 const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
-if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash) && !exploreHash.test(location.hash)
+const systemsHash = /^#(conditions|genealogy)$/
+if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash) && !exploreHash.test(location.hash) && !systemsHash.test(location.hash)
     && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
@@ -246,7 +248,10 @@ function openLibrary(data) {
     let response
     try {
       response = await fetch(route, {
-        method: 'POST', credentials: 'omit', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', credentials: 'omit', redirect: 'error', headers: {
+          'Content-Type': 'application/json',
+          ...(route === '/photo-progress' && { 'X-Workspace-Grant': grant }),
+        },
         body: JSON.stringify({ ...fields, grant }), keepalive: closing,
         signal: closing ? undefined : rescan ? events.signal : AbortSignal.any([events.signal, signal]),
       })
@@ -491,11 +496,12 @@ function openLibrary(data) {
     files: 'Pinned workspace and project guides. Personal folders haven’t been indexed.',
   }
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
-  const connections = bindConnections({ data, projects, element, icon, show, projectLink, request })
+  const dashboard = bindSystems({ data, request, element, signal: events.signal, research: () => ({ desk, tasks }) })
+  const connections = bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
     row, signal: events.signal, discuss: chat.discuss, locate: item => explorer.locate(item) })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
-  const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal })
+  const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal, dashboard })
   const photos = data.photos && bindPhotos({ request, element, icon, signal: events.signal })
   const controls = { element, icon, signal: events.signal }
   const universe = bindUniverse({ ...controls, projects, data, request, show })
@@ -503,7 +509,7 @@ function openLibrary(data) {
   const sample = bindPhotoSample(sharedPhotos)
   const gather = bindPhotoGather({ ...sharedPhotos, synology: photos?.gather })
   const review = bindPhotoReview({ ...controls, request, projects, mac: !!files, synology: photos?.gather })
-  const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal })
+  const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal, onRefresh: dashboard.refreshResearch })
   const briefs = data.briefs.map(brief => ({
     ...brief, guide: data.files.find(file => file.path === brief.path),
   })).filter(item => item.guide)
@@ -530,7 +536,7 @@ function openLibrary(data) {
   if (data.trending) bindTrending({ ...controls, request })
   const explorer = bindExplorer({ ...controls, data, projects, planner, files, tasks, request, artwork, show, universe, gather,
     homeSection: target => landing.jumpTo(target) })
-  const landing = bindHome({ ...controls, data, briefs, desk, image, show, enterMap: explorer.enter, universe })
+  const landing = bindHome({ ...controls, request, data, briefs, desk, image, show, enterMap: explorer.enter, universe })
   bindLake(film, events.signal)
   function render() {
     const filter = input.value.trim().toLowerCase()
@@ -571,6 +577,7 @@ function openLibrary(data) {
     const areas = desk.render(view, filter, projectsOnly)
     const home = !$('#collection').hidden && !$('#desk').hidden
     landing.render(home, projectsOnly, filter)
+    dashboard.show(home)
     if (!$('#collection').hidden) landing.location(home ? '' : filter && view === 'projects' && !projectsOnly
       ? 'Search results' : $('.library-title h1').textContent)
     planner.home(home)
@@ -691,6 +698,7 @@ function openLibrary(data) {
     const gathering = location.hash === '#photos=gather'
     const reviewing = location.hash === '#photos=review'
     const planning = location.hash.match(plannerHash)?.[1]
+    const system = location.hash.match(systemsHash)?.[1]
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
@@ -707,6 +715,7 @@ function openLibrary(data) {
       photos.show(synology ? location.hash : '')
     }
     if ($('#collection').hidden) planner.home(false)
+    if ($('#collection').hidden) dashboard.show(false)
     planner.show(planning, project)
     $('#project').hidden = !project
     $('#connections').hidden = !exploring
@@ -763,14 +772,16 @@ function openLibrary(data) {
       if (section) {
         view = section[1]
         if (files) files.enter(view, projects.has(section[2]) ? section[2] : '')
-      } else if (!location.hash) {
+      } else if (!location.hash || system) {
         view = 'projects'
+        if (system) input.value = ''
       }
       render()
       if (!section) $('.library-title h1').focus({ preventScroll: true })
       // Don't carry the passkey screen's scroll offset into Home. Leave
       // browser history navigation free to restore its own position.
       if (section || !event) window.scrollTo(0, 0)
+      if (system) dashboard.open(system)
     }
   }
   $('#go-home').onclick = $('#home-link').onclick = $('#trail a').onclick = event => {

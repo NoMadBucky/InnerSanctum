@@ -1,4 +1,5 @@
 import { get } from 'node:http'
+import { isIPv4 } from 'node:net'
 import { parse } from 'parse5'
 
 const deviceList = 'http://192.168.1.254/cgi-bin/devices.ha'
@@ -57,9 +58,9 @@ export function parseDeviceList(html) {
   throw new Error('Gateway device records were not found')
 }
 
-async function* readDeviceList() {
+async function* readGateway(url, timeout = 8000) {
   const response = await new Promise((resolve, reject) => {
-    get(deviceList, { agent: false, signal: AbortSignal.timeout(8000) }, resolve).once('error', reject)
+    get(url, { agent: false, signal: AbortSignal.timeout(timeout) }, resolve).once('error', reject)
   })
   if (response.statusCode !== 200 || !/^text\/html(?:\s*;|$)/i.test(response.headers['content-type'] ?? '')) {
     response.destroy()
@@ -68,17 +69,100 @@ async function* readDeviceList() {
   yield* response
 }
 
-export function networkDeviceSource(read = readDeviceList) {
+async function page(stream) {
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of stream) {
+    bytes += chunk.length
+    if (bytes > maxBytes) throw new Error('Gateway response too large')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+function counters(html, internet) {
+  const elements = Array.from(nodes(parse(html)))
+  if (elements.some(node => node.nodeName === 'input' &&
+    node.attrs.some(attr => attr.name === 'type' && attr.value.toLowerCase() === 'password'))) {
+    throw new Error('Unexpected login page')
+  }
+  const entries = new Map()
+  function add(id, label, sending, receiving) {
+    if (!/^\d{1,20}$/.test(sending) || !/^\d{1,20}$/.test(receiving)) return
+    entries.set(id, { label, sending: BigInt(sending), receiving: BigInt(receiving) })
+  }
+  for (const table of elements.filter(node => node.nodeName === 'table')) {
+    const rows = Array.from(nodes(table)).filter(node => node.nodeName === 'tr')
+      .map(row => row.childNodes.filter(cell => ['th', 'td'].includes(cell.nodeName)).map(text))
+    const [head = [], ...clients] = rows
+    const tx = rows.find(row => row[0] === 'Transmit Bytes')
+    const rx = rows.find(row => row[0] === 'Receive Bytes')
+    if (internet) {
+      if (tx?.length === 2 && rx?.length === 2) add('wan', 'Internet', tx[1], rx[1])
+      continue
+    }
+    // LAN transmit is toward the client; receive is from the client.
+    if (head.includes('MAC Address') && head.includes('Authentication State')) {
+      for (const row of clients) {
+        const field = name => row[head.indexOf(name)]
+        if (field('Authentication State')?.toLowerCase() !== 'connected') continue
+        const mac = field('MAC Address')?.toLowerCase()
+        if (!/^([\da-f]{2}:){5}[\da-f]{2}$/.test(mac)) continue
+        const ip = field('IP Address')
+        add(mac, isIPv4(ip) ? ip : 'Unassigned Wi-Fi client', field('Receive Bytes'), field('Transmit Bytes'))
+      }
+    } else if (tx && rx) {
+      const state = rows.find(row => row[0] === 'State')
+      head.forEach((label, i) => {
+        if (/^Port \d+$/.test(label) && state?.[i]?.toLowerCase() !== 'down') {
+          add(label, `Ethernet ${label}`, rx[i], tx[i])
+        }
+      })
+    }
+  }
+  if (!entries.size) throw new Error('No gateway counters')
+  return entries
+}
+
+function sampler(read, name, timeout) {
+  const url = `http://192.168.1.254/cgi-bin/${name}.ha`
+  let pending, previous, expiry
+  async function sample() {
+    const entries = counters(await page(read(url, timeout)), name === 'broadbandstatistics')
+    const checked = Date.now()
+    const elapsed = checked - previous?.checked
+    const rows = []
+    for (const [id, current] of entries) {
+      const old = previous?.entries.get(id)
+      const valid = old && elapsed > 0 && current.sending >= old.sending && current.receiving >= old.receiving
+      const rate = key => valid ? Number(current[key] - old[key]) * 8000 / elapsed : null
+      rows.push({ label: current.label, sending: rate('sending'), receiving: rate('receiving') })
+    }
+    rows.sort((a, b) => (b.sending + b.receiving) - (a.sending + a.receiving))
+    // Byte counters may exceed Number.MAX_SAFE_INTEGER. Retain their exact
+    // values for connection totals without exposing device MAC addresses.
+    const totals = Array.from(entries.values(), ({ label, sending, receiving }) =>
+      ({ label, sent: String(sending), received: String(receiving) }))
+    const result = { checked, rows, totals, seconds: previous ? Math.round(elapsed / 1000) : null }
+    previous = { checked, entries, result }
+    clearTimeout(expiry)
+    expiry = setTimeout(() => { previous = undefined }, 90000).unref()
+    return result
+  }
+  return () => {
+    if (previous && Date.now() - previous.checked < 4500) return previous.result
+    return pending ??= sample().finally(() => { pending = undefined })
+  }
+}
+
+export function networkDeviceSource(read = readGateway) {
   let pending
   async function list() {
-    const chunks = []
-    let bytes = 0
-    for await (const chunk of read()) {
-      bytes += chunk.length
-      if (bytes > maxBytes) throw new Error('Gateway response too large')
-      chunks.push(chunk)
-    }
-    return { checked: Date.now(), devices: parseDeviceList(Buffer.concat(chunks).toString('utf8')) }
+    const devices = parseDeviceList(await page(read(deviceList)))
+    return { checked: Date.now(), devices }
   }
-  return () => pending ??= list().finally(() => { pending = undefined })
+  const source = () => pending ??= list().finally(() => { pending = undefined })
+  source.internet = sampler(read, 'broadbandstatistics', 8000)
+  source.lan = sampler(read, 'lanstatistics', 65000)
+  return source
 }

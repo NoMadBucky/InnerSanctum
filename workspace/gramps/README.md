@@ -1,0 +1,119 @@
+# Personal Gramps Web
+
+Open <http://127.0.0.1:5055/> on the Docker Desktop Mac. Sign in with the
+existing owner account. Outgoing email for resets is unconfigured.
+The authoritative tree is **Verified Wisconsin**. The original **Family**
+volumes are offline for archival recovery. Keep them intact.
+If setup appears on the existing installation, stop and check the mounts.
+On a fresh installation, stay on loopback and claim the owner immediately.
+
+## Viewing the tree in Inner Sanctum
+
+Unlock either private dashboard and choose **Home → Genealogy** or
+search for the verified tree in the Orb. **Open research** shows matching
+active areas and open Personal tasks independently of Gramps. Verify
+those leads against the sources before adding anything to the tree.
+
+Sign in with Gramps in the panel to load a read-only copy. Only visible
+records in **Verified Wisconsin** enter the tree. Verification follows
+the curation of that database. Check individual citations in Gramps Web.
+**Open research** disappears while the tree is open.
+
+* A unique match centers your record. For several matches, compare the
+  dates and Gramps IDs. If none match, search for the right record.
+  **Change start** picks another starting person for this visit only.
+* **Browse** opens the furthest generation. Choose a parent's name to
+  follow that line back as far as the records go. Select any row in
+  **Generations** to see its members. Parents are one generation back.
+  The count includes all recorded parent relationships, including adoption.
+  Shared ancestors count once, on their longest line. A warning appears
+  if the reader skips a circular link.
+* **Earliest birth** opens a direct ancestor with the earliest readable
+  birth year. Estimates retain their qualifiers. Ranges, open-ended
+  dates, baptisms and deaths do not supply a birth year. The longest
+  line can reach a different ancestor, including one with no known date.
+* Select a relative to center the diagram on them. For direct ancestors,
+  the path above the diagram links each intervening person.
+  **Previous person** retraces your steps. **Back to me** returns to
+  the starting record. The banner counts the entire visible tree.
+
+Both dashboards use the optional owner-only Mac preference
+`~/Library/Application Support/Inner Sanctum/genealogy-start.json`
+(`0600`, directory `0700`). Use `{"given":"June","surname":"Reed"}` or
+`{"id":"I0003"}` with the desired Gramps display ID. These examples are
+fictional. The reader resolves the preference after sign-in. Only matching
+indices enter the response. Without a preference the diagram uses the
+Gramps home person, a child in a connected family or the first visible
+person, and the return button reads **Starting person**.
+
+The [reader](../gramps.mjs) sends the credentials to the fixed loopback
+token endpoint on the Mac. It checks the database name before requesting
+people or families. The tab receives only names, display IDs, birth and
+death event types and dates, family links, starting choices, counts
+and load time. The dashboard never saves Gramps credentials, tokens or
+records to disk. Tokens stay on the Mac. A browser password manager
+may offer to save credentials separately.
+
+**Close tree**, dashboard lock, reload or the 15-minute limit clears
+the display. Sign in again to see recent edits. The reader stops on
+unexpected tree names, incomplete results, more than 5,000 people or
+families, or a 30-second timeout. No Gramps port is exposed by the panel.
+
+On localhost, **Connections → Gramps Web** also checks the application
+page and offers a separate tab for the full app. Sign out there
+separately. This shortcut is available only on the Mac.
+
+## Bringing in research
+
+Keep original exports and media in private storage outside the checkout.
+Keep unreviewed claims in the private archive and active inquiries.
+Do not reimport the original GEDCOM into the verified tree.
+For an empty tree, import an extracted Ancestry `.ged` file once, or
+use Gramps XML for a Desktop tree. Check names, relationships and citations
+against the original. Ancestry exports omit the media files themselves.
+See [Gramps import guidance](https://www.grampsweb.org/administration/import/).
+
+Docker volumes persist across restarts. Keep separate encrypted backups
+of Gramps XML and media and test a restore before relying on them. For
+full service recovery also preserve the stopped stack's volumes together,
+including users and secret. No automated backup is configured.
+
+## Local operations
+
+After approval, from this directory on the local Docker context:
+
+```sh
+docker compose -p innersanctum-gramps up -d --wait
+docker compose -p innersanctum-gramps ps
+docker compose -p innersanctum-gramps exec -T worker celery -b redis://queue:6379/0 inspect ping
+```
+
+Expect a healthy web service and queue, one worker reply, and only
+`127.0.0.1:5055` published. Check the setup or login page and confirm
+unauthenticated `/api/people/` returns 401. The services restart with
+Docker unless stopped. To roll back the service, run
+`docker compose -p innersanctum-gramps down` here. Preserve all volumes;
+never add `-v`.
+
+The verified volumes have the `innersanctum-gramps_verified_` prefix.
+Compose may warn that the archived volumes have the same labels. Do not
+remove them. To reverse the tree switch after approval, stop the stack,
+restore the privately saved original Compose file and bring up project
+`innersanctum-gramps` with the approved bind address. Verify the original
+tree, owner access, search index, anonymous access controls and worker.
+Keep both volume sets. Changes made since the switch stay in their own set.
+
+## Optional LAN access
+
+Claim the owner account first. An unclaimed setup page allows the first
+visitor to become administrator. Once claimed, with approval, run here:
+
+```sh
+GRAMPS_BIND_IP=0.0.0.0 docker compose -p innersanctum-gramps up -d --no-deps --wait web
+```
+
+This publishes HTTP on every IPv4 interface, including Tailscale. Use a
+trusted LAN or the encrypted Tailscale connection. Avoid router forwarding.
+Check the login page from a second device and verify anonymous requests
+to `/api/people/` return 401. To revert, repeat with `GRAMPS_BIND_IP=127.0.0.1`.
+The same loopback default applies on recreation without the variable.

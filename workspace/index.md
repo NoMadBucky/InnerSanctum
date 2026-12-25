@@ -2,10 +2,13 @@
 
 ## Directory Listing
 
+* [Gramps Web](gramps/README.md) - Browse the verified tree on either private dashboard, follow relatives and keep research leads separate.
+* [Conditions](README.md#conditions-traffic-and-services) - Compare house and cabin station readings and hourly forecasts.
+
 * [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. Try the [sample library](README.md#try-the-photos-sample) or [offline Canon contact sheet](README.md#try-the-canon-contact-sheet-offline). Review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
 * [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and [Locations and copies](README.md#locations-and-copies).
 * [Graph research](graph-research.md) - Compare approaches to navigation, evidence, local queries and change history.
-* [Choosing financial apps](finance.md) - Finance Plan research on Sure, Actual Budget, Portfolio Performance, GnuCash and Firefly III.
+* [Choosing financial apps](finance.md) - Compare Sure, Wealthfolio and Actual Budget for household finances, retirement and sharing selected investments.
 * [Data sources and access](data-sources.md) - What each reader can see, the credentials it requires and how to account for disconnected sources.
 * [Immich on the Mac Studio](immich/README.md) - Paused trial, public media results and storage checks. See [Canon CR2 on Synology](global-photos.md#canon-cr2-on-synology) for the separate read-only viewing test.
 * [Gather photos](README.md#gather-photos) - Try the dashboard or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
