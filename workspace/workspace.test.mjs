@@ -9656,13 +9656,13 @@ test('Home Hub on private HTTPS shares both remotes, traffic and indoor history 
 
 test('Finance on private HTTPS uses only the configured reader after unlock', browserOptions, async t => {
   const reads = []
-  let setup = true
+  let setup = true, remoteEditor = true
   const finance = (month, signal, span, isRemote) => {
     assert.equal(isRemote, true)
     reads.push([month, span])
-    if (setup) return { today: '2026-01-09', setup: true }
+    if (setup) return { today: '2026-01-09', setup: true, remoteEditor }
     return { checked: Date.now(), today: '2026-01-09', start: '2026-01-01', end: '2026-01-09',
-      assets: 1200, liabilities: 0, netWorth: 1200, income: 0, spending: 0, transactions: [],
+      remoteEditor, assets: 1200, liabilities: 0, netWorth: 1200, income: 0, spending: 0, transactions: [],
       accounts: [{ name: 'Example savings', type: 'depository', balance: 1200, liability: false }] }
   }
   const { server, page, grant, snapshot } = await enrolledPage(t, { tailnet, finance })
@@ -9676,7 +9676,11 @@ test('Finance on private HTTPS uses only the configured reader after unlock', br
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('#open-finance').click()
   await page.locator('#finance-setup').waitFor()
-  assert.equal(await page.locator('#finance-editor').getAttribute('href'), null)
+  const editor = page.locator('#finance-editor')
+  assert(await editor.isVisible())
+  assert.equal(await editor.getAttribute('href'), `https://${tailnet}:8767/`)
+  assert.equal(await editor.getAttribute('rel'), 'noopener noreferrer')
+  assert.equal(await editor.getAttribute('target'), '_blank')
   assert(await page.locator('#finance-body').isHidden())
   assert(await page.locator('#finance-retirement').isVisible())
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
@@ -9684,8 +9688,14 @@ test('Finance on private HTTPS uses only the configured reader after unlock', br
   setup = false
   await page.locator('#finance-refresh').click()
   await page.locator('#finance-accounts').getByText('Example savings').waitFor()
-  assert(await page.locator('#finance-editor').isHidden())
+  assert(await editor.isVisible())
+  assert.equal(await editor.getAttribute('href'), `https://${tailnet}:8767/`)
   assert.deepEqual(reads, [[0, 1], [0, 1]])
+  remoteEditor = false
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-accounts').getByText('Example savings').waitFor()
+  assert(await editor.isHidden())
+  assert.equal(await editor.getAttribute('href'), null)
   const locked = page.waitForResponse(res => res.url() === remote + '/lock')
   await page.getByRole('button', { name: 'Lock', exact: true }).click()
   assert.equal((await locked).status(), 204)

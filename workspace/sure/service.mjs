@@ -1,11 +1,12 @@
 // Operator code only. The dashboard never runs Docker or loads these keys.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { request } from 'node:http'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { pinnedReader } from '../finance.mjs'
+import { editorHost, pinnedReader } from '../finance.mjs'
 import { privateFile, privateJSON, savePrivateJSON } from '../preferences.mjs'
 
 const root = import.meta.dirname
@@ -108,6 +109,64 @@ export function createGateway(directory) {
   pinnedReader(protectedBytes(directory, 'reader.crt').toString())
 }
 
+// This optional file belongs to one machine. It is not part of a backup or
+// restored household. The login is a Serve identity, never a Sure password.
+export function editorConfig({ host, login }) {
+  ensure(editorHost(host) && typeof login === 'string' && /^[A-Za-z0-9._+@-]{1,160}$/.test(login),
+    'Check the exact MagicDNS name and Tailscale account.')
+  const base = readFileSync(join(root, 'gateway.conf'), 'utf8').trimEnd()
+  const block = readFileSync(join(root, 'editor.conf'), 'utf8')
+    .replaceAll('@@HOST@@', host).replaceAll('@@HOST_PATTERN@@', host.replaceAll('.', '[.]')).replaceAll('@@LOGIN@@', login)
+  ensure(base.endsWith('\n}'), 'Check the gateway template.')
+  return `# Editor ${host} ${login}\n${base.slice(0, -1)}${block}\n}\n`
+}
+
+function editorSettings(directory) {
+  const bytes = privateFile(privateDirectory(directory), 'editor.conf', 16_384)
+  if (bytes === undefined) return
+  const match = bytes && /^# Editor (\S+) (\S+)\n/.exec(bytes.toString())
+  ensure(match, 'Check the private editor configuration.')
+  const settings = { host: match[1], login: match[2] }
+  ensure(bytes.equals(Buffer.from(editorConfig(settings))), 'Private editor configuration changed. Review before restarting.')
+  return settings
+}
+
+export function tailnetOwner(host) {
+  const status = JSON.parse(run('/usr/local/bin/tailscale', ['status', '--json'], 'verify the Mac’s Tailscale identity'))
+  const self = status.Self
+  ensure(status.BackendState === 'Running' && self?.DNSName === `${host}.` && !self.Tags?.length,
+    'Use the exact MagicDNS name of this user-owned Mac.')
+  const owner = { host, login: status.User?.[self.UserID]?.LoginName }
+  editorConfig(owner)
+  return owner
+}
+
+async function checkEditor(port, { host, login }) {
+  const authority = `${host}:8767`
+  const origin = `https://${authority}`
+  const owner = { host: authority, 'Tailscale-User-Login': login }
+  const get = (path, headers) => new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, headers, signal: AbortSignal.timeout(8000) }, res => {
+      res.resume()
+      resolve(res)
+    })
+    req.on('error', reject)
+    req.end()
+  })
+  for (const headers of [{ host: authority }, { ...owner, host: 'localhost' }, { ...owner, origin: 'https://example.invalid' }]) {
+    ensure((await get('/', headers)).statusCode === 403, 'Check private editor identity, host and origin restrictions.')
+  }
+  for (const path of ['/', '/registration/new']) {
+    const result = await get(path, owner)
+    ensure([302, 303].includes(result.statusCode) && new URL(result.headers.location, origin).href === origin + '/sessions/new',
+      'Expected the private HTTPS login with registration closed.')
+  }
+  const page = await get('/sessions/new', owner)
+  const cookies = page.headers['set-cookie']
+  ensure(page.statusCode === 200 && cookies?.length && cookies.every(c => /; secure\b/i.test(c) && /; httponly\b/i.test(c)
+    && /; samesite=strict\b/i.test(c) && !/; domain=/i.test(c)), 'Check private editor sign-in cookies.')
+}
+
 export function provision(target, archived) {
   checkVacant(target)
   ensure(!archived || validState(archived), 'Invalid recovery settings.')
@@ -139,9 +198,15 @@ function service(target, state) {
   const temporary = scratch.test(project)
   ensure(project === projectName || temporary, 'Unrecognized Finance project.')
   const gateway = join(directory, 'gateway')
+  const editor = editorSettings(gateway)
   const env = { ...environment, ...state.keys, FINANCE_PROJECT: project, FINANCE_INSTANCE: state.id,
     FINANCE_GATEWAY: gateway, FINANCE_EDITOR_PORT: temporary ? '0' : '3077', FINANCE_READER_PORT: temporary ? '0' : '3078' }
   const command = [...socket, 'compose', '--env-file', '/dev/null', '-p', project, '-f', join(root, 'persistent.yaml')]
+  if (editor) {
+    env.FINANCE_EDITOR_HOST = editor.host
+    env.FINANCE_PROXY_PORT = temporary ? '0' : '18767'
+    command.push('-f', join(root, 'editor.yaml'))
+  }
   const compose = (args, step, input) => run(docker, [...command, ...args], step, { env, input })
   const stream = args => spawn(docker, [...command, ...args], { env, stdio: ['pipe', 'pipe', 'ignore'], timeout: 900_000 })
   function checkOwnership() {
@@ -163,7 +228,7 @@ function service(target, state) {
     return protectedBytes(gateway, 'reader.crt').toString()
   }
   function ports() {
-    return [3077, 3078].map(port => {
+    return (editor ? [3077, 3078, 18767] : [3077, 3078]).map(port => {
       const address = compose(['port', 'gateway', String(port)], 'check Finance loopback ports')
       ensure(/^127\.0\.0\.1:\d+$/.test(address) && (temporary || address === `127.0.0.1:${port}`),
         'Unexpected Finance binding.')
@@ -207,6 +272,7 @@ function service(target, state) {
   }
   function checkStartup() {
     ensure(state.phase === 'ready' && state.zone === zone(), 'Check installation state and household time zone.')
+    ensure(JSON.stringify(editorSettings(gateway)) === JSON.stringify(editor), 'The private editor settings changed.')
     ensure(protectedBytes(gateway, 'nginx.conf').equals(readFileSync(join(root, 'gateway.conf'))),
       'Gateway configuration has changed. Review it before restarting.')
     protectedBytes(gateway, 'reader.key')
@@ -226,7 +292,7 @@ function service(target, state) {
         '[{{json .NetworkSettings.Networks}},{{json .HostConfig.PortBindings}}]', id))
       const proxy = name === 'gateway'
       ensure(networks[project + '_default'] && Object.keys(networks).length === (proxy ? 2 : 1)
-        && (!proxy || networks[project + '_loopback']) && Object.keys(published ?? {}).length === (proxy ? 2 : 0)
+        && (!proxy || networks[project + '_loopback']) && Object.keys(published ?? {}).length === (proxy ? (editor ? 3 : 2) : 0)
         && Object.values(published ?? {}).every(bindings => bindings.length === 1 && bindings[0].HostIp === '127.0.0.1'),
       'Unexpected Finance network or binding.')
       if (!proxy) {
@@ -236,9 +302,9 @@ function service(target, state) {
     }
     ensure(engine('network', 'inspect', '--format', '{{.Internal}}', project + '_default') === 'true',
       'Finance data services require an internal network.')
-    const [editor, reader] = ports()
+    const [local, reader, proxy] = ports()
     const get = pinnedReader(certificate(), reader)
-    const origin = `http://127.0.0.1:${editor}`
+    const origin = `http://127.0.0.1:${local}`
     for (const [path, expected] of [['/up', 200], ['/api/v1/transactions', 401], ['/api/v1/budget_categories', 404]]) {
       const response = await get(path, { signal: AbortSignal.timeout(8000) })
       await response.body?.cancel()
@@ -250,6 +316,7 @@ function service(target, state) {
       ensure([302, 303].includes(response.status) && new URL(response.headers.get('location'), origin).href === origin + '/sessions/new',
         'Expected a private sign-in page with registration closed.')
     }
+    if (editor) await checkEditor(proxy, editor)
     return rails('check')
   }
   async function up() {
@@ -264,7 +331,41 @@ function service(target, state) {
       throw error
     }
   }
-  return { target, state, certificate, ports, compose, stream, rails, prepare, ready, verify, up, start, stop, running }
+  return { target, state, certificate, ports, compose, stream, rails, prepare, ready, verify, up, start, stop, running, editor }
+}
+
+// The caller holds the installation lock, checks the backup receipt and
+// disconnects the dashboard first. No changes to Serve, volumes or workers.
+export async function changeEditor(app, next) {
+  ensure(Boolean(app.editor) !== Boolean(next), 'Check the current editor mode before changing it.')
+  const gateway = join(app.target.directory, 'gateway')
+  const file = join(gateway, 'editor.conf')
+  const contents = next && editorConfig(next)
+  await app.verify()
+  if (next && app.target.project === projectName) await checkPorts([18767])
+  const apply = async () => {
+    const updated = loadService(app.target)
+    ensure(updated.state.id === app.state.id, 'The Finance installation changed.')
+    for (const name of ['web', 'gateway']) {
+      updated.compose(['up', '--no-deps', '--pull', 'never', '-d', '--wait', '--wait-timeout', '140', name],
+        `update the Finance ${name} service`)
+    }
+    await updated.verify()
+    return updated
+  }
+  const write = data => writeFileSync(file, data, { flag: 'wx', mode: 0o600, flush: true })
+  if (next) write(contents)
+  else unlinkSync(file)
+  try {
+    return await apply()
+  } catch (error) {
+    if (next) {
+      ensure(protectedBytes(gateway, 'editor.conf').toString() === contents, 'Review the changed editor settings.')
+      unlinkSync(file)
+    } else write(editorConfig(app.editor))
+    await apply()
+    throw error
+  }
 }
 
 // No deletion path exists for a persistent installation. Even disposable

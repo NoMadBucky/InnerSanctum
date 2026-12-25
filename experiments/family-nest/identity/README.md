@@ -11,9 +11,10 @@ the phone's own profile and an opaque session token.
 
 The [December 21 service release](../publishing/README.md#surf-map-and-family-sharing)
 enabled the native trip snapshot, location and album APIs. The
-[0.2 (7) candidate](#local-iphone-trip-viewer) supports iPhone and iPad,
+[0.2 (7) app](#local-iphone-trip-viewer) supports iPhone and iPad,
 offline chat and itinerary changes, private camera locations and RAW
-capture on compatible devices. It needs a [coordinated release](../publishing/README.md#native-trip-candidate).
+capture on compatible devices. The [December 25 service update](../publishing/README.md#travel2-release)
+preceded the private Family test.
 See the [build 7 release record](#nest-preview-02-7). The history below
 concerns the calendar pilot.
 
@@ -101,18 +102,36 @@ keeps calendar access and leaves TestFlight and installed apps alone.
 
 On 2026-12-25, App Store Connect showed **0.2 (6)** in **Testing**
 with the **Internal** and **Family** groups. Internal used **Manual for
-Xcode Builds**. Family had four testers and no public link. Approval for
-build 7 covered validation, upload and verification only. Leave beta
-review, group assignments, invitations, installed apps and the service
-unchanged.
+Xcode Builds**. Family had four testers and no public link. Initial approval
+for build 7 covered validation, upload and verification only.
 
 Xcode uploaded the validated universal 0.2 (7) archive on December 25
 at 17:22 CST. App Store Connect reported **Complete** and
 [build 7](https://appstoreconnect.apple.com/apps/6849313823/testflight/ios/ae5ff04b-ebff-490c-b163-1dbebcb1dbcc)
 showed **Ready to Submit**, **Groups (0)** and **Individual Testers (0)**.
-No beta review or invitations were requested. Build 6 remained in testing.
+At that point no beta review or invitations had been requested.
 Apple confirmed a validated arm64 binary for iPhone and iPad, iOS 18.0
 minimum, with symbols and `get-task-allow` disabled.
+
+After separate approval and [service verification](../publishing/README.md#travel2-release),
+the shared beta description and review notes were updated to distinguish
+the two builds. Build 7's **What to Test** covers offline travel documents,
+sync, camera, RAW and location privacy. It was submitted for Beta App Review
+with **Automatically notify testers** selected for **Family** only.
+
+App Store Connect then showed **Testing** for 0.2 (7), four invites,
+one external group and no individual testers. The Family list showed one
+installation of build 7, one of build 6 and two testers still **Invited**.
+The public link remained off. Build 6 stayed in testing for both groups
+and remained the only Internal build. The operator added no testers, resent
+no invitations and left devices alone. Invitation counts do not confirm
+email delivery.
+
+This private test includes the first [physical-device checks](#verify-the-native-candidate).
+Verify passes in Files before traveling. To halt distribution, first
+protect pending work and get separate approval to remove build 7 from
+Family. Verify the remaining assignments and preserve build 6. Removing
+access cannot recall email or recover unsynced work on a device.
 
 The signed app matched build 6's team, bundle ID, Keychain access,
 public HTTPS origin and Google iOS client.
@@ -130,12 +149,10 @@ approved upload. Check **Build Uploads** for processing errors, then
 verify the version, build, device families and group access. If a transfer
 is interrupted, check Apple’s record before attempting another upload.
 
-On a failed check, stop before adding testers, preserve build 6 and leave
-the new build unassigned. Expiring a build requires separate approval.
-Before family testing, verify the [service update](../publishing/README.md#native-trip-candidate)
-and [physical devices](#verify-the-native-candidate). The signed-out
-sample shows only the calendar. Keep private trip details out of review
-notes and screenshots.
+For future uploads, stop on a failed check before assigning the build.
+Expiring a build requires separate approval. The signed-out sample shows
+only the calendar. Keep private trip details out of review notes and
+screenshots.
 
 ## Shared calendar reader
 
@@ -191,7 +208,7 @@ and keep request bodies, responses and authorization headers out of logs.
    `/v1/google/begin`, `/v1/google/finish`,
    `/v1/session`, `/v1/calendar` and `/v1/sign-out`. The service also
    accepts `/v1/trip`, `/v1/locations` and `/v1/album` for the trip client.
-   Build 7 also needs `/v1/chat` and `/v1/plans` from this checkout.
+   Build 7 also uses `/v1/chat` and `/v1/plans`.
    Suppress caching and request-body and authorization logging.
    The simulator fixture bridge on port 4781
    can impersonate any lab seat and must stay private to the Mac.
@@ -353,8 +370,8 @@ an unread count without message text. An unsent draft stays in the tab
 until reload, session expiry or sign-out. Save the itinerary and ticket
 PDFs separately before going offline. Printing includes names and booking
 codes and omits chat, check-ins and transient conditions. Downloaded
-copies remain on the device after sign-out. The distributed calendar
-pilot has its own session and no trip sync.
+copies remain on the device after sign-out. The native app uses a separate
+session. Only build 7 syncs the trip.
 
 The [conditions reader](conditions.mjs) fetches fixed public NWS Honolulu
 products: SRF shore forecasts, OMR beach observations, OSO wind stations

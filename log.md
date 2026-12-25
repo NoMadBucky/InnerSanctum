@@ -2,12 +2,34 @@
 
 ## 2026-12-25
 
-* **[Knowledge graph](workspace/README.md#knowledge-graph) · preview.**
+* **[Studio dashboard](workspace/README.md#persistent-access-on-the-host-mac)
+  · private release at 17:46 CST.** Pinned `local.innersanctum.workspace`
+  to build `987d07787c082c24`. Kept the original launch settings and a
+  runnable copy of the 15:05 release for rollback. Rehearsed an update,
+  rollback and second update with disposable remembered browsers on both
+  dashboard addresses. Passed 448 dashboard tests, 254 CLI tests, 16
+  projector tests and two Spaces tests. On localhost, the loopback backend
+  and Tailscale HTTPS, each entry page and 83 assets matched the release.
+  Each listener hid 250 paths and denied 37 anonymous POSTs. Fresh Chromium
+  and WebKit tabs stayed locked. Both passkey registrations were preserved.
+* **[Knowledge graph](workspace/README.md#knowledge-graph) · published.**
   Added a separate 3D view of OKF concepts, with bundled strands between
   types, one- and two-hop neighborhoods and searchable connection lists.
-  Tested the offline marine survey in Chromium and WebKit. Used disposable
-  bundles to check the guarded reader, refresh and clearing on lock.
-  Personal access remains off by default. No live rollout or bundle changes.
+  Both dashboards start with the fictional marine survey. **Open Personal
+  OKF** requests a read-only snapshot, including in remembered browsers.
+  Verified the separate permission against the approved adoption pin without
+  opening or changing Personal notes. Tested reading, refresh and clearing
+  on lock with disposable bundles.
+* **[Finance](workspace/finance.md) and [Open Sure](workspace/sure/README.md#private-editor-over-tailscale)
+  · published.** Enabled setup, retirement planning and the editor link
+  on localhost and private HTTPS, including remembered browsers. Sure
+  requires its own sign-in. Updated only its web and gateway services and
+  added one private Serve route on port `8767` for the owner's Tailscale
+  identity. All backend listeners stayed on loopback and Funnel stayed off.
+  Checked both live sign-in pages without submitting credentials. Tested
+  both logins, live updates, denial for another Tailscale user and rollback
+  with a disposable household. Verified the existing backup receipt. The
+  live household was empty, with no dashboard key, imports or bank sync.
 * **[Household finance](workspace/finance.md) · fictional trial.**
   Added daily and weekly review, changes in net worth, cash and debt,
   owner and source labels, refunds, monthly spending comparisons and
@@ -21,8 +43,8 @@
   Added a [retirement comparison](workspace/finance.md#compare-retirement-dates)
   with monthly savings targets and annual shortfalls. Verified the offline
   preview in Chromium and WebKit and read Sure from a temporary dashboard
-  behind a passkey. Removed the trial services. No live deployment, bank
-  connection or brokerage activity.
+  behind a passkey. Removed the trial services. The trial used no bank
+  connection or brokerage account.
 * **[Saved Gramps sign-in](workspace/gramps/README.md#remembering-a-gramps-sign-in)
   · private release at 12:00 CST.** With **Remember in Mac Keychain**
   selected, the Mac saves the sign-in after a successful read of

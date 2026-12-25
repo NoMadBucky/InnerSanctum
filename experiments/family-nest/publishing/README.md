@@ -7,12 +7,10 @@ to the reunion. Refreshing, even there, returns to the first spring.
 Reduced motion shows still seasons, and the HTML story is readable
 without JavaScript.
 
-For the private planner, see the [December 23 website release](#travel-day-release)
-and [rollback to swell1a](#rollback-to-swell1a). The [December 21 service release](#surf-map-and-family-sharing)
-enabled the [native trip APIs](#private-trip-route).
-The [native trip candidate](#native-trip-candidate) needs a service update.
-The [TestFlight upload](../identity/README.md#nest-preview-02-7) is separate
-from giving testers access.
+For the private planner and [native trip APIs](#private-trip-route), see
+the [December 25 release](#travel2-release) and [rollback to travel1](#rollback-to-travel1).
+The [Family TestFlight release](../identity/README.md#nest-preview-02-7)
+followed verification of the service and site.
 
 ## First publication
 
@@ -573,7 +571,7 @@ rollback. Build and verify only the approved subset. For a site-only
 change, compare the image, [proxy](nginx.conf) and import URLs with the
 running release. Leave the Mac service, private settings and native routes
 unchanged. App distribution, provider changes and push delivery need
-separate approval. Build 7 has [upload-only approval](../identity/README.md#nest-preview-02-7).
+separate approval. See the [build 7 release record](../identity/README.md#nest-preview-02-7).
 
 Before an approved service change, preserve the running site image, service
 modules, job settings and private trip configuration. With identity
@@ -594,9 +592,9 @@ reconciliation of later writes.
 
 ## Native trip candidate
 
-The **Nest Preview 0.2 (7)** client for iPhone and iPad needs a
-coordinated service, proxy and planner update. The last recorded release
-is [travel1](#travel-day-release). The candidate changes `trip.html`,
+The **Nest Preview 0.2 (7)** client for iPhone and iPad required a
+coordinated service, proxy and planner update. Compared with
+[travel1](#travel-day-release), the candidate changed `trip.html`,
 `trip.js` and `album.js` to load the `travel2` scripts and flag shared
 photos with a location. The stylesheet, itinerary and map stay on their
 previous versions. See [camera privacy](../identity/README.md#camera-location-and-raw).
@@ -609,12 +607,75 @@ database with the service at `d8b153a`, upgraded to the candidate, reverted
 and upgraded again. It preserved the phone session, trip ID, original and
 added plans, chat message, remaining photo, retired upload ID and retry
 receipts. Both databases passed SQLite integrity checks. This used fictional
-accounts and local files. The deployed installation was not inspected.
+accounts and local files. The [live checks](#travel2-release) followed separately.
 The local image `sha256:e168bbbafbaeb62ad01438e227a00811573ca9eed42a3806c0eb9a8e0dd20a18`
 matched the candidate proxy and all 90 static files. The digest of its
 ordered checksum lines was `468fc0ba9533c9af0e07aada313ce7fa13c8e491f8ddbc5b87f16830ab87c816`.
 
-The following is a proposed scope, subject to the [approval boundaries](#approval-boundaries).
+## Travel2 release
+
+On 2026-12-25 at 17:43 CST, `travel2` replaced [travel1](#travel-day-release)
+at the [private planner](https://familynest.lounge.fyi/blonien).
+The four installed modules (`service.mjs`, `trip.mjs`, `chat.mjs` and
+`album.mjs`), proxy and public files matched `643d8e5`. The Mac's
+`fyi.lounge.familynest.identity` LaunchAgent restarted once, ending
+browser sessions and clearing temporary location shares. Only `site` in
+`familynest-site` was recreated. The tunnel and waitlist kept their IDs.
+
+* `familynest-site-site:travel2`:
+  `sha256:e168bbbafbaeb62ad01438e227a00811573ca9eed42a3806c0eb9a8e0dd20a18`.
+  The running proxy and 90 files matched the [checked image](#native-trip-candidate).
+* `familynest-site-site:before-travel2` and `:travel1`:
+  `sha256:bbedb0701271616046dd8784ed4d64fda35e0cc3e614524b31c7227e7310088a`.
+  Use these recorded IDs to identify the release pair.
+* The owner-only `Family Nest/rollback-20261225-travel2/` holds the prior
+  service, LaunchAgent plist, stopped account database, private trip
+  directory including the plan database and passes, `release.json` and
+  `activated.json`. There was no album directory at backup time.
+
+Both databases passed integrity checks. Existing rows, including account
+bindings, native sessions, plans, chat and media records, matched the
+stopped backup after activation. The new trip ID remained stable across
+checks. The roster digest, pass attachment and PDF digest matched.
+OAuth, job settings, private configuration and the signed calendar reader
+were unchanged. The reader successfully fetched the calendar.
+
+Loopback and public HTTPS passed checks for the story, invitation, planner,
+six versioned resources, excluded paths, web and native sign-in challenges
+and signed-out calendar access. Seven web and five native trip reads
+rejected signed-out access with 401, `{}` and `private, no-store`. Native
+trip routes rejected browser origins and mixed credentials. A fresh Chrome
+session loaded both `travel2` scripts and showed the sign-in screen with
+private content hidden. Signed-in workflows and test writes used fictional
+accounts on a disposable service. No live member session was used.
+
+The [Family release](../identity/README.md#nest-preview-02-7) followed these
+checks under separate approval. The operator left installed devices alone.
+
+### Rollback to travel1
+
+For a new reversal, obtain approval under the [operating boundaries](#approval-boundaries).
+Confirm the current image, module hashes and settings against the saved
+records. Stop on any mismatch. Ask testers to pause edits and uploads.
+Warn them that tagged photos retain GPS even though the older viewer
+lacks the location notice. Back up current data and code with identity
+stopped. Restore only the four prior service modules from
+`rollback-20261225-travel2/identity-service/` and restart the unchanged job.
+Verify `:before-travel2` against the `travel1` ID above. From
+`experiments/family-nest/publishing/`, restore the site:
+
+```sh
+docker image tag familynest-site-site:before-travel2 familynest-site-site:latest
+docker compose --profile public up -d --no-build --no-deps --pull never --wait site
+```
+
+Repeat the [travel1 checks](#publication-checks). Expect POST `/v1/chat`
+and `/v1/plans` to return 404. Preserve the current databases, additional
+tables and album. Follow the precautions below for pending uploads.
+
+### Coordinated release procedure
+
+For subsequent releases, review the [approval boundaries](#approval-boundaries).
 
 1. **Target and action:** preserve the current site image and the
    `fyi.lounge.familynest.identity` LaunchAgent, service and settings on
@@ -726,11 +787,11 @@ routes, including callback queries, cookies and authorization headers.
   requires explicit consent.
 * **Native:** the original five sign-in and calendar routes remain.
   `/v1/trip`, `/v1/locations` and `/v1/album` accept exact JSON POSTs
-  with a native bearer token. The candidate adds `/v1/chat` and
+   with a native bearer token. `travel2` added `/v1/chat` and
   `/v1/plans`. The proxy rejects a browser origin or any cookie on these
   trip paths before stripping headers. The service checks the native
   login independently of the browser session.
-* **Limits:** the candidate allows 180 requests per minute per visitor
+* **Limits:** `travel2` allows 180 requests per minute per visitor
   for chat, location and native plan polling, separate from login and
   calendar. Only the two [album routes](../identity/README.md#family-album)
   accept up to 720 KiB per request for a 512 KiB part. Other trip JSON

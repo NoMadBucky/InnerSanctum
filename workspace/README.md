@@ -12,7 +12,8 @@ The Mac handles device connections, Bluetooth and local services. On a
 phone or tablet, connect to Tailscale and use the full private HTTPS address
 with its own passkey. [Finance](#household-finance) and the
 [Personal knowledge graph](#personal-graph-access) can each be limited
-to localhost. The separate Sure editor is available only on the Mac.
+to localhost. **Open Sure** opens a separate sign-in on the Mac or,
+when enabled, through the [private editor gateway](sure/README.md#private-editor-over-tailscale).
 
 ## Home and the Orb of the Secret Fire
 
@@ -539,8 +540,9 @@ The [Mac operator guide](sure/README.md) covers the persistent service,
 access, backup, recovery and rollback. The Studio owner approved Finance
 on localhost and private Tailscale HTTPS, including remembered browsers.
 The household starts empty. Until accounts are selected, both dashboards
-show setup instructions and the retirement planner. The Sure editor stays
-on the Mac. Bank sync is off. Before [manual entry or a CSV import](finance.md#prepare-a-manual-import),
+show setup instructions and the retirement planner. Choose **Open Sure**
+for the full editor, including manual entry and imports. Bank sync is off.
+Before [manual entry or a CSV import](finance.md#prepare-a-manual-import),
 confirm [patch support and recovery](finance.md#next-household-checks).
 
 ### Try Finance offline
@@ -589,8 +591,11 @@ Delete the temporary folder when done. Omit `--preview` for checks alone.
   the settings on every read. Choose localhost only or localhost and
   private HTTPS, including remembered browsers at those addresses. An
   empty connection has no API key. The Mac uses a certificate-pinned
-  TLS reader at `127.0.0.1:3078`. **Open Sure** on localhost opens the
-  separate editor at `http://127.0.0.1:3077/`. Sign out there separately.
+  TLS reader at `127.0.0.1:3078`. **Open Sure** on localhost opens
+  `http://127.0.0.1:3077/`. On the Studio's private dashboard it opens
+  the same editor on HTTPS port `8767` for the approved Tailscale user.
+  Sure has its own login and can edit the full household. Locking the
+  dashboard leaves Sure open. Sign out of Sure separately at each address.
 - The [operator](sure/README.md#connect-and-choose-accounts) manages
   `sure.json` in the owner-only [workspace directory](#access-and-data).
   It stores the installation identity, certificate, audience, selection

@@ -112,8 +112,10 @@ an empty household. Bank sync is off. The first encrypted backup passed a
 restore in separate local storage. The approved dashboard audience includes
 localhost and private Tailscale HTTPS, including remembered browsers.
 The initial connection has no account selection or API key. Both dashboards
-can show the setup steps and retirement planner. Only the Mac can open
-the Sure editor. Keep real records out pending the
+can show the setup steps and retirement planner. **Open Sure** opens the
+full editor in a new tab. On Tailscale the [private gateway](sure/README.md#private-editor-over-tailscale)
+checks the owner's network identity before Sure checks its own login.
+Sign out of Sure separately. Keep real records out pending the
 [security and recovery checks](#next-household-checks).
 
 Start with [one statement](#before-the-first-household-statement) and
@@ -542,7 +544,7 @@ that Sure can target that account and that the dates do not overlap.
 The tested household installation keeps Sure and its worker on an internal
 network, with automatic sync off. A live SimpleFIN pilot needs a separately
 reviewed path for Sure and its worker to reach the approved provider over
-HTTPS. Keep the editor on the Mac and the Inner Sanctum reader read-only.
+HTTPS. Keep the editor private and the Inner Sanctum reader read-only.
 Confirm [release support and recovery](#next-household-checks) before
 authorizing real records.
 

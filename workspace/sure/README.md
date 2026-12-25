@@ -26,6 +26,7 @@ For a demonstration, use the [fictional preview](../README.md#try-finance-offlin
 | Login Keychain, service `local.innersanctum.finance` | `owner` is the Sure password. `recovery` is the 64-character key for this installation's backups. Both entries are add-only during setup. |
 | `http://127.0.0.1:3077/` | Sure editor on the host Mac. It has its own login and session. Verify `status` before signing in. |
 | `127.0.0.1:3078` | TLS 1.3 reader. The Mac pins the installation certificate. Only GET requests for health, individual accounts, balances, transactions and split details pass the [gateway](gateway.conf). |
+| `127.0.0.1:18767` | Optional [editor gateway](editor.conf) for private HTTPS on port `8767`. The protected `gateway/editor.conf` pins the Mac's hostname and the authorized Tailscale login. |
 
 Use private directories (`0700`) and files (`0600`) on local storage
 without symlinks. Keep the Mac, Docker Desktop, Keychain and backups
@@ -36,9 +37,10 @@ Keep them out of Git, OKF, sync folders, Chat, logs and support bundles.
 Never share a Docker inspection dump or rendered Compose configuration.
 
 The four data services use an internal Docker network. Only nginx also
-joins a network that permits loopback publishing. Do not forward either
-port to the LAN, Tailscale Serve or the internet. Private HTTPS access, if
-approved, goes through the authenticated Inner Sanctum dashboard.
+joins a network that permits loopback publishing. Keep ports `3077` and
+`3078` on loopback. Never forward them to the LAN, Tailscale or the internet.
+The dashboard and the [optional editor](#private-editor-over-tailscale)
+have independent sign-ins.
 For Mac-only use, choose `connect --local` and keep manual entries,
 CSV files and backups on local storage. [Bank linking](../finance.md#pilot-a-bank-connection)
 would let an outside provider retain bank data.
@@ -82,6 +84,57 @@ services and retain state. `node workspace/sure/manage.mjs start` verifies
 the household before opening the gateway. Running containers use Docker's
 `unless-stopped` restart policy. Recheck `status` after Docker restarts.
 
+## Private editor over Tailscale
+
+Use **Finance → Open Sure** on either dashboard. On the Mac this opens
+the local editor. Over Tailscale it opens the same household on the Mac's
+MagicDNS name at HTTPS port `8767`. The gateway checks the Tailscale login
+on each request. The editor also works as a direct bookmark, independent
+of dashboard unlock. It requires a separate Sure sign-in with full editing
+rights. The dashboard's account selection only limits the read-only view.
+Sign out of Sure on each device. Locking the dashboard or withdrawing its
+reader leaves the editor session active.
+
+The Studio owner approved this route. Other installations start with it
+off. Use only on a trusted Mac. Serve supplies the identity over loopback;
+a local process could supply the same header. Secure cookies are scoped
+to the hostname, so other HTTPS services on the same host can receive
+them across ports. Review every service on that hostname before enabling.
+Keep Funnel off. Never bind the services to `0.0.0.0`.
+
+After separate approval of the target, verification and rollback:
+
+1. Confirm `status` reports a running installation and a verified backup.
+   Check `tailscale serve status --json`, preserve all existing routes
+   and confirm ports `8767` and `18767` are free. Sign out of Sure and
+   disconnect the dashboard reader before switching modes.
+2. Run `node workspace/sure/manage.mjs editor --private HOST`, replacing
+   `HOST` with this Mac's full MagicDNS name. The operator uses the
+   Mac owner's Tailscale identity, updates the [web and gateway services](editor.yaml)
+   and verifies both login paths. It leaves the database, queue, worker
+   and storage running. This step does not change Serve.
+3. Run `tailscale serve --bg --https=8767 http://127.0.0.1:18767`.
+   Verify only that route was added. Check the trusted certificate at
+   `https://HOST:8767/`, the redirect to `/sessions/new` and closed
+   registration. Confirm `status` and the local sign-in page still work.
+4. Use `connect --both` below. Verify **Open Sure** opens a new tab with
+   the right address from both dashboards. A tagged device or a different
+   Tailscale login cannot use this editor. Keep account selection, backups
+   and recovery on the host Mac.
+
+**Rollback:** sign out of Sure. Confirm the route still targets this
+gateway, then run `tailscale serve --https=8767 off`. Check the prior
+routes and Funnel setting. Disconnect the dashboard, run
+`node workspace/sure/manage.mjs editor --local` and verify `status`,
+the two original loopback ports and the local login. Reconnect the
+previously approved dashboard audience. A restored installation always
+starts without the private editor route.
+
+For a disposable test, `node workspace/sure/editor-rehearsal.mjs` uses
+temporary credentials and ports, a simulated Serve proxy, Chromium and
+a fresh household. It checks both sign-ins, denial for a different
+Tailscale identity and return to the local editor.
+
 ## Connect and choose accounts
 
 The dashboard needs its existing private directory and a build with the
@@ -98,8 +151,10 @@ backup includes recent edits. Take a fresh backup after important changes.
 2. Unlock again. Home should show **Finance** without balances. Opening
    **Retirement** alone makes no ledger request. Opening **Finance** with
    an empty selection checks health and shows setup instructions. There
-   is no API key yet. **Open Sure** appears only on localhost. With local
-   access only, private HTTPS must have no Finance shortcut or data access.
+   is no API key yet. **Open Sure** appears on localhost and, with the
+   matching private editor configured, on the private HTTPS dashboard.
+   With local dashboard access only, private HTTPS must have no Finance
+   shortcut or data access.
 3. Once approved for real records, follow the [first statement checklist](../finance.md#before-the-first-household-statement).
    Create manual accounts in Sure. Start small and verify a complete cycle
    before importing more. Keep invitations, sharing and provider sync off.

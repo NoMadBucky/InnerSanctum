@@ -1,9 +1,10 @@
 # Family Nest
 
-For travel, use the [private planner](https://familynest.lounge.fyi/blonien).
-The [iPhone and iPad trip app](#iphone-design-preview) uses the **NestPreview**
-scheme. The [TestFlight pilot](#nest-preview-on-testflight) for the family
-only has Calendar. The separate **FamilyNest** scheme contains the
+The private Family group can test [Nest Preview 0.2 (7)](#nest-preview-on-testflight)
+on iPhone and iPad. The [trip app](#iphone-design-preview) and
+[web planner](https://familynest.lounge.fyi/blonien) share the same plans,
+chat and album. Save and check the travel PDFs before losing coverage.
+Build the trip app with **NestPreview**. The separate **FamilyNest** scheme contains the
 [practice app](#try-it-on-an-iphone) and [Atmosphere and Signal experiments](Design.md).
 
 ## Private trip planner
@@ -88,19 +89,16 @@ any edits or uploads and reload once while online.
 
 ### iPhone design preview
 
-**Nest Preview 0.2 (7) for iPhone and iPad** was [uploaded to TestFlight](identity/README.md#nest-preview-02-7)
-on December 25 and requires iOS or iPadOS 18 or later. It has not been
-released to family testers.
+**Nest Preview 0.2 (7) for iPhone and iPad** entered [Family testing](identity/README.md#nest-preview-02-7)
+on December 25 and requires iOS or iPadOS 18 or later.
 On a wide iPad, the next event and passes sit beside the itinerary. Album
 puts the photo beside the sharing and export controls. A narrow window
 or accessibility text size switches to one column. With a keyboard, use
 Command-N for a plan, Command-S to save it and the arrow keys to step
 through QR passes. In Chat, Return adds a line, Shift-Command-D sends and
-Command-period hides the keyboard. Native collaboration requires
-the [matching service and proxy](publishing/README.md#native-trip-candidate).
-Deployment, installation and TestFlight distribution are separate decisions.
-Use the [website instructions](#travel-days-and-offline-copies) until the
-family has a verified build and service.
+Command-period hides the keyboard. The [December 25 service update](publishing/README.md#travel2-release)
+enabled native chat and itinerary edits. Use the [website instructions](#travel-days-and-offline-copies)
+if the app is unavailable.
 
 **Choose one device for the app per person.** Signing in on iPad replaces
 that account's iPhone app session, and vice versa. Use the web planner on
@@ -179,20 +177,23 @@ already shared with family remain.
 
 ## Nest Preview on TestFlight
 
-**Nest Preview 0.2 (6)** is the read-only calendar pilot for iPhones
-running iOS 18 or later. The [QR at the reunion](https://familynest.lounge.fyi/#family-nest)
+**Nest Preview 0.2 (7)** is available to the four invited Family testers.
+Build 6 is still available as the read-only iPhone calendar pilot.
+The [QR at the reunion](https://familynest.lounge.fyi/#family-nest)
 opens [installation instructions and the waitlist](https://familynest.lounge.fyi/join).
 Joining the waitlist does not issue an invitation or a family account.
 
-1. Once invited, install [TestFlight](https://apps.apple.com/app/testflight/id899247664)
-   and open Apple's individual invitation email on the iPhone. Choose
-   **View in TestFlight** and install **Nest Preview**.
-2. Choose **Sign in with Google** with the invited account. The next 30 days
-   open automatically over Wi-Fi or cellular. No Tailscale, calendar ID,
-   subscription address or access to the phone's personal calendars is needed.
-3. Pull down to refresh. The person button opens **My account** and
-   **Sign out**. A replacement phone signs in the same way. Sessions last
-   12 hours. **View a sample calendar** works offline with fictional events.
+1. In [TestFlight](https://apps.apple.com/app/testflight/id899247664),
+   open **Nest Preview** and choose **Update** for **0.2 (7)**. New testers
+   should first open Apple's invitation on their iPhone or iPad, choose
+   **View in TestFlight** and install the app.
+2. Choose **Sign in with Google** with the invited account while online.
+   Build 7 opens **Trip** first. Open **Calendar** for the next 30 days.
+   **View a sample calendar** works offline with fictional events.
+3. Try the [offline checks](#iphone-design-preview) on one device per person.
+   Edits and messages go to the real family. Label a practice plan **TEST**
+   and leave reservations alone. Keep QR codes and private details out
+   of TestFlight feedback.
 
 The [Mac service](identity/README.md#private-iphone-preview) reads the
 family subscription. The Mac must be online with the operator logged in,
@@ -200,9 +201,8 @@ Keychain accessible, and Docker and the [tunnel](publishing/README.md)
 running. The preview has its own Keychain and installs alongside the
 original Family Nest 0.2 (3). Switching from the old private server address
 requires one new Google sign-in. The practice tabs belong to the main app.
-Build 6 was in testing on December 25. [Build 7](identity/README.md#nest-preview-02-7)
-needs the matching service, physical device checks and separate approval
-before family testing.
+The [physical-device checks](identity/README.md#verify-the-native-candidate)
+are part of this private test. Keep separate copies of travel documents.
 
 ## Google sign-in and account recovery
 

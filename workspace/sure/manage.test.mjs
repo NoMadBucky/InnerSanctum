@@ -13,7 +13,7 @@ import { savePrivateJSON } from '../preferences.mjs'
 import { archiveFiles, backup, seal, withArchive } from './backup.mjs'
 import { choose, connect, connection, disconnect, renewReader, requireUnlinked, selectAccounts } from './connection.mjs'
 import { lastBackup, newCredentials, parse } from './manage.mjs'
-import { checkPorts, createGateway, exclusive, identity, localTarget, privateDirectory, removeRehearsal, testTarget, validState } from './service.mjs'
+import { checkPorts, createGateway, editorConfig, exclusive, identity, localTarget, privateDirectory, removeRehearsal, testTarget, validState } from './service.mjs'
 
 const scratch = t => {
   const path = mkdtempSync(join(realpathSync(tmpdir()), 'sanctum-finance-test-'))
@@ -80,6 +80,52 @@ test('Finance operator: separate add-only owner and recovery credentials, existi
   await assert.rejects(newCredentials(existing), /already exist/)
   assert.equal(existing.owner.has(), false)
   await assert.rejects(newCredentials({ owner: item(), recovery: { ...item(), read: () => 'wrong' } }), /Keychain/)
+})
+
+test('Finance editor: opt in to one host and user, preserving the local gateway and reader', () => {
+  const host = 'test-mac.example.ts.net', login = 'owner@example.invalid'
+  assert.deepEqual(parse(['editor', '--local']), { action: 'editor' })
+  assert.deepEqual(parse(['editor', '--private', host]), { action: 'editor', host })
+  for (const value of ['', 'localhost', '127.0.0.1', '*.example.ts.net', `${host}:42`, `https://${host}`, `${host}/`, `${host}\n`]) {
+    assert.throws(() => parse(['editor', '--private', value]))
+    assert.throws(() => editorConfig({ host: value, login }))
+  }
+  for (const value of ['foo bar', 'x";', '$host', '', '\n', null, 'a'.repeat(161)]) {
+    assert.throws(() => editorConfig({ host, login: value }))
+  }
+  const output = editorConfig({ host, login })
+  assert(output.includes(readFileSync(join(import.meta.dirname, 'gateway.conf'), 'utf8').trimEnd().slice(0, -1)))
+  assert(output.includes(`if ($http_tailscale_user_login != "${login}")`))
+  assert(output.includes(`if ($http_host != "${host}:8767")`))
+  assert.doesNotMatch(output, /@@|0\.0\.0\.0/)
+})
+
+test('Finance editor: the remote link requires a separate matching editor and both dashboard listeners', tls, async t => {
+  const app = fixture(t), host = 'test-mac.example.ts.net'
+  const port = await serve(t, app, (request, response) => response.end('ready'))
+  const directory = app.target.workspace
+  const read = (tailnet, remote = true) => financeSource({ directory, remote, tailnet, readerPort: port })?.(0, new AbortController().signal)
+  await connect(app, 'both')
+  assert.equal((await read(host)).remoteEditor, undefined)
+  app.rails = () => ({ revoked: true })
+  disconnect(app)
+  app.editor = { host, login: 'owner@example.invalid' }
+  await connect(app, 'local')
+  assert.equal(connection(app).managed.editor, undefined)
+  assert.equal(await read(host), undefined)
+  disconnect(app)
+  await connect(app, 'both')
+  const config = connection(app)
+  assert.equal(config.managed.editor, host)
+  assert(!validFinanceSettings({ ...config, managed: { ...config.managed, access: 'local' } }))
+  assert(!validFinanceSettings({ ...config, managed: { ...config.managed, editor: 'example.com' } }))
+  assert.equal((await read('other.example.ts.net')).remoteEditor, undefined)
+  const result = await read(host)
+  assert.equal(result.remoteEditor, true)
+  assert.equal(result.localEditor, undefined)
+  assert(!JSON.stringify(result).includes(host) && !JSON.stringify(result).includes(app.editor.login))
+  assert.equal((await read(host, false)).localEditor, true)
+  assert.equal((await read(host, false)).remoteEditor, undefined)
 })
 
 test('Finance operator: protect installation identity, exclusive operations and owner-only files', async t => {

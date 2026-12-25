@@ -5,10 +5,11 @@ import { lstatSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loginPasswordItem } from '../keychain.mjs'
+import { editorHost } from '../finance.mjs'
 import { privateJSON, savePrivateJSON } from '../preferences.mjs'
 import { archiveFiles, backup, checkRestore, recover, withArchive } from './backup.mjs'
 import { connect, connection, disconnect, renewReader, requireUnlinked, selectInteractively, unlink } from './connection.mjs'
-import { checkPorts, checkVacant, ensure, exclusive, identity, loadService, localTarget, OperatorError, provision } from './service.mjs'
+import { changeEditor, checkPorts, checkVacant, ensure, exclusive, identity, loadService, localTarget, OperatorError, provision, tailnetOwner } from './service.mjs'
 
 const help = `Inner Sanctum Finance · Mac operator
 
@@ -18,6 +19,8 @@ const help = `Inner Sanctum Finance · Mac operator
   install --empty-household  Create one owner, verify an empty ledger and test recovery
   status                     Check services, isolation and dashboard access
   start | stop               Start and verify, or stop while keeping all volumes
+  editor --private HOST      Prepare the owner-only editor for Tailscale Serve
+  editor --local             Restore the Mac-only editor after removing its route
   connect --local            Show Finance on the localhost dashboard
   connect --both             Show Finance on localhost and private HTTPS
   select                     Choose accounts and verify the read-only connection
@@ -57,6 +60,8 @@ export function parse(args) {
     return { action }
   }
   if (args.length === 2 && action === 'install' && option === '--empty-household') return { action }
+  if (args.length === 2 && action === 'editor' && option === '--local') return { action }
+  if (args.length === 3 && action === 'editor' && option === '--private' && editorHost(path)) return { action, host: path }
   if (args.length === 2 && action === 'connect' && ['--local', '--both'].includes(option)) {
     return { action, access: option.slice(2) }
   }
@@ -142,7 +147,7 @@ export async function restoreNew(target, items, path, getKey = independentKey) {
   return recover(path, key, target, password)
 }
 
-async function main({ action, access, path }) {
+async function main({ action, access, path, host }) {
   if (action === 'help') return console.log(help)
   const target = localTarget()
   const items = nativeItems()
@@ -192,6 +197,7 @@ async function main({ action, access, path }) {
       console.log(`State: ${app.state.phase}. Last verified local backup: ${lastBackup(app) || 'none found'}.`)
       const link = connection(app)
       console.log(`Dashboard: ${!link ? 'disconnected' : link.managed.access === 'both' ? 'localhost and private HTTPS' : 'localhost only'}.`)
+      console.log(`Editor gateway: ${app.editor ? 'Mac and private HTTPS backend (check Serve separately)' : 'Mac only'}.`)
       if (!app.running().length) return console.log('Finance stopped.')
       await app.verify()
       const reader = app.rails('reader', { apiKey: link?.managed.apiKey })
@@ -205,6 +211,12 @@ async function main({ action, access, path }) {
     if (action === 'backup') {
       const directory = await verifiedBackup(app, await items.recovery.read())
       return console.log(`Backup verified by isolated restore: ${basename(directory)}`)
+    }
+    if (action === 'editor') {
+      ensure(!connection(app), 'Disconnect the dashboard before changing the editor gateway.')
+      if (host) ensure(lastBackup(app), requireBackup)
+      await changeEditor(app, host ? tailnetOwner(host) : undefined)
+      return console.log(host ? 'Private editor backend verified. Check Serve separately.' : 'Mac-only editor verified.')
     }
     ensure(lastBackup(app), requireBackup)
     await app.verify()

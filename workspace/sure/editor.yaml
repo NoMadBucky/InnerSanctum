@@ -5,6 +5,6 @@ services:
     environment:
       ALLOWED_HOSTS: "127.0.0.1,${FINANCE_EDITOR_HOST:?Missing editor host}"
   gateway:
-    command: ["nginx", "-c", "/gateway/editor.conf", "-g", "daemon off;"]
+    entrypoint: ["nginx", "-c", "/gateway/editor.conf", "-g", "daemon off;"]
     ports:
       - "127.0.0.1:${FINANCE_PROXY_PORT:?Missing editor port}:18767"
