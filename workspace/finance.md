@@ -34,15 +34,30 @@ sources:
   - resource: https://docs.sure.am/providers/simplefin
   - resource: https://docs.sure.am/providers/snaptrade
   - resource: https://docs.snaptrade.com/docs/broker-access-guide
-  - resource: https://snaptrade.com/privacy-policy
   - resource: https://www.fidelity.com/trading/the-fidelity-account
+  - resource: https://www.fidelity.com/learning-center/smart-money/how-to-open-a-brokerage-account
+  - resource: https://www.fidelity.com/investing/brokerage-account
+  - resource: https://www.fidelity.com/trading/fractional-shares
+  - resource: https://www.fidelity.com/trading/recurring-investments
+  - resource: https://www.fidelity.com/trading/commissions-margin-rates
+  - resource: https://www.fidelity.com/customer-service/need-help-logging-in
+  - resource: https://www.fidelity.com/security/how-two-factor-authentication-works
+  - resource: https://www.fidelity.com/customer-service/how-to-add-trusted-contact
+  - resource: https://www.fidelity.com/customer-service/electronic-funds-transfer
+  - resource: https://www.fidelity.com/spend-save/faqs-move-money
+  - resource: https://www.fidelity.com/trading/faqs-about-account
   - resource: https://www.fidelity.com/customer-service/account-access-rights-overview
-  - resource: https://www.fidelity.com/go/youth-account/faqs
-  - resource: https://schwab.com/teen-account/FAQ
-  - resource: https://schwab.com/fractional-shares
+  - resource: https://www.schwab.com/brokerage
+  - resource: https://www.schwab.com/fractional-shares
+  - resource: https://www.schwab.com/content/how-to-automatically-invest-mutual-funds
+  - resource: https://www.schwab.com/trading/thinkorswim/paper-trading
+  - resource: https://www.schwab.com/investing-starter-kit
   - resource: https://schwab.com/content/how-to-add-manage-authorized-user
+  - resource: https://investor.vanguard.com/accounts-plans/brokerage-accounts
+  - resource: https://investor.vanguard.com/investor-resources-education/etfs/etf-vs-mutual-fund
+  - resource: https://investor.vanguard.com/content/dam/retail/us/en/pdfs/dollar-based-trading-and-recurring-transactions-terms.pdf
+  - resource: https://investor.vanguard.com/client-benefits/investment-fees
   - resource: https://investor.vanguard.com/client/authorized-account-access
-  - resource: https://investor.vanguard.com/accounts-plans/ugma-utma
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb
   - resource: https://github.com/actualbudget/actual/releases/tag/v26.12.0
   - resource: https://actualbudget.org/docs/accounts/
@@ -180,19 +195,101 @@ until that is resolved.
 
 ## Investing together
 
-Use the broker's own app or website for balances, statements, deposits
-and trading. Use separate logins and multifactor authentication wherever
-available. Decide ownership before choosing a broker or depositing seed
-money. US options checked December 25:
+**Decision, December 25: independent ownership.** Each adult opens an
+individual brokerage account in their own name. Each controls their
+login, multifactor authentication, recovery details, deposits, trades
+and withdrawals. Use the broker's app or website to see balances and
+statements. Access works independently of Inner Sanctum and Sure.
 
-| Who should control the account? | Access and funding |
-| --- | --- |
-| An eligible adult | Each opens an individual account and can deposit a cash gift. Both [Fidelity](https://www.fidelity.com/trading/the-fidelity-account) and [Schwab](https://schwab.com/fractional-shares) offer eligible fractional trades from $1. |
-| A teen aged 13–17 who makes the decisions | [Fidelity Youth](https://www.fidelity.com/go/youth-account/faqs) is teen-owned. A parent or guardian with a Fidelity retail relationship opens it, can transfer funds from an eligible account and sees balances and activity. The teen places trades and controls withdrawals. |
-| A teen aged 13–17 and a parent or guardian who both want to trade | [Schwab Teen Investor](https://schwab.com/teen-account/FAQ) is joint, one adult and one teen per account. Logins are separate. Each can place trades independently. The adult can fund it by bank transfer. |
-| An adult managing a minor's investments | With a [custodial UGMA/UTMA](https://investor.vanguard.com/accounts-plans/ugma-utma), the minor owns the gift, which is irrevocable. The adult manages the account until the handover required by state law. |
+**Giving the seed money.** Decide how much to give each person. Once
+each recipient is ready, send the gift to their bank account or write a
+check payable to them. A simple “received” is enough. You do not need
+their brokerage account number, screenshots or sign-in details. Record
+each gift once in the household ledger. Keep the recipients' investments
+outside household Sure, net worth and retirement calculations.
 
-For an adult who wants to review an account with someone else, look for
+### Choosing a broker
+
+US individual, self-directed taxable accounts, checked December 25, 2026.
+[Fidelity](https://www.fidelity.com/trading/the-fidelity-account),
+[Vanguard](https://investor.vanguard.com/accounts-plans/brokerage-accounts)
+and [Schwab](https://www.schwab.com/brokerage) have no opening minimum
+and charge $0 commissions for standard online US-listed stock and
+exchange-traded fund (ETF) trades. Fund expenses and some transaction
+fees can still apply. Check the order preview.
+
+| Broker | What can I buy with $25? | Can I repeat it automatically? | Cost to move the entire account to another broker |
+| --- | --- | --- | --- |
+| Fidelity | [Eligible US stocks and ETFs](https://www.fidelity.com/trading/fractional-shares) from $1. | [Yes](https://www.fidelity.com/trading/recurring-investments), from $1 for eligible stocks and ETFs, funded from a linked bank or brokerage cash. Also supports eligible mutual funds from $10, subject to fund minimums. | [$0](https://www.fidelity.com/trading/commissions-margin-rates) |
+| Vanguard | [Vanguard ETFs](https://investor.vanguard.com/investor-resources-education/etfs/etf-vs-mutual-fund) from $1. Other ETFs require a whole share. | [Vanguard ETFs from $1 and eligible Vanguard mutual funds](https://investor.vanguard.com/content/dam/retail/us/en/pdfs/dollar-based-trading-and-recurring-transactions-terms.pdf). Mutual fund minimums vary. | [May charge $100](https://investor.vanguard.com/client-benefits/investment-fees) for closure and full transfer. |
+| Schwab | [More than 7,000 US-listed stocks and ETFs](https://www.schwab.com/fractional-shares) from $1. | Its standard [automatic plan](https://www.schwab.com/content/how-to-automatically-invest-mutual-funds) covers eligible mutual funds you already hold. Buy ETFs manually. | [$50](https://www.schwab.com/brokerage) |
+
+**How to choose.** For a $25 monthly purchase, Fidelity offers the
+widest choice of automatic investments of the three. Vanguard works
+well for someone who plans to stick to Vanguard ETFs. Those funds can
+also be bought [through other brokers](https://investor.vanguard.com/investor-resources-education/etfs/etf-vs-mutual-fund).
+Schwab's [paperMoney](https://www.schwab.com/trading/thinkorswim/paper-trading)
+lets people practice with simulated portfolios and compare decisions
+without revealing their own balances.
+
+**Fees on small balances.** At Vanguard, elect e-delivery for all
+required documents to waive the $25 annual service fee. Schwab charges
+no standard maintenance or inactivity fee. Fidelity may charge up to $5
+per quarter on balances below $100 held only in the core position after
+over a year without activity beyond core income and reinvestment.
+The transfer fees above concern moving the portfolio to another broker.
+
+**Optional Schwab offer.** Check the [Starter Kit terms](https://www.schwab.com/investing-starter-kit)
+before applying. Eligible new US clients who enroll and deposit at least
+$50 in new money within 30 days of enrollment can get a $50 bonus.
+Enrollment authorizes five $10 stock purchases with the bonus unless
+the owner cancels the orders in a short window. Schwab reports the
+bonus on Form 1099-INT. The regular account leaves the first purchase
+entirely up to the owner.
+
+### Your Fidelity setup checklist
+
+This checklist is for US adults eligible for a self-directed, taxable
+brokerage account. Fidelity has no opening minimum, so you can complete
+steps 1–4 before receiving the gift.
+
+1. **Gather your details.** Have your legal name, birth date, home address,
+   Social Security number and employment details ready for the [application](https://www.fidelity.com/learning-center/smart-money/how-to-open-a-brokerage-account).
+   Keep a government ID handy. Use your own device, email and phone.
+2. **Choose individual ownership.** Go to [The Fidelity Account](https://www.fidelity.com/investing/brokerage-account)
+   and select **Open a brokerage account**. Choose **Individual** and
+   manage it yourself. Start with cash trading; leave margin borrowing
+   and options off. If you use [NetBenefits](https://www.fidelity.com/customer-service/need-help-logging-in)
+   through work, use your existing Fidelity login.
+3. **Apply and secure your login.** Answer the identity, employment and
+   investing questions. Review the agreements and submit the application
+   yourself. Complete any verification Fidelity requests. Use a unique
+   password, your own recovery details and [multifactor authentication](https://www.fidelity.com/security/how-two-factor-authentication-works).
+   Sign back in and check that you are the sole owner.
+4. **Link your bank.** Once approved, [link your own checking account](https://www.fidelity.com/customer-service/electronic-funds-transfer)
+   for electronic funds transfer (EFT). Your name must match exactly on
+   both accounts. Finish bank verification before requesting a transfer.
+5. **Transfer the gift once.** When the gift is available in checking,
+   start a one-time transfer at Fidelity. Choose **From: checking** and
+   **To: your individual brokerage account**. Verify the amount and
+   confirm once. If the transfer is pending, wait for it to post.
+6. **Confirm the deposit.** Check the amount in account activity and look
+   under **Balances** for **Cash available to trade**. A [deposit hold](https://www.fidelity.com/spend-save/faqs-move-money)
+   can delay withdrawals even when you can trade. Find your statements
+   and tax forms so you know where to look later.
+
+**Setup is complete** when you can sign in independently and see the
+posted deposit. Fidelity holds uninvested money in the [core position](https://www.fidelity.com/trading/faqs-about-account).
+Buying a stock or ETF takes a separate order. You decide whether and
+when to invest.
+
+### Sharing by choice
+
+Keep passwords and verification codes private. An optional [trusted contact](https://www.fidelity.com/customer-service/how-to-add-trusted-contact)
+gives Fidelity someone to call about a concern. This designation grants
+no account access or trading authority.
+
+If an owner later chooses to share account details, options include
 [Fidelity Inquiry Access](https://www.fidelity.com/customer-service/account-access-rights-overview),
 [Schwab view-only access](https://schwab.com/content/how-to-add-manage-authorized-user)
 or [Vanguard Information-only Access](https://investor.vanguard.com/client/authorized-account-access).
@@ -200,28 +297,21 @@ These permissions let another person see account information without
 granting trading or withdrawal rights. They are separate from consent
 to send account data to another service.
 
-Treat a gift to someone else's individual account as money leaving the
-household. Keep their holdings out of household net worth and retirement
-funding, even if the parent has viewing rights. For joint accounts, agree
-on how to account for ownership first. Access alone never selects an asset.
-
 [Sure's SnapTrade integration](https://docs.sure.am/providers/snaptrade)
 is in beta. It lists Fidelity, Schwab and Vanguard among compatible brokers.
 The [access guide](https://docs.snaptrade.com/docs/broker-access-guide)
 distinguishes OAuth application approval from broker availability.
-[SnapTrade's privacy policy](https://snaptrade.com/privacy-policy) says its
-service is intended for adults. Leave minors' records out of that service.
-We haven't verified specific joint, custodial or delegated accounts for
-sync. Connections are managed per Sure family. Start with voluntary
-summaries; confirm the exact account, consent and read scope separately
-before connecting anything.
+Connections are managed per Sure family. Any future private portfolio
+sync needs separate authorization by its owner and a verified read scope.
 
 The [workspace](README.md) has one owner. An unlocked session opens the
 whole dashboard. Give collaborators a separate sign-in to a space limited
 to investment research. Start with a shared watchlist, notes on why a fund
 is interesting, and three fictional portfolios with the same starting
-balance. Compare allocations and returns against a common benchmark. These
-are proposed features. No one needs to disclose a real balance to join.
+balance. Compare allocations and returns against a common benchmark.
+Let each owner choose whether to share a summary, who can see it and
+when to stop sharing. These are proposed features. No one needs to
+disclose a real balance to join.
 
 For real accounts, [Sure's family sharing](https://docs.sure.am/guides/app-features/family-sharing)
 supports view only, annotation and full control per account. Even view only
