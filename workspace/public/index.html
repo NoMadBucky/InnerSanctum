@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/projector.css">
   <link rel="stylesheet" href="/systems.css">
   <link rel="stylesheet" href="/genealogy.css">
+  <link rel="stylesheet" href="/finance.css">
   <link rel="stylesheet" href="/explore.css">
   <link rel="stylesheet" href="/locations.css">
   <link rel="stylesheet" href="/xray.css">
@@ -165,6 +166,7 @@
             <button data-view="files" aria-pressed="false">Files <span></span></button>
             <button data-view="assets" aria-pressed="false">Media assets <span></span></button>
             <a id="open-tasks" href="#tasks" hidden>Tasks <span></span></a>
+            <a id="open-finance" href="#finance" hidden>Finance</a>
             <button data-view="areas" aria-pressed="false">Areas <span></span></button>
               <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
@@ -860,6 +862,55 @@
             <p id="week-hint" class="hint" hidden>Overdue and due through the next seven days, followed by plans to review.</p>
             <div id="date-rows"></div>
           </section>
+        </section>
+        <section id="finance" aria-labelledby="finance-title" hidden>
+          <div class="finance-head">
+            <h1 id="finance-title" tabindex="-1">Finance</h1>
+            <div>
+              <span>Sure · Read only</span>
+              <button id="finance-refresh" class="text-button"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
+            </div>
+          </div>
+          <p id="finance-status" role="status"></p>
+          <div id="finance-body" hidden>
+            <dl id="finance-worth"></dl>
+            <div class="finance-overview">
+              <div>
+                <h2>Accounts</h2>
+                <p id="finance-checked"></p>
+                <div id="finance-accounts"></div>
+              </div>
+              <div>
+                <div class="split">
+                  <h2>Activity</h2>
+                  <select id="finance-month" aria-label="Activity month"></select>
+                </div>
+                <p id="finance-period"></p>
+                <dl id="finance-cash"></dl>
+                <h3>Spending by category</h3>
+                <div id="finance-categories"></div>
+                <p class="finance-note">Spending includes one-time purchases. Transfers, card and loan payments, and investment activity are separate.</p>
+              </div>
+            </div>
+            <div class="finance-review">
+              <h2>Transactions</h2>
+              <div class="finance-filters">
+                <input id="finance-search" type="search" autocomplete="off" maxlength="160" aria-label="Search transactions" placeholder="Name or category">
+                <select id="finance-account" aria-label="Filter by account"></select>
+                <select id="finance-kind" aria-label="Filter by activity">
+                  <option value="">All activity</option>
+                  <option value="review">Uncategorized</option>
+                  <option value="income">Income</option>
+                  <option value="spending">Spending</option>
+                  <option value="transfers">Transfers &amp; payments</option>
+                  <option value="investments">Investments</option>
+                </select>
+              </div>
+            </div>
+            <p id="finance-count" role="status"></p>
+            <ul id="finance-rows"></ul>
+            <button class="text-button" id="finance-more" hidden>Show more transactions</button>
+          </div>
         </section>
         <section id="tasks" aria-labelledby="tasks-title" hidden>
           <div class="split">

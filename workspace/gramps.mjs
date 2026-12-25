@@ -1,8 +1,36 @@
 import { responseJSON } from './response-json.mjs'
 import { privateJSON } from './preferences.mjs'
+import { loginPasswordItem } from './keychain.mjs'
 
 const address = 'http://127.0.0.1:5055/'
 export const verifiedTree = 'Verified Wisconsin'
+const savedLogin = loginPasswordItem('local.innersanctum.workspace.gramps', 'verified-wisconsin')
+
+function credentials({ username, password }) {
+  if (typeof username !== 'string' || !username.trim() || username.length > 256
+      || typeof password !== 'string' || !password || password.length > 1024) return null
+  return { username: username.trim(), password }
+}
+
+// The server has already checked the grant. Never pass it to the reader.
+export function genealogyRequest(input) {
+  const fields = Object.keys(input).length
+  if (fields === 2 && ['status', 'open'].includes(input.action)) return { action: input.action }
+  if (fields === 3 && input.action === 'forget' && input.confirm === true) return { action: 'forget', confirm: true }
+  const login = credentials(input)
+  if (!login) return null
+  if (fields === 3) return login
+  return fields === 4 && input.remember === true ? { ...login, remember: true } : null
+}
+
+// Encode the two fields as one whitespace-free value for security(1)'s stdin.
+// Only the Keychain protects it. Never include it in a result or diagnostic.
+const encode = login => Buffer.from(JSON.stringify(login)).toString('base64url')
+function decode(value) {
+  const login = credentials(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
+  if (!login || encode(login) !== value) throw new Error('Invalid saved sign-in')
+  return login
+}
 
 // Read only the public application shell. Never forward a dashboard grant.
 export async function grampsStatus(signal, get = fetch) {
@@ -79,20 +107,43 @@ function assemble(metadata, records, groups, checked) {
   }
 }
 
-// A sign-in authorizes one bounded read, never a reusable Gramps session
-// in the browser. The dashboard grant, cookies and URL stay out of Gramps.
-export function genealogySource({ transport = fetch, now = Date.now, directory } = {}) {
+// Both listeners share one reader. Only an explicit open reads the saved
+// login. Every open authenticates afresh and checks the database again.
+export function genealogySource({ transport = fetch, now = Date.now, directory, keychain = savedLogin } = {}) {
   let busy = false, next = 0
-  return async function read({ username, password }, job) {
-    if (busy || now() < next) return { error: 'busy' }
+  async function read(input, job) {
+    job.throwIfAborted()
+    if (input.action === 'status') {
+      try { return { saved: await keychain.has(job) } } catch { return { error: 'keychain' } }
+    }
+    const forget = input.action === 'forget' && input.confirm === true
+    if (busy || (!forget && now() < next)) return { error: 'busy' }
     busy = true
-    next = now() + 1000
     const signal = AbortSignal.any([job, AbortSignal.timeout(30_000)])
     const options = { credentials: 'omit', redirect: 'error', signal }
     try {
+      if (forget) {
+        try {
+          await keychain.remove(signal)
+          return { saved: false }
+        } catch { return { error: 'keychain' } }
+      }
+      let login
+      if (input.action === 'open') {
+        try {
+          const value = await keychain.read(signal)
+          if (value === null) return { error: 'missing' }
+          login = decode(value)
+        } catch { return { error: 'keychain' } }
+      } else {
+        login = credentials(input)
+        if (input.action || !login) return { error: 'invalid' }
+      }
+      signal.throwIfAborted()
+      next = now() + 1000
       const auth = await transport(`${address}api/token/`, {
         ...options, method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(login),
       })
       if ([401, 403, 429].includes(auth.status)) {
         await auth.body?.cancel()
@@ -132,9 +183,24 @@ export function genealogySource({ transport = fetch, now = Date.now, directory }
       const tree = assemble(metadata, records, groups, now())
       const preference = directory && privateJSON(directory, 'genealogy-start.json', null, 1024)
       if (preference) tree.starts = startingPeople(records, preference)
+      if (!input.action && input.remember === true) {
+        // Save only after the entire verified snapshot passed validation.
+        // A storage failure still allows this one authorized visit.
+        try {
+          if (await keychain.has(signal)) tree.save = 'exists'
+          else {
+            signal.throwIfAborted()
+            await keychain.add(encode(login), signal)
+            tree.save = 'saved'
+          }
+        } catch { tree.save = 'unconfirmed' }
+        signal.throwIfAborted()
+      }
       return tree
     } finally {
       busy = false
     }
   }
+  read.supportsKeychain = true
+  return read
 }

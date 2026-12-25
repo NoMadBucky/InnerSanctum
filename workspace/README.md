@@ -102,8 +102,11 @@ Agenda. Select a view to open it, then select it again to collapse it.
   sessions and successful route checks each answer different questions.
   There is no NAS package inventory.
 - **Genealogy** (`/#genealogy`) opens the
-  [verified tree](gramps/README.md) on either private dashboard. Sign
-  in separately with Gramps. The diagram opens on your matching record.
+  [verified tree](gramps/README.md) on either private dashboard. Sign in
+  with Gramps. Optionally select **Remember in Mac Keychain** before
+  signing in. Then **Open my tree** works in any unlocked tab, including
+  remembered browsers. **Close tree → Forget sign-in** removes the login
+  from both dashboards. The diagram opens on your matching record.
   Select **Browse** for the furthest generation and filter by parent.
   **Earliest birth** jumps to the earliest dated ancestor. Choose any
   generation, follow the path between relatives, or search by name or
@@ -278,7 +281,7 @@ In this checkout, search `graph zoom` for [Exploring projects and files](library
 or `source boundaries` for [Data sources and access](data-sources.md).
 The guides distinguish the working map from proposed cross-source catalogs.
 Try `Graphiti Gephi` for the [graph research](graph-research.md) or
-`Sure budget` for the [Finance Plan comparison](finance.md).
+`Sure budget` for [Household finance with Sure](finance.md).
 The [future development list](index.md#future-development)
 includes Notion, Logseq, Obsidian, Logic Pro and Home Hub.
 
@@ -376,6 +379,51 @@ Office previews extract plain text from DOCX, XLSX and PPTX. Formatting and
 graphics are omitted. Preview limits are 2 MiB for plain text, 4 MiB for SVG,
 12 MiB for fonts, 32 MiB for supported Office files and 128 MiB for other
 supported media. Extracted text is capped at 2,000,000 bytes.
+
+## Household finance
+
+The [Sure trial](finance.md) uses fictional records. To repeat it on a
+Mac with Docker Desktop running and the workspace dependencies installed:
+
+```sh
+node workspace/sure/trial.mjs --preview
+```
+
+The [runner](sure/trial.mjs) starts a uniquely named [Compose project](sure/compose.yaml)
+on the local Docker socket. It may pull three pinned images. No host ports
+or private folders are shared. It reads the API inside the web container,
+checks the balances and transactions, and removes the project and temporary
+credentials. If interrupted, use the printed project name to identify only
+that trial's resources. The optional `--preview` writes a self-contained
+`Finance.html` in a new temporary folder. Open it locally, switch months,
+filter by account and try **Uncategorized**. Delete the folder when done.
+Omit `--preview` to run the checks alone.
+
+In the dashboard, **Finance** (`/#finance`) is available on unlocked
+localhost only when the [reader](finance.mjs) is configured at startup.
+The trial leaves this setting alone. The following describes the design
+for a separately approved connection:
+
+- Use a dedicated local Sure endpoint at `http://127.0.0.1:3077` with a
+  **read** key. Verify that the intended service exclusively owns the port
+  before enabling the reader. The browser cannot specify a URL, key or
+  account ID. Sure permissions constrain what the key can read.
+- In the owner-only [workspace directory](#access-and-data), `sure.json`
+  (mode `0600`) holds `key` and `accounts`. Each account has a distinct
+  Sure `id` (UUID) and an optional `through` date (`YYYY-MM-DD`) for the
+  latest statement or valuation the owner verified. Missing dates display
+  as unknown. The read timestamp tells when Sure was queried.
+- Only the selected active USD accounts in Sure reports count. Unlisted
+  accounts stay outside the view. The reader accepts up to 32 accounts
+  and 2,000 source transactions per month, including excluded entries.
+  It withholds all figures on incomplete pages, missing accounts, invalid
+  amounts or mixed currencies. The selector covers the current month
+  and 11 earlier months. Account balances always show the current values.
+- A remembered localhost browser can open Finance. Leaving Finance or
+  locking clears the view. No financial rows go to Home, the Orb, Chat,
+  OKF, browser storage or the private HTTPS listener. To disconnect,
+  lock open sessions, remove the private configuration and revoke the
+  read key in Sure. The next dashboard start hides the shortcut.
 
 ## Tasks and highlights
 
@@ -1358,6 +1406,8 @@ prevent either listener from starting:
 
 - `mailbox.mjs` and the banner files in `public/`: `lake.js`,
   `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
+- `finance.mjs`, `public/finance.js` and `public/finance.css`. The server
+  never needs the disposable `sure/` project.
 - `clusters.mjs`, `mac-locations.mjs`, `universe.mjs` and `trending.mjs`. Keep the `explore`, `locations`,
   `universe`, `xray` and `trending` JavaScript and CSS files in `public/`
   alongside `bridges.js`, `roots.js` and `camera.js`.
@@ -1509,7 +1559,9 @@ before the change. The following example uses a placeholder hostname.
   The [mailbox.org setup helper](mailbox.md) stores the primary address and
   dedicated IMAP app password together in a separate, non-syncing login
   Keychain item, service `local.innersanctum.workspace.mailbox`, account
-  `personal-imap`.
+  `personal-imap`. The optional [Gramps sign-in](gramps/README.md#remembering-a-gramps-sign-in)
+  uses the Mac login Keychain, service `local.innersanctum.workspace.gramps`,
+  account `verified-wisconsin`.
   The server never returns saved secrets to clients.
 - The owner-only `universe.json` (mode `0600`) contains versioned map
   settings and owner annotations in plain JSON. An occurrence key is a

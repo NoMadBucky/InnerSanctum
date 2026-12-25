@@ -2,6 +2,43 @@
 
 ## 2026-12-25
 
+* **[Saved Gramps sign-in](workspace/gramps/README.md#remembering-a-gramps-sign-in)
+  · private release at 12:00 CST.** With **Remember in Mac Keychain**
+  selected, the Mac saves the sign-in after a successful read of
+  Verified Wisconsin. **Open my tree**
+  works on either unlocked dashboard, including remembered browsers.
+  **Forget sign-in** removes the item for both. The starting preference
+  and 15-minute tree lifetime are unchanged. Tests used fictional logins
+  and simulated storage. Publication made no Keychain or Gramps changes.
+  Snapshot `447fc1f69f37005a` passed 356 dashboard tests. Preserved
+  `bdb0e372010585fb` and rehearsed rollback before restarting only
+  `local.innersanctum.workspace`. Localhost, the loopback backend and
+  private HTTPS each matched the entry page and 70 assets, hid 195 paths
+  and denied 33 anonymous POSTs plus three Gramps actions. Fresh Chromium
+  and WebKit tabs stayed locked. Both listeners remained on loopback,
+  Tailscale routes stayed unchanged and Funnel stayed off.
+* **[Genealogy](workspace/gramps/README.md#viewing-the-tree-in-inner-sanctum)
+  · private release at 11:45 CST.** Both dashboards now center the tree
+  on a unique match to an owner-only Mac preference after Gramps sign-in.
+  If the match is missing or ambiguous, the viewer chooses a record.
+  Browse generations, follow either parent’s line, jump to the earliest
+  dated birth and return to the starting person. Only visible records
+  in Verified Wisconsin supply relationships. Tested with fictional
+  families; the live match and ancestry depth await the owner's sign-in.
+  Snapshot `bdb0e372010585fb` passed all 350 dashboard tests. Preserved
+  `5429884f558ee111` and rehearsed rollback before restarting only
+  `local.innersanctum.workspace`. On localhost, the loopback backend and
+  private HTTPS, the entry page and 70 assets matched. Each returned 404
+  for 185 private paths and 403 for 33 anonymous POSTs. Fresh Chromium and
+  WebKit tabs stayed locked. Both listeners remained on loopback, Tailscale
+  routes stayed unchanged and Funnel stayed off.
+* **[Household finance with Sure](workspace/finance.md) · local trial.**
+  Added a [read-only Finance view](workspace/README.md#household-finance)
+  for selected accounts, net worth, spending by category and transaction
+  review. Verified seven fictional balances, split purchases, transfers
+  and two months of activity against Sure v2026.12.9. Removed the disposable
+  services. Documented separate brokerage access for future collaboration.
+  No live Finance deployment, real accounts, imports or invitations.
 * **[Finance Plan](workspace/finance.md) · research only.** Compared
   Sure, Wealthfolio and Actual Budget for a single household ledger,
   retirement scenarios and investment collaboration. Documented sharing

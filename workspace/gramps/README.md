@@ -14,7 +14,8 @@ search for the verified tree in the Orb. **Open research** shows matching
 active areas and open Personal tasks independently of Gramps. Verify
 those leads against the sources before adding anything to the tree.
 
-Sign in with Gramps in the panel to load a read-only copy. Only visible
+Sign in with Gramps in the panel or choose **Open my tree** with a
+[saved sign-in](#remembering-a-gramps-sign-in). Only visible
 records in **Verified Wisconsin** enter the tree. Verification follows
 the curation of that database. Check individual citations in Gramps Web.
 **Open research** disappears while the tree is open.
@@ -23,7 +24,7 @@ the curation of that database. Check individual citations in Gramps Web.
   dates and Gramps IDs. If none match, search for the right record.
   **Change start** picks another starting person for this visit only.
 * **Browse** opens the furthest generation. Choose a parent's name to
-  follow that line back as far as the records go. Select any row in
+  follow that line back and see its earliest dated birth. Select a row in
   **Generations** to see its members. Parents are one generation back.
   The count includes all recorded parent relationships, including adoption.
   Shared ancestors count once, on their longest line. A warning appears
@@ -50,18 +51,48 @@ The [reader](../gramps.mjs) sends the credentials to the fixed loopback
 token endpoint on the Mac. It checks the database name before requesting
 people or families. The tab receives only names, display IDs, birth and
 death event types and dates, family links, starting choices, counts
-and load time. The dashboard never saves Gramps credentials, tokens or
-records to disk. Tokens stay on the Mac. A browser password manager
-may offer to save credentials separately.
+and load time, plus the result of a requested save. The dashboard
+keeps Gramps tokens in memory on the Mac for a single read. It never
+persists tokens or family records. A browser password manager may offer
+to save credentials separately.
 
 **Close tree**, dashboard lock, reload or the 15-minute limit clears
-the display. Sign in again to see recent edits. The reader stops on
+the display. Open the tree again to see recent edits. The reader stops on
 unexpected tree names, incomplete results, more than 5,000 people or
 families, or a 30-second timeout. No Gramps port is exposed by the panel.
 
 On localhost, **Connections → Gramps Web** also checks the application
 page and offers a separate tab for the full app. Sign out there
 separately. This shortcut is available only on the Mac.
+
+## Remembering a Gramps sign-in
+
+**Anyone who can access either unlocked dashboard can use the saved
+sign-in**, including a [remembered browser](../README.md#stay-signed-in-on-a-personal-browser).
+The dashboard only reads the tree. The account itself may have broader
+permissions. Prefer a read-only Gramps account if it can see the records
+you need.
+
+1. In **Home → Genealogy**, enter your Gramps username and password.
+   Select **Remember in Mac Keychain** and choose **Sign in to Gramps**.
+   Leave the box unchecked for a single visit.
+2. After a complete read of **Verified Wisconsin**, the Mac adds and
+   checks one item in its login Keychain. It keeps any existing item.
+   If saving cannot be confirmed, reopen Genealogy to check the result.
+3. Next time, choose **Open my tree**. Opening the panel checks only
+   whether the item exists. The button starts a fresh Gramps sign-in and
+   database check. The browser never receives the saved credentials.
+   **Sign in once** lets you use different details for one visit.
+4. To remove or change a saved login, close the tree, choose **Forget
+   sign-in** and confirm **Forget on both dashboards**. This removes
+   the Keychain item. It leaves the Gramps account, the starting person
+   and copies already open in other tabs alone. Lock those tabs to clear
+   them immediately. To save a new login, repeat step 1.
+
+If Keychain is unavailable, you can still sign in manually. The item
+in Keychain Access has service `local.innersanctum.workspace.gramps`
+and account `verified-wisconsin`. Keep credentials out of chat, shell
+commands, settings files and the repository.
 
 ## Bringing in research
 

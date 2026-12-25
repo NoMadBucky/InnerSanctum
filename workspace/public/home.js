@@ -359,6 +359,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, goal: 'Gramps Web verified family tree research',
       run: () => go('#genealogy') }] : []),
     ...(data.weather ? [{ name: 'Conditions', goal: 'Weather observations and hourly forecast', run: () => go('#conditions') }] : []),
+    ...(data.finance ? [{ name: 'Finance', goal: 'Sure household accounts net worth spending transactions', run: () => go('#finance') }] : []),
     { name: 'Project map', run: () => go('#explore') },
     { name: 'Project progress', run: () => go('#explore/progress') },
     { name: 'Locations and copies', run: () => go('#explore/locations') },

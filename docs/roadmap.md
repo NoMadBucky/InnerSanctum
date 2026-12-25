@@ -1,6 +1,6 @@
 # InnerSanctum roadmap
 
-**Proposed.** The workspace priorities below were updated December 24,
+**Proposed.** The workspace priorities below were updated December 25,
 2026. The OKF prototype plan dates from November 25. Scheduling and
 approval for live operations are separate decisions.
 
@@ -58,6 +58,12 @@ approval for live operations are separate decisions.
    and find a saved path on a disconnected drive. Review navigation on a
    physical phone before extending coverage. A wider [source register](../workspace/data-sources.md#one-record-per-scope)
    and milestone history remain planned.
+6. **[Household finance with Sure](../workspace/finance.md).** Review
+   net worth, income, spending and daily transactions first. The
+   [read-only trial](../workspace/README.md#household-finance) reconciled
+   two fictional months. Check statement imports, recovery and release
+   support before using private records. Add investment performance,
+   separately authenticated collaboration and retirement planning later.
 
 See the [change log](../log.md) for dashboard release checks.
 Public feed checks used no credentials. Automated Inbox tests use simulated
@@ -70,7 +76,6 @@ the exact target, action, verification and rollback.
 | --- | --- |
 | [Notion, Logseq and Obsidian](../workspace/knowledge-sources.md) | Can I find a page, block, database row or vault note and follow its links back to the right source? |
 | [Logic Pro](../workspace/logic-pro.md) | Can I listen to a mix, locate the session on an offline drive and restore an editable copy? |
-| [Finance Plan](../workspace/finance.md) | Can one ledger support daily spending, net worth and retirement planning in Inner Sanctum while keeping shared investment portfolios separate? Compare Sure, Wealthfolio and Actual Budget with fictional accounts. |
 | [AT Protocol Spaces](../workspace/atproto-spaces.md#airspace-and-colibri) | Can a read-only channel view retain group boundaries and authorship with synthetic Colibri records? |
 | [Graph research](../workspace/graph-research.md) | Can a corrected link keep its earlier evidence and effective date without sending private data off the Mac? |
 | [Family contributions and sharing](../workspace/media-archive.md#remote-family-access) | Can family members submit originals directly to private NAS storage and browse selected albums securely from elsewhere? |

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { genealogySource } from './gramps.mjs'
+import { loginPasswordItem } from './keychain.mjs'
 import { ancestryFrom } from './public/genealogy.js'
 
 const input = { username: 'fixture', password: 'test-passphrase', grant: 'never forwarded' }
@@ -59,6 +60,155 @@ test('Gramps sign-in builds a new restricted snapshot from verified metadata and
   assert.deepEqual(result.families, [{ parents: [0], children: [1] }])
   assert.equal(result.citations, 4)
   assert.doesNotMatch(JSON.stringify(result), /handle-|private value|fixture|passphrase|never forwarded|not-visible/)
+})
+
+function rememberedFixture() {
+  const events = []
+  let time = 0
+  const state = { value: null, events, metadata, people, logins: [] }
+  state.keychain = {
+    async has() { events.push('has'); return state.value !== null },
+    async read() { events.push('read'); return state.value },
+    async add(value) { events.push('add'); state.value = value },
+    async remove() { events.push('remove'); state.value = null },
+  }
+  state.read = genealogySource({
+    keychain: state.keychain, now: () => time += 2000,
+    transport: async (url, options) => {
+      const { pathname, origin } = new URL(url)
+      assert.equal(origin, 'http://127.0.0.1:5055')
+      assert.equal(options.redirect, 'error')
+      events.push(pathname)
+      if (pathname === '/api/token/') {
+        state.logins.push(JSON.parse(options.body))
+        return Response.json({ access_token: 'session-only' }, { status: state.status ?? 200 })
+      }
+      assert.equal(options.method, 'GET')
+      assert.equal(options.headers.Authorization, 'Bearer session-only')
+      return Response.json({ '/api/metadata/': state.metadata, '/api/people/': state.people, '/api/families/': families }[pathname])
+    },
+  })
+  return state
+}
+
+test('Gramps remembers only by opt-in, after a complete read, and signs in afresh without exposing the login', async () => {
+  const f = rememberedFixture()
+  const login = { username: 'fixture-reader', password: '  test “雪” " \\ $ ;\nfield\t ' }
+  assert.deepEqual(await f.read({ action: 'status' }, signal), { saved: false })
+  const paths = ['/api/token/', '/api/metadata/', '/api/people/', '/api/families/']
+  assert.equal((await f.read(login, signal)).save, undefined)
+  assert.deepEqual(f.events.splice(0), ['has', ...paths])
+  const first = await f.read({ ...login, remember: true }, signal)
+  assert.equal(first.save, 'saved')
+  assert.deepEqual(f.events.splice(0), [...paths, 'has', 'add'])
+  assert.match(f.value, /^[\w-]+$/)
+  assert.deepEqual(JSON.parse(Buffer.from(f.value, 'base64url')), login)
+  assert.deepEqual(await f.read({ action: 'status' }, signal), { saved: true })
+  const next = await f.read({ action: 'open' }, signal)
+  assert.deepEqual(f.events.splice(0), ['has', 'read', ...paths])
+  assert.deepEqual(f.logins, [login, login, login])
+  assert.deepEqual(next.people, first.people)
+  assert.doesNotMatch(JSON.stringify([first, next]), /fixture-reader|session-only|雪|password|username/)
+  assert.equal(JSON.stringify(first).includes(f.value), false)
+  const saved = f.value
+  assert.equal((await f.read({ ...input, remember: true }, signal)).save, 'exists')
+  assert.equal(f.value, saved)
+  assert.deepEqual(f.events.splice(0), [...paths, 'has'])
+  assert.deepEqual(await f.read({ action: 'forget', confirm: true }, signal), { saved: false })
+  assert.deepEqual(await f.read({ action: 'open' }, signal), { error: 'missing' })
+  assert.deepEqual(f.events, ['remove', 'read'])
+})
+
+test('Gramps never saves a failed or partial sign-in and checks Verified Wisconsin again on saved access', async () => {
+  const f = rememberedFixture()
+  const connect = () => f.read({ ...input, remember: true }, signal)
+  f.status = 401
+  assert.deepEqual(await connect(), { error: 'login' })
+  f.status = 200
+  f.metadata = { database: { name: 'Other' } }
+  assert.deepEqual(await connect(), { error: 'tree' })
+  f.metadata = metadata
+  f.people = []
+  await assert.rejects(connect(), /Tree changed/)
+  assert.equal(f.value, null)
+  assert.ok(f.events.every(event => event.startsWith('/api/')))
+  f.people = people
+  await connect()
+  const saved = f.value
+  f.events.length = 0
+  f.metadata = { database: { name: 'Other' } }
+  assert.deepEqual(await f.read({ action: 'open' }, signal), { error: 'tree' })
+  assert.deepEqual(f.events.splice(0), ['read', '/api/token/', '/api/metadata/'])
+  f.status = 403
+  assert.deepEqual(await f.read({ action: 'open' }, signal), { error: 'login' })
+  assert.deepEqual(f.events, ['read', '/api/token/'])
+  assert.equal(f.value, saved)
+})
+
+test('Gramps handles a locked or damaged Keychain without leaking details or blocking one-time sign-in', async () => {
+  const f = rememberedFixture()
+  const denied = async () => { throw new Error('sensitive diagnostic') }
+  f.value = 'bad data'
+  assert.deepEqual(await f.read({ action: 'open' }, signal), { error: 'keychain' })
+  f.keychain.has = f.keychain.read = f.keychain.remove = denied
+  for (const action of ['status', 'open', 'forget']) {
+    assert.deepEqual(await f.read({ action, confirm: true }, signal), { error: 'keychain' })
+  }
+  assert.equal(f.logins.length, 0)
+  const result = await f.read({ ...input, remember: true }, signal)
+  assert.equal(result.save, 'unconfirmed')
+  assert.equal(result.people.length, 2)
+  assert.doesNotMatch(JSON.stringify(result), /diagnostic|fixture|test-passphrase/)
+  assert.equal((await f.read(input, signal)).people.length, 2)
+})
+
+test('Gramps lock cancels a late Keychain read or save and overlapping requests cannot change the login', async () => {
+  for (const method of ['read', 'has']) {
+    const f = rememberedFixture(), job = new AbortController()
+    const { username, password } = input
+    const started = Promise.withResolvers(), reply = Promise.withResolvers()
+    f.keychain[method] = async () => { started.resolve(); return reply.promise }
+    const task = f.read(method === 'has' ? { username, password, remember: true } : { action: 'open' }, job.signal)
+    await started.promise
+    assert.deepEqual(await f.read({ action: 'forget', confirm: true }, signal), { error: 'busy' })
+    job.abort()
+    reply.resolve(method === 'has' ? false : Buffer.from(JSON.stringify({ username, password })).toString('base64url'))
+    await assert.rejects(task, { name: 'AbortError' })
+    assert.equal(f.value, null)
+    assert.equal(f.logins.length, method === 'read' ? 0 : 1)
+  }
+})
+
+test('Gramps login Keychain uses a pinned file, metadata-only status, add-only stdin and verified removal', async () => {
+  const requests = []
+  let value = null
+  const item = loginPasswordItem('example.service', 'test-only', async (args, options) => {
+    requests.push(args)
+    assert.equal(options.signal, signal)
+    assert.doesNotMatch(args.join(' '), /example_encoded/)
+    if (args[0] === '-i') {
+      assert.deepEqual(args, ['-i'])
+      assert.match(options.input, /^add-generic-password -s example\.service -a test-only -w example_encoded [\w./-]+\/Library\/Keychains\/login\.keychain-db\n$/)
+      value = 'example_encoded'
+      return ''
+    }
+    assert.match(args.at(-1), /\/Library\/Keychains\/login\.keychain-db$/)
+    if (args[0] === 'delete-generic-password') value = null
+    return value
+  })
+  assert.equal(await item.has(signal), false)
+  assert.equal(requests[0].includes('-w'), false)
+  for (const invalid of ['invalid input', 'two\ncommands', 'a'.repeat(4000), '-U']) {
+    await assert.rejects(item.add(invalid, signal))
+  }
+  await item.add('example_encoded', signal)
+  assert.ok(requests[2].includes('-w'))
+  await item.remove(signal)
+  assert.deepEqual(requests.map(args => args[0]), ['find-generic-password', '-i', 'find-generic-password',
+    'delete-generic-password', 'find-generic-password'])
+  const failed = loginPasswordItem('example.service', 'test-only', async () => 'unchanged')
+  await assert.rejects(failed.add('example_encoded', signal), /Keychain unavailable/)
+  await assert.rejects(failed.remove(signal), /Keychain unavailable/)
 })
 
 test('Gramps resolves a private starting preference only inside the signed-in verified tree', async t => {

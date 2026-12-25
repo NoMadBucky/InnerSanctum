@@ -1,11 +1,14 @@
 ---
 type: Reference
-title: Choosing financial apps
-description: Compare Sure, Actual Budget and Wealthfolio for household finances, investment tracking, retirement planning and sharing selected portfolios.
+title: Household finance with Sure
+description: Review household balances and spending in the read-only Sure trial. Plan for personal investing, separate access and retirement.
 tags: [finance, investments, retirement, planning, research, privacy]
 sources:
   - resource: Household finance and investment collaboration goals, 2026-12-25
   - resource: /workspace/README.md
+  - resource: /workspace/finance.mjs
+  - resource: /workspace/sure/trial.mjs
+  - resource: /workspace/sure/household.rb
   - resource: https://github.com/we-promise/sure
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.9
@@ -17,6 +20,7 @@ sources:
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/family.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/account_sharings_controller.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/accounts/_account.json.jbuilder
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/transactions/_transaction.json.jbuilder
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/compose.example.yml
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/docker.md
@@ -29,6 +33,16 @@ sources:
   - resource: https://docs.sure.am/guides/app-features/csv-imports
   - resource: https://docs.sure.am/providers/simplefin
   - resource: https://docs.sure.am/providers/snaptrade
+  - resource: https://docs.snaptrade.com/docs/broker-access-guide
+  - resource: https://snaptrade.com/privacy-policy
+  - resource: https://www.fidelity.com/trading/the-fidelity-account
+  - resource: https://www.fidelity.com/customer-service/account-access-rights-overview
+  - resource: https://www.fidelity.com/go/youth-account/faqs
+  - resource: https://schwab.com/teen-account/FAQ
+  - resource: https://schwab.com/fractional-shares
+  - resource: https://schwab.com/content/how-to-add-manage-authorized-user
+  - resource: https://investor.vanguard.com/client/authorized-account-access
+  - resource: https://investor.vanguard.com/accounts-plans/ugma-utma
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb
   - resource: https://github.com/actualbudget/actual/releases/tag/v26.12.0
   - resource: https://actualbudget.org/docs/accounts/
@@ -52,14 +66,14 @@ sources:
 generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
 ---
 
-# Choosing financial apps
+# Household finance with Sure
 
-**Finance Plan · December 25, 2026 · Research only.** **Sure** is the
-preferred candidate for a single household ledger behind a native Inner
-Sanctum Finance view. Compare **Wealthfolio** if investment returns or
-retirement projections prove difficult to reproduce. Reconsider **Actual
-Budget** if detailed budgeting becomes a priority. No app trial, import,
-invitation or connection has been made for this review.
+**December 25, 2026 · Local trial.** Use **Sure** as the household ledger.
+Start with what we own and owe, income, spending and transaction review.
+The read-only Finance view has been tested with fictional accounts only.
+Investment performance, family collaboration and retirement scenarios come
+later. No private dashboard deployment, bank connection or invitation was
+part of this trial.
 
 The December 23 comparison favored Actual plus Portfolio Performance for
 envelope budgeting and returns. Starting fresh changes the choice: the
@@ -68,10 +82,53 @@ transactions, planning retirement and learning about investments together.
 Running both Sure and Actual would require matching imports, transfers and
 corrections across two ledgers without resolving portfolio sharing.
 
+## What works in the trial
+
+The [Finance view](README.md#household-finance) shows current USD balances
+for an explicit selection of accounts. **Activity** covers one calendar
+month, through today for the current month. Changing the month leaves the
+balance sheet current. Filter transactions by account, name, category or
+activity. Choose **Uncategorized** to see entries to review in Sure.
+
+The [disposable trial](sure/trial.mjs) ran Sure v2026.12.9, its worker,
+PostgreSQL and Redis on an internal Docker network with no published
+ports. [Sure calculated the balances](sure/household.rb) from opening
+valuations and entries. The [reader](finance.mjs) used a temporary
+read-only key against the HTTP API. The trial removed its containers,
+network, credentials and database after checking two months.
+
+| Check | Result for the fictional household |
+| --- | --- |
+| Balance sheet | Seven selected accounts: $336,725 assets less $100,025 liabilities = **$236,700 net worth**. An eighth portfolio and its income stayed out. |
+| December | $3,250 income and **$250 spending**. A $50 purchase split into $38 and $12 counted once. Paying the card added no expense. |
+| Movements | A $700 savings transfer, $750 principal payment and $200 brokerage contribution stayed visible outside spending. The investment balance counts once in assets. |
+| November | $2,800 income and $600 spending. The same current balances were shown while reviewing the earlier month. |
+
+The [transaction response](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/transactions/_transaction.json.jbuilder)
+provides signed cents, kinds and split flags. The reader drops excluded
+rows and split parents. It counts ordinary and one-time inflows and
+outflows outside investment and crypto accounts. **Difference** is income
+less those outflows. It can differ from the change in checking or from a
+Sure budget: loan payments are separate, and transfers can show two legs.
+Correct unmatched transfers and refunds in Sure. The transaction list
+does not establish whether bank activity has cleared.
+
+## Next household checks
+
+1. Reconcile a fictional statement with pending and posted purchases,
+   a refund, an interest charge, a split principal and interest payment
+   and a repeated import. Compare coverage dates, account balances and
+   spending. Test export and recovery before entering private records.
+2. Review patch support, backup custody and the Mac sign-in boundary.
+   A live rollout requires approval of the specific service, settings,
+   verification and rollback. Begin with manual valuations and statements.
+3. After the household ledger is reliable, add holdings and returns for
+   selected accounts. Keep a separate retirement selection and separate
+   access for [investing together](#investing-together).
+
 ## Finance in Inner Sanctum
 
-Use one entry in the Orb. The owner should be able to answer four questions
-without leaving the dashboard:
+The longer-term goal is to answer four questions from Finance:
 
 | View | What it should show |
 | --- | --- |
@@ -116,11 +173,48 @@ Pass only approved planning inputs and dated totals. A scenario must never
 post transactions or change an account balance.
 
 The [Mac client](https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md)
-still needs the web app, worker, PostgreSQL and Redis. Confirm patch coverage
-before a trial: the [security policy](https://github.com/we-promise/sure/security)
-listed only 0.7.0 and 0.7.1 as supported at review.
+still needs the web app, worker, PostgreSQL and Redis. Patch coverage for
+the tested release remains unconfirmed: the [security policy](https://github.com/we-promise/sure/security)
+listed only 0.7.0 and 0.7.1 as supported at review. Keep real records out
+until that is resolved.
 
 ## Investing together
+
+Use the broker's own app or website for balances, statements, deposits
+and trading. Use separate logins and multifactor authentication wherever
+available. Decide ownership before choosing a broker or depositing seed
+money. US options checked December 25:
+
+| Who should control the account? | Access and funding |
+| --- | --- |
+| An eligible adult | Each opens an individual account and can deposit a cash gift. Both [Fidelity](https://www.fidelity.com/trading/the-fidelity-account) and [Schwab](https://schwab.com/fractional-shares) offer eligible fractional trades from $1. |
+| A teen aged 13–17 who makes the decisions | [Fidelity Youth](https://www.fidelity.com/go/youth-account/faqs) is teen-owned. A parent or guardian with a Fidelity retail relationship opens it, can transfer funds from an eligible account and sees balances and activity. The teen places trades and controls withdrawals. |
+| A teen aged 13–17 and a parent or guardian who both want to trade | [Schwab Teen Investor](https://schwab.com/teen-account/FAQ) is joint, one adult and one teen per account. Logins are separate. Each can place trades independently. The adult can fund it by bank transfer. |
+| An adult managing a minor's investments | With a [custodial UGMA/UTMA](https://investor.vanguard.com/accounts-plans/ugma-utma), the minor owns the gift, which is irrevocable. The adult manages the account until the handover required by state law. |
+
+For an adult who wants to review an account with someone else, look for
+[Fidelity Inquiry Access](https://www.fidelity.com/customer-service/account-access-rights-overview),
+[Schwab view-only access](https://schwab.com/content/how-to-add-manage-authorized-user)
+or [Vanguard Information-only Access](https://investor.vanguard.com/client/authorized-account-access).
+These permissions let another person see account information without
+granting trading or withdrawal rights. They are separate from consent
+to send account data to another service.
+
+Treat a gift to someone else's individual account as money leaving the
+household. Keep their holdings out of household net worth and retirement
+funding, even if the parent has viewing rights. For joint accounts, agree
+on how to account for ownership first. Access alone never selects an asset.
+
+[Sure's SnapTrade integration](https://docs.sure.am/providers/snaptrade)
+is in beta. It lists Fidelity, Schwab and Vanguard among compatible brokers.
+The [access guide](https://docs.snaptrade.com/docs/broker-access-guide)
+distinguishes OAuth application approval from broker availability.
+[SnapTrade's privacy policy](https://snaptrade.com/privacy-policy) says its
+service is intended for adults. Leave minors' records out of that service.
+We haven't verified specific joint, custodial or delegated accounts for
+sync. Connections are managed per Sure family. Start with voluntary
+summaries; confirm the exact account, consent and read scope separately
+before connecting anything.
 
 The [workspace](README.md) has one owner. An unlocked session opens the
 whole dashboard. Give collaborators a separate sign-in to a space limited
@@ -177,12 +271,14 @@ Two defaults in the stable release need explicit tests:
   for a double-entry requirement and [Firefly III](https://www.firefly-iii.org/)
   for a transaction rules and import workflow.
 
-## Local comparison if separately approved
+## Further checks with fictional data
 
-Start with Sure alone. Use only invented data, outside the repository and
-private stores. Compare the same month in Sure and a read-only Inner Sanctum
-view. Record any missing figures, manual corrections and steps that require
-leaving the dashboard. Repeat with Wealthfolio only if a gap warrants it.
+The trial above covers the household reader. Keep databases and credentials
+outside the repository and private stores. A local, Git-ignored offline
+preview may contain fictional examples only. The additional checks below
+remain open. Record missing figures, manual corrections and steps that
+require leaving the dashboard. Repeat with Wealthfolio only if a gap
+warrants it.
 
 1. **Isolate a disposable instance.** Pin a reviewed stable release.
    Require loopback only, closed registration after setup, fresh secrets

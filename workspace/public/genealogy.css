@@ -58,8 +58,20 @@
 }
 .tree-panel form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin: 1.25rem 0 .85rem }
 .system-genealogy .tree-panel form label { display: grid; margin: 0; gap: .3rem; font-size: .82rem; font-weight: 650 }
-.tree-panel form .primary { padding: .65rem 1rem; min-height: 44px }
-.tree-panel form [role=status] { align-self: center }
+.tree-panel .primary { padding: .65rem 1rem; min-height: 44px }
+.system-genealogy .tree-panel form .tree-remember {
+  grid-column: 1 / -1; grid-template-columns: auto 1fr; gap: .65rem; align-items: start;
+  padding: .8rem; background: #fffdf7a6; border: 1px solid var(--edge); border-radius: .65rem; cursor: pointer;
+}
+.tree-remember input { width: 1.1rem; height: 1.1rem; padding: 0; margin: 0; accent-color: var(--ink); cursor: pointer }
+.tree-remember small { padding-top: .2rem }
+.tree-login { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; align-items: center; margin: .8rem 0 }
+.tree-login button:not(.primary) { min-height: 2.5rem; color: var(--brass); font-size: .85rem }
+.tree-login button:not(.primary):hover { text-decoration: underline }
+.tree-panel [inert] { opacity: .65 }
+#home-systems .tree-panel > div > [role=status]:not(:empty) {
+  color: var(--ink); font-size: .85rem; margin: .6rem 0; padding: .5rem .8rem; border-left: 2px solid var(--thread);
+}
 .tree-tools, .tree-nav { display: flex; gap: .85rem; align-items: center; flex-wrap: wrap; font-size: .83rem }
 .tree-tools { justify-content: space-between; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--edge) }
 .tree-nav input { flex: 1 1 13rem }
@@ -102,13 +114,14 @@
 }
 #home-systems .tree-explorer select { flex: 1 1 12rem; min-width: 0; width: 100%; max-width: 100%; font-size: .85rem; margin: 0 }
 .tree-explorer > button { margin-left: auto }
+.tree-explorer .tree-line-birth { width: 100%; justify-content: start; text-align: left }
 .tree-list, .tree-explorer > small { width: 100% }
 .tree-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem),1fr)); gap: .5rem }
 .tree-list .tree-person { text-align: left }
 .tree-pages { grid-column: 1 / -1; gap: .2rem; font-size: .8rem }
 .tree-pages button:disabled { cursor: default }
 .tree-chart { margin-bottom: 1.55rem }
-.tree-chart > div { overflow: auto; max-height: 23rem; padding: .25rem 0 }
+.tree-chart > div { overflow: auto; max-height: 44rem; padding: .25rem 0 }
 .tree-chart button {
   display: grid; width: 100%; grid-template-columns: 1.55rem minmax(0, 1.85fr) minmax(0, 1fr) auto;
   text-align: left; gap: .5rem; font-size: .81rem; line-height: 1.2; min-height: 2.65rem; padding: .4rem 0;
@@ -116,17 +129,19 @@
 .tree-chart button + button { border-top: 1px solid #e6e0d1 }
 .tree-chart button:focus-visible { outline-offset: -2px }
 .tree-chart button:hover { background: #f7f3e7 }
+.tree-chart button[aria-current] { background: #e6efe7; font-weight: 700 }
 #home-systems .tree-chart button small {
   border-radius: 50%; background: #f3eedc; color: #805723; font-weight: 650;
   text-align: center; padding-block: .2rem; font-size: .73rem;
 }
+#home-systems .tree-chart button[aria-current] small { background: var(--ink); color: var(--gilt) }
 .tree-chart button span:last-of-type { background: #ebeee8; border-radius: 1rem }
 .tree-chart i { display: block; min-width: 3px; height: .5rem; border-radius: 1rem; background: linear-gradient(90deg,#236052,#57947e) }
 .tree-chart button:last-child i { background: #aa7e37 }
 .tree-chart > small { margin-top: .4rem }
 .tree-trail { border-top: 1px solid var(--edge); margin-top: .85rem; padding-top: .85rem }
 #home-systems .tree-trail small { color: var(--brass); font-weight: 650 }
-.tree-trail > div { display: flex; flex-wrap: wrap; max-height: 9rem; overflow: auto; align-items: center; font-size: .83rem }
+.tree-trail > div { display: flex; flex-wrap: wrap; max-height: 26rem; overflow: auto; align-items: center; font-size: .83rem }
 .tree-trail button, .tree-trail strong { min-height: 2rem; text-align: left; display: inline-flex; align-items: center }
 .tree-trail button { padding-right: .65rem; color: #235f53 }
 .tree-trail button::after { content: '›'; color: var(--brass); font-size: 1.1rem }

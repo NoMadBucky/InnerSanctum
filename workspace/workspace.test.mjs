@@ -20,7 +20,7 @@ import { createChat } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { buildConnections } from './connections.mjs'
 import { containerSource } from './containers.mjs'
-import { grampsStatus } from './gramps.mjs'
+import { genealogySource, grampsStatus } from './gramps.mjs'
 import { upcoming } from './events.mjs'
 import { createLibrary } from './library.mjs'
 import { planning } from './planning.mjs'
@@ -75,6 +75,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
+    await fetch(origin + '/finance.js'), await fetch(origin + '/finance.css'),
     await fetch(origin + '/route-health.js'), await fetch(origin + '/packet-diagnostics.js'),
     await fetch(origin + '/explore.js'), await fetch(origin + '/camera.js'), await fetch(origin + '/roots.js'),
     await fetch(origin + '/bridges.js'),
@@ -128,7 +129,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/photo-samples/sunbeams.webp', '/photo-samples/gibbon-river.mp4',
     '/workspace/photo-samples/gibbon-river.webm', '/preview?id=sample:sunbeams',
     '/archive-catalog.md', '/archive-register.csv', '/library-design.md', '/data-sources.md',
-    '/graph-research.md', '/finance.md', '/atproto-spaces.md',
+    '/graph-research.md', '/finance.md', '/finance', '/finance.mjs', '/sure.json', '/sure/compose.yaml',
+    '/sure/household.rb', '/sure/trial.mjs', '/preview/Finance.html', '/atproto-spaces.md',
     '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
     '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
@@ -141,7 +143,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/projector', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
-    '/genealogy', '/gramps', '/weather',
+    '/genealogy', '/gramps', '/weather', '/finance',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
@@ -1209,7 +1211,7 @@ test('Home: Orb opens Media assets and searchable briefs without creating projec
   for (const [query, file, status = 'Future'] of [
     ['Obsidian Logseq', 'knowledge-sources'], ['mailbox.org credentials', 'mailbox', 'Optional'],
     ['graph zoom', 'library-design', 'Guide'], ['source boundaries', 'data-sources', 'Guide'],
-    ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Proposed'],
+    ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Trial'],
     ['Airspace Colibri', 'atproto-spaces', 'Research'],
     ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
     ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
@@ -1276,6 +1278,90 @@ test('Home: the global photos plan and its guides open without a connected libra
   }
   await click('Lock')
   assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records|Immich on the Mac Studio|studiopilotread/)
+})
+
+test('Finance: on-demand household view, local filters, months, failures and clear on leave or lock', browserOptions, async t => {
+  const reads = []
+  let failed = false
+  const finance = month => {
+    reads.push(month)
+    if (failed) throw new Error('Private upstream error')
+    return {
+      checked: Date.now(), start: month ? '2025-12-01' : '2026-01-01', end: month ? '2025-12-31' : '2026-01-09',
+      assets: 134566, liabilities: 2000, netWorth: 132566, income: 0, spending: month ? 0 : 2000,
+      accounts: [
+        { name: 'Secret checking', type: 'depository', balance: 134566, liability: false, through: '2026-01-03' },
+        { name: 'Household card', type: 'credit_card', balance: 2000, liability: true, through: null },
+      ],
+      transactions: month ? [] : [
+        { date: '2026-01-08', account: 1, name: '<b>Produce</b>', category: 'Food', group: 'spending', amount: -1500 },
+        { date: '2026-01-05', account: 0, name: 'Unknown vendor', category: '', group: 'spending', amount: -500 },
+        { date: '2026-01-04', account: 0, name: 'Transfer out', category: '', group: 'card', amount: -750 },
+      ],
+    }
+  }
+  const { page, click, origin, grant } = await homePage(t, { finance })
+  await page.locator('#open-finance').waitFor()
+  for (const invalid of [{}, { month: 12 }, { month: -1 }, { month: '0' }, { month: 0, id: 'account' }]) {
+    assert.equal((await post(origin, '/finance', { grant, ...invalid })).status, 400)
+  }
+  assert.equal((await post(origin, '/finance', { grant, month: 0 }, 'https://example.org')).status, 403)
+  assert.deepEqual(reads, [])
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('net worth')
+  const loaded = page.waitForResponse(res => res.url() === origin + '/finance')
+  await page.locator('#jump').press('Enter')
+  assert.equal((await loaded).headers()['cache-control'], 'no-store')
+  const rows = page.locator('#finance-rows')
+  await rows.getByText('<b>Produce</b>').waitFor()
+  assert.equal(page.url(), origin + '/#finance')
+  assert.match(await page.locator('#finance-worth').innerText(), /\$1,325\.66/)
+  assert.match(await page.locator('#finance-accounts').innerText(), /Coverage unknown/)
+  assert.equal(await rows.locator('b').count(), 0)
+  await page.locator('#finance-kind').selectOption('review')
+  assert.equal(await rows.locator('li').count(), 1)
+  assert.match(await rows.innerText(), /Unknown vendor/)
+  await page.locator('#finance-kind').selectOption('')
+  await page.locator('#finance-account').selectOption('0')
+  assert.equal(await rows.locator('li').count(), 2)
+  await page.locator('#finance-search').fill('vendor')
+  assert.equal(await rows.locator('li').count(), 1)
+  assert.deepEqual(reads, [0])
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href])), /Secret checking|vendor/)
+  await page.setViewportSize({ width: 320, height: 700 })
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await page.locator('#finance-month').selectOption('1')
+  await page.getByText('No transactions recorded this month.').waitFor()
+  assert.deepEqual(reads, [0, 1])
+  assert.equal(await rows.locator('li').count(), 0)
+  await page.locator('#go-home').click()
+  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor/)
+  await page.locator('#open-finance').click()
+  await rows.getByText('Unknown vendor').waitFor()
+  failed = true
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-status').getByText(/Couldn’t verify/).waitFor()
+  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor|Private upstream error/)
+  failed = false
+  await page.locator('#finance-refresh').click()
+  await rows.getByText('Unknown vendor').waitFor()
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor/)
+  assert.equal((await post(origin, '/finance', { grant, month: 0 })).status, 403)
+})
+
+test('Finance: leaving while Sure is loading cancels the read', browserOptions, async t => {
+  const began = Promise.withResolvers(), cancelled = Promise.withResolvers()
+  const finance = (_, signal) => new Promise(resolve => {
+    began.resolve()
+    signal.addEventListener('abort', () => { cancelled.resolve(); resolve(null) }, { once: true })
+  })
+  const { page } = await homePage(t, { finance })
+  await page.locator('#open-finance').click()
+  await began.promise
+  await page.locator('#go-home').click()
+  await cancelled.promise
+  assert.equal(await page.locator('#finance-status').textContent(), '')
 })
 
 test('sample photos: signed-in catalog, local search, format and date filters, review and grid sizes', browserOptions, async t => {
@@ -2341,6 +2427,121 @@ test('Home: Gramps sign-in is manual, branch navigation and search stay in the t
   assert.doesNotMatch(await page.content(), /June Reed|Verified Wisconsin|fixture-only/)
 })
 
+test('Home: Gramps saved sign-in is optional, shared with remembered HTTPS, and removable from either dashboard', browserOptions, async t => {
+  const events = []
+  let value = null, now = Date.now()
+  const genealogy = genealogySource({
+    now: () => now += 2000,
+    keychain: {
+      async has() { events.push('status'); return !!value },
+      async add(item) { events.push('save'); value = item },
+      async read() { events.push('read'); return value },
+      async remove() { events.push('remove'); value = null },
+    },
+    transport: async (url, options) => {
+      if (url.endsWith('/token/')) {
+        events.push('auth')
+        assert.deepEqual(JSON.parse(options.body), { username: 'mock-viewer', password: 'fixture-only' })
+        return Response.json({ access_token: 'hidden-token' })
+      }
+      if (url.endsWith('/metadata/')) return Response.json({
+        database: { name: 'Verified Wisconsin' }, object_counts: { people: 1, families: 0 },
+      })
+      assert.ok(url.includes('/people/'))
+      return Response.json([{ handle: 'secret-handle', profile: { name_display: 'June Reed' } }])
+    },
+  })
+  const local = await homePage(t, { genealogy })
+  for (const invalid of [{ action: 'forget' }, { action: 'forget', confirm: 'true' }, { action: 'status', password: 'x' },
+    { action: 'open', path: 'other' }, { action: 'save' }, { username: 'test', password: 'x', remember: 1 },
+    { username: 'test', password: 'x', action: 'open' }]) {
+    assert.equal((await post(local.origin, '/genealogy', { grant: local.grant, ...invalid })).status, 400)
+  }
+  for (const fields of [{ action: 'status' }, { action: 'open' }, { action: 'forget', confirm: true }]) {
+    assert.equal((await post(local.origin, '/genealogy', fields)).status, 403)
+    assert.equal((await post(local.origin, '/genealogy', { grant: local.grant, ...fields }, remote)).status, 403)
+  }
+  assert.deepEqual(events, [])
+  await local.page.setViewportSize({ width: 320, height: 720 })
+  await local.page.locator('.system-tree').click()
+  const panel = local.page.locator('.system-genealogy')
+  const remember = panel.getByRole('checkbox', { name: /Remember in Mac Keychain/ })
+  assert.equal(await remember.isChecked(), false)
+  assert.deepEqual(events.splice(0), ['status'])
+  assert.match(await panel.innerText(), /including remembered browsers/)
+  assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+  await panel.getByLabel('Gramps username').fill('mock-viewer')
+  await panel.getByLabel('Gramps password').fill('fixture-only')
+  await remember.check()
+  const signIn = local.page.waitForResponse(res => res.url().endsWith('/genealogy'))
+  await local.click('Sign in to Gramps')
+  const response = await signIn
+  assert.equal(response.headers()['cache-control'], 'no-store')
+  assert.doesNotMatch(await response.text(), /mock-viewer|fixture-only|hidden-token|secret-handle/)
+  await panel.getByText(/Sign-in saved in Mac Keychain/).waitFor()
+  assert.ok(value)
+  assert.deepEqual(events.splice(0), ['auth', 'status', 'save'])
+  await local.click('Close tree')
+  assert.doesNotMatch(await local.page.content(), /mock-viewer|fixture-only|June Reed/)
+  await local.click('Sign in once')
+  assert.equal(await remember.isVisible(), false)
+  assert.equal(await panel.getByLabel('Gramps username').inputValue(), '')
+  await local.click('Use saved sign-in')
+  await local.click('Forget sign-in')
+  await panel.getByRole('button', { name: 'Cancel' }).click()
+  assert.deepEqual(events, [])
+  assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+
+  const { server, origin, launcher } = await fixture(t, { tailnet, genealogy })
+  const page = await withAuthenticator(t)
+  await simulateProxy(page, server)
+  const click = name => page.getByRole('button', { name, exact: true }).click()
+  await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
+  await page.waitForURL(origin + '/')
+  await click('Create passkey')
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  const ready = () => page.waitForFunction(() => {
+    const posters = [...document.querySelectorAll('#cards a.tile img')]
+    return posters.length === 11 && posters.every(image => image.naturalWidth > 0)
+  })
+  await ready()
+  const resumed = page.waitForResponse(res => res.url().endsWith('/auth/finish'))
+  await page.reload()
+  const snapshot = await (await resumed).json()
+  assert.ok(snapshot.remembered && snapshot.genealogyKeychain && !snapshot.gramps)
+  assert.doesNotMatch(JSON.stringify(snapshot), /mock-viewer|fixture-only|hidden-token|June Reed/)
+  await ready()
+  assert.deepEqual(events, [])
+  await page.locator('.system-tree').click()
+  await page.getByRole('button', { name: 'Open my tree' }).waitFor()
+  assert.deepEqual(events.splice(0), ['status'])
+  assert.equal(await page.getByLabel('Gramps password').count(), 0)
+  const opening = page.waitForResponse(res => res.url().endsWith('/genealogy'))
+  await click('Open my tree')
+  const opened = await opening
+  assert.deepEqual(opened.request().postDataJSON(), { grant: snapshot.grant, action: 'open' })
+  assert.doesNotMatch(await opened.text(), /mock-viewer|fixture-only|hidden-token|secret-handle/)
+  await page.locator('.tree-focus').getByText('June Reed').waitFor()
+  assert.deepEqual(events.splice(0), ['read', 'auth'])
+  for (const tab of [page, local.page]) {
+    const storage = await tab.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]))
+    assert.doesNotMatch(storage, /mock-viewer|fixture-only|hidden-token|June Reed/)
+    assert.equal(storage.includes(value), false)
+  }
+  await click('Close tree')
+  await click('Forget sign-in')
+  await click('Forget on both dashboards')
+  await page.getByText(/Saved sign-in removed/).waitFor()
+  assert.equal(value, null)
+  await local.click('Open my tree')
+  await panel.getByText(/No saved sign-in/).waitFor()
+  assert.equal(await remember.isChecked(), false)
+  assert.deepEqual(events, ['remove', 'read'])
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.close()
+})
+
 test('Home: verified ancestry starts with the private match and asks instead of guessing when ambiguous or missing', browserOptions, async t => {
   let starts = [2], reads = 0
   const genealogy = () => {
@@ -2362,6 +2563,7 @@ test('Home: verified ancestry starts with the private match and asks instead of 
   }
   await open()
   assert.match(await focus.innerText(), /June Reed/)
+  assert.ok(await focus.evaluate(e => e.getBoundingClientRect().bottom <= innerHeight + 1))
   assert.match(await panel.locator('.tree-depth').innerText(), /2 generations back\s+Browse 3 ancestors/)
   assert.equal(await panel.locator('.tree-research').isVisible(), false)
   await panel.locator('.tree-depth').click()
@@ -7443,7 +7645,7 @@ test('Gramps on private HTTPS: sign-in and read-only tree work without exposing 
 })
 
 test('the HTTPS hostname can enroll and unlock with its own passkey', browserOptions, async t => {
-  const { server, origin, launcher } = await fixture(t, { tailnet, projector: async () => ({ status: 200 }) })
+  const { server, origin, launcher } = await fixture(t, { tailnet, projector: async () => ({ status: 200 }), finance: assert.fail })
   const page = await withAuthenticator(t)
   await simulateProxy(page, server)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
@@ -7454,7 +7656,9 @@ test('the HTTPS hostname can enroll and unlock with its own passkey', browserOpt
   const signed = page.waitForResponse(response => response.url() === origin + '/auth/finish'
     && !!response.request().postDataJSON().credential?.response?.signature)
   await page.getByRole('button', { name: 'Unlock with passkey' }).click()
-  const { grant, idle, projector } = await (await signed).json()
+  const { grant, idle, projector, finance } = await (await signed).json()
+  assert.equal(finance, false)
+  assert.equal((await forward(server, new URL(remote).host, '/finance', JSON.stringify({ grant, month: 0 }), remote)).status, 404)
   assert.equal(projector, undefined)
   assert.equal((await forward(server, new URL(remote).host, '/projector', JSON.stringify({ grant, action: 'status' }), remote)).status, 404)
   await page.getByText('Milestones', { exact: true }).waitFor()

@@ -5,6 +5,7 @@ import { bindConnections } from './connections.js'
 import { bindDesk } from './desk.js'
 import { bindExplorer, exploreHash } from './explore.js'
 import { bindFiles } from './files.js'
+import { bindFinance } from './finance.js'
 import { bindHome } from './home.js'
 import { bindLake } from './lake.js'
 import { bindPhotoSample, bindPhotoViewer } from './photo-sample.js'
@@ -81,7 +82,7 @@ const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
 const systemsHash = /^#(conditions|genealogy)$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash) && !exploreHash.test(location.hash) && !systemsHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat|tasks|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
+    && !/^#(?:project=[a-z0-9-]+|chat|tasks|finance|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -510,6 +511,8 @@ function openLibrary(data) {
   const gather = bindPhotoGather({ ...sharedPhotos, synology: photos?.gather })
   const review = bindPhotoReview({ ...controls, request, projects, mac: !!files, synology: photos?.gather })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal, onRefresh: dashboard.refreshResearch })
+  const finance = data.finance && bindFinance({ ...controls, request })
+  $('#open-finance').hidden = !finance
   const briefs = data.briefs.map(brief => ({
     ...brief, guide: data.files.find(file => file.path === brief.path),
   })).filter(item => item.guide)
@@ -693,6 +696,7 @@ function openLibrary(data) {
     }
     const chatting = location.hash === '#chat'
     const taskBoard = !!tasks && location.hash === '#tasks'
+    const finances = !!finance && location.hash === '#finance'
     const synology = !!photos && ['#photos', '#photos=shared', '#nas'].includes(location.hash)
     const sampling = location.hash === '#photos=sample'
     const gathering = location.hash === '#photos=gather'
@@ -704,12 +708,13 @@ function openLibrary(data) {
     const exploring = connectionHash.test(location.hash)
     const map = location.hash.match(exploreHash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || !!planning || synology || sampling || gathering || reviewing
+    $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || finances || !!planning || synology || sampling || gathering || reviewing
     explorer.leave(map?.[2])
     sample.show(sampling)
     review.show(reviewing, desk.hasPhotos(), reviewing && gather.review())
     gather.show(gathering, desk.hasPhotos())
     if (tasks) tasks.show(taskBoard)
+    if (finance) finance.show(finances)
     if (photos) {
       if ($('#collection').hidden) photos.home(false)
       photos.show(synology ? location.hash : '')
@@ -748,6 +753,9 @@ function openLibrary(data) {
       window.scrollTo(0, 0)
     } else if (taskBoard) {
       $('#tasks-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (finances) {
+      $('#finance-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (exploring) {
       connections.open(params.get('connection'))
