@@ -1,0 +1,204 @@
+const hour = 3_600_000
+const stamp = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago', timeZoneName: 'short',
+}).format
+const metrics = [
+  ['radon', 'Radon · 24 h', 'pCi/L'], ['radonLong', 'Radon · long term', 'pCi/L'],
+  ['co2', 'Carbon dioxide', 'ppm'], ['voc', 'Total VOCs', 'ppb'],
+  ['temperature', 'Temperature', '°F'], ['humidity', 'Humidity', '%'], ['pressure', 'Pressure', 'hPa'],
+]
+
+export function airValue(key, number, units = metrics.find(metric => metric[0] === key)?.[2]) {
+  if (!Number.isFinite(number)) return '—'
+  if (units === 'pCi/L') return `${(number / 37).toFixed(2)} pCi/L`
+  if (key === 'temperature') return `${(number * 1.8 + 32).toFixed(1)} °F`
+  return `${Number(number.toFixed(1))} ${units}`
+}
+
+function plot(svg, rows, key, start, end, values) {
+  svg.replaceChildren()
+  const min = Math.min(...values), max = Math.max(...values)
+  const x = time => 5 + 590 * (time - start) / (end - start)
+  const y = v => max === min ? 58 : 106 - 96 * (v - min) / (max - min)
+  function add(name, attrs) {
+    const node = document.createElementNS(svg.namespaceURI, name)
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
+    svg.append(node)
+    return node
+  }
+  add('path', { d: 'M5 10H595 M5 58H595 M5 106H595', stroke: '#ffffff33' })
+  let d = '', last
+  for (const row of rows) {
+    if (!Number.isFinite(row[key])) { last = null; continue }
+    // Show actual gaps, including times the Mac was asleep. A very short
+    // horizontal segment keeps an isolated reading visible between gaps.
+    const point = `${x(row.time).toFixed(1)} ${y(row[key]).toFixed(1)}`
+    d += last && row.time - last <= 8 * 60_000 ? `L${point}` : `M${point}h.1`
+    last = row.time
+  }
+  add('path', { d, fill: 'none', stroke: '#8be3ce', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+  const marker = add('circle', { r: 5, fill: '#ffcf86' })
+  return row => {
+    marker.toggleAttribute('hidden', !Number.isFinite(row[key]))
+    marker.setAttribute('cx', x(row.time))
+    if (Number.isFinite(row[key])) marker.setAttribute('cy', y(row[key]))
+  }
+}
+
+export function bindIndoorAir({ element, icon, request, signal }) {
+  const dialog = element('dialog')
+  dialog.id = 'indoor-air'
+  dialog.setAttribute('aria-label', 'Indoor air')
+  document.getElementById('workspace').append(dialog)
+  document.getElementById('house-air').onclick = () => open()
+  let controller, timer
+  function close() {
+    controller?.abort()
+    controller = undefined
+    clearTimeout(timer)
+    dialog.close()
+    dialog.replaceChildren()
+  }
+  signal.addEventListener('abort', close, { once: true })
+  window.addEventListener('hashchange', close, { signal })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) close() }, { signal })
+  dialog.onclose = () => { if (!dialog.open) close() }
+
+  function open(metricKey) {
+    if (signal.aborted || dialog.open || document.hidden) return
+    controller = new AbortController()
+    const active = controller.signal
+    const top = element('div'), done = element('button'), heading = element('div')
+    top.className = 'dialog-top'
+    heading.append(element('small', 'HOME  /  AIRTHINGS WAVE PLUS'), element('h2', 'Indoor air'))
+    done.setAttribute('aria-label', 'Close indoor air')
+    done.append(icon('close'))
+    done.onclick = close
+    top.append(heading, done)
+    const body = element('div'), tools = element('div'), status = element('p', 'Reading local history…')
+    const refresh = element('button', 'Refresh'), grid = element('div'), chart = element('div')
+    body.className = 'air-body'
+    tools.className = 'air-tools'
+    grid.className = 'air-grid'
+    chart.className = 'air-chart'
+    status.role = 'status'
+    tools.append(status, refresh)
+    const title = element('strong'), period = element('select'), range = element('small'), label = element('output')
+    period.setAttribute('aria-label', 'History period')
+    for (const [name, hours] of [['1 hour', 1], ['24 hours', 24], ['7 days', 168]]) period.append(new Option(name, hours))
+    period.value = '24'
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 600 116')
+    svg.setAttribute('aria-hidden', 'true')
+    const axis = element('div')
+    axis.className = 'air-axis'
+    const cursor = element('input')
+    cursor.type = 'range'
+    cursor.min = 0
+    cursor.setAttribute('aria-label', 'Saved air reading')
+    const line = element('div')
+    line.append(title, period)
+    chart.append(line, range, svg, axis, cursor, label)
+    grid.hidden = chart.hidden = true
+    body.append(tools, grid, chart,
+      element('p', 'Choose a measurement to see its history. The Mac checks every 5 minutes while awake and keeps 7 days. Radon averages update hourly. Gaps indicate missed readings.'),
+      element('p', 'This monitor measures carbon dioxide (CO₂). It cannot detect carbon monoxide (CO) or particulates. Use a dedicated CO alarm.'))
+    dialog.append(top, body)
+    let snapshot, chosen = metrics.find(([key]) => key === metricKey) ?? metrics[0], selectedTime
+    const cards = metrics.map(metric => {
+      const button = element('button')
+      button.onclick = () => { chosen = metric; selectedTime = undefined; display() }
+      grid.append(button)
+      return button
+    })
+    function display() {
+      const { rows, checked, stale, error } = snapshot
+      const latest = rows.at(-1)
+      const message = error === 'permission' ? 'Allow Bluetooth for Inner Sanctum Air on the Mac.' :
+        error === 'bluetooth' ? 'Bluetooth is off on the Mac.' : error === 'storage' ? 'Check storage on the Mac.' :
+        error ? 'Couldn’t read the monitor. Check Bluetooth range from the Mac.' : ''
+      status.textContent = [message, latest ? `${stale ? 'Previous reading' : 'Read by Mac'} · ${stamp(latest.time)}` :
+        'Waiting for the first reading.'].filter(Boolean).join(' ')
+      status.classList.toggle('air-old', stale)
+      grid.hidden = chart.hidden = !latest
+      if (!latest) return
+      for (const [i, metric] of metrics.entries()) {
+        const [key, name, unit] = metric
+        const number = latest[key]
+        cards[i].setAttribute('aria-pressed', String(chosen === metric))
+        cards[i].replaceChildren(element('small', name), element('strong', airValue(key, number, unit)))
+        if (Number.isFinite(number) && unit === 'pCi/L') cards[i].append(element('small', `${number} Bq/m³`))
+      }
+      const [key, name, unit] = chosen
+      title.textContent = name
+      const start = checked - Number(period.value) * hour
+      const samples = rows.filter(row => row.time >= start)
+      const values = samples.map(row => row[key]).filter(Number.isFinite)
+      range.textContent = values.length ? `Low ${airValue(key, Math.min(...values), unit)} · High ${airValue(key, Math.max(...values), unit)} · ${values.length} ${values.length === 1 ? 'reading' : 'readings'}` :
+        'No readings for this period.'
+      svg.toggleAttribute('hidden', !values.length)
+      axis.hidden = label.hidden = !values.length
+      cursor.hidden = !values.length || samples.length < 2
+      if (!values.length) {
+        svg.replaceChildren()
+        svg.onpointerdown = svg.onpointermove = cursor.oninput = null
+        label.textContent = ''
+        return
+      }
+      const mark = plot(svg, samples, key, start, checked, values)
+      axis.replaceChildren(element('small', stamp(start)), element('small', stamp(checked)))
+      cursor.max = samples.length - 1
+      const saved = samples.findIndex(row => row.time === selectedTime)
+      cursor.value = saved < 0 ? samples.length - 1 : saved
+      function inspect() {
+        const index = cursor.valueAsNumber
+        const sample = samples[index]
+        selectedTime = index === samples.length - 1 ? undefined : sample.time
+        label.textContent = `${stamp(sample.time)} · ${airValue(key, sample[key], unit)}`
+        cursor.setAttribute('aria-valuetext', label.textContent)
+        mark(sample)
+      }
+      // The graph spans real elapsed time, including gaps. The slider steps
+      // through saved samples so every point is accessible with the keyboard.
+      function seek(event) {
+        const rect = svg.getBoundingClientRect()
+        const target = start + ((event.clientX - rect.left) * 600 / rect.width - 5) / 590 * (checked - start)
+        let nearest = 0
+        for (let i = 1; i < samples.length; i++) {
+          if (Math.abs(samples[i].time - target) < Math.abs(samples[nearest].time - target)) nearest = i
+        }
+        cursor.value = nearest
+        inspect()
+      }
+      svg.onpointerdown = event => { svg.setPointerCapture(event.pointerId); seek(event) }
+      svg.onpointermove = event => { if (svg.hasPointerCapture(event.pointerId)) seek(event) }
+      cursor.oninput = inspect
+      inspect()
+    }
+    period.onchange = () => { selectedTime = undefined; display() }
+    async function load() {
+      clearTimeout(timer)
+      refresh.disabled = true
+      try {
+        const response = await request('/indoor-air', {}, active)
+        if (!response.ok) throw new Error()
+        const result = await response.json()
+        if (active.aborted) return
+        snapshot = result
+        display()
+      } catch {
+        if (active.aborted) return
+        status.textContent = 'Indoor air history unavailable. Check the reader on the Mac.'
+        grid.hidden = chart.hidden = true
+      } finally {
+        refresh.disabled = false
+        if (!active.aborted) timer = setTimeout(load, 60_000)
+      }
+    }
+    refresh.onclick = load
+    dialog.showModal()
+    dialog.scrollTop = 0
+    load()
+  }
+  return { open, close }
+}

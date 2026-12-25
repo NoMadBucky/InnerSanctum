@@ -13,11 +13,14 @@
   <link rel="stylesheet" href="/trending.css">
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/house.css">
   <link rel="stylesheet" href="/projector.css">
+  <link rel="stylesheet" href="/airthings.css">
   <link rel="stylesheet" href="/systems.css">
   <link rel="stylesheet" href="/genealogy.css">
   <link rel="stylesheet" href="/finance.css">
   <link rel="stylesheet" href="/explore.css">
+  <link rel="stylesheet" href="/knowledge.css">
   <link rel="stylesheet" href="/locations.css">
   <link rel="stylesheet" href="/xray.css">
   <link rel="stylesheet" href="/universe.css">
@@ -31,6 +34,7 @@
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><path d="M13 12h9m-2 0v4m-4-4v3"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 8V4l-14 2a2 2 0 0 0 0 4h16v10H5a2 2 0 0 1-2-2V8m18 5h-5v4h5"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1"/></symbol>
     <symbol id="mac" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 17v3m-5 .5h10"/></symbol>
     <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
@@ -152,26 +156,41 @@
             </div>
             <label class="search">
               <svg aria-hidden="true"><use href="#find"/></svg>
-              <input type="search" maxlength="512" autocomplete="off" placeholder="Search the library" aria-label="Search projects, areas, media assets, files and guides">
+              <input type="search" maxlength="512" autocomplete="off" placeholder="Search dashboard" aria-label="Search projects, areas, media assets, files, guides and dashboard tools" aria-controls="tool-matches guide-matches file-matches cards results">
             </label>
           </div>
           <nav aria-label="Library">
             <a id="home-link" href="/" aria-label="Home"><svg aria-hidden="true"><use href="#home"/></svg></a>
-            <button data-view="projects" aria-pressed="true">Projects <span></span></button>
-            <div class="photo-shortcuts">
-              <a id="open-gather" href="#photos=gather" aria-label="Gather photos">Photos</a>
-              <a id="open-review" href="#photos=review" aria-label="Photo review"><small>Review</small></a>
-              <a id="open-sample" href="#photos=sample" aria-label="Photos · Sample library"><small>Sample</small></a>
+            <div class="library-views" role="group" aria-label="Browse the library">
+              <button data-view="projects" aria-pressed="true">Projects <span></span></button>
+              <button data-view="areas" aria-pressed="false">Areas <span></span></button>
+              <button data-view="files" aria-pressed="false">Files <span></span></button>
+              <button data-view="assets" aria-pressed="false">Media assets <span></span></button>
             </div>
-            <button data-view="files" aria-pressed="false">Files <span></span></button>
-            <button data-view="assets" aria-pressed="false">Media assets <span></span></button>
-            <a id="open-tasks" href="#tasks" hidden>Tasks <span></span></a>
-            <a id="open-finance" href="#finance" hidden>Finance</a>
-            <button data-view="areas" aria-pressed="false">Areas <span></span></button>
-              <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
+            <div class="library-apps" role="group" aria-label="Tools">
+              <a id="open-tasks" href="#tasks" hidden>Tasks <span></span></a>
+              <a id="open-finance" href="#finance" hidden>Finance</a>
+              <div class="photo-shortcuts" role="group" aria-label="Photos">
+                <a id="open-gather" href="#photos=gather" aria-label="Gather photos">Photos</a>
+                <a id="open-review" href="#photos=review" aria-label="Photo review"><small>Review</small></a>
+                <a id="open-sample" href="#photos=sample" aria-label="Photos · Sample library"><small>Sample</small></a>
+              </div>
+            </div>
+            <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
           </div>
           <section id="home-systems" aria-label="Conditions, traffic and services" hidden></section>
+          <section id="home-finance" aria-label="Household finance" hidden>
+            <a href="#finance" aria-label="Open household finance summary">
+              <svg aria-hidden="true"><use href="#wallet"/></svg>
+              <span><strong>Household finance</strong><small>Net worth, income &amp; spending</small></span>
+              <svg aria-hidden="true"><use href="#right"/></svg>
+            </a>
+            <div>
+              <a href="#finance=transactions">Transactions<svg aria-hidden="true"><use href="#right"/></svg></a>
+              <a href="#finance=retirement">Retirement<svg aria-hidden="true"><use href="#right"/></svg></a>
+            </div>
+          </section>
           <div id="daybook" hidden>
             <section id="hub" aria-label="Home Hub">
               <div class="place-bar">
@@ -244,6 +263,7 @@
             <div class="split">
               <h2>Project shelf</h2>
               <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
+              <a class="map-door" href="#knowledge"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph</a>
               <button id="show-updates" class="text-button" aria-pressed="false" aria-controls="project-updates">Updates</button>
               <button id="all-projects" class="text-button">View all projects<svg aria-hidden="true"><use href="#right"/></svg></button>
               <button id="previous-posters" aria-label="Previous projects"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
@@ -260,6 +280,11 @@
               <button data-preset="largest">Largest files</button>
             </div>
             <div id="recent-files" hidden></div>
+          </section>
+          <section id="tool-matches" aria-labelledby="tool-heading" hidden>
+            <h2 id="tool-heading">Go to</h2>
+            <small id="tool-hint" role="status"></small>
+            <div></div>
           </section>
           <section id="file-matches" aria-label="Matching files" hidden></section>
           <section id="guide-matches" aria-label="Matching guides" hidden></section>
@@ -863,52 +888,210 @@
             <div id="date-rows"></div>
           </section>
         </section>
-        <section id="finance" aria-labelledby="finance-title" hidden>
+        <section id="finance" aria-labelledby="finance-title" spellcheck="false" autocorrect="off" hidden>
           <div class="finance-head">
             <h1 id="finance-title" tabindex="-1">Finance</h1>
             <div>
-              <span>Sure · Read only</span>
+              <span id="finance-source">Sure · Read only</span>
+              <a id="finance-summary" href="#finance" hidden>Household summary</a>
+              <a id="finance-editor" target="_blank" rel="noopener noreferrer" hidden>Open Sure ↗</a>
               <button id="finance-refresh" class="text-button"><svg aria-hidden="true"><use href="#reload"/></svg>Refresh</button>
             </div>
           </div>
-          <p id="finance-status" role="status"></p>
+          <p id="finance-status" role="status" tabindex="-1"></p>
+          <a id="finance-offline" href="#finance=retirement" hidden>Compare retirement dates without loading accounts →</a>
+          <div id="finance-setup" hidden>
+            <h2>Choose your first accounts</h2>
+            <p>Sure is ready. No accounts have been selected, so there’s no household total yet.</p>
+            <ol>
+              <li><b>Start with one statement.</b> In Sure on the Mac, add a manual checking account with the opening balance and date. Enter or import posted transactions once.</li>
+              <li><b>Choose what appears here.</b> On the Mac, run <code>node workspace/sure/manage.mjs select</code> from the Inner Sanctum folder. Select the account and leave the verification date blank until the statement agrees.</li>
+              <li><b>Refresh Finance.</b> Check the opening and closing balances and posted entries. Add savings, cards, loans and other assets as you verify them. Count joint accounts once.</li>
+            </ol>
+            <p>Sure has its own sign-in. Sign out of Sure separately when you finish. You can compare retirement dates below before selecting any accounts.</p>
+          </div>
           <div id="finance-body" hidden>
-            <dl id="finance-worth"></dl>
-            <div class="finance-overview">
+            <div id="finance-nav" role="navigation" aria-label="Finance sections">
+              <button id="finance-top" aria-label="Back to summary">Summary ↑</button>
+              <button data-target="transactions">Transactions</button>
+              <button data-target="accounts">Accounts</button>
+              <button data-target="spending">Spending</button>
+              <button data-target="statement">Statement</button>
+              <button data-target="retirement">Retirement</button>
+            </div>
+            <div class="finance-snapshot" data-finance-section="summary" role="region" aria-label="Household summary">
               <div>
-                <h2>Accounts</h2>
+                <dl id="finance-worth"></dl>
                 <p id="finance-checked"></p>
-                <div id="finance-accounts"></div>
+                <p id="finance-coverage"></p>
               </div>
               <div>
-                <div class="split">
-                  <h2>Activity</h2>
+                <div class="finance-cycle">
                   <select id="finance-month" aria-label="Activity month"></select>
+                  <label class="finance-span"><input id="finance-span" type="checkbox"> Include previous month</label>
                 </div>
                 <p id="finance-period"></p>
                 <dl id="finance-cash"></dl>
-                <h3>Spending by category</h3>
-                <div id="finance-categories"></div>
-                <p class="finance-note">Spending includes one-time purchases. Transfers, card and loan payments, and investment activity are separate.</p>
+                <p id="finance-paused" hidden>Totals paused. Check the posting dates flagged under Accounts.</p>
               </div>
             </div>
-            <div class="finance-review">
-              <h2>Transactions</h2>
+            <div id="finance-recent" data-finance-section="summary" role="group" aria-label="Review transactions"></div>
+            <div class="finance-overview">
+              <div data-finance-section="accounts">
+                <h2 id="finance-accounts-title" tabindex="-1">Accounts</h2>
+                <p>Choose an account to see its transactions.</p>
+                <div id="finance-accounts"></div>
+                <details id="finance-worth-change" hidden>
+                  <summary id="finance-worth-title"></summary>
+                  <p id="finance-worth-range"></p>
+                  <div id="finance-worth-detail"></div>
+                </details>
+                <details id="finance-upcoming" hidden>
+                  <summary id="finance-upcoming-title"></summary>
+                  <p id="finance-upcoming-range"></p>
+                  <ul id="finance-upcoming-rows" aria-label="Future entries" tabindex="0"></ul>
+                  <p>Only future-dated entries recorded in Sure. Splits can appear in parts. Check due dates and automatic payments with each provider. These entries stay out of activity totals.</p>
+                </details>
+              </div>
+              <div data-finance-section="spending">
+                <h2 id="finance-spending-title" tabindex="-1">Spending &amp; activity</h2>
+                <div id="finance-months"></div>
+                <details id="finance-comparison" hidden>
+                  <summary id="finance-comparison-title"></summary>
+                  <p>Net spending over the same days of each month. Select an amount to see the entries. A dash means no spending or refunds were recorded.</p>
+                  <div class="finance-table" role="region" aria-label="Spending comparison" tabindex="0">
+                    <table aria-label="Net spending by category">
+                      <thead><tr><th scope="col">Category</th><th scope="col" id="finance-earlier"></th><th scope="col" id="finance-later"></th><th scope="col">Change</th></tr></thead>
+                      <tbody id="finance-differences"></tbody>
+                    </table>
+                  </div>
+                </details>
+                <p id="finance-flows"></p>
+                <details id="finance-changes" hidden>
+                  <summary id="finance-change-title"></summary>
+                  <ul id="finance-change-list"></ul>
+                  <p>Difference is income minus spending. Bank balances also reflect transfers and debt payments. A positive change in debt means more is owed.</p>
+                  <div id="finance-bank"></div>
+                </details>
+                <details id="finance-limit" hidden>
+                  <summary>Check a monthly spending limit</summary>
+                  <p>Try a limit for all selected accounts or one category. Each month is checked separately. Closing this section clears the limit. Nothing is saved in Sure.</p>
+                  <div class="finance-limit-fields">
+                    <label>Spending to check<select id="finance-limit-category"></select></label>
+                    <label>Monthly limit ($)<input id="finance-limit-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+                  </div>
+                  <div class="finance-actions">
+                    <button class="primary compact" id="finance-limit-check">Check limit</button>
+                    <button class="text-button" id="finance-limit-clear">Clear limit</button>
+                  </div>
+                  <div id="finance-limit-result" role="status"></div>
+                </details>
+                <h3>Spending by category</h3>
+                <div id="finance-categories"></div>
+                <p class="finance-note">Spending includes interest and one-time purchases, less tagged refunds. Transfers, card payments, loan principal and investment activity are separate.</p>
+                <p id="finance-posting" class="finance-note"></p>
+              </div>
+            </div>
+            <details id="finance-statement" data-finance-section="statement" class="finance-statement">
+              <summary>Check a statement</summary>
+              <p>Compare a bank, card or loan statement with Sure. Values stay in this view and clear when you close it or refresh. Nothing is marked as cleared.</p>
+              <div class="finance-statement-fields">
+                <label>Statement account<select id="finance-ledger"></select></label>
+                <label>From<input id="finance-start" type="date" autocomplete="off"></label>
+                <label>Through<input id="finance-end" type="date" autocomplete="off"></label>
+                <label>Opening balance<input id="finance-opening" autocomplete="off" maxlength="32" placeholder="0.00"></label>
+                <label>Closing balance<input id="finance-closing" autocomplete="off" maxlength="32" placeholder="0.00"></label>
+              </div>
+              <p id="finance-instructions"></p>
+              <label class="finance-lines">Posted entries (optional)
+                <textarea id="finance-lines" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" rows="3" aria-describedby="finance-format" placeholder="YYYY-MM-DD,-12.50"></textarea>
+              </label>
+              <p id="finance-format">Paste only the date and signed amount, separated by a comma or tab. Use YYYY-MM-DD and dollars, one posted entry per line. Purchases and withdrawals are negative. Deposits, refunds and payments received are positive.</p>
+              <div class="finance-actions">
+                <button class="primary compact" id="finance-compare">Compare</button>
+                <button class="text-button" id="finance-reset">Clear statement</button>
+                <button class="text-button" id="finance-example" hidden>Use sample statement</button>
+              </div>
+              <div id="finance-result" role="status"></div>
+            </details>
+            <details id="finance-retirement" data-finance-section="retirement" class="finance-statement">
+              <summary>Compare retirement dates</summary>
+              <p>Compare two dates using your own assumptions. Only the amounts you enter count. Savings, home equity and other balances from Sure stay separate. Closing this section or refreshing clears the plan.</p>
+              <fieldset>
+                <legend>After-tax amounts in today’s dollars</legend>
+                <div class="finance-plan-fields">
+                  <label>Retirement savings now ($)<input data-plan="savings" inputmode="decimal" autocomplete="off"></label>
+                  <label>Monthly savings until retirement ($)<input data-plan="saved" inputmode="decimal" autocomplete="off"></label>
+                  <label>Monthly retirement spending ($)<input data-plan="spending" inputmode="decimal" autocomplete="off"></label>
+                  <label>Monthly pension and benefits ($)<input data-plan="income" inputmode="decimal" autocomplete="off"></label>
+                </div>
+                <p>Include debt payments and health care in spending. Enter zero for any savings or benefits you want to leave out.</p>
+              </fieldset>
+              <fieldset>
+                <legend>Years from today · 0 means now</legend>
+                <div class="finance-plan-fields">
+                  <label>Years to retirement · A<input data-plan="first" inputmode="numeric" autocomplete="off"></label>
+                  <label>Years to retirement · B<input data-plan="second" inputmode="numeric" autocomplete="off"></label>
+                  <label>Years until benefits start<input data-plan="benefitsAfter" inputmode="numeric" autocomplete="off"></label>
+                  <label>Total years to cover<input data-plan="horizon" inputmode="numeric" autocomplete="off"></label>
+                </div>
+                <p>Both plans end on the same date. Include the years before retirement in the total.</p>
+              </fieldset>
+              <fieldset>
+                <legend>Annual assumptions</legend>
+                <div class="finance-plan-fields">
+                  <label>Return after tax and fees (%)<input data-plan="annualReturn" autocomplete="off"></label>
+                  <label>Inflation (%)<input data-plan="inflation" inputmode="decimal" autocomplete="off"></label>
+                  <label>First year retired (%) · optional<input data-plan="firstReturn" autocomplete="off" placeholder="For example, -20"></label>
+                </div>
+                <p>Enter returns before inflation. To test an early loss, give the first year of retirement a different return for both dates.</p>
+              </fieldset>
+              <details class="finance-method">
+                <summary>How the comparison works</summary>
+                <p>Each year starts today or on an anniversary. Savings go in at year-end until retirement. After retirement, the model takes a year’s spending less available benefits from savings at the start of each year. Any unmet need is a shortfall. Surplus benefits stay outside the plan.</p>
+                <p>The savings targets show the minimum needed to cover every year under these assumptions, with no extra reserve. The monthly figure replaces the monthly savings you entered. It includes the effect of your starting savings.</p>
+                <p>Spending, savings contributions and benefits keep pace with inflation. The remaining balance grows by (1 + return) ÷ (1 + inflation). This illustration assumes fixed rates except for the optional first year. It does not calculate taxes, benefit eligibility, required withdrawals or the likelihood of success.</p>
+              </details>
+              <div class="finance-actions">
+                <button class="primary compact" id="finance-plan-compare">Compare dates</button>
+                <button class="text-button" id="finance-plan-clear">Clear plan</button>
+                <button class="text-button" id="finance-plan-example" hidden>Use sample plan</button>
+              </div>
+              <p id="finance-plan-status" role="status"></p>
+              <div id="finance-plan-output"></div>
+            </details>
+            <div class="finance-review" data-finance-section="transactions">
+              <h2 id="finance-transactions" tabindex="-1">Transactions</h2>
+              <button class="text-button" id="finance-clear">Clear filters</button>
+              <p id="finance-dates"></p>
               <div class="finance-filters">
-                <input id="finance-search" type="search" autocomplete="off" maxlength="160" aria-label="Search transactions" placeholder="Name or category">
+                <input id="finance-search" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search transactions" placeholder="Search name or category">
                 <select id="finance-account" aria-label="Filter by account"></select>
+                <select id="finance-day" aria-label="Filter by day"></select>
                 <select id="finance-kind" aria-label="Filter by activity">
                   <option value="">All activity</option>
-                  <option value="review">Uncategorized</option>
+                  <option value="review">Needs review</option>
+                  <option value="uncategorized">Uncategorized</option>
+                  <option value="repeat">Possible repeats</option>
+                  <option value="posting">Check posting</option>
                   <option value="income">Income</option>
-                  <option value="spending">Spending</option>
+                  <option value="spending">Net spending</option>
+                  <option value="refund">Refunds</option>
                   <option value="transfers">Transfers &amp; payments</option>
                   <option value="investments">Investments</option>
+                  <optgroup label="Payments and transfers">
+                    <option value="card">Card payments</option>
+                    <option value="loan">Loan payments</option>
+                    <option value="contribution">Investment contributions</option>
+                    <option value="transfer">Transfer entries</option>
+                  </optgroup>
+                  <optgroup id="finance-groups" label="Net spending by category"></optgroup>
                 </select>
               </div>
             </div>
+            <div id="finance-shortcuts" data-finance-section="transactions" role="group" aria-label="Quick transaction filters"></div>
             <p id="finance-count" role="status"></p>
-            <ul id="finance-rows"></ul>
+            <ul id="finance-rows" data-finance-section="transactions"></ul>
             <button class="text-button" id="finance-more" hidden>Show more transactions</button>
           </div>
         </section>
@@ -951,6 +1134,71 @@
               <ol id="task-list"></ol>
             </section>
           </div>
+        </section>
+        <section id="knowledge" aria-labelledby="knowledge-title" spellcheck="false" hidden>
+          <div class="kg-head">
+            <div>
+              <h1 id="knowledge-title" tabindex="-1">Knowledge graph</h1>
+              <p class="kg-meta"><strong id="kg-source"></strong><span id="kg-stats"></span></p>
+            </div>
+            <div class="kg-actions">
+              <button id="kg-personal" hidden>Open Personal OKF</button>
+              <button id="kg-example" hidden>Close Personal</button>
+              <button id="kg-help" aria-label="About the knowledge graph" title="About the knowledge graph"><svg aria-hidden="true"><use href="#info"/></svg></button>
+            </div>
+          </div>
+          <p id="kg-message" role="status"></p>
+          <div class="kg-body" hidden>
+            <div id="kg-frame">
+              <div id="kg-map">
+                <div class="kg-tools">
+                  <div id="kg-depth" role="group" aria-label="Graph depth">
+                    <button data-depth="1">1 hop</button>
+                    <button data-depth="2">2 hops</button>
+                    <button data-depth="0">All</button>
+                  </div>
+                  <button id="kg-expand" aria-label="Expand graph" title="Expand graph"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+                </div>
+                <div id="kg-scene" role="region" aria-label="3D knowledge graph" aria-describedby="kg-hint" tabindex="0"></div>
+                <div id="kg-camera" role="group" aria-label="Camera controls">
+                  <button data-camera="in" aria-label="Zoom in" title="Zoom in (+)"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+                  <button data-camera="out" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                  <button data-camera="fit" aria-label="Fit graph" title="Fit graph (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+                </div>
+                <div class="kg-caption">
+                  <span id="kg-count"></span>
+                  <span id="kg-hint">Drag to orbit · Scroll or pinch to zoom</span>
+                </div>
+                <p id="kg-fallback" hidden></p>
+              </div>
+              <div id="kg-legend" role="group" aria-label="Browse by concept type"></div>
+            </div>
+            <aside id="kg-inspector" aria-label="Concept explorer">
+              <div class="kg-find">
+                <label><svg aria-hidden="true"><use href="#find"/></svg>
+                  <input id="kg-query" type="search" placeholder="Find a concept" aria-label="Find a concept" aria-controls="kg-matches" autocomplete="off" maxlength="180">
+                </label>
+                <button id="kg-browse" aria-label="Browse all concepts" title="Browse all concepts"><svg aria-hidden="true"><use href="#list"/></svg></button>
+              </div>
+              <div id="kg-detail"></div>
+              <div id="kg-results" hidden>
+                <div class="kg-result-head"><select id="kg-type" aria-label="Concept type"></select><button id="kg-cancel">Done</button></div>
+                <p id="kg-match" role="status"></p>
+                <div id="kg-matches"></div>
+              </div>
+            </aside>
+          </div>
+          <dialog id="kg-expanded" aria-label="Expanded knowledge graph"></dialog>
+          <dialog id="kg-guide" aria-labelledby="kg-guide-title">
+            <div class="dialog-top">
+              <h2 id="kg-guide-title">Reading the graph</h2>
+              <button aria-label="Close guide"><svg aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+            <p>Each point is a concept. Its color shows its type. Bigger points have more connections. Strands between types gather together in the overview. Select a point to see arrows along its Markdown links and OKF path fields. Distances only help arrange the view.</p>
+            <p>Choose a point, label or list entry. <b>1 hop</b> shows direct neighbors in both directions. <b>2 hops</b> includes their neighbors. <b>All</b> includes concepts without links. Choose a color to browse that type across the bundle.</p>
+            <p>Drag to orbit, right-drag to pan, and scroll or pinch to zoom. With the graph focused, use the arrow keys to rotate, + or − to zoom and 0 to fit. Use <b>Browse all concepts</b> to explore without the 3D view.</p>
+            <p id="kg-privacy"></p>
+          </dialog>
         </section>
         <section id="explorer" aria-labelledby="explore-title" hidden>
           <div class="explore-bar">
@@ -1050,6 +1298,7 @@
           <div class="split">
             <a class="back" id="connections-back" href="#library"><svg aria-hidden="true"><use href="#arrow-left"/></svg>Library</a>
             <a class="map-door" href="#explore"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map</a>
+            <a class="map-door" href="#knowledge"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph</a>
             <button id="read-registry" class="text-button"><svg aria-hidden="true"><use href="#book"/></svg>View registry</button>
           </div>
           <div class="overview">
@@ -1202,7 +1451,8 @@
         </div>
         <div id="section-list"></div>
         <div class="split">
-          <small>Choose what to show in this tab.</small>
+          <small id="section-count" role="status"></small>
+          <button id="hide-optional" class="text-button">Hide optional</button>
           <button id="show-everything" class="text-button">Show all</button>
         </div>
       </dialog>
@@ -1228,10 +1478,11 @@
               </button>
             </div>
             <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
-              <input id="jump" type="search" aria-label="Find a destination" placeholder="Find a destination" autocomplete="off" maxlength="128">
+              <input id="jump" type="search" aria-label="Find a destination" aria-controls="jump-list" placeholder="Find a destination" autocomplete="off" maxlength="128">
             </label>
-            <div id="jump-list"></div>
+            <div id="jump-list" role="group" aria-label="Destinations"></div>
             <a href="#explore" class="map-door"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map<svg aria-hidden="true"><use href="#right"/></svg></a>
+            <a href="#knowledge" class="knowledge-door"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph<svg aria-hidden="true"><use href="#right"/></svg></a>
             <p role="status"></p>
           </div>
         </div>

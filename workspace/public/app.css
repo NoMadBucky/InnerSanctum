@@ -764,9 +764,6 @@ form .actions { margin-top: 1.25rem }
   #shared-locations a small { grid-column: 1 / 4 }
   #shared-locations span { font-size: .8rem }
   .search { width: 100% }
-  nav { justify-content: space-between; gap: .4rem; font-size: .92rem }
-  nav button { gap: .35rem }
-  nav span { padding-inline: .37rem }
   #desk { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .5rem 1rem; margin-top: 1rem }
   .connections { border: none; border-top: 1px solid #cdd6c9; padding: .3rem 0 0 }
   .connections > div { min-height: 2.35rem }
@@ -822,17 +819,10 @@ form .actions { margin-top: 1.25rem }
 }
 @media (max-width: 370px) {
   .library-title h1 { font-size: 2.8rem }
-  nav { gap: .25rem; font-size: .85rem }
-  nav button { gap: .2rem }
-  nav span { padding: .05rem .25rem; font-size: .72rem }
   #open-chat svg, #relock svg { display: none }
   #area-projects label { font-size: .85rem }
 }
 @media (max-width: 760px) {
-  nav:has(#open-containers:not([hidden])) { justify-content: space-between; gap: .25rem }
-  nav button, #open-tasks {
-    flex-direction: column; gap: .15rem; padding: .45rem .15rem;
-  }
   #task-board { display: flex; flex-direction: column; gap: 1.4rem }
   #task-board > * { width: 100% }
   #priority-panel { position: static; max-height: 45svh; padding: 1rem }
@@ -844,7 +834,6 @@ form .actions { margin-top: 1.25rem }
   #task-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #task-project { grid-column: 1/-1 }
   #task-filters select { font-size: .9rem }
-  #open-containers { margin: 0; font-size: .8rem; padding: .45rem 0; flex-direction: column; gap: .25rem }
   #collection:has(#file-browser:not([hidden])) #scope { display: none }
   #file-browser { margin-top: 1rem }
   #file-matches button { max-width: 100% }
@@ -877,12 +866,7 @@ form .actions { margin-top: 1.25rem }
   .container-entry > :nth-child(2) { grid-column: 1/-1; grid-row: 2 }
   .container-entry > :last-child { text-align: right; max-width: 8.5rem }
 }
-@media (max-width: 370px) {
-  nav:has(#open-containers:not([hidden])) button, #open-containers { font-size: .77rem }
-}
 @media (max-width: 460px) {
-  nav:has(#open-tasks:not([hidden])) { gap: 0; justify-content: space-between }
-  nav:has(#open-tasks:not([hidden])) :is(button, #open-containers, #open-tasks) { padding-inline: 0; font-size: clamp(.71rem, 3.5vw, .88rem) }
   #home-tasks .text-button { font-size: .77rem }
   .task-dates { grid-template-columns: minmax(0, 1fr) }
 }

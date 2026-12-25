@@ -94,7 +94,407 @@ function generation(depth) {
   return ['', 'Parent', 'Grandparent', 'Great-grandparent'][depth] ?? `${depth - 2}× great-grandparent`
 }
 
-function familyView({ element, tree, clear, totals, related }) {
+// The map uses one position per visible person and one junction per visible
+// family. A group with no visible parents still connects its visible siblings.
+// Work in card-sized cells so the layout is independent of screen size and zoom.
+export function treeLayout(count, families, start) {
+  const nodes = Array.from({ length: count }, (_, id) => ({ id, up: [], down: [] }))
+  const groups = []
+  for (const { parents, children } of families) {
+    if (parents.length + children.length < 2) continue
+    const group = { parents, children }
+    groups.push(group)
+    for (const id of parents) nodes[id].down.push(group)
+    for (const id of children) nodes[id].up.push(group)
+  }
+  const mean = ids => ids.reduce((total, id) => total + nodes[id].x, 0) / ids.length
+  function component(seed) {
+    const queue = [seed], rows = new Map(), links = []
+    seed.y = 0
+    // Assign the nearest generation first. Even a cycle or two paths of
+    // different lengths cannot cause a person to be copied or dropped.
+    for (const person of queue) {
+      const y = person.y
+      if (!rows.has(y)) rows.set(y, [])
+      rows.get(y).push(person)
+      for (const side of [person.up, person.down]) {
+        for (const link of side) {
+          if (link.y !== undefined) continue
+          link.y = side === person.up ? y - .5 : y + .5
+          links.push(link)
+          for (const ids of [link.parents, link.children]) {
+            const target = link.y + (ids === link.parents ? -.5 : .5)
+            for (const id of ids) {
+              const relative = nodes[id]
+              if (relative.y === undefined) {
+                relative.y = target
+                queue.push(relative)
+              } else if (relative.y !== target) link.uneven = true
+            }
+          }
+        }
+      }
+    }
+    const levels = [...rows.keys()].sort((a, b) => a - b)
+    const width = Math.max(...levels.map(y => rows.get(y).length))
+    // Keep co-parents together. Sort blocks by their neighbours on adjacent
+    // rows, alternating directions to reduce crossings on both sides.
+    const placed = new Set()
+    const bands = levels.map(y => {
+      const row = rows.get(y), blocks = []
+      for (const p of row) {
+        if (placed.has(p)) continue
+        const block = [p]
+        placed.add(p)
+        for (const member of block) {
+          for (const link of member.down) {
+            for (const id of link.parents) {
+              if (nodes[id].y === y && !placed.has(nodes[id])) {
+                block.push(nodes[id])
+                placed.add(nodes[id])
+              }
+            }
+          }
+        }
+        blocks.push(block)
+      }
+      let x = (width - row.length) / 2
+      for (const block of blocks) for (const p of block) p.x = x++
+      return { blocks, slack: width - row.length }
+    })
+    function align({ blocks, slack }, upward) {
+      for (const block of blocks) {
+        let sum = 0, weight = 0
+        for (const person of block) {
+          const related = upward ? person.down : person.up
+          let desired = 0, n = 0
+          for (const link of related) {
+            const ids = upward ? link.children : link.parents
+            if (!ids.length || link.uneven) continue
+            desired += mean(ids)
+            n++
+          }
+          if (n) {
+            person.target = desired / n
+            sum += person.target
+            weight++
+          } else person.target = person.x
+        }
+        if (!upward) block.sort((a, b) => a.target - b.target)
+        block.target = weight ? sum / weight : (block[0].x + block.at(-1).x) / 2
+      }
+      blocks.sort((a, b) => a.target - b.target)
+      // Pool colliding blocks. The amount of empty space to the left of
+      // successive blocks must never decrease, even in a very wide family.
+      const runs = []
+      let taken = 0
+      for (const block of blocks) {
+        const run = { gap: block.target - taken - (block.length - 1) / 2, length: 1 }
+        taken += block.length
+        while (runs.length && runs.at(-1).gap > run.gap) {
+          const prev = runs.pop()
+          run.gap = (run.gap * run.length + prev.gap * prev.length) / (run.length + prev.length)
+          run.length += prev.length
+        }
+        runs.push(run)
+      }
+      let index = 0, x = 0
+      for (const run of runs) {
+        const gap = Math.max(0, Math.min(slack, run.gap))
+        for (let j = 0; j < run.length; j++) {
+          for (const p of blocks[index++]) p.x = gap + x++
+        }
+      }
+    }
+    if (links.length) {
+      for (let i = 0; i < 3; i++) {
+        for (const row of bands) align(row, false)
+        for (let j = bands.length - 1; j >= 0; j--) align(bands[j], true)
+      }
+    }
+    const top = Math.min(levels[0], ...links.map(link => link.y))
+    const bottom = Math.max(levels.at(-1), ...links.map(link => link.y))
+    for (const link of links) link.x = mean(link.parents.length ? link.parents : link.children)
+    return { queue, links, width, height: bottom - top + 1, top }
+  }
+  const parts = []
+  for (const seed of [nodes[start], ...nodes]) {
+    if (seed && seed.y === undefined) parts.push(component(seed))
+  }
+  // Shelf-pack disconnected families and individual records, allowing a
+  // starting person in any component. No lines run between components.
+  parts.sort((a, b) => b.queue.length - a.queue.length)
+  const area = parts.reduce((n, part) => n + part.width * part.height, 0)
+  const limit = Math.max(Math.ceil(Math.sqrt(area * 1.25)), ...parts.map(part => part.width))
+  let left = 0, top = 0, width = 0, height = 0
+  for (const part of parts) {
+    if (left + part.width > limit) {
+      left = 0
+      top = height + .3
+    }
+    for (const item of [...part.queue, ...part.links]) {
+      item.x += left + .5
+      item.y += top + .5 - part.top
+    }
+    left += part.width
+    width = Math.max(width, left)
+    height = Math.max(height, top + part.height)
+    if (part.links.length) left += .4
+  }
+  return { nodes, groups, width, height, components: parts.length }
+}
+
+// The diagram stays put while people are selected. Pan and zoom change a
+// single transform; names, history and coordinates live only in this view.
+function wholeTree({ element, people, families, start, name, choose, expand, signal }) {
+  const { nodes, groups, width, height, components } = treeLayout(people.length, families, start)
+  const root = element('div'), toolbar = element('div'), viewport = element('div'), world = element('div')
+  root.className = 'tree-map'
+  toolbar.className = 'tree-map-tools'
+  viewport.className = 'tree-viewport'
+  viewport.setAttribute('role', 'group')
+  viewport.setAttribute('aria-label', 'Whole family tree')
+  world.className = 'tree-world'
+  let w, h, sideways
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag)
+  const lines = svg('svg')
+  lines.setAttribute('aria-hidden', 'true')
+  world.append(lines)
+  viewport.append(world)
+  const label = element('div'), scale = element('span'), controls = element('div')
+  const less = element('button', '−'), more = element('button', '+')
+  const fit = element('button', 'Fit all'), center = element('button', 'Center')
+  const enlarge = element('button', 'Expand')
+  less.setAttribute('aria-label', 'Zoom out')
+  more.setAttribute('aria-label', 'Zoom in')
+  center.setAttribute('aria-label', 'Center on selected person')
+  label.setAttribute('role', 'status')
+  controls.append(less, scale, more, fit, center, enlarge)
+  toolbar.append(label, controls)
+  const description = [people.length === 1 ? '1 person' : `${people.length.toLocaleString()} people`, 'Drag to pan. Pinch or use + and − to zoom.']
+  if (components > 1) description.push(`${components} separate groups, including any unlinked records.`)
+  if (groups.some(link => link.uneven)) description.push('Dashed links cross generation levels. Check those families in Gramps.')
+  root.append(toolbar, viewport, element('small', description.join(' · ')))
+
+  const year = (event, type) => {
+    if (!event || event.type && event.type !== type) return ''
+    const y = birthYear({ birth: { date: event.date } })
+    if (y) return (/^(?:about|abt\.?|circa|ca?\.?|estimated|est\.?)\s+/i.test(event.date) ? '≈' : '') + y
+    return ''
+  }
+  for (const p of nodes) {
+    const person = people[p.id], card = element('button')
+    const born = year(person.birth, 'Birth'), died = year(person.death, 'Death')
+    const dates = born && died ? `${born} – ${died}` : born ? `b. ${born}` : died ? `d. ${died}` : person.id
+    card.className = 'tree-map-person'
+    card.tabIndex = -1
+    card.title = [name(person), person.id, person.birth?.date, person.death?.date].filter(Boolean).join(' · ')
+    card.setAttribute('aria-label', card.title)
+    card.append(element('strong', name(person)), element('small', dates))
+    card.onclick = () => choose(p.id, { fromMap: true })
+    card.ondblclick = () => center.click()
+    if (p.id === start) card.classList.add('tree-start')
+    world.append(card)
+    p.card = card
+  }
+  // Each spoke terminates at its own family's diamond. In particular, a
+  // parent-only record must never acquire the spouse from another record.
+  const offsets = new Map()
+  for (const link of groups) {
+    const key = `${link.x},${link.y}`
+    if (!offsets.has(key)) offsets.set(key, [])
+    offsets.get(key).push(link)
+  }
+  for (const coincident of offsets.values()) coincident.forEach((link, index) => {
+    const g = svg('g')
+    link.offset = 34 * (index - (coincident.length - 1) / 2) / coincident.length
+    const dot = svg('path')
+    link.dot = dot
+    dot.setAttribute('class', 'tree-joint')
+    if (link.uneven) g.setAttribute('class', 'tree-uneven')
+    link.spokes = []
+    for (const side of [link.parents, link.children]) {
+      for (const id of side) {
+        const path = svg('path')
+        link.spokes.push({ id, path })
+        g.append(path)
+      }
+    }
+    g.append(dot)
+    lines.append(g)
+    link.g = g
+  })
+
+  let selected, zoom = 1, x = 0, y = 0, vw = 0, vh = 0, fitting = true
+  const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
+  const minimum = () => Math.min(1, (vw - 10) / w, (vh - 10) / h)
+  function orient() {
+    // On wide screens a long, narrow lineage is more legible left to right.
+    // Only reconsider orientation when fitting the entire tree.
+    const across = Math.min(vw / (height * 216), vh / (width * 94))
+    const down = Math.min(vw / (width * 170), vh / (height * 128))
+    const horizontal = across > down * 1.1
+    if (sideways === horizontal) return
+    sideways = horizontal
+    w = sideways ? height * 216 : width * 170
+    h = sideways ? width * 94 : height * 128
+    lines.style.width = `${w}px`
+    lines.style.height = `${h}px`
+    for (const p of nodes) {
+      p.left = sideways ? p.y * 216 : p.x * 170
+      p.top = sideways ? p.x * 94 : p.y * 128
+      p.card.style.left = `${p.left}px`
+      p.card.style.top = `${p.top}px`
+    }
+    for (const link of groups) {
+      const xx = sideways ? link.y * 216 : link.x * 170 + link.offset
+      const yy = sideways ? link.x * 94 + link.offset : link.y * 128
+      link.dot.setAttribute('d', `M${xx},${yy - 5}l5 5-5 5-5-5Z`)
+      for (const { id, path } of link.spokes) {
+        const { left, top } = nodes[id]
+        const ex = left + (left < xx ? 77 : -77), ey = top + (top < yy ? 39 : -39)
+        path.setAttribute('d', sideways
+          ? `M${ex},${top}C${xx},${top} ${ex},${yy} ${xx},${yy}`
+          : `M${left},${ey}C${left},${yy} ${xx},${ey} ${xx},${yy}`)
+      }
+    }
+  }
+  function draw(animate = false) {
+    if (!vw || !vh) return
+    if (fitting) {
+      orient()
+      zoom = minimum()
+      x = (vw - w * zoom) / 2
+      y = (vh - h * zoom) / 2
+    } else {
+      zoom = clamp(zoom, minimum(), 2.5)
+      x = clamp(x, vw / 2 - w * zoom, vw / 2)
+      y = clamp(y, vh / 2 - h * zoom, vh / 2)
+    }
+    world.classList.toggle('tree-glide', animate)
+    world.classList.toggle('tree-compact', zoom < .64)
+    world.style.transform = `translate(${x}px,${y}px) scale(${zoom})`
+    scale.textContent = zoom < .01 ? '<1%' : `${Math.round(zoom * 100)}%`
+    less.disabled = zoom <= minimum()
+    more.disabled = zoom >= 2.5
+    fit.setAttribute('aria-pressed', String(fitting))
+  }
+  const resize = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = viewport
+    if (clientWidth < 20 || clientHeight < 20) return
+    x += (clientWidth - vw) / 2
+    y += (clientHeight - vh) / 2
+    vw = clientWidth
+    vh = clientHeight
+    draw()
+  })
+  resize.observe(viewport)
+  signal.addEventListener('abort', () => resize.disconnect(), { once: true })
+  function focusPerson() {
+    if (!vw || !vh) return
+    fitting = false
+    zoom = Math.max(zoom, Math.min(1, (vw - 16) / 170))
+    x = vw / 2 - nodes[selected].left * zoom
+    y = vh / 2 - nodes[selected].top * zoom
+    draw(true)
+  }
+  function magnify(factor, cx = vw / 2, cy = vh / 2, animate = false) {
+    if (!vw || !vh) return
+    const next = clamp(zoom * factor, minimum(), 2.5)
+    x = cx - (cx - x) * next / zoom
+    y = cy - (cy - y) * next / zoom
+    zoom = next
+    fitting = zoom <= minimum() && factor < 1
+    draw(animate)
+  }
+  less.onclick = () => magnify(1 / 1.35, undefined, undefined, true)
+  more.onclick = () => magnify(1.35, undefined, undefined, true)
+  fit.onclick = () => { fitting = true; draw(true) }
+  center.onclick = focusPerson
+  enlarge.onclick = expand
+  viewport.addEventListener('wheel', event => {
+    if (!(event.ctrlKey || event.metaKey)) return
+    event.preventDefault()
+    const rect = viewport.getBoundingClientRect()
+    magnify(Math.exp(-clamp(event.deltaY, -100, 100) * .01), event.clientX - rect.left, event.clientY - rect.top)
+  }, { passive: false })
+  const points = new Map()
+  let dragged = false
+  function gesture() {
+    const [a, b = a] = points.values()
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) }
+  }
+  viewport.onpointerdown = e => {
+    if (e.button !== 0) return
+    if (!points.size) dragged = false
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (points.size > 1) dragged = true
+    // Capture on the original button so a stationary tap still selects it.
+    e.target.setPointerCapture(e.pointerId)
+  }
+  viewport.onpointermove = e => {
+    if (!points.has(e.pointerId)) return
+    const before = gesture()
+    if (!dragged && Math.hypot(e.clientX - before.x, e.clientY - before.y) < 5) return
+    dragged = true
+    viewport.classList.add('tree-dragging')
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const after = gesture()
+    x += after.x - before.x
+    y += after.y - before.y
+    fitting = false
+    if (before.distance && after.distance) {
+      const rect = viewport.getBoundingClientRect()
+      magnify(after.distance / before.distance, after.x - rect.left, after.y - rect.top)
+    } else draw()
+  }
+  viewport.onpointerup = viewport.onpointercancel = viewport.onlostpointercapture = e => {
+    points.delete(e.pointerId)
+    if (!points.size) viewport.classList.remove('tree-dragging')
+  }
+  viewport.addEventListener('click', event => {
+    if (dragged && event.detail) event.stopPropagation()
+  }, true)
+  viewport.onkeydown = event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const action = { '+': more, '=': more, '-': less, '0': fit, '1': center }[event.key]
+    if (action) { event.preventDefault(); action.click() }
+  }
+  function select(id, route, follow, focus) {
+    selected = id
+    const path = new Set()
+    for (let at = id; at !== undefined; at = route.get(at)?.child) path.add(at)
+    const kin = new Set()
+    for (const link of groups) {
+      const active = link.parents.includes(id) || link.children.includes(id)
+      const child = link.children.find(c => path.has(c) && link.parents.some(p => route.get(p)?.child === c && path.has(p)))
+      link.g.classList.toggle('tree-linked', active)
+      const onPath = child !== undefined
+      if (active || onPath) lines.append(link.g)
+      for (const spoke of link.spokes) {
+        if (active) kin.add(spoke.id)
+        spoke.path.classList.toggle('tree-lineage', onPath && path.has(spoke.id) &&
+          (spoke.id === child || route.get(spoke.id)?.child === child))
+      }
+    }
+    for (const p of nodes) {
+      p.card.classList.toggle('tree-kin', kin.has(p.id))
+      p.card.classList.toggle('tree-lineage', path.has(p.id))
+      if (id === p.id) p.card.setAttribute('aria-current', 'true')
+      else p.card.removeAttribute('aria-current')
+      p.card.tabIndex = id === p.id ? 0 : -1
+    }
+    const person = people[id]
+    const details = [person.id, ...[person.birth, person.death].map((event, i) =>
+      event && `${event.type || (i ? 'Death' : 'Birth')}: ${event.date}`)].filter(Boolean)
+    label.replaceChildren(element('strong', name(person)), element('small', details.join(' · ')))
+    if (follow) focusPerson()
+    if (focus) nodes[id].card.focus({ preventScroll: true })
+  }
+  return { root, select, enlarge, focus: () => nodes[selected].card.focus({ preventScroll: true }) }
+}
+
+function familyView({ element, tree, clear, totals, related, signal }) {
   const { people, families } = tree
   const view = element('div')
   for (const [label, count] of [['People', people.length], ['Families', families.length], ['Sources', tree.sources], ['Citations', tree.citations]]) {
@@ -126,14 +526,23 @@ function familyView({ element, tree, clear, totals, related }) {
   branch.setAttribute('aria-label', 'Family relationships')
   const back = element('button', '← Previous person')
   const home = element('button', tree.starts ? 'Back to me' : 'Starting person')
+  const frame = element('div'), room = element('dialog')
+  room.className = 'tree-room'
+  room.setAttribute('aria-label', 'Expanded family tree')
+  frame.append(view, room)
+  const modes = element('div'), nearby = element('button', 'Family'), all = element('button', 'Whole tree')
+  modes.className = 'tree-modes'
+  modes.setAttribute('role', 'group')
+  modes.setAttribute('aria-label', 'Tree view')
+  modes.append(nearby, all)
   const navigation = element('div')
   navigation.className = 'tree-nav'
-  navigation.append(search, back, home)
+  navigation.append(modes, search, back, home)
   const overview = element('div'), explorer = element('div'), trail = element('div')
   overview.className = 'tree-overview'
   explorer.className = 'tree-explorer'
   trail.className = 'tree-trail'
-  let start, selected, ancestry, choosing, chart, browse
+  let start, selected, ancestry, choosing, chart, browse, map, mapLife, whole = false
   const history = []
   const name = person => person.name || person.id || 'Unnamed person'
   const normalize = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -197,11 +606,102 @@ function familyView({ element, tree, clear, totals, related }) {
       list.append(controls)
     }
   }
+  const moves = element('div'), directions = element('div'), options = element('div')
+  moves.className = 'tree-moves'
+  directions.className = 'tree-directions'
+  options.className = 'tree-options'
+  moves.append(directions, options)
+  function dismiss() {
+    options.replaceChildren()
+    directions.querySelector('[aria-expanded=true]')?.setAttribute('aria-expanded', 'false')
+  }
+  function relatives(id, parents, siblings) {
+    dismiss()
+    directions.replaceChildren()
+    const own = households.get(id) ?? []
+    const unique = ids => [...new Set(ids)].filter(n => n !== id)
+    const targets = [
+      ['↑', 'Parent', 'Parents', 'ArrowUp', unique(parents.flatMap(group => group.parents))],
+      ['↓', 'Child', 'Children', 'ArrowDown', unique(own.flatMap(group => group.children))],
+      ['←', 'Sibling', 'Siblings', 'ArrowLeft', siblings],
+      ['→', 'Partner or co-parent', 'Partners or co-parents', 'ArrowRight', unique(own.flatMap(group => group.parents))],
+    ]
+    for (const [arrow, single, plural, key, ids] of targets) {
+      if (!ids.length) continue
+      const button = element('button')
+      const label = ids.length === 1 ? single : plural
+      const symbol = element('span', arrow)
+      symbol.setAttribute('aria-hidden', 'true')
+      button.append(symbol, element('span', label), element('small', ids.length))
+      button.dataset.key = key
+      button.setAttribute('aria-keyshortcuts', key)
+      button.title = ids.length === 1 ? name(people[ids[0]]) : `Choose from ${ids.length} ${label.toLowerCase()}`
+      if (ids.length > 1) button.setAttribute('aria-expanded', 'false')
+      button.onclick = () => {
+        if (ids.length === 1) return choose(ids[0])
+        const opened = button.getAttribute('aria-expanded') === 'true'
+        dismiss()
+        if (opened) return
+        hideExplorer()
+        button.setAttribute('aria-expanded', 'true')
+        const list = element('div')
+        list.className = 'tree-list'
+        const head = element('div'), cancel = element('button', 'Cancel')
+        cancel.onclick = () => { dismiss(); button.focus() }
+        head.append(element('strong', `${label} · ${name(people[id])}`), cancel)
+        cards(list, ids, choose)
+        options.append(head, list)
+        list.firstElementChild.focus({ preventScroll: true })
+        options.scrollIntoView({ block: 'nearest' })
+      }
+      directions.append(button)
+    }
+  }
+  view.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (options.childElementCount && event.key === 'Escape') {
+      event.preventDefault()
+      options.querySelector('button').click()
+      return
+    }
+    if (!event.target.matches('.tree-focus, .tree-map-person, .tree-directions button, .tree-options .tree-person')) return
+    if (options.childElementCount && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      const items = [...options.querySelectorAll('.tree-person')]
+      const i = items.indexOf(event.target)
+      event.preventDefault()
+      items[(i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
+      return
+    }
+    const button = [...directions.children].find(b => b.dataset.key === event.key)
+    if (button) { event.preventDefault(); button.click() }
+  })
+  view.addEventListener('pointerdown', event => { if (!moves.contains(event.target)) dismiss() })
+  function collapse() {
+    if (!room.open) return
+    room.close()
+    frame.prepend(view)
+    map.enlarge.textContent = 'Expand'
+    map.enlarge.focus({ preventScroll: true })
+    map.root.scrollIntoView({ block: 'nearest' })
+  }
+  function expand() {
+    if (room.open) return collapse()
+    room.append(view)
+    map.enlarge.textContent = 'Restore'
+    room.showModal()
+    map.focus()
+  }
+  room.oncancel = event => { event.preventDefault(); collapse() }
+  signal.addEventListener('abort', () => {
+    if (room.open) room.close()
+    mapLife?.abort()
+  }, { once: true })
   function hideExplorer() {
     explorer.replaceChildren()
     browse?.setAttribute('aria-expanded', 'false')
   }
   function explore(depth) {
+    dismiss()
     search.value = ''
     matches.replaceChildren()
     const filter = element('select'), level = element('select')
@@ -329,7 +829,7 @@ function familyView({ element, tree, clear, totals, related }) {
     return paths
   }
   let through
-  function choose(id, { remember = true, focus = true, source = ancestry } = {}) {
+  function choose(id, { remember = true, focus = true, source = ancestry, fromMap = false } = {}) {
     if (remember && id !== selected) history.push({ id: selected, through })
     selected = id
     through = source.through
@@ -340,13 +840,27 @@ function familyView({ element, tree, clear, totals, related }) {
     hideExplorer()
     showPath(id, source)
     branch.replaceChildren()
-    related.replaceChildren(chart)
     const parents = origins.get(id) ?? []
+    const siblings = [...new Set(parents.flatMap(group => group.children))].filter(child => child !== id)
+    relatives(id, parents, siblings)
+    if (whole) {
+      related.replaceChildren()
+      if (!map) {
+        mapLife = new AbortController()
+        map = wholeTree({ element, people, families, start, name, choose, expand, signal: mapLife.signal })
+        if (room.open) map.enlarge.textContent = 'Restore'
+        family.append(map.root)
+      }
+      map.root.hidden = false
+      map.select(id, source.route, focus && !fromMap, focus)
+      if (focus && !fromMap) map.root.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    related.replaceChildren(chart)
     const diagram = ancestors(id)
     if (diagram.childElementCount) branch.append(diagram)
     const card = node(selected, 'Selected person')
     branch.append(card)
-    const siblings = [...new Set(parents.flatMap(group => group.children))].filter(child => child !== id)
     if (siblings.length) related.append(element('h3', 'Siblings'), ...siblings.map(sibling => node(sibling)))
     const descendants = element('div')
     descendants.className = 'tree-descendants'
@@ -373,6 +887,23 @@ function familyView({ element, tree, clear, totals, related }) {
       card.scrollIntoView({ block: 'nearest' })
     }
   }
+  function switchView(showAll) {
+    if (!showAll) collapse()
+    whole = showAll
+    nearby.setAttribute('aria-pressed', String(!whole))
+    all.setAttribute('aria-pressed', String(whole))
+    view.classList.toggle('tree-all', whole)
+    if (map) map.root.hidden = !whole
+    if (selected === undefined || choosing) return
+    const source = through === undefined ? ancestry : ancestryFrom(people, parentIds, start, through)
+    choose(selected, { remember: false, focus: !whole, source })
+    if (whole) {
+      map.focus()
+      map.root.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  nearby.onclick = () => switchView(false)
+  all.onclick = () => switchView(true)
   back.onclick = () => {
     const last = history.pop()
     const source = last.through === undefined ? ancestry : ancestryFrom(people, parentIds, start, last.through)
@@ -384,13 +915,18 @@ function familyView({ element, tree, clear, totals, related }) {
   function setStart(id, focus = true) {
     choosing = false
     picker.replaceChildren()
+    mapLife?.abort()
+    map?.root.remove()
+    map = undefined
     start = id
     history.length = 0
     ancestry = ancestryFrom(people, parentIds, start)
     summaries()
-    choose(start, { remember: false, focus })
+    choose(start, { remember: false, focus: focus && !whole })
+    if (whole) map.focus()
   }
   function pickStart() {
+    dismiss()
     choosing = true
     hideExplorer()
     search.value = ''
@@ -413,6 +949,7 @@ function familyView({ element, tree, clear, totals, related }) {
     search.focus()
   }
   search.oninput = () => {
+    dismiss()
     hideExplorer()
     const query = normalize(search.value)
     matches.replaceChildren()
@@ -432,12 +969,13 @@ function familyView({ element, tree, clear, totals, related }) {
   }
   const family = element('div')
   family.className = 'tree-family'
-  family.append(overview, explorer, trail, branch,
-    element('small', 'Select a relative to follow their branch. All recorded parent links count, including adoption.'))
+  family.append(overview, explorer, trail, moves, branch,
+    element('small', 'Select a relative or use the arrow keys on the selected person. All recorded parent links count, including adoption.'))
   view.append(navigation, picker, matches, family, tools)
+  switchView(false)
   if (tree.starts && tree.starts.length !== 1) pickStart()
   else setStart(tree.starts?.[0] ?? tree.home ?? families.find(group => group.children.length && group.parents.length)?.children[0] ?? 0, false)
-  return view
+  return frame
 }
 
 export function genealogyPanel({ element, data, request, signal }) {
@@ -479,7 +1017,7 @@ export function genealogyPanel({ element, data, request, signal }) {
   const controls = element('div'), status = element('small')
   status.role = 'status'
   form.append(choice, submit)
-  let job, timer, expires, saved, visible
+  let job, timer, expires, saved, visible, visit
   function cancel() {
     job?.abort()
     job = undefined
@@ -518,6 +1056,8 @@ export function genealogyPanel({ element, data, request, signal }) {
     if (focus) controls.querySelector('input, button')?.focus()
   }
   function clear(message = '', focus = false) {
+    visit?.abort()
+    visit = undefined
     cancel()
     clearTimeout(timer)
     expires = 0
@@ -537,7 +1077,8 @@ export function genealogyPanel({ element, data, request, signal }) {
   }
   const expired = 'Tree closed. Open it again for a fresh copy.'
   function open(tree) {
-    body.replaceChildren(familyView({ element, tree, clear, totals, related }))
+    visit = new AbortController()
+    body.replaceChildren(familyView({ element, tree, clear, totals, related, signal: visit.signal }))
     if (tree.save) {
       saved = tree.save === 'unconfirmed' ? undefined : true
       status.textContent = ({
@@ -625,6 +1166,7 @@ export function genealogyPanel({ element, data, request, signal }) {
   }
   document.addEventListener('visibilitychange', checkExpiry, { signal })
   signal.addEventListener('abort', () => {
+    visit?.abort()
     cancel()
     clearTimeout(timer)
     body.replaceChildren()

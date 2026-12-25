@@ -119,6 +119,46 @@ enum SavedTripTests {
         precondition(events.map { $0.time.ISO8601Format() } == [
             "2031-02-02T08:00:00Z", "2031-02-02T13:10:00Z", "2031-02-03T07:00:00Z", "2031-02-03T11:15:00Z"
         ])
+        func instant(_ date: String) -> Date { try! Date(date, strategy: .iso8601) }
+        func next(_ date: String, excluding: Set<Int> = []) -> String? {
+            guard let value = SavedTrip.next(in: days, now: instant(date), excluding: excluding) else { return nil }
+            switch value.entry {
+            case .plan(let plan): return plan.title
+            case .flight(let event): return event.leg.flight + (event.isArrival ? " arrival" : " departure")
+            }
+        }
+        precondition(next("2031-02-01T21:30:45Z") == "Shuttle")
+        precondition(next("2031-02-01T21:30:45Z", excluding: [1]) == "AA1 departure")
+        precondition(next("2031-02-02T08:00:00Z") == "AA1 departure")
+        precondition(next("2031-02-02T08:01:00Z") == "AA1 arrival")
+        precondition(next("2031-02-02T13:15:00Z") == "Island call")
+        precondition(next("2031-02-02T14:05:00Z") == "AA2 departure")
+        precondition(next("2031-02-03T07:01:00Z") == "AA2 arrival")
+        precondition(next("2031-02-03T11:15:00Z") == "Pick up car")
+        precondition(next("2031-02-03T18:31:00Z") == nil)
+        precondition(trip.travelDay(instant("2031-01-30T19:00:00Z")) == "2031-02-01")
+        precondition(trip.travelDay(instant("2031-02-02T08:15:00Z")) == "2031-02-01")
+        precondition(trip.travelDay(instant("2031-02-03T06:59:00Z")) == "2031-02-02")
+        precondition(trip.travelDay(instant("2031-02-03T11:15:00Z")) == "2031-02-03")
+        precondition(trip.travelDay(instant("2031-02-06T08:00:00Z")) == "2031-02-03")
+        var long = trip
+        long.plans[0].notes = Array(repeating: "Long travel note. ", count: 78).joined() + "Last line"
+        long.plans[1].place = String(repeating: "P", count: 200)
+        long.plans.append(.init(id: 5, version: 1, day: "", time: "", kind: "Pending", title: "Rental",
+                                place: "Terminal", confirmation: "CODE123", notes: "Delivery pending"))
+        let pdf = try TripPDF.itinerary(long)
+        guard let itinerary = PDFDocument(data: pdf), let text = itinerary.string else {
+            preconditionFailure("Cannot read the exported itinerary")
+        }
+        precondition(itinerary.pageCount > 1 && itinerary.pageCount <= 5)
+        for word in ["EXAMPLE", "Traveler", "Shuttle", "Last line", "Terminal 1", "Terminal 2",
+                     "Arrive Home", "Pick up car", "Other bookings", "CODE123", "Delivery pending"] {
+            precondition(text.contains(word), "Missing itinerary text: \(word)")
+        }
+        precondition(text.components(separatedBy: "Long").count == 79)
+        precondition(text.components(separatedBy: "note.").count == 79)
+        precondition(!text.contains(login) && !text.contains(account.uuidString))
+        precondition(itinerary.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 540, height: 720))
         let object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         for change: [String: Any] in [
             ["passes": ["id": 2, "pdf": ticket.base64EncodedString()]],
@@ -142,9 +182,16 @@ enum SavedTripTests {
         let updatedDays = updated.days
         precondition(updatedDays.map(\.id) == days.map(\.id))
         precondition(updatedDays.map { $0.entries.count } == [2, 2, 1])
-        precondition(updated.removesPasses(from: trip))
-        precondition(!updated.removesPasses(from: nil) && !updated.removesPasses(from: updated))
-        precondition(!trip.removesPasses(from: updated) && !trip.removesPasses(from: trip))
+        precondition(updated.changesPasses(from: trip) && trip.changesPasses(from: updated))
+        precondition(!updated.changesPasses(from: nil) && !updated.changesPasses(from: updated))
+        precondition(!trip.changesPasses(from: nil) && !trip.changesPasses(from: trip))
+        var revision = object
+        revision["documentRevision"] = "new-schedule"
+        let schedule = try SavedTrip.decode(JSONSerialization.data(withJSONObject: revision))
+        precondition(!schedule.changesPasses(from: trip))
+        revision["passes"] = ["id": 1, "pdf": samplePasses(["REPLACEMENT"]).base64EncodedString()]
+        let revised = try SavedTrip.decode(JSONSerialization.data(withJSONObject: revision))
+        precondition(revised.changesPasses(from: trip))
 
         let temporary = ProcessInfo.processInfo.environment["TMPDIR"].map {
             URL(filePath: $0, directoryHint: .isDirectory)

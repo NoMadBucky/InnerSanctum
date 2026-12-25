@@ -1,16 +1,45 @@
-# Home projector
+# Home projector and Homatics
 
-On the Mac, unlock [Inner Sanctum](http://localhost:8765/) and choose
-**Home Hub → Home → Projector remote**. The Orb also finds **Projector**.
-The remote appears on localhost when the server starts with a local pairing
-and the Python environment installed. The private HTTPS listener has no
-projector access. A remembered browser on the Mac can operate the remote.
+Unlock [Inner Sanctum on the Mac](http://localhost:8765/) or the
+[private Tailscale dashboard](../README.md#optional-tailscale-session). Choose
+**Home Hub → Home → Projector remote** or **Homatics remote**. The Orb also
+finds **Projector**, **Homatics** and **Netflix**. Each remote appears on
+both dashboards when the server starts with its own pairing and the Python
+environment installed. A remembered browser at either address can operate
+both remotes. Pairing credentials stay on the Mac.
+
+## Homatics Dongle Q
+
+**Refresh** checks the current app, power, volume and available Cast
+session. Native Android apps can play without sharing a Cast title or
+timeline. The **Netflix** shortcut asks before opening the installed app
+with its fixed `netflix://` link. Netflix may resume playback.
+[Android TV Remote limitations](https://www.home-assistant.io/integrations/androidtv_remote/#limitations-and-known-issues)
+include failed package launches and Netflix ignoring commands. Use the
+physical remote for Netflix playback if needed. Volume and power can also
+affect the TV over HDMI-CEC. Use the projector remote for HDMI inputs,
+picture settings, Ethernet wake and local SimLake movies.
+
+Choose **Homatics Wi-Fi** in [Home Hub](http://localhost:8765/#house)
+or **Traffic** in this remote to sample the dongle's Wi-Fi counters. Allow about
+90 seconds for two readings. Each direction shows the last interval,
+**Active** for a positive byte change or **Idle** for zero, the average
+bit rate, bytes transferred and the cumulative gateway count. The eight
+most recent intervals stay in the open panel. Leaving **Traffic**, hiding
+the page, locking or choosing **Stop sampling** clears them.
+
+The gateway counts all apps and local transfers. It cannot assign traffic
+to Netflix or show individual bursts within an interval. Totals can reset
+after reconnecting. A reset, changed client, ambiguous address or gap over
+90 seconds requires a new baseline. The dashboard rechecks the receiver's
+Bonjour address and never substitutes a shared Ethernet port or household
+internet total. The separate Mac counter covers only control connections.
 
 ## Using the remote
 
 Opening the dialog reads status. **Refresh** checks again. Closing, hiding
-the tab or locking clears the dialog. Commands go once to the paired Home
-projector. If a result is uncertain, check the screen before trying again.
+the tab or locking clears the dialog. Commands go once to the selected
+device. If a result is uncertain, check the screen before trying again.
 Keep the physical remote nearby, especially for power and input changes.
 
 - **Remote:** use the arrows, OK, menu, volume, playback and channel keys.
@@ -117,7 +146,7 @@ traffic. Missing packets and IPv6 flows are outside this IPv4 sample.
 
 ## Pair once on the Mac
 
-Use the two Bonjour service records for the same projector. Resolve both
+Use the Android TV Remote and Cast Bonjour records for the same device. Resolve both
 hostnames to the same private IPv4 address. Use the UUID from the Cast
 receiver's `.local` hostname. From the repository root:
 
@@ -127,11 +156,21 @@ workspace/projector/.venv/bin/python -Es workspace/projector/device.py pair "$IP
 workspace/projector/.venv/bin/python -Es workspace/projector/device.py verify
 ```
 
-Enter the projector's six characters in the Mac dialog. The helper checks a
+For Homatics, use its **own** IP and Cast UUID and the following commands
+after the same `uv sync`. The setup helper also checks the receiver's model,
+manufacturer and Cast UUID before requesting a code.
+
+```sh
+workspace/projector/.venv/bin/python -Es workspace/projector/device.py --homatics pair "$IP" "$CAST_UUID"
+workspace/projector/.venv/bin/python -Es workspace/projector/device.py --homatics verify
+```
+
+Enter the selected device's six characters in the Mac dialog. The helper checks a
 fresh authenticated connection. It refuses to replace existing credentials.
-The owner-only `~/Library/Application Support/Inner Sanctum Projector/`
-directory contains `client.pem`, `key.pem` and `device.json`, all mode
-`0600`. Keep the directory private and outside synced storage. The server
+The separate owner-only `~/Library/Application Support/Inner Sanctum Projector/`
+and `~/Library/Application Support/Inner Sanctum Homatics/` directories
+each contain `client.pem`, `key.pem` and `device.json`, all mode
+`0600`. Keep both directories private and outside synced storage. The server
 checks the Android TV certificate against the pairing and checks the Cast
 hostname against the configured address. A changed address or identity
 requires review. Cast uses local self-signed TLS; its metadata is self-reported.
@@ -143,7 +182,8 @@ neighbor cache, network and projector standby support. A sent packet gives
 no assurance of power-on.
 
 To disconnect, use `forget` in place of `verify` to remove the three local
-files and revoke the remote on the projector if supported. Lock any open
+files. Keep `--homatics` for the dongle; omitting it selects the projector.
+Revoke the remote on the selected device if supported. Lock any open
 tabs. The server reads the files afresh for every request. An approved
 [dashboard restart](../README.md#persistent-access-on-the-host-mac) updates
 button visibility after setup or removal. Never change the network route
@@ -156,7 +196,7 @@ From the repository root, with disposable fixtures:
 ```sh
 uv run --locked --project workspace/projector python -m unittest discover -s workspace/projector
 node --test workspace/projector.test.mjs workspace/network-devices.test.mjs workspace/wireshark-summary.test.mjs
-node --test --test-name-pattern='Home projector|the locked server|HTTPS hostname' workspace/workspace.test.mjs
+node --test --test-name-pattern='Home (projector|Homatics|Hub)|the locked server|HTTPS hostname' workspace/workspace.test.mjs
 ```
 
 Set `CHROMIUM` for the [workspace browser tests](../README.md#verify).

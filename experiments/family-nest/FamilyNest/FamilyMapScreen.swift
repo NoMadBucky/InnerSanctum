@@ -74,8 +74,11 @@ struct FamilyMapScreen: View {
                 Text("While active, iOS can update your approximate pin with the screen locked. Your family server keeps only the latest pin in memory for up to two minutes. Sharing stops at session expiry or when you quit. Location use affects battery life.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: 860).frame(maxWidth: .infinity).background(Color.tripPaper)
         .privacySensitive()
         .navigationTitle("Family")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             await locations.loadChart(identity, profile)
             await locations.refresh(identity, profile)
@@ -123,7 +126,7 @@ struct FamilyMapScreen: View {
         } footer: {
             Text("Requests post to trip chat and stay open for four hours. Reply by text for an hour or send one pin for two minutes. Neither starts background sharing.")
         }
-        .disabled(locations.sending || locations.oneTime)
+        .disabled(locations.sending || locations.oneTime || locations.unavailable)
         .onChange(of: board.checkRequest?.id) { text = "" }
     }
 }

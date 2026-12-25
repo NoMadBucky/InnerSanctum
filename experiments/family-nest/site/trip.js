@@ -2,7 +2,7 @@ import { el, guideView, paperGuide, reservation, placeCard } from './guide.js?v=
 import { dayEntries, nextEvent, planClock, scheduleEntries, travelAirport, tripDay, islandIdeas } from './itinerary.js?v=travel1'
 import { chatView } from './chat.js?v=swell1a'
 import { familyMap } from './family-map.js?v=travel1'
-import { familyAlbumView } from './album.js?v=travel1'
+import { familyAlbumView } from './album.js?v=travel2'
 import { games } from './games.js?v=swell1'
 import { svg } from './atlas.js?v=swell1a'
 

@@ -20,7 +20,8 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
 
 **Room modeling is on hold.** The [Home redesign](home-design.md) includes
 a private study of the existing cabin. The house is a separate property
-with no model yet. Neither property has connected devices in this viewer.
+with no model yet. The [house overview](home-design.md#home-hub) works
+independently of the architectural viewer.
 
 ## Initial redesign · source only
 
@@ -34,9 +35,9 @@ with no model yet. Neither property has connected devices in this viewer.
    sections. The source has solid wall volumes and no verified room
    boundaries. Use **Exterior opacity** to overlay the aligned shell,
    initially at 18%. The views cannot supply construction measurements.
-3. **Home** shows the separate private label and **Model pending**.
-   Changing properties resets the view and clears the previous building
-   and member shortcut. **View plans** opens the two relevant briefs.
+3. **Home** shows the separate private label. Changing properties resets
+   the view and clears the previous building and member shortcut. Use
+   **Devices & plans** on the paired Mac or **View plans** elsewhere.
 
 The [server](../workspace/server.mjs) checks all six 1920 × 1440
 transparent WebPs against reviewed digests. If any is missing or changed,

@@ -34,7 +34,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   let healthPanel
   const gramps = data.gramps ? {
     id: 'gramps', kind: 'operation', name: 'Gramps Web', entries: [],
-    detail: 'Private genealogy and family tree research on this Mac.',
+    detail: 'Check the genealogy service on the host Mac.',
   } : null
   const packetDiagnostics = {
     id: 'packet-diagnostics', kind: 'operation', name: 'Packet Diagnostics', entries: [],
@@ -215,27 +215,35 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
       index()
     } else if (item === gramps) {
-      intro.textContent = 'Gramps Web runs on this Mac and has its own sign-in. Your tree stays in Gramps. Locking this dashboard leaves Gramps signed in.'
+      intro.textContent = 'Gramps Web runs on the host Mac. The full app has its own sign-in and stays signed in when you lock this dashboard.'
       const status = element('p')
       status.role = 'status'
-      const link = element('a', 'Open Gramps Web')
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
+      const link = element('a')
       const refresh = element('button', 'Check again')
       refresh.className = 'text-button'
       refresh.prepend(icon('reload'))
       results.replaceChildren(status, link, refresh)
       refresh.onclick = async () => {
         refresh.disabled = link.hidden = true
+        link.removeAttribute('href')
         status.textContent = 'Checking Gramps Web…'
         try {
           const response = await request('/gramps')
           if (!response.ok) throw new Error()
-          link.href = (await response.json()).address
-          link.hidden = false
-          status.textContent = 'Gramps Web is available on this Mac.'
+          const { address } = await response.json()
+          if (address) {
+            link.textContent = 'Open Gramps Web'
+            link.href = address
+            link.target = '_blank'
+            link.rel = 'noopener noreferrer'
+          } else if (data.genealogy) {
+            link.textContent = 'Open Genealogy'
+            link.href = '#genealogy'
+          }
+          link.hidden = !link.hasAttribute('href')
+          status.textContent = 'Gramps Web is available on the host Mac.'
         } catch {
-          status.textContent = 'Gramps Web unavailable. Check that the service is running on this Mac.'
+          status.textContent = 'Gramps Web unavailable. Check that the service is running on the host Mac.'
         } finally {
           refresh.disabled = false
         }

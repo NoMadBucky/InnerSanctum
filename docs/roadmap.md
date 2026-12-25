@@ -59,11 +59,15 @@ approval for live operations are separate decisions.
    physical phone before extending coverage. A wider [source register](../workspace/data-sources.md#one-record-per-scope)
    and milestone history remain planned.
 6. **[Household finance with Sure](../workspace/finance.md).** Review
-   net worth, income, spending and daily transactions first. The
-   [read-only trial](../workspace/README.md#household-finance) reconciled
-   two fictional months. Check statement imports, recovery and release
-   support before using private records. Add investment performance,
-   separately authenticated collaboration and retirement planning later.
+   changes in net worth, income, daily and weekly spending, refunds and
+   possible duplicates. Compare spending over equal parts of two months.
+   Check monthly spending limits and future entries for the next 30 days.
+   The [local trial](../workspace/README.md#household-finance) checked
+   fictional statements across two months and restored an encrypted
+   backup. [Compare retirement dates](../workspace/finance.md#compare-retirement-dates)
+   and monthly savings targets. Confirm release support, access and backup
+   custody before using private records. Brokerage setup and investment
+   collaboration are deferred.
 
 See the [change log](../log.md) for dashboard release checks.
 Public feed checks used no credentials. Automated Inbox tests use simulated

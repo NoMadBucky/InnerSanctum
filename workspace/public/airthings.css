@@ -1,0 +1,45 @@
+#house-air { display: flex; gap: .4rem }
+#indoor-air {
+  width: min(44rem, 95vw); overscroll-behavior: contain; font-variant-numeric: tabular-nums;
+  --inset: clamp(.9rem, 3vw, 1.45rem); color: var(--ink);
+}
+#indoor-air .dialog-top { position: sticky; top: 0; background: var(--paper); padding: 1rem var(--inset); z-index: 1 }
+#indoor-air .dialog-top small { color: var(--brass); font-size: .69rem; font-weight: 700; letter-spacing: .12em }
+#indoor-air h2 { margin-top: .2rem; font-size: 1.9rem }
+.air-body { padding: 0 var(--inset) var(--inset); overflow-wrap: anywhere }
+.air-body p, .air-body small { font-size: .85rem; color: var(--muted); line-height: 1.45 }
+.air-body > p { margin-top: .7rem }
+.air-tools, .air-chart > div { display: flex; align-items: center; gap: .75rem; justify-content: space-between }
+.air-tools { padding: .6rem 0 }
+.air-tools button { flex: none; color: var(--brass); font-size: .9rem; font-weight: 650; min-height: 2.75rem }
+.air-tools button:hover { text-decoration: underline }
+.air-tools .air-old { color: #913b1d; font-weight: 630 }
+.air-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem }
+.air-grid button {
+  display: flex; flex-direction: column; align-items: start; justify-content: start; text-align: left;
+  gap: .32rem; border-radius: .8rem; padding: .7rem; border: 1px solid var(--line);
+}
+.air-grid button[aria-pressed=true] { background: #e0eee5; border-color: #468677 }
+.air-grid button:last-child { grid-column: span 2 }
+.air-grid button:hover { background: #f6ead4 }
+.air-grid small { font-size: .79rem }
+.air-grid strong { font-size: clamp(1rem, 2.6vw, 1.25rem); font-weight: 610 }
+.air-chart {
+  margin-top: 1rem; padding: .9rem 1rem; color: #fff8e8; background: linear-gradient(100deg, #122e37, #275456);
+  border-radius: 1rem;
+}
+.air-chart strong { font: 500 1.35rem/1.2 var(--serif) }
+.air-chart small { display: block; color: #d2e1df; margin-block: .35rem }
+.air-chart select { background: var(--paper); color: var(--ink); border: none; border-radius: .55rem; padding: .45rem; font-size: .9rem }
+.air-chart svg { display: block; width: 100%; height: auto; stroke: none; cursor: crosshair; touch-action: pan-y }
+.air-axis small { font-size: .76rem }
+.air-axis small:last-child { text-align: right }
+.air-chart input { width: 100%; min-height: 2.5rem; margin-inline: 0; accent-color: #ffd086 }
+.air-chart output { color: #ffdc9c; font-size: .9rem }
+.air-chart :focus-visible { outline-color: #ffdc9c }
+@media (max-width: 610px) {
+  .air-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .air-grid button { padding: .6rem }
+  .air-grid button:last-child { flex-direction: row; align-items: baseline; justify-content: space-between }
+  .air-chart { padding: .75rem }
+}

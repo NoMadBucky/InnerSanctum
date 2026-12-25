@@ -15,6 +15,12 @@ from . import clerk_archive, concept, journal, migration, readiness, timestamp_c
 def parser():
     command = argparse.ArgumentParser(prog="innersanctum", description=__doc__)
     groups = command.add_subparsers(required=True)
+    graph = groups.add_parser("graph", help="Read OKF v0.3 concept summaries and directed links as JSON")
+    graph.set_defaults(action="graph")
+    target = graph.add_mutually_exclusive_group(required=True)
+    target.add_argument("--bundle")
+    target.add_argument("--live-checkout")
+    graph.add_argument("--expect-adoption")
     task = groups.add_parser("task", help="Read or change Personal tasks using a JSON request on stdin")
     task.set_defaults(action="task")
     target = task.add_mutually_exclusive_group(required=True)
@@ -240,7 +246,12 @@ def main(argv=None):
                     raise Refused("The adopted checkout does not match the expected checkpoint receipt.")
                 if successor is not None and (args.action.startswith("clerk-") or archive_pin is not None) and expected is None:
                     raise Refused("Pin the exact adoption checkpoint for an adopted Clerk operation.")
-                if args.action == "task":
+                if args.action == "graph":
+                    from . import graph
+                    if successor and expected is None:
+                        raise Refused("Pin the adopted checkout for the Personal knowledge graph.")
+                    result = graph.snapshot(root, successor)
+                elif args.action == "task":
                     from . import tasks
                     if successor and expected is None:
                         raise Refused("Pin the adopted checkout for Personal tasks.")

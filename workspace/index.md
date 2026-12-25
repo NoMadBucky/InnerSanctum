@@ -4,11 +4,12 @@
 
 * [Gramps Web](gramps/README.md) - Browse the verified tree on either private dashboard, follow relatives and keep research leads separate.
 * [Conditions](README.md#conditions-traffic-and-services) - Compare house and cabin station readings and hourly forecasts.
+* [Home Hub](README.md#home-hub) - Read [Wave Plus history](airthings/README.md), use the [projector and Homatics remotes](projector/README.md) and check the dongle's Wi-Fi traffic on localhost or private Tailscale HTTPS.
 
 * [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. Try the [sample library](README.md#try-the-photos-sample) or [offline Canon contact sheet](README.md#try-the-canon-contact-sheet-offline). Review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
 * [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and [Locations and copies](README.md#locations-and-copies).
 * [Graph research](graph-research.md) - Compare approaches to navigation, evidence, local queries and change history.
-* [Household finance with Sure](finance.md) - Read-only [local trial](README.md#household-finance), spending and net worth. [Compare brokers](finance.md#choosing-a-broker) or use the [Fidelity setup checklist](finance.md#your-fidelity-setup-checklist).
+* [Household finance with Sure](finance.md) - Review spending, transactions and net worth in the [local trial](README.md#household-finance). [Check a statement](finance.md#check-a-statement), [compare retirement dates](finance.md#compare-retirement-dates) or review the [restore rehearsal](finance.md#recovery-and-export).
 * [Data sources and access](data-sources.md) - What each reader can see, the credentials it requires and how to account for disconnected sources.
 * [Immich on the Mac Studio](immich/README.md) - Paused trial, public media results and storage checks. See [Canon CR2 on Synology](global-photos.md#canon-cr2-on-synology) for the separate read-only viewing test.
 * [Gather photos](README.md#gather-photos) - Try the dashboard or [offline collection](README.md#try-gather-offline), compare selected files, check matches, save a private inventory and review the static Immich formats report.
@@ -29,7 +30,7 @@
 * [Notion, Logseq and Obsidian](knowledge-sources.md) - Approved pages, databases, graphs, vaults and attachments.
 * [Logic Pro](logic-pro.md) - Session recovery, linked media assets and listening to mixes.
 * [Local LLM](local-llm.md) - Evaluate source selection, local inference and proposal review.
-* [Home Assistant](home-assistant.md) - Plan room readings, network administration and TV controls by property. Check support for the Aura frame and Oasis side table.
+* [Home Assistant](home-assistant.md) - Map existing house endpoints to integrations. Review Cast speakers, HDHomeRun, the Aura frame and the possible Oasis side table.
 * [Route health and network traffic](gatus/README.md) - Run the Gatus pilot and compare visibility on the Mac, gateway, and tunnels.
 * [3D home model](../docs/3d-home.md) - Current exterior study and deferred room navigation.
 

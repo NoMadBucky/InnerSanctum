@@ -20,11 +20,12 @@ import { createChat } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { buildConnections } from './connections.mjs'
 import { containerSource } from './containers.mjs'
+import { FinanceRateLimit, financeSource } from './finance.mjs'
 import { genealogySource, grampsStatus } from './gramps.mjs'
 import { upcoming } from './events.mjs'
 import { createLibrary } from './library.mjs'
 import { planning } from './planning.mjs'
-import { projectorSource } from './projector.mjs'
+import { homaticsSource, projectorSource } from './projector.mjs'
 import { photoSample, samplePreviews } from './photo-samples/catalog.mjs'
 import { writePhotoInventory } from './public/photo-inventory.js'
 import { preferences, updatePreferences } from './preferences.mjs'
@@ -74,8 +75,11 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
     await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
+    await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
+    await fetch(origin + '/house.js'), await fetch(origin + '/house.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
-    await fetch(origin + '/finance.js'), await fetch(origin + '/finance.css'),
+    await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
+    await fetch(origin + '/finance.css'),
     await fetch(origin + '/route-health.js'), await fetch(origin + '/packet-diagnostics.js'),
     await fetch(origin + '/explore.js'), await fetch(origin + '/camera.js'), await fetch(origin + '/roots.js'),
     await fetch(origin + '/bridges.js'),
@@ -116,6 +120,9 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/mac-locations.mjs', '/locations-sample.mjs', '/preview/Locations.html', '/mailbox-check.mjs', '/connect-mailbox.sh',
     '/trending', '/trending.mjs', '/canon-ranges.mjs', '/canon-ranges.test.mjs', '/canon-stream.mjs', '/canon-fixture.mjs',
     '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
+    '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem',
+    '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
+    '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
     '/projector', '/projector.mjs', '/projector-tour.mjs', '/projector/loop.mjs', '/projector/controller.py', '/projector/device.py', '/device.json', '/key.pem',
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
@@ -130,7 +137,9 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/workspace/photo-samples/gibbon-river.webm', '/preview?id=sample:sunbeams',
     '/archive-catalog.md', '/archive-register.csv', '/library-design.md', '/data-sources.md',
     '/graph-research.md', '/finance.md', '/finance', '/finance.mjs', '/sure.json', '/sure/compose.yaml',
-    '/sure/household.rb', '/sure/trial.mjs', '/preview/Finance.html', '/atproto-spaces.md',
+    '/sure/manage.mjs', '/sure/ledger.rb', '/sure/persistent.yaml', '/sure/connection.mjs', '/sure/backup.mjs',
+    '/sure/gateway.conf', '/sure/reader.cnf', '/sure/service.mjs', '/sure/rehearse.mjs', '/sure/instance.json',
+    '/sure/household.rb', '/sure/trial.mjs', '/sure/recovery.rb', '/sure/statements.mjs', '/preview/Finance.html', '/atproto-spaces.md',
     '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
     '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
@@ -142,7 +151,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
-  for (const path of ['/projector', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
+  for (const path of ['/projector', '/homatics', '/indoor-air', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
     '/genealogy', '/gramps', '/weather', '/finance',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
@@ -746,6 +755,7 @@ async function enrolledPage(t, options = {}, prepare) {
   page.on('pageerror', error => errors.push(error.message))
   t.after(() => assert.deepEqual(errors, []))
   const click = name => page.getByRole('button', { name, exact: true }).click()
+  if (options.tailnet) await simulateProxy(page, setup.server)
   await prepare?.(page, origin)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
   await page.waitForURL(origin + '/')
@@ -754,8 +764,8 @@ async function enrolledPage(t, options = {}, prepare) {
     && res.request().postDataJSON().credential?.type === 'public-key'
     && !!res.request().postDataJSON().credential.response?.signature)
   await click('Unlock with passkey')
-  const { grant } = await (await signed).json()
-  return { ...setup, page, click, grant }
+  const snapshot = await (await signed).json()
+  return { ...setup, page, click, grant: snapshot.grant, snapshot }
 }
 
 // Keep the real passkey exchange. Substitute only browser fixtures, before
@@ -819,6 +829,8 @@ test('Home projector: explicit open, scoped commands, accessible controls and pr
   const open = page.locator('#hub .pj-launch')
   assert.equal(await open.isVisible(), false)
   assert.equal((await post(origin, '/projector', { grant, action: 'POWER' })).status, 400)
+  assert.equal((await post(origin, '/homatics', { grant, action: 'status' })).status, 404)
+  assert.equal((await post(origin, '/indoor-air', { grant })).status, 404)
   assert.equal((await post(origin, '/projector', { grant, action: 'status' }, 'https://example.org')).status, 403)
   await page.locator('#hub [data-place=house]').click()
   assert.deepEqual(calls, [])
@@ -859,7 +871,7 @@ test('Home projector: explicit open, scoped commands, accessible controls and pr
   assert.deepEqual(calls.at(-1), { action: 'tour', value: 'winter', session, confirm: true })
   await press('Usage')
   await dialog.getByText('↑ 750 B').waitFor()
-  await dialog.getByText('15 MB sent from this Mac').waitFor()
+  await dialog.getByText('15 MB sent from the Mac').waitFor()
   await press('Read gateway counters')
   await dialog.getByText('↑ 150 KB').first().waitFor()
   await press('Privacy')
@@ -877,6 +889,365 @@ test('Home projector: explicit open, scoped commands, accessible controls and pr
   assert.ok(await open.isHidden())
   await post(origin, '/lock', { grant })
   assert.equal((await post(origin, '/projector', { grant, action: 'status' })).status, 403)
+})
+
+test('Home Homatics: separate controls, Netflix, live Wi-Fi intervals and cleanup', browserOptions, async t => {
+  const config = { target: 'homatics', host: '192.168.0.42', peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }
+  const calls = []
+  const projector = projectorSource(async () => assert.fail('A Homatics command reached the projector'))
+  projector.wake = projector.tour = true
+  const homatics = homaticsSource({
+    readConfig: () => config, resolve: async () => [{ address: config.host }],
+    run: async (command, signal, stream, target) => {
+      calls.push({ command, target })
+      return { address: config.host, remote: { maker: 'Sample', model: 'Dongle Q', power: true,
+        features: ['KEY', 'IME', 'APP_LINK'], app: 'com.netflix.ninja' }, usage: { remote: { sent: 45, received: 60 } } }
+    },
+  })
+  const networkDevices = async () => ({ devices: [], checked: Date.now() })
+  let reads = 0
+  networkDevices.lan = { wifi: async address => {
+    assert.equal(address, config.host)
+    const checked = 1700000000000 + ++reads * 45000
+    if (reads === 3) return { checked, client: null }
+    if (reads === 4) throw new Error('Gateway offline')
+    return { checked, client: { sent: '3000000', received: '60000000',
+      interval: reads === 1 ? null : { start: checked - 45000, received: '22500000', sent: '0' } } }
+  } }
+  const { page, origin, grant } = await homePage(t, { projector, homatics, networkDevices })
+  await page.clock.install()
+  assert.equal((await post(origin, '/homatics', { grant, action: 'traffic', address: '192.0.2.3' })).status, 400)
+  assert.equal((await post(origin, '/homatics', { grant, action: 'status' }, 'https://example.org')).status, 403)
+  const open = page.locator('#hub').getByRole('button', { name: 'Homatics remote' })
+  await page.locator('#hub [data-place=house]').click()
+  assert.deepEqual(await page.locator('#hub .pj-launch strong').allTextContents(), ['Projector remote', 'Homatics remote'])
+  assert.deepEqual(calls, [])
+  await open.click()
+  const dialog = page.getByRole('dialog', { name: 'Home Homatics' })
+  const press = name => dialog.getByRole('button', { name, exact: true }).click()
+  await dialog.locator('.pj-now').getByText('Netflix', { exact: true }).waitFor()
+  assert.deepEqual(calls, [{ target: 'homatics', command: { action: 'status' } }])
+  assert.match(await dialog.innerText(), /Netflix may ignore Android TV commands/)
+  assert.doesNotMatch(await dialog.textContent(), /HDMI and picture|Wake over Ethernet|Loop drone lake tour|Input menu/)
+  assert.doesNotMatch(await page.content(), /11111111-aaaa|a{64}/)
+  await press('Play / pause')
+  await dialog.getByText(/Sent at/).waitFor()
+  assert.deepEqual(calls.at(-1), { target: 'homatics', command: { action: 'MEDIA_PLAY_PAUSE' } })
+  page.once('dialog', confirm => {
+    assert.match(confirm.message(), /Homatics Dongle Q\nOpen Netflix/)
+    assert.match(confirm.message(), /Netflix may resume playback/)
+    return confirm.accept()
+  })
+  await press('Netflix')
+  await page.waitForFunction(() => !document.querySelector('#homatics fieldset').disabled)
+  assert.deepEqual(calls.at(-1), { target: 'homatics', command: { action: 'launch', value: 'com.netflix.ninja', confirm: true } })
+  assert.equal(reads, 0)
+  await press('Traffic')
+  await dialog.getByText(/Waiting for a second reading/).waitFor()
+  assert.equal(await dialog.getByText('Waiting', { exact: true }).count(), 2)
+  await page.clock.fastForward(5100)
+  await dialog.getByText('4 Mbps').waitFor()
+  const cards = dialog.locator('.pj-directions > div')
+  assert.match(await cards.first().textContent(), /DownloadActive4 Mbps22.5 MB in 45sTotal: 60 MB/)
+  assert.match(await cards.last().textContent(), /UploadIdle0 bps0 B in 45sTotal: 3 MB/)
+  assert.match(await dialog.innerText(), /Mac ↔ Homatics/)
+  await page.setViewportSize({ width: 360, height: 740 })
+  assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+  await page.clock.fastForward(5100)
+  await dialog.getByText(/No unique Wi-Fi counter/).waitFor()
+  assert.equal(await cards.count(), 0)
+  await page.clock.fastForward(5100)
+  await dialog.getByText(/Wi-Fi readings unavailable/).waitFor()
+  await press('Stop sampling')
+  await page.clock.fastForward(31000)
+  assert.equal(reads, 4)
+  await press('Start sampling')
+  await dialog.getByText('4 Mbps').waitFor()
+  await press('Remote')
+  await page.clock.fastForward(5100)
+  assert.equal(reads, 5)
+  await press('Close Homatics')
+  await page.locator('#hub [data-place=cabin]').click()
+  assert.ok(await open.isHidden())
+  await page.locator('#palantir').click()
+  await page.locator('#jump').fill('Netflix')
+  await page.locator('#jump').press('Enter')
+  await dialog.locator('.pj-now').getByText('Netflix', { exact: true }).waitFor()
+  await press('Traffic')
+  await dialog.getByText('4 Mbps').waitFor()
+  await visibility(page, true)
+  await page.clock.fastForward(5100)
+  assert.equal(reads, 6)
+  assert.ok(await dialog.isHidden())
+  assert.doesNotMatch(await page.content(), /4 Mbps|192\.168\.0\.42|22\.5 MB/)
+  await post(origin, '/lock', { grant })
+  assert.equal((await post(origin, '/homatics', { grant, action: 'traffic' })).status, 403)
+})
+
+test('Home Wave Plus: private indoor readings, units, gaps, history, offline status and cleanup', browserOptions, async t => {
+  const checked = Date.now()
+  const values = { temperature: 20.5, humidity: 45.5, pressure: 990.4, radon: 74, radonLong: 37, co2: 720, voc: 0 }
+  let reads = 0, failed = false, stale = false, empty = false
+  const airthings = view => {
+    if (view !== 'latest') reads++
+    if (failed) throw new Error('Private monitor details')
+    return { checked, stale, error: stale ? 'permission' : null, rows: empty ? [] : [
+      { time: checked - 100_000_000, ...values, co2: 570 },
+      { time: checked - 1_500_000, ...values, co2: 680, radon: null },
+      { time: checked - 450_000, ...values, co2: 730 },
+      { time: checked - 150_000, ...values },
+    ] }
+  }
+  const { page, click, origin, grant } = await homePage(t, { airthings, weather: weatherFixture })
+  const open = page.locator('#hub').getByRole('button', { name: 'Indoor air' })
+  const panel = page.getByRole('dialog', { name: 'Indoor air' })
+  await page.locator('#hub [data-place=house]').click()
+  await open.waitFor()
+  assert.equal((await post(origin, '/indoor-air', { grant, action: 'read' })).status, 400)
+  assert.equal((await post(origin, '/indoor-air', { grant, binding: 'another' })).status, 400)
+  assert.equal((await post(origin, '/indoor-air', { grant }, 'https://example.org')).status, 403)
+  assert.equal(reads, 0)
+  await open.click()
+  await panel.getByText('2.00 pCi/L', { exact: true }).waitFor()
+  assert.equal(reads, 1)
+  const text = await panel.innerText()
+  for (const item of ['74 Bq/m³', '1.00 pCi/L', '720 ppm', '0 ppb', '68.9 °F', '45.5 %', '990.4 hPa',
+    'cannot detect carbon monoxide (CO) or particulates']) assert.ok(text.includes(item), item)
+  await panel.getByRole('button', { name: /Carbon dioxide/ }).click()
+  assert.match(await panel.innerText(), /Low 680 ppm · High 730 ppm · 3 readings/)
+  const line = await panel.locator('.air-chart svg path').last().getAttribute('d')
+  assert.equal(line.split('M').length - 1, 2)
+  await panel.getByLabel('History period').selectOption('1')
+  const graph = panel.locator('.air-chart svg')
+  const bounds = await graph.boundingBox()
+  await graph.click({ position: { x: bounds.width * .58, y: bounds.height / 2 } })
+  assert.match(await panel.locator('output').textContent(), /680 ppm/)
+  await panel.getByRole('slider').press('ArrowRight')
+  assert.match(await panel.locator('output').textContent(), /730 ppm/)
+  await panel.getByRole('button', { name: /Radon · 24 h/ }).click()
+  await panel.getByRole('slider').press('Home')
+  assert.match(await panel.locator('output').textContent(), /—$/)
+  assert.ok(await graph.locator('circle').isHidden())
+  await panel.getByRole('button', { name: /Carbon dioxide/ }).click()
+  await panel.getByLabel('History period').selectOption('168')
+  assert.match(await panel.innerText(), /Low 570 ppm · High 730 ppm · 4 readings/)
+  await panel.getByRole('slider').press('Home')
+  assert.match(await panel.locator('output').textContent(), /570 ppm/)
+  assert.equal(reads, 1)
+  await page.setViewportSize({ width: 360, height: 720 })
+  assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+  const refresh = () => panel.getByRole('button', { name: 'Refresh' }).click()
+  stale = true
+  await refresh()
+  await panel.getByText(/Allow Bluetooth.*Previous reading/).waitFor()
+  failed = true
+  await refresh()
+  await panel.getByText(/history unavailable/).waitFor()
+  assert.doesNotMatch(await panel.innerText(), /720 ppm|Private monitor details/)
+  failed = stale = false
+  empty = true
+  await refresh()
+  await panel.getByText(/Waiting for the first reading/).waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden' })
+  empty = false
+  await page.locator('#hub [data-place=cabin]').click()
+  assert.ok(await open.isHidden())
+  await page.locator('#palantir').click()
+  await page.locator('#jump').fill('radon')
+  await page.locator('#jump').press('Enter')
+  await panel.getByText('720 ppm', { exact: true }).waitFor()
+  await visibility(page, true)
+  assert.ok(await panel.isHidden())
+  assert.doesNotMatch(await page.content(), /720 ppm|2\.00 pCi\/L/)
+  await visibility(page, false)
+  await page.evaluate(() => { location.hash = 'conditions' })
+  const conditions = page.locator('.system-weather')
+  await conditions.locator('#house-air').waitFor()
+  await conditions.getByRole('button', { name: /^Cabin/ }).click()
+  assert.ok(await conditions.locator('#house-air').isHidden())
+  await conditions.locator('.weather-picker button').first().click()
+  await conditions.locator('#house-air').click()
+  await panel.getByText('720 ppm', { exact: true }).waitFor()
+  await click('Close indoor air')
+  const locked = page.waitForResponse(response => response.url() === origin + '/lock')
+  await click('Lock')
+  await locked
+  assert.doesNotMatch(await page.content(), /720 ppm|2\.00 pCi\/L/)
+  assert.equal((await post(origin, '/indoor-air', { grant })).status, 403)
+})
+
+test('Home Hub: house overview shares sources, opens the chosen reading or Wi-Fi, and keeps Cabin separate', browserOptions, async t => {
+  let inventories = 0, forecasts = 0, samples = 0
+  const refreshing = Promise.withResolvers(), release = Promise.withResolvers()
+  const views = [], commands = []
+  const airthings = view => {
+    views.push(view)
+    const checked = Date.now()
+    return { checked, stale: false, rows: [{ time: checked - 30000, temperature: 20, humidity: 32,
+      pressure: 985, radon: 37, radonLong: 74, co2: 712, voc: 145 }] }
+  }
+  const networkDevices = async () => {
+    if (++inventories === 2) {
+      refreshing.resolve()
+      await release.promise
+      throw new Error('Private gateway diagnostic')
+    }
+    return { checked: Date.now(), devices: [
+      { name: 'Google Home', status: 'on' }, { name: 'Google-Home-Mini', status: 'on' },
+      { name: 'Hidden name', address: '192.0.2.12 / ST123456789', status: 'on' },
+      { name: 'WeMo', status: 'off' }, { name: 'Aura-DemoFamily', status: 'on' },
+    ] }
+  }
+  networkDevices.lan = { wifi: async () => {
+    samples++
+    const checked = Date.now()
+    return { checked, client: { received: '18000000', sent: '900000',
+      interval: { received: '5000000', sent: '25000', start: checked - 40000 } } }
+  } }
+  const homatics = homaticsSource({
+    readConfig: () => ({ target: 'homatics', host: '192.168.0.42', peer: 'd'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }),
+    resolve: async () => [{ address: '192.168.0.42' }],
+    run: async command => {
+      commands.push(command)
+      return { address: '192.168.0.42', remote: { features: ['KEY'], app: 'org.example.fixture' } }
+    },
+  })
+  const projector = projectorSource(assert.fail)
+  const weather = () => { forecasts++; return weatherFixture() }
+  const task = { id: 'personal:1234567', title: 'Example priority', status: 'Pending' }
+  const tasks = () => ({ status: 200, result: { items: [task], order: { ids: [task.id] }, unavailable: [], writable: [] } })
+  const { page, click, origin } = await homePage(t, { homatics, projector, airthings, networkDevices, weather,
+    tasks, calendar: () => ({ events: [] }) }, data => {
+    data.places.house = { name: 'Meadow Street House', city: 'Example' }
+    data.places.cabin.views = { angle: { outer: { id: 'fixture:angle-outer', type: 'image/png' } } }
+  })
+  const hub = page.locator('#hub'), board = page.locator('#house-board'), place = page.locator('#place')
+  const sources = place.locator('#house-sources')
+  const fits = el => el.evaluate(node => node.scrollWidth <= node.clientWidth + 1)
+  await board.getByText('712 ppm').waitFor()
+  await board.getByText('4 online').waitFor()
+  await board.getByText('72°F').waitFor()
+  assert.equal(await hub.locator('[data-place=house]').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(await board.locator('.house-readings strong').allTextContents(), ['68.0 °F', '32 %', '712 ppm', '1.00 pCi/L'])
+  assert.deepEqual(views, ['latest'])
+  assert.equal(await sources.isVisible(), false)
+  for (const width of [1440, 1340, 960, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 })
+    assert.ok(await fits(hub) && await fits(board), `Home Hub at ${width}`)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Page at ${width}`)
+  }
+  await board.getByRole('button', { name: /CO₂/ }).click()
+  const chart = page.locator('#indoor-air .air-chart')
+  await chart.getByText('Carbon dioxide').waitFor()
+  assert.equal(await chart.locator('.air-axis small').count(), 2)
+  assert.ok(await chart.getByRole('slider').isHidden())
+  assert.deepEqual(views, ['latest', undefined])
+  await click('Close indoor air')
+  await hub.getByRole('button', { name: 'Devices & plans for Meadow Street House' }).click()
+  await sources.getByText('Google Home × 2').waitFor()
+  assert.match(await sources.innerText(), /Possible Oasis table/)
+  assert.doesNotMatch(await sources.textContent(), /Hidden name|DemoFamily|WeMo|192\.0\.2|ST123456789/)
+  assert.equal(await sources.locator('a, input').count(), 0)
+  assert.ok(await fits(place) && await fits(sources) && await fits(board))
+  assert.equal(await place.locator('#house-board').count(), 1)
+  assert.deepEqual([inventories, forecasts, samples, commands.length, views.length], [1, 1, 0, 0, 2])
+  const refresh = sources.getByRole('button', { name: 'Refresh device list' })
+  await refresh.click()
+  await sources.getByText(/Checking gateway/).waitFor()
+  assert.equal(await refresh.isDisabled(), true)
+  await refreshing.promise
+  release.resolve()
+  await sources.getByText(/Refresh failed · Previous/).waitFor()
+  assert.ok(await refresh.isEnabled())
+  assert.match(await board.innerText(), /4 online/)
+  assert.doesNotMatch(await page.content(), /Private gateway diagnostic/)
+  await refresh.click()
+  await sources.getByText(/^Gateway ·/).waitFor()
+  assert.equal(inventories, 3)
+  await place.locator('[data-place=cabin]').click()
+  assert.ok(await board.isHidden() && await sources.isHidden())
+  assert.doesNotMatch(await place.innerText(), /Homatics|Wave Plus|712 ppm|Google Home ×/)
+  assert.equal(await page.locator('#structure').getAttribute('data-asset'), 'fixture:angle-outer')
+  await click('Close place')
+  await page.evaluate(() => { location.hash = 'house' })
+  await hub.locator('#house-board').getByText('712 ppm').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hub')
+  await board.getByRole('button', { name: 'Homatics Wi-Fi' }).click()
+  const traffic = page.locator('#homatics')
+  await traffic.getByText('1 Mbps').waitFor()
+  await traffic.getByText('org.example.fixture').waitFor()
+  assert.deepEqual(commands, [{ action: 'status' }])
+  assert.equal(samples, 1)
+  await click('Close Homatics')
+  await board.getByRole('button', { name: /^Outside/ }).click()
+  await page.waitForURL(origin + '/#conditions')
+  const conditions = page.locator('.system-weather')
+  await conditions.getByRole('button', { name: /^Cabin/ }).click()
+  await hub.locator('#expand-place').click()
+  await board.getByRole('button', { name: /^Outside/ }).click()
+  await conditions.getByText('NWS · Test field (KABC)').waitFor()
+  await board.getByRole('link', { name: /^Network/ }).click()
+  await page.waitForURL(origin + '/#connection=network-devices')
+  await page.locator('#network-inventory').waitFor()
+  assert.ok(await board.isHidden())
+  assert.doesNotMatch(await board.textContent(), /712 ppm/)
+  assert.equal(samples, 1)
+  await click('Lock')
+  await page.locator('#gate').waitFor()
+  assert.equal(await board.count(), 0)
+  assert.doesNotMatch(await page.content(), /Meadow Street House|DemoFamily|ST123456789|712 ppm|org\.example\.fixture/)
+})
+
+test('Home Hub: missing sources, stale readings, late replies, visibility and lock', browserOptions, async t => {
+  let reads = 0
+  const loading = Promise.withResolvers(), finish = Promise.withResolvers()
+  const airthings = async view => {
+    assert.equal(view, 'latest')
+    const checked = Date.now()
+    const snapshot = { checked, stale: true, error: 'missing', rows: [{ time: checked - 1_000_000, co2: 669, radon: null }] }
+    if (++reads === 1) return snapshot
+    if (reads === 2) throw new Error('Private sensor error')
+    if (reads === 3) {
+      loading.resolve()
+      await finish.promise
+    }
+    return { checked, rows: [{ time: checked, co2: reads === 3 ? 931 : 595 }] }
+  }
+  const weather = () => { const data = weatherFixture(); data.house.observed = null; return data }
+  const networkDevices = () => { throw new Error('Private inventory error') }
+  const { page, click, origin, grant } = await homePage(t, { airthings, weather, networkDevices })
+  const hub = page.locator('#hub'), board = hub.locator('#house-board')
+  await board.getByText(/Previous · /).waitFor()
+  await board.getByText('Station unavailable').waitFor()
+  await board.getByText('Gateway unavailable').waitFor()
+  assert.deepEqual(await board.locator('.house-readings strong').allTextContents(), ['—', '—', '669 ppm', '—'])
+  assert.equal(await board.locator('.house-remotes').count(), 0)
+  for (const input of [{ view: 'other' }, { view: 'latest', hours: 1 }]) {
+    assert.equal((await post(origin, '/indoor-air', { grant, ...input })).status, 400)
+  }
+  await page.clock.install()
+  await visibility(page, true)
+  assert.doesNotMatch(await page.content(), /669 ppm/)
+  await page.clock.fastForward(61000)
+  assert.equal(reads, 1)
+  await visibility(page, false)
+  await board.getByText('Wave Plus unavailable').waitFor()
+  assert.doesNotMatch(await page.content(), /669 ppm|Private sensor error|Private inventory error/)
+  await page.clock.fastForward(61000)
+  await loading.promise
+  await hub.locator('[data-place=cabin]').click()
+  finish.resolve()
+  await page.clock.fastForward(125000)
+  assert.equal(reads, 3)
+  assert.doesNotMatch(await page.content(), /931 ppm/)
+  await hub.locator('[data-place=house]').click()
+  await board.getByText('595 ppm').waitFor()
+  await click('Lock')
+  await page.locator('#gate').waitFor()
+  await page.clock.fastForward(125000)
+  assert.equal(reads, 4)
+  assert.doesNotMatch(await page.content(), /595 ppm/)
 })
 
 test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, reduced motion and lock',
@@ -1074,6 +1445,155 @@ test('Home: Daily reflows at 1340px and Gallery and Agenda reorder the same sour
   await page.locator('#quick-layout [aria-pressed=true]').filter({ hasText: 'Gallery' }).waitFor()
 })
 
+test('Home: layout priorities come before services, optional panels can be hidden together and Finance stays accessible',
+  browserOptions, async t => {
+    const task = { id: 'personal:1234567', title: 'Morning priority', status: 'Pending' }
+    const tasks = () => ({ status: 200, result: { items: [task], order: { ids: [task.id] }, unavailable: [], writable: [] } })
+    const calendar = () => ({ events: [] })
+    let reads = 0
+    const finance = () => { reads++; return { setup: true, today: '2026-01-01' } }
+    const { page, click } = await homePage(t, { tasks, calendar, finance, mailbox: () => ({ error: 'setup' }) })
+    await page.locator('#home-tasks').getByText(task.title).waitFor()
+    const sections = page.locator('#section-index')
+    const order = () => page.locator('#collection [data-section]:visible').evaluateAll(nodes => nodes.map(n => n.id))
+    const priorities = ['hub', 'home-tasks', 'home-calendar']
+    const services = ['home-systems', 'home-finance']
+    const gallery = ['sample-spot', 'project-shelf']
+    for (const width of [1440, 1200, 761, 540, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      for (const [name, expected] of [
+        ['Daily', width >= 1340 ? [...priorities, ...services, ...gallery, 'home-planning']
+          : ['hub', 'home-tasks', ...services, 'home-planning', 'sample-spot', 'home-calendar', 'project-shelf']],
+        ['Gallery', ['hub', ...gallery, ...services, 'home-planning', 'home-tasks', 'home-calendar']],
+        ['Agenda', ['home-tasks', 'home-calendar', 'home-planning', 'home-finance', 'hub', 'sample-spot', 'home-systems', 'project-shelf']],
+      ]) {
+        await click(`Show ${name} layout`)
+        assert.deepEqual((await order()).slice(0, expected.length), expected, `${name} at ${width}`)
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      }
+    }
+    assert(await page.locator('#home-tasks li').first().evaluate(node => node.getBoundingClientRect().bottom < innerHeight))
+    await page.locator('#home-sections').click()
+    assert.deepEqual(await sections.locator('#section-list h3').allTextContents(), ['Jump to', 'Optional sections'])
+    assert(await sections.getByText('Show all').isDisabled())
+    await click('Hide optional')
+    assert(await sections.getByText('Hide optional').isDisabled())
+    assert(await sections.locator('#show-everything:focus').isVisible())
+    assert.match(await sections.locator('#section-count').innerText(), /^0 of \d+ optional panels in this tab\./)
+    assert.equal(await sections.locator('input:checked').count(), 0)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#collection [data-optional]:visible').count(), 0)
+    assert(await page.locator('#home-feeds').isHidden())
+    assert(await page.locator('#open-finance').isVisible())
+    await click('Show Daily layout')
+    await page.locator('#home-sections').click()
+    await sections.getByRole('button', { name: 'Household finance' }).click()
+    await page.locator('#home-finance:focus').waitFor()
+    assert.deepEqual(await page.locator('[data-optional]:visible').evaluateAll(nodes => nodes.map(n => n.id)), ['home-finance'])
+    await page.locator('#home-sections').click()
+    await click('Show all')
+    assert(await sections.locator('#hide-optional:focus').isVisible())
+    assert.equal(await sections.locator('input:not(:checked)').count(), 0)
+    await click('Close sections')
+    assert(await page.locator('#desk').isVisible())
+    assert.equal(reads, 0)
+  })
+
+test('Home: search and Orb share enabled tool names, prioritize titles, move focus and exclude private records',
+  browserOptions, async t => {
+    const reads = []
+    const finance = month => { reads.push(month); return { setup: true, today: '2026-01-01' } }
+    const { page, origin } = await homePage(t, { finance, calendar: () => ({ events: [] }) })
+    const search = page.locator('.library-tools input'), results = page.locator('#tool-matches button')
+    const jump = page.locator('#jump')
+    await search.fill('f')
+    assert.equal(await results.count(), 0)
+    await search.fill('finance')
+    const tools = await results.allTextContents()
+    assert.deepEqual(tools, ['Finance', 'Finance · Transactions', 'Finance · Accounts', 'Finance · Spending',
+      'Finance · Check a statement', 'Finance · Spending limit', 'Finance · Retirement'])
+    assert(await page.locator('#guide-matches h2').isVisible())
+    assert.doesNotMatch(await page.locator('#results').innerText(), /No projects/)
+    await search.press('Control+k')
+    await jump.fill('finance')
+    assert.deepEqual((await page.locator('#jump-list button').allTextContents()).slice(0, tools.length), tools)
+    await jump.fill('daily')
+    assert.equal(await page.locator('#jump-list button').first().textContent(), 'Daily layout')
+    await jump.press('Escape')
+    await search.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await page.locator('#tool-matches :focus').textContent(), tools[1])
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await page.locator('#tool-matches :focus').textContent(), tools[0])
+    await page.keyboard.press('Escape')
+    await page.locator('.library-tools input:focus').waitFor()
+    await search.fill('Indoor air')
+    assert.equal(await results.count(), 0)
+    await search.fill('Calendar')
+    await results.getByText('Calendar · Home').click()
+    await page.locator('#home-calendar:focus').waitFor()
+    assert.equal(await search.inputValue(), '')
+    await search.fill('optional panels')
+    await results.first().click()
+    await page.locator('#section-index').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#home-sections:focus').waitFor()
+    await search.fill('retirement finance')
+    assert.equal(await results.count(), 1)
+    await search.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.locator('#finance-retirement[open]').waitFor()
+    assert.equal(page.url(), origin + '/#finance=retirement')
+    await page.locator('[data-plan=savings]').fill('987006.22')
+    await page.keyboard.press('Control+k')
+    await jump.fill('987006.22')
+    assert.equal(await page.locator('#jump-list button').count(), 0)
+    await jump.fill('calendar')
+    await jump.press('Enter')
+    await page.locator('#home-calendar:focus').waitFor()
+    assert.equal(await page.locator('[data-plan=savings]').inputValue(), '')
+    await search.fill('finance')
+    await page.locator('[data-view=projects]').click()
+    assert.equal(await results.count(), 0)
+    assert.deepEqual(reads, [])
+  })
+
+test('Home: phone Orb keeps search and matches in reach and preserves the map, focus and guide labels',
+  browserOptions, async t => {
+    const { page } = await homePage(t, { finance: assert.fail })
+    const dialog = page.locator('#compass'), search = page.locator('#jump'), orbit = page.locator('#orbit')
+    const results = page.locator('#jump-list')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.locator('#palantir').click()
+    assert((await search.boundingBox()).y < (await orbit.boundingBox()).y)
+    await search.fill('finance')
+    assert(await orbit.isHidden())
+    assert(await results.getByRole('button', { name: 'Guide: Household finance with Sure' }).isVisible())
+    assert(await results.evaluate(list => {
+      const first = list.firstElementChild.getBoundingClientRect()
+      const field = document.querySelector('#jump').getBoundingClientRect()
+      return first.top >= field.bottom && first.bottom < innerHeight / 2 && list.scrollWidth <= list.clientWidth
+    }))
+    await search.fill('no such destination')
+    assert(await results.isHidden())
+    assert(await dialog.getByText(/No destinations found/).isVisible())
+    await search.fill('bijou')
+    const match = orbit.getByRole('button', { name: 'Bijou' })
+    assert(await match.isEnabled())
+    assert((await results.boundingBox()).y < (await orbit.boundingBox()).y)
+    await match.focus()
+    await page.setViewportSize({ width: 1280, height: 860 })
+    await page.locator('.compass-body > #orbit :focus').waitFor()
+    assert((await orbit.boundingBox()).x < (await search.boundingBox()).x)
+    await search.clear()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('.destinations > #orbit').waitFor()
+    assert.equal(await orbit.locator('.marble:enabled').count(), 12)
+    assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await search.press('Escape')
+    await page.locator('#palantir:focus').waitFor()
+  })
+
 test('Home: header and Orb select the same layout and Gallery returns to posters', browserOptions, async t => {
   let reads = 0
   const calendar = () => { reads++; return { events: [] } }
@@ -1215,6 +1735,7 @@ test('Home: Orb opens Media assets and searchable briefs without creating projec
     ['Airspace Colibri', 'atproto-spaces', 'Research'],
     ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
     ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
+    ['HDHomeRun', 'home-assistant'], ['Cast speakers', 'home-assistant'],
   ]) {
     await search.fill(query)
     assert.equal(await matches.count(), 1, query)
@@ -1280,6 +1801,86 @@ test('Home: the global photos plan and its guides open without a connected libra
   assert.doesNotMatch(await page.content(), /Global photos plan|photo-inventory\.md|Portable records|Immich on the Mac Studio|studiopilotread/)
 })
 
+test('Finance: Home links stay private, retirement works without a ledger read and setup advances on refresh', browserOptions, async t => {
+  let setup = true
+  const reads = []
+  const finance = (month, signal, span, remote) => {
+    reads.push([month, span, remote])
+    const today = '2026-01-08'
+    if (setup) return { today, setup: true, localEditor: true }
+    return {
+      today, localEditor: true, checked: Date.now(), start: '2026-01-01', end: today,
+      assets: 73025, liabilities: 0, netWorth: 73025, income: 0, spending: 350,
+      accounts: [{ name: 'Private bank', type: 'depository', balance: 73025, liability: false }],
+      transactions: [{ name: 'Private fare', date: today, account: 0, amount: -350, group: 'spending', category: 'Travel' }],
+    }
+  }
+  const { page, origin, click } = await homePage(t, { finance })
+  const home = page.locator('#home-finance')
+  const panel = page.locator('#finance-retirement')
+  const saved = panel.locator('[data-plan=savings]')
+  const editor = page.locator('#finance-editor')
+  const assertPrivate = async () => {
+    await home.waitFor()
+    assert.doesNotMatch(await home.innerText(), /\$|\d|Private bank|Private fare/)
+    assert.equal(await saved.inputValue(), '')
+    assert.equal(await editor.getAttribute('href'), null)
+    assert.doesNotMatch(await page.content(), /730\.25|Private bank|Private fare|195003\.10/)
+  }
+  await assertPrivate()
+  for (const width of [1440, 1024, 768, 540, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await home.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.body.scrollWidth <= innerWidth), `Home at ${width}`)
+  }
+  await home.getByRole('link', { name: 'Retirement' }).click()
+  await saved.fill('195003.10')
+  assert.equal(page.url(), origin + '/#finance=retirement')
+  assert(await page.locator('#finance-body').isHidden())
+  assert(await editor.isHidden())
+  assert.deepEqual(reads, [])
+  await page.locator('#finance-summary').click()
+  await page.locator('#finance-setup').waitFor()
+  assert.equal(await saved.inputValue(), '')
+  assert.equal(await editor.getAttribute('href'), 'http://127.0.0.1:3077/')
+  assert.equal(await editor.getAttribute('rel'), 'noopener noreferrer')
+  assert.deepEqual(reads, [[0, 1, false]])
+  assert(await page.locator('#finance-worth').isHidden())
+  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await panel.locator(':scope > summary').click()
+  await saved.fill('195003.10')
+  setup = false
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-body').waitFor()
+  assert(await page.locator('#finance-setup').isHidden())
+  assert.equal(await saved.inputValue(), '')
+  assert.match(await page.locator('#finance-worth').innerText(), /\$730\.25/)
+  assert.match(await page.locator('#finance-cash').innerText(), /\$3\.50/)
+  await page.locator('#go-home').click()
+  await assertPrivate()
+  await home.getByRole('link', { name: 'Transactions' }).click()
+  await page.locator('#finance-transactions:focus').waitFor()
+  assert.equal(page.url(), origin + '/#finance=transactions')
+  assert.match(await page.locator('#finance-rows').innerText(), /Private fare/)
+  await page.locator('#finance-top').click()
+  await page.locator('#finance-title:focus').waitFor()
+  await page.locator('#go-home').click()
+  await assertPrivate()
+  await home.getByRole('link', { name: 'Open household finance summary' }).click()
+  await page.locator('#finance-body').waitFor()
+  assert.equal(page.url(), origin + '/#finance')
+  assert.equal(reads.length, 4)
+  await page.locator('#go-home').click()
+  await assertPrivate()
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('retirement')
+  await page.locator('#jump').press('Enter')
+  await saved.fill('195003.10')
+  assert.equal(reads.length, 4)
+  const handle = await saved.elementHandle()
+  await click('Lock')
+  assert(await handle.evaluate(el => !el.isConnected && !el.value))
+})
+
 test('Finance: on-demand household view, local filters, months, failures and clear on leave or lock', browserOptions, async t => {
   const reads = []
   let failed = false
@@ -1287,12 +1888,22 @@ test('Finance: on-demand household view, local filters, months, failures and cle
     reads.push(month)
     if (failed) throw new Error('Private upstream error')
     return {
-      checked: Date.now(), start: month ? '2025-12-01' : '2026-01-01', end: month ? '2025-12-31' : '2026-01-09',
+      checked: Date.now(), today: '2026-01-09', start: month ? '2025-12-01' : '2026-01-01', end: month ? '2025-12-31' : '2026-01-09',
       assets: 134566, liabilities: 2000, netWorth: 132566, income: 0, spending: month ? 0 : 2000,
       accounts: [
         { name: 'Secret checking', type: 'depository', balance: 134566, liability: false, through: '2026-01-03' },
         { name: 'Household card', type: 'credit_card', balance: 2000, liability: true, through: null },
       ],
+      worthHistory: month ? { problem: 'history', missing: [1] } : {
+        opening: 135316, closing: 132566, change: -2750, values: [
+          { initial: 135816, last: 134566, asOf: '2026-01-05', effect: -1250 },
+          { initial: 500, last: 2000, asOf: '2026-01-08', effect: -1500 },
+        ],
+      },
+      upcoming: month ? undefined : { start: '2026-01-10', end: '2026-02-08', entries: [
+        { date: '2026-01-12', account: 0, name: 'Phone bill', amount: -7999 },
+        { date: '2026-02-01', account: 0, name: '<i>Expected pay</i>', amount: 400000 },
+      ] },
       transactions: month ? [] : [
         { date: '2026-01-08', account: 1, name: '<b>Produce</b>', category: 'Food', group: 'spending', amount: -1500 },
         { date: '2026-01-05', account: 0, name: 'Unknown vendor', category: '', group: 'spending', amount: -500 },
@@ -1302,7 +1913,10 @@ test('Finance: on-demand household view, local filters, months, failures and cle
   }
   const { page, click, origin, grant } = await homePage(t, { finance })
   await page.locator('#open-finance').waitFor()
-  for (const invalid of [{}, { month: 12 }, { month: -1 }, { month: '0' }, { month: 0, id: 'account' }]) {
+  for (const invalid of [{}, { month: 12 }, { month: -1 }, { month: '0' }, { month: 0, id: 'account' },
+    { month: 0, span: 0 }, { month: 0, span: '2' }, { month: 0, span: null }, { month: 11, span: 2 },
+    { month: 0, upcoming: true }, { month: 0, netWorthHistory: true }, { month: 0, span: 3 },
+    { month: 1, span: 2, lines: 'private' }]) {
     assert.equal((await post(origin, '/finance', { grant, ...invalid })).status, 400)
   }
   assert.equal((await post(origin, '/finance', { grant, month: 0 }, 'https://example.org')).status, 403)
@@ -1317,7 +1931,18 @@ test('Finance: on-demand household view, local filters, months, failures and cle
   assert.equal(page.url(), origin + '/#finance')
   assert.match(await page.locator('#finance-worth').innerText(), /\$1,325\.66/)
   assert.match(await page.locator('#finance-accounts').innerText(), /Coverage unknown/)
+  assert(await page.locator('#finance-statement').isHidden())
   assert.equal(await rows.locator('b').count(), 0)
+  const worth = page.locator('#finance-worth-change')
+  await worth.locator('summary').click()
+  assert.match(await worth.innerText(), /Net worth change · Jan 1–9 · -\$27\.50[\s\S]*\$1,353\.16 opening → \$1,325\.66 closing/)
+  assert.match(await worth.innerText(), /Household card[\s\S]*\$5\.00 → \$20\.00[\s\S]*Last balance: Jan 8, 2026[\s\S]*-\$15\.00/)
+  const upcoming = page.locator('#finance-upcoming')
+  await upcoming.locator('summary').click()
+  assert.match(await upcoming.innerText(), /Next 30 days · 2 entries[\s\S]*Phone bill[\s\S]*-\$79\.99[\s\S]*<i>Expected pay<\/i>[\s\S]*\+\$4,000\.00/)
+  assert.equal(await upcoming.locator('i').count(), 0)
+  assert.doesNotMatch(await rows.innerText(), /Phone bill|Expected pay/)
+  assert.deepEqual(await page.locator('#finance-cash dd').allTextContents(), ['$0.00', '$20.00', '-$20.00'])
   await page.locator('#finance-kind').selectOption('review')
   assert.equal(await rows.locator('li').count(), 1)
   assert.match(await rows.innerText(), /Unknown vendor/)
@@ -1332,22 +1957,576 @@ test('Finance: on-demand household view, local filters, months, failures and cle
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.locator('#finance-month').selectOption('1')
   await page.getByText('No transactions recorded this month.').waitFor()
+  assert.match(await page.locator('#finance-worth').innerText(), /Current net worth[\s\S]*\$1,325\.66/)
+  assert(!await worth.evaluate(el => el.open))
+  await worth.locator('summary').click()
+  assert.match(await worth.innerText(), /Unavailable[\s\S]*Check balances and activity in Sure for: Household card/)
+  assert.doesNotMatch(await worth.innerText(), /\$/)
+  assert(await upcoming.isHidden())
+  assert.equal(await page.locator('#finance-upcoming-rows').textContent(), '')
   assert.deepEqual(reads, [0, 1])
   assert.equal(await rows.locator('li').count(), 0)
   await page.locator('#go-home').click()
+  assert.equal((await worth.textContent()).trim(), '')
   assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor/)
   await page.locator('#open-finance').click()
   await rows.getByText('Unknown vendor').waitFor()
   failed = true
   await page.locator('#finance-refresh').click()
   await page.locator('#finance-status').getByText(/Couldn’t verify/).waitFor()
-  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor|Private upstream error/)
+  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor|Private upstream error|Expected pay|Phone bill/)
   failed = false
   await page.locator('#finance-refresh').click()
   await rows.getByText('Unknown vendor').waitFor()
   await click('Lock')
-  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor/)
+  assert.doesNotMatch(await page.content(), /Secret checking|Unknown vendor|Phone bill|Expected pay/)
   assert.equal((await post(origin, '/finance', { grant, month: 0 })).status, 403)
+})
+
+test('Finance: day, category and review filters; statements stay local and clear with the view', browserOptions, async t => {
+  const reads = [], sent = []
+  const previous = '2025-12-31', first = '2026-01-01', today = '2026-01-02'
+  const finance = (month, _, span) => {
+    reads.push([month, span])
+    const both = span === 2
+    return {
+      checked: Date.now(), today, start: both ? '2025-12-01' : first, end: today,
+      assets: 389350, liabilities: 1400, netWorth: 387950, income: both ? 10100 : 100, spending: 2150, refunds: 500,
+      accounts: [
+        { name: 'Test account', type: 'depository', balance: 89350, liability: false, through: first,
+          owner: 'Sample owner', source: 'CSV', uncertain: [], history: [
+            ...both ? [{ date: previous, opening: 80000, closing: 90000 }] : [],
+            { date: first, opening: 90000, closing: 89350 }, { date: today, opening: 89350, closing: 89350 },
+          ] },
+        { name: 'Test account', type: 'credit_card', balance: 1400, liability: true, through: today,
+          uncertain: [], history: [{ date: today, opening: 0, closing: 1400 }] },
+        { name: 'Sample car', type: 'vehicle', balance: 300000, liability: false, through: null },
+      ],
+      transactions: [
+        { date: today, account: 0, name: 'Fare authorization', group: 'spending', amount: -900, category: 'Travel', outside: true },
+        { date: today, account: 1, name: 'Meal', group: 'spending', amount: -2000, category: 'Travel meals' },
+        { date: today, account: 1, name: 'Meal return', group: 'refund', amount: 500, category: 'Travel meals' },
+        { date: today, account: 1, name: 'Card credit', group: 'income', amount: 100, category: 'Other', credit: true, suggested: true },
+        ...[1, 2].map(() => ({ date: first, account: 0, name: 'Bus fare', category: 'Travel', group: 'spending', amount: -325, repeat: true })),
+        ...both ? [{ date: previous, account: 0, name: 'Travel grant', group: 'income', amount: 10000, category: 'Other' }] : [],
+      ],
+    }
+  }
+  const { page, origin, click } = await homePage(t, { finance })
+  page.on('request', request => sent.push([request.url(), request.postData()]))
+  const field = name => page.locator(`#finance-${name}`)
+  const rows = field('rows').locator('li')
+  const summary = field('statement').locator('summary')
+  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href]))
+  const blank = async () => {
+    for (const name of ['opening', 'closing', 'lines']) assert.equal(await field(name).inputValue(), '')
+    assert.equal(await field('result').textContent(), '')
+  }
+  const enter = async (both = false) => {
+    await summary.click()
+    if (both) await field('start').fill(previous)
+    await field('opening').fill(both ? '800.00' : '900.00')
+    await field('closing').fill('893.50')
+    await field('lines').fill(`${both ? `${previous},100.00\n` : ''}${first},-3.25\n${first},-3.25`)
+    await click('Compare')
+    assert.match(await field('result').innerText(), /Balances and entries agree/)
+  }
+  await page.locator('#open-finance').click()
+  await field('body').waitFor()
+  assert.equal(page.url(), origin + '/#finance')
+  assert.match(await field('accounts').innerText(), /Sample owner · CSV/)
+  assert.match(await field('coverage').innerText(), /1 of 3 checked through Jan 2 · 1 earlier · 1 unknown/)
+  assert(await field('worth-change').isHidden())
+  assert.match(await field('flows').innerText(), /\$26\.50.*\$5\.00 in refunds/)
+  assert.match(await field('change-title').innerText(), /Bank accounts -\$6\.50/)
+  await field('change-title').click()
+  assert.match(await field('change-list').innerText(), /\$900\.00 opening → \$893\.50 closing/)
+  assert.match(await field('change-list').innerText(), /Card debt[\s\S]*no opening balance/)
+  await click('Bank accounts: Net spending, -$6.50')
+  assert.equal(await field('account').inputValue(), 'banks')
+  assert.equal(await field('kind').inputValue(), 'spending')
+  assert.equal(await rows.count(), 2)
+  assert.match(await field('count').innerText(), /Spending \$6\.50/)
+  assert.doesNotMatch(await field('rows').innerText(), /Meal|authorization|credit/)
+  await click('Clear filters')
+  assert.deepEqual(await field('ledger').locator('option').allTextContents(), ['#1 · Test account', '#2 · Test account'])
+  assert.match(await field('rows').innerText(), /#2 · Test account/)
+  assert(await field('comparison').isHidden())
+  assert.equal(await field('recent').locator('button').count(), 3)
+  assert.match(await field('recent').innerText(), /Today · Jan 2[\s\S]*\$15\.00 spending · \$1\.00 income/)
+  const before = await storage()
+  await field('recent').getByRole('button', { name: /4 flagged entries/ }).click()
+  assert.equal(await field('kind').inputValue(), 'review')
+  assert.equal(await rows.count(), 4)
+  assert.equal(await field('shortcuts').locator('[aria-pressed=true]').textContent(), 'Needs review (4)')
+  await click('Today · Jan 2')
+  assert.equal(await rows.count(), 4)
+  assert.match(await field('count').innerText(), /Income \$1\.00 · Spending \$15\.00 · 1 outside balance/)
+  await click('Needs review (4)')
+  assert.equal(await rows.count(), 4)
+  assert.match(await field('rows').innerText(), /Possible transfer · Check credit/)
+  await click('Possible repeats (2)')
+  assert.equal(await rows.count(), 2)
+  await field('day').selectOption(today)
+  assert.equal(await rows.count(), 0)
+  await click('Check posting (1)')
+  assert.equal(await rows.count(), 1)
+  assert.match(await field('rows').innerText(), /Outside balance/)
+  assert.doesNotMatch(await field('count').innerText(), /Spending/)
+  await click('View transactions for #1 · Test account')
+  await click('Needs review (3)')
+  assert.equal(await rows.count(), 3)
+  assert.equal(await field('account').inputValue(), '0')
+  await field('search').fill('bus')
+  await click('Possible repeats (2)')
+  assert.equal(await field('search').inputValue(), 'bus')
+  assert.equal(await field('account').inputValue(), '0')
+  assert.equal(await rows.count(), 2)
+  await click('Possible repeats (2)')
+  assert.equal(await field('kind').inputValue(), '')
+  await click('Latest · Jan 1')
+  assert.equal(await field('day').inputValue(), first)
+  assert.equal(await field('account').inputValue(), '0')
+  assert.equal(await field('shortcuts').locator('[aria-pressed=true]').innerText(), 'Latest · Jan 1')
+  assert.doesNotMatch(await field('shortcuts').innerText(), /Check posting/)
+  await click('Travel')
+  assert.equal(await rows.count(), 2)
+  assert.match(await field('count').innerText(), /Spending \$6\.50/)
+  await click('Travel meals')
+  assert.equal(await rows.count(), 2)
+  assert.match(await field('count').innerText(), /Spending \$15\.00/)
+  await field('kind').selectOption('spending')
+  assert.equal(await rows.count(), 4)
+  assert.match(await field('count').innerText(), /Spending \$21\.50/)
+  assert.doesNotMatch(await field('rows').innerText(), /authorization/)
+  await field('kind').selectOption('refund')
+  assert.equal(await rows.count(), 1)
+  assert.match(await field('count').innerText(), /Refunds \$5\.00/)
+  await click('Clear filters')
+  assert.equal(await rows.count(), 6)
+  await enter()
+  assert.match(await field('result').innerText(), /1 outside[\s\S]*2 matched/)
+  assert(await field('example').isHidden())
+  await field('closing').fill('893.51')
+  assert.equal(await field('result').textContent(), '')
+  await click('Compare')
+  assert.match(await field('result').innerText(), /Differences to review[\s\S]*\$0\.01 closing/)
+  await field('lines').fill(`${first},-3.25\n${first},-3.26`)
+  await click('Compare')
+  assert.match(await field('result').innerText(), /Only on statement \(1\)[\s\S]*-\$3\.26[\s\S]*Only in Sure \(1\)/i)
+  await field('ledger').selectOption('1')
+  await blank()
+  assert.match(await field('instructions').innerText(), /debt as positive/)
+  await field('opening').fill('98547.23')
+  await click('Clear statement')
+  await blank()
+  await field('lines').fill('sample-private-value')
+  await summary.click()
+  await page.waitForFunction(() => !document.getElementById('finance-lines').value)
+  await blank()
+  assert.deepEqual(reads, [[0, 1]])
+  assert.equal(await storage(), before)
+  await field('span').click()
+  await field('months').getByRole('button', { name: 'December 2025' }).click()
+  assert.equal(await field('changes').evaluate(element => element.open), false)
+  assert.equal(await rows.count(), 1)
+  assert.match(await field('rows').innerText(), /Travel grant/)
+  assert.deepEqual(reads, [[0, 1], [0, 2]])
+  await field('recent').getByRole('button', { name: /Dec 27 – Jan 2/ }).click()
+  assert.equal(await rows.count(), 7)
+  assert.match(await field('count').innerText(), /Income \$101\.00 · Spending \$21\.50/)
+  await field('comparison-title').click()
+  assert.match(await field('comparison-title').innerText(), /\$21\.50 more over the first 2 days/)
+  assert.equal(await field('earlier').innerText(), 'Dec 1–2')
+  assert.equal(await field('later').innerText(), 'Jan 1–2')
+  await click('Travel meals, Jan 1–2: $15.00')
+  assert.equal(await rows.count(), 2)
+  assert.doesNotMatch(await field('rows').innerText(), /Travel grant|credit|Bus fare|authorization/)
+  assert.match(await field('count').innerText(), /Spending \$15\.00/)
+  await field('recent').getByRole('button', { name: /View all 7/ }).click()
+  assert.equal(await rows.count(), 7)
+  assert.deepEqual(reads, [[0, 1], [0, 2]])
+  await enter(true)
+  assert.match(await field('result').innerText(), /3 matched/)
+  for (const width of [1280, 940, 830, 580, 390, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth
+      && ['finance', 'finance-recent', 'finance-comparison', 'finance-statement', 'finance-result', 'finance-rows'].every(id => {
+        const panel = document.getElementById(id)
+        return panel.scrollWidth <= panel.clientWidth + 1
+      })), `width ${width}`)
+  }
+  await field('refresh').click()
+  await field('body').waitFor()
+  await blank()
+  assert.deepEqual(reads.at(-1), [0, 2])
+  await enter(true)
+  await page.locator('#go-home').click()
+  await blank()
+  assert.equal(await field('groups').locator('option').count(), 0)
+  assert.equal(await field('change-list').textContent(), '')
+  assert.equal(await field('bank').textContent(), '')
+  assert.equal(await field('differences').textContent(), '')
+  assert.equal(await field('recent').textContent(), '')
+  assert.doesNotMatch(await page.content(), /Sample owner|Bus fare|Meal return|893\.50/)
+  await page.locator('#open-finance').click()
+  await enter()
+  const controls = await field('statement').elementHandle()
+  assert.equal(await storage(), before)
+  await click('Lock')
+  assert(await controls.evaluate(node => !node.isConnected && [...node.querySelectorAll('input, textarea, select')].every(el => !el.value)))
+  assert.doesNotMatch(JSON.stringify(sent), /sample-private-value|98547\.23|893\.51|2026-01-01|-3\.26|Travel meals/)
+  for (const [url, body] of sent) {
+    if (url === origin + '/finance') assert.deepEqual(Object.keys(JSON.parse(body)).sort(), ['grant', 'month', 'span'])
+  }
+})
+
+test('Finance: all jumps reuse the active month, filters and unfinished forms; new statements follow the selected account',
+  browserOptions, async t => {
+    const reads = []
+    const finance = (month, _, span) => {
+      reads.push([month, span])
+      const day = month ? '2025-12-01' : '2026-01-01'
+      return { today: '2026-01-02', start: day, end: day, checked: Date.now(),
+        assets: 2500000000, liabilities: 13250, netWorth: 2499986750, income: 0, spending: 13250,
+        accounts: [
+          { name: 'Pine trust', type: 'depository', balance: 2500000000, liability: false, through: day,
+            uncertain: [], history: [{ date: day, opening: 2500000000, closing: 2500000000 }] },
+          { name: 'Birch card', type: 'credit_card', balance: 13250, liability: true, through: day,
+            uncertain: [], history: [{ date: day, opening: 0, closing: 13250 }] },
+        ],
+        transactions: [{ date: day, account: 1, name: 'Violet garden', category: 'Garden', group: 'spending', amount: -13250 }],
+      }
+    }
+    const { page, origin, click } = await homePage(t, { finance })
+    const field = name => page.locator(`#finance-${name}`)
+    const jump = async query => {
+      await page.keyboard.press('Control+k')
+      await page.locator('#jump').fill(query)
+      await page.locator('#jump').press('Enter')
+    }
+    const focus = async selector => {
+      const target = page.locator(`#finance-${selector}:focus`)
+      await target.waitFor()
+      assert(await target.evaluate(el => {
+        const bounds = el.getBoundingClientRect()
+        return bounds.top >= document.querySelector('#finance-nav').getBoundingClientRect().bottom - 1 && bounds.bottom < innerHeight
+      }), selector)
+    }
+    await page.setViewportSize({ width: 320, height: 700 })
+    await jump('finance transactions')
+    await focus('transactions')
+    await click('Change months')
+    await focus('month')
+    await field('month').selectOption('1')
+    await page.locator('#finance-dates').getByText(/Dec 1/).waitFor()
+    await field('nav').getByText('Accounts').click()
+    await focus('accounts-title')
+    assert.equal(page.url(), origin + '/#finance=accounts')
+    assert.equal(await field('nav').locator('[aria-current=location]').innerText(), 'Accounts')
+    await click('View transactions for Birch card')
+    await focus('transactions')
+    assert.equal(await field('nav').locator('[aria-current=location]').innerText(), 'Transactions')
+    await field('search').fill('garden')
+    await field('nav').getByText('Statement').click()
+    await focus('statement > summary')
+    assert.equal(page.url(), origin + '/#finance=statement')
+    assert.equal(await field('ledger').inputValue(), '1')
+    await field('opening').fill('7321.29')
+    await page.goBack()
+    await focus('accounts-title')
+    assert.equal(await field('search').inputValue(), 'garden')
+    await page.goForward()
+    await focus('statement > summary')
+    assert.equal(await field('opening').inputValue(), '7321.29')
+    assert.equal(await page.evaluate(() => history.state), null)
+    await field('account').selectOption('0')
+    await jump('check a statement')
+    await focus('statement > summary')
+    assert.equal(await field('ledger').inputValue(), '1')
+    assert.equal(await field('opening').inputValue(), '7321.29')
+    await jump('spending limit')
+    await focus('limit > summary')
+    await field('limit-amount').fill('6145.32')
+    await field('nav').getByText('Spending').click()
+    await focus('spending-title')
+    await jump('retirement')
+    await focus('retirement > summary')
+    await page.locator('[data-plan=savings]').fill('14372.12')
+    await jump('finance transactions')
+    await focus('transactions')
+    assert.equal(page.url(), origin + '/#finance=transactions')
+    assert.equal(await field('account').inputValue(), '0')
+    assert.equal(await field('search').inputValue(), 'garden')
+    assert.equal(await field('month').inputValue(), '1')
+    await field('top').click()
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    assert.equal(page.url(), origin + '/#finance')
+    assert.equal(await field('nav').locator('[aria-current=location]').innerText(), 'Summary ↑')
+    await jump('finance transactions')
+    await focus('transactions')
+    assert.equal(await field('opening').inputValue(), '7321.29')
+    assert.equal(await field('limit-amount').inputValue(), '6145.32')
+    assert.equal(await page.locator('[data-plan=savings]').inputValue(), '14372.12')
+    assert.deepEqual(reads, [[0, 1], [1, 1]])
+    const summary = page.locator('#finance-statement > summary')
+    await summary.click()
+    await page.waitForFunction(() => !document.querySelector('#finance-opening').value)
+    await summary.click()
+    assert.equal(await field('ledger').inputValue(), '0')
+    for (const width of [320, 375, 540, 631, 761, 1121, 1440]) {
+      await page.setViewportSize({ width, height: 720 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll('#finance-worth dd, #finance-cash dd, #finance-nav button')].every(el =>
+          el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= Math.max(45, parseFloat(getComputedStyle(el).lineHeight) + 1)
+        )), `Finance controls and amounts at ${width}`)
+    }
+    await page.keyboard.press('Control+k')
+    for (const query of ['Birch card', 'Violet garden', '7321.29']) {
+      await page.locator('#jump').fill(query)
+      assert.equal(await page.locator('#jump-list button').count(), 0)
+    }
+    await page.keyboard.press('Escape')
+    await page.locator('#go-home').click()
+    assert.doesNotMatch(await page.content(), /Violet garden|Birch card|Pine trust|7321\.29|14372\.12/)
+    assert.equal(await field('limit-amount').inputValue(), '')
+    assert.equal(await field('search').inputValue(), '')
+  })
+
+test('Finance: a later destination during loading reuses the read, explains missing sections and offers an offline plan',
+  browserOptions, async t => {
+    const first = Promise.withResolvers(), began = Promise.withResolvers()
+    let reads = 0
+    const finance = async () => {
+      if (reads++) throw new FinanceRateLimit()
+      began.resolve()
+      await first.promise
+      return { today: '2026-01-02', start: '2026-01-01', end: '2026-01-02', checked: Date.now(),
+        assets: 13400, liabilities: 0, netWorth: 13400, income: null, spending: null,
+        accounts: [{ name: 'Private equipment', type: 'other_asset', balance: 13400, liability: false, uncertain: ['2026-01-01'] }],
+        transactions: [] }
+    }
+    const { page, origin } = await homePage(t, { finance })
+    await page.locator('#open-finance').click()
+    await began.promise
+    await page.keyboard.press('Control+k')
+    await page.locator('#jump').fill('finance statement')
+    await page.locator('#jump').press('Enter')
+    await page.waitForURL(origin + '/#finance=statement')
+    first.resolve()
+    await page.locator('#finance-status:focus').getByText(/include a bank, card or loan/).waitFor()
+    assert(await page.locator('#finance-nav [data-target=statement]').isHidden())
+    assert(await page.locator('#finance-paused').isVisible())
+    await page.evaluate(() => { location.hash = 'finance=limit' })
+    await page.locator('#finance-status:focus').getByText(/limits are paused/).waitFor()
+    assert.equal(reads, 1)
+    await page.locator('#finance-refresh').click()
+    await page.locator('#finance-offline').click()
+    await page.locator('[data-plan=savings]').fill('31572')
+    assert.equal(reads, 2)
+    assert.doesNotMatch(await page.content(), /Private equipment|134\.00/)
+  })
+
+test('Finance: a monthly limit stays local, checks each month and opens only the counted transactions', browserOptions, async t => {
+  const sent = [], reads = []
+  const finance = (month, _, span) => {
+    reads.push([month, span])
+    const both = span === 2
+    return {
+      checked: Date.now(), today: '2026-01-02', start: both ? '2025-12-01' : '2026-01-01', end: '2026-01-02',
+      assets: 0, liabilities: 3900, netWorth: -3900, income: 0, spending: both ? 3000 : 1000, refunds: 250,
+      accounts: [{ name: 'Private card', type: 'credit_card', balance: 3900, liability: true, through: null }],
+      worthHistory: both ? { problem: 'quota' } : { opening: -4900, closing: -3900, change: 1000,
+        values: [{ initial: 4900, last: 3900, asOf: '2026-01-02', effect: 1000 }] },
+      upcoming: { start: '2026-01-03', end: '2026-02-01', problem: 'quota' },
+      transactions: [
+        { date: '2026-01-02', account: 0, name: 'Grocery credit', category: 'Food', group: 'refund', amount: 250 },
+        { date: '2026-01-02', account: 0, name: 'Authorization', category: 'Food', group: 'spending', amount: -500, outside: true },
+        { date: '2026-01-01', account: 0, name: 'Card payment', group: 'transfer', amount: 2000 },
+        { date: '2026-01-01', account: 0, name: 'Produce', category: 'Food', group: 'spending', amount: -1250 },
+        ...both ? [{ date: '2025-12-31', account: 0, name: 'Travel pass', category: 'Travel', group: 'spending', amount: -2000 }] : [],
+      ],
+    }
+  }
+  const { page, click } = await homePage(t, { finance })
+  const field = name => page.locator(`#finance-${name}`)
+  const toggle = field('limit').locator('summary'), amount = field('limit-amount')
+  const category = field('limit-category'), result = field('limit-result')
+  const storage = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href]))
+  const blank = async () => {
+    assert.equal(await amount.inputValue(), '')
+    assert.equal(await category.inputValue(), '')
+    assert.equal(await result.textContent(), '')
+  }
+  page.on('request', request => sent.push([request.url(), request.postData()]))
+  await page.locator('#open-finance').click()
+  await field('worth-title').click()
+  assert.match(await field('worth-detail').innerText(), /Private card[\s\S]*\$49\.00 → \$39\.00[\s\S]*\+\$10\.00/)
+  assert.match(await field('upcoming-title').innerText(), /API limit reached/)
+  const initial = await storage()
+  await toggle.click()
+  await amount.fill('-10')
+  await click('Check limit')
+  assert.match(await result.innerText(), /zero or a positive/)
+  await amount.fill('1426.73')
+  await click('Check limit')
+  assert.match(await result.innerText(), /Jan 1–2 · \$10\.00 net spending · \$1,416\.73 below limit/)
+  await click('Clear limit')
+  await blank()
+  await amount.fill('10.00')
+  await click('Check limit')
+  assert.match(await result.innerText(), /At limit/)
+  await field('span').check()
+  await field('body').waitFor()
+  await blank()
+  await field('worth-title').click()
+  assert.match(await field('worth-detail').innerText(), /API limit reached/)
+  assert.doesNotMatch(await field('worth-detail').innerText(), /\$/)
+  assert.match(await field('worth').innerText(), /-\$39\.00/)
+  await toggle.click()
+  await amount.fill('15')
+  await click('Check limit')
+  assert.match(await result.innerText(), /\$5\.00 below limit[\s\S]*Dec 1–31 · \$20\.00 net spending · \$5\.00 over limit/)
+  await category.selectOption('Food')
+  assert.equal(await result.textContent(), '')
+  await click('Check limit')
+  assert.match(await result.innerText(), /Dec 1–31 · No spending or refunds recorded/)
+  await click('View Food, Jan 1–2: $10.00')
+  assert.equal(await field('rows').locator('li').count(), 2)
+  assert.match(await field('count').innerText(), /Spending \$10\.00/)
+  assert.doesNotMatch(await field('rows').innerText(), /Travel pass|Card payment|Authorization/)
+  await amount.fill('1426.73')
+  assert.equal(await result.textContent(), '')
+  await toggle.click()
+  await page.waitForFunction(() => !document.getElementById('finance-limit-amount').value)
+  await blank()
+  await toggle.click()
+  await amount.fill('1426.73')
+  assert.equal(await storage(), initial)
+  assert.deepEqual(reads, [[0, 1], [0, 2]])
+  await page.locator('#go-home').click()
+  await blank()
+  assert.equal(await category.locator('option').count(), 0)
+  await page.locator('#open-finance').click()
+  await toggle.click()
+  await amount.fill('1426.73')
+  await click('Check limit')
+  const handle = await field('limit').elementHandle()
+  await click('Lock')
+  assert(await handle.evaluate(el => !el.isConnected && !el.querySelector('input').value && !el.querySelector('[role=status]').textContent))
+  assert.doesNotMatch(JSON.stringify(sent), /1426\.73|Grocery credit|Travel pass|1,416\.73/)
+})
+
+test('Finance: mixed posting withholds activity, oldest month limits the span, API throttling clears balances', browserOptions, async t => {
+  const calls = []
+  let limited = false
+  const finance = (month, _, span) => {
+    calls.push([month, span])
+    if (limited) throw new FinanceRateLimit('Private usage details')
+    const date = month === 11 ? '2025-02-01' : '2026-01-01'
+    return {
+      checked: Date.now(), today: '2026-01-01', start: date, end: date,
+      assets: 81302, liabilities: 0, netWorth: 81302, income: null, spending: null, refunds: null,
+      accounts: [{ name: 'Uncertain bank', type: 'depository', balance: 81302, liability: false, through: null,
+        uncertain: [date], history: [{ date, opening: 81502, closing: 81302 }] }],
+      transactions: [{ date, account: 0, name: 'Uncertain purchase', group: 'spending', category: 'Test', amount: -500, uncertain: true }],
+    }
+  }
+  const { page, origin, click } = await homePage(t, { finance })
+  await page.locator('#open-finance').click()
+  await page.locator('#finance-body').waitFor()
+  assert.deepEqual(await page.locator('#finance-cash dd').allTextContents(), ['—', '—', '—'])
+  assert.match(await page.locator('#finance-categories').innerText(), /Totals paused/)
+  assert(await page.locator('#finance-limit').isHidden())
+  assert.doesNotMatch(await page.locator('#finance-recent').innerText(), /[€$]/)
+  assert.match(await page.locator('#finance-accounts').innerText(), /Check posting: Jan 1/)
+  assert.match(await page.locator('#finance-change-list').textContent(), /pending purchases/)
+  assert.equal(await page.locator('#finance-bank').textContent(), '')
+  await click('Check posting (1)')
+  assert.doesNotMatch(await page.locator('#finance-count').innerText(), /Spending/)
+  await page.locator('#finance-month').selectOption('11')
+  await page.locator('#finance-body').waitFor()
+  assert(await page.locator('#finance-span').isDisabled())
+  assert.deepEqual(calls, [[0, 1], [11, 1]])
+  limited = true
+  const response = page.waitForResponse(res => res.url() === origin + '/finance')
+  await page.locator('#finance-refresh').click()
+  assert.equal((await response).status(), 429)
+  await page.locator('#finance-status').getByText(/limit to reset/).waitFor()
+  assert.doesNotMatch(await page.content(), /Uncertain bank|Uncertain purchase|Private usage details|813\.02/)
+  limited = false
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-body').waitFor()
+  assert.deepEqual(calls.at(-1), [0, 1])
+  assert(await page.locator('#finance-span').isEnabled())
+})
+
+test('Finance: retirement figures stay in the tab, never use household equity and clear on changes, leave and lock', browserOptions, async t => {
+  const reads = [], sent = []
+  const finance = month => {
+    reads.push(month)
+    return { checked: Date.now(), today: '2026-01-01', start: '2026-01-01', end: '2026-01-01',
+      assets: 30000000, liabilities: 0, netWorth: 30000000, income: 0, spending: 0, refunds: 0,
+      accounts: [{ name: 'Home equity', type: 'property', balance: 30000000, liability: false, through: null }], transactions: [] }
+  }
+  const { page, click } = await homePage(t, { finance })
+  page.on('request', request => sent.push([request.url(), request.postData()]))
+  await page.locator('#open-finance').click()
+  const panel = page.locator('#finance-retirement'), summary = panel.locator(':scope > summary')
+  const status = page.locator('#finance-plan-status'), results = page.locator('#finance-plan-output')
+  const input = name => panel.locator(`[data-plan="${name}"]`)
+  const state = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href]))
+  await summary.click()
+  const initial = await state()
+  assert(await page.locator('#finance-changes').isHidden())
+  assert(await page.locator('#finance-plan-example').isHidden())
+  assert(await panel.locator('input').evaluateAll(nodes => nodes.every(node => !node.value && node.autocomplete === 'off')))
+  await click('Compare dates')
+  assert.match(await status.innerText(), /Starting savings/)
+  const values = { savings: '1500.00', saved: '50', spending: '100', income: '50', benefitsAfter: '1', first: '0',
+    second: '1', horizon: '3', annualReturn: '2.5', inflation: '2.5', firstReturn: '-100' }
+  for (const [name, value] of Object.entries(values)) await input(name).fill(value)
+  await click('Compare dates')
+  assert.match(await status.innerText(), /3 annual periods.*first-year/)
+  const body = results.locator(':scope > .finance-table tbody')
+  assert.deepEqual(await body.locator('tr').first().locator('td').allTextContents(), ['$1,500.00', '$2,100.00'])
+  assert.deepEqual(await body.locator('tr').nth(3).locator('td').allTextContents(), ['$1,200.00', '$600.00'])
+  assert.match(await status.innerText(), /100% loss/)
+  assert.deepEqual(await body.locator('tr').nth(5).locator('td').allTextContents(), ['No finite amount', 'No finite amount'])
+  assert.doesNotMatch(await results.innerText(), /300,000|Home equity/)
+  await results.locator('summary').first().click()
+  assert.equal(await results.locator('details').first().locator('tbody tr').count(), 3)
+  await page.setViewportSize({ width: 320, height: 700 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await input('firstReturn').fill('')
+  assert.equal(await results.textContent(), '')
+  await click('Compare dates')
+  assert.deepEqual(await body.locator('tr').nth(3).locator('td').allTextContents(), ['$900.00', '$0.00'])
+  assert.deepEqual(await body.locator('tr').nth(5).locator('td').allTextContents(), ['$2,400.00', '$1,200.00'])
+  assert.deepEqual(await body.locator('tr').nth(6).locator('td').allTextContents(), ['Retiring now', '$0.00'])
+  await click('Clear plan')
+  assert.equal(await input('first').inputValue(), '')
+  await input('savings').fill('98765.43')
+  await summary.click()
+  await page.waitForFunction(() => !document.querySelector('[data-plan=savings]').value)
+  await summary.click()
+  await input('savings').fill('98765.43')
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-body').waitFor()
+  assert.equal(await input('savings').inputValue(), '')
+  await summary.click()
+  await input('savings').fill('98765.43')
+  await page.locator('#go-home').click()
+  assert.equal(await input('savings').inputValue(), '')
+  await page.locator('#open-finance').click()
+  await summary.click()
+  await input('savings').fill('98765.43')
+  assert.equal(await state(), initial)
+  assert.deepEqual(reads, [0, 0, 0])
+  const saved = await input('savings').elementHandle()
+  await click('Lock')
+  assert(await saved.evaluate(node => !node.value && !node.isConnected))
+  assert.doesNotMatch(JSON.stringify(sent), /98765\.43|1500\.00|firstReturn|benefitsAfter/)
 })
 
 test('Finance: leaving while Sure is loading cancels the read', browserOptions, async t => {
@@ -1362,6 +2541,55 @@ test('Finance: leaving while Sure is loading cancels the read', browserOptions, 
   await page.locator('#go-home').click()
   await cancelled.promise
   assert.equal(await page.locator('#finance-status').textContent(), '')
+})
+
+test('Finance: a remembered localhost tab uses the protected reader on demand and loses access when disconnected', browserOptions, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-sure-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const settings = join(directory, 'sure.json'), id = randomUUID(), key = 'd'.repeat(64)
+  writeFileSync(settings, JSON.stringify({ key, netWorthHistory: true, accounts: [{ id, owner: 'Sample household' }] }), { mode: 0o600 })
+  const reads = []
+  const finance = financeSource({ directory, now: () => new Date(2026, 11, 25, 12).getTime(), transport(url, options) {
+    const { pathname, searchParams } = new URL(url)
+    reads.push(pathname)
+    assert.equal(options.headers['X-Api-Key'], key)
+    assert.equal(options.method, 'GET')
+    if (pathname === `/api/v1/accounts/${id}`) return Response.json({ id, status: 'active', currency: 'USD',
+      classification: 'asset', account_type: 'vehicle', name: 'Fictional van', balance_cents: 1890000, exclude_from_reports: false })
+    if (pathname === '/api/v1/transactions') return Response.json({ transactions: [],
+      pagination: { page: 1, per_page: 100, total_count: 0, total_pages: 1 } })
+    assert.equal(pathname, '/api/v1/balances')
+    assert.equal(searchParams.get('account_id'), id)
+    const date = searchParams.get('end_date')
+    return Response.json({ balances: [{ date, account: { id }, currency: 'USD', flows_factor: 1,
+      end_balance_cents: date === '2026-11-30' ? 1900000 : 1890000 }],
+    pagination: { page: 1, per_page: 1, total_count: 10, total_pages: 10 } })
+  } })
+  const { page, click, origin } = await homePage(t, { finance })
+  await click('Lock')
+  await page.locator('#remember').check()
+  await click('Unlock with passkey')
+  await page.locator('#open-finance').waitFor()
+  const resumed = page.waitForResponse(response => response.url() === origin + '/auth/finish')
+  await page.reload()
+  const snapshot = await (await resumed).json()
+  assert(snapshot.remembered && snapshot.finance)
+  assert.doesNotMatch(JSON.stringify(snapshot), /Fictional van|Sample household/)
+  assert.deepEqual(reads, [])
+  const loaded = page.waitForResponse(response => response.url() === origin + '/finance')
+  await page.locator('#open-finance').click()
+  const body = await (await loaded).text()
+  assert(!body.includes(key) && !body.includes(id))
+  await page.getByText('Fictional van', { exact: true }).first().waitFor()
+  assert.equal(reads.length, 4)
+  assert.match(await page.locator('#finance-worth-title').innerText(), /-\$100\.00/)
+  rmSync(settings)
+  await page.locator('#finance-refresh').click()
+  await page.locator('#finance-status').getByText(/Couldn’t verify/).waitFor()
+  assert.equal(reads.length, 4)
+  assert.doesNotMatch(await page.content(), /Fictional van|Sample household|18,900\.00/)
+  assert.equal((await post(origin, '/finance', { grant: snapshot.grant, month: 0 })).status, 503)
+  await click('Lock')
 })
 
 test('sample photos: signed-in catalog, local search, format and date filters, review and grid sizes', browserOptions, async t => {
@@ -2323,7 +3551,7 @@ test('Home: station readings, synchronized forecasts, opt-in traffic and stale c
   await home.getByText('Check the family tree').waitFor()
   assert.doesNotMatch(await home.textContent(), /Genealogy (project|archive)/)
   assert.ok(await fits())
-  await home.getByRole('link', { name: /Go to Gramps Web/ }).click()
+  await home.getByRole('link', { name: /Gramps Web status/ }).click()
   await page.getByRole('link', { name: 'Open Gramps Web' }).waitFor()
   await click('Lock')
   assert.doesNotMatch(await page.content(), /Verified Wisconsin|Demo thermostat|Route A|Test lake/)
@@ -7603,30 +8831,36 @@ test('the Mac shortcut only redirects the root and the proxy pins its own origin
   assert.equal((await forward(proxy.server, host, '/auth/begin', '{"action":"register"}', remote)).status, 403)
 })
 
-test('Gramps on private HTTPS: sign-in and read-only tree work without exposing the Mac-only Gramps address', browserOptions, async t => {
-  const { server, origin, launcher } = await fixture(t, {
-    tailnet, gramps: () => ({ address: 'http://127.0.0.1:5055/' }), genealogy: treeFixture, weather: weatherFixture,
-  })
-  const page = await withAuthenticator(t)
-  await simulateProxy(page, server)
-  await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
-  await page.waitForURL(origin + '/')
-  const click = name => page.getByRole('button', { name, exact: true }).click()
-  await click('Create passkey')
-  const signed = page.waitForResponse(response => response.url() === origin + '/auth/finish'
-    && !!response.request().postDataJSON().credential?.response?.signature)
-  await click('Unlock with passkey')
-  const snapshot = await (await signed).json()
-  assert.ok(snapshot.genealogy && snapshot.weather && !snapshot.gramps)
+test('Gramps on private HTTPS: check the Mac service and open the tree without a loopback link', browserOptions, async t => {
+  let online = true
+  const gramps = () => {
+    if (!online) throw new Error('Private diagnostic')
+    return { address: 'http://127.0.0.1:5055/' }
+  }
+  const { page, click, snapshot } = await enrolledPage(t, { tailnet, gramps, genealogy: treeFixture, weather: weatherFixture })
+  assert.ok(snapshot.genealogy && snapshot.weather && snapshot.gramps)
   assert.doesNotMatch(JSON.stringify(snapshot), /June Reed|127\.0\.0\.1:5055/)
-  const access = await forward(server, new URL(remote).host, '/gramps', JSON.stringify({ grant: snapshot.grant }), remote)
-  assert.equal(access.status, 404)
   await page.locator('.system-tree').click()
+  const checked = page.waitForResponse(res => res.url() === remote + '/gramps')
+  await page.getByRole('link', { name: /Gramps Web status/ }).click()
+  assert.deepEqual(await (await checked).json(), { available: true })
+  const panel = page.locator('#connection-results')
+  const link = panel.getByRole('link', { name: 'Open Genealogy' })
+  assert.equal(await link.getAttribute('href'), '#genealogy')
+  assert.equal(await panel.locator('a[target], a[href^="http"]').count(), 0)
+  online = false
+  await click('Check again')
+  await panel.getByText(/Gramps Web unavailable/).waitFor()
+  assert.ok(await link.isHidden())
+  assert.doesNotMatch(await panel.innerHTML(), /127\.0\.0\.1|Private diagnostic/)
+  online = true
+  await click('Check again')
+  await link.click()
+  await page.waitForURL(remote + '/#genealogy')
   await page.getByLabel('Gramps username').fill('viewer')
   await page.getByLabel('Gramps password').fill('fixture-only')
   await click('Sign in to Gramps')
   await page.locator('.tree-focus').getByText('June Reed').waitFor()
-  assert.equal(await page.getByRole('link', { name: /Go to Gramps Web/ }).count(), 0)
   await page.waitForFunction(() => {
     const posters = [...document.querySelectorAll('#cards a.tile img')]
     return posters.length === 11 && posters.every(image => image.naturalWidth > 0)
@@ -7644,8 +8878,111 @@ test('Gramps on private HTTPS: sign-in and read-only tree work without exposing 
   assert.doesNotMatch(await page.content(), /June Reed|fixture-only/)
 })
 
-test('the HTTPS hostname can enroll and unlock with its own passkey', browserOptions, async t => {
-  const { server, origin, launcher } = await fixture(t, { tailnet, projector: async () => ({ status: 200 }), finance: assert.fail })
+test('Home Hub on private HTTPS shares both remotes, traffic and indoor history with independent grants', browserOptions, async t => {
+  const commands = [], views = []
+  const run = async ({ action }, signal, stream, target) => {
+    commands.push([target, action])
+    return { remote: { features: ['KEY'], app: `fixture.${target}` } }
+  }
+  const projector = projectorSource(run)
+  const homatics = homaticsSource({
+    run, resolve: async () => [{ address: '192.168.0.42' }],
+    readConfig: () => ({ target: 'homatics', host: '192.168.0.42', peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }),
+  })
+  const networkDevices = () => ({ checked: Date.now(), devices: [] })
+  networkDevices.lan = { wifi: address => {
+    assert.equal(address, '192.168.0.42')
+    const checked = Date.now()
+    return { checked, client: { received: '6000000', sent: '900000',
+      interval: { received: '5000000', sent: '25000', start: checked - 40000 } } }
+  } }
+  const airthings = view => {
+    views.push(view)
+    const checked = Date.now()
+    const rows = [{ time: checked - 330000, co2: 625 }, { time: checked - 30000, co2: 710 }]
+    return { checked, stale: false, rows: view === 'latest' ? rows.slice(-1) : rows }
+  }
+  const sources = { projector, homatics, networkDevices, airthings }
+  const local = await enrolledPage(t, sources)
+  const { page, click, grant, snapshot, server } = await enrolledPage(t, { tailnet, ...sources })
+  for (const key of Object.keys(sources)) assert.deepEqual(snapshot[key], local.snapshot[key], key)
+  assert.doesNotMatch(JSON.stringify(snapshot), /710 ppm|fixture\.homatics|11111111-aaaa/)
+  const send = (path, input, origin = remote) => forward(server, new URL(remote).host, path, JSON.stringify(input), origin)
+  const board = page.locator('#house-board')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(remote + '/#house')
+  await board.getByText('710 ppm').waitFor()
+  await local.page.locator('#house-board').getByText('710 ppm').waitFor()
+  assert.ok(views.every(view => view === 'latest'))
+  const routes = [['/projector', { action: 'status' }], ['/homatics', { action: 'status' }],
+    ['/homatics', { action: 'traffic' }], ['/indoor-air', {}]]
+  for (const [path, input] of routes) {
+    assert.equal((await send(path, { ...input, grant: local.grant })).status, 403)
+    assert.equal((await post(local.origin, path, { ...input, grant })).status, 403)
+    assert.equal((await send(path, { ...input, grant }, local.origin)).status, 403)
+  }
+  assert.equal((await send('/homatics', { grant, action: 'TV_INPUT', confirm: true })).status, 400)
+  assert.equal((await send('/projector', { grant, action: 'POWER' })).status, 400)
+  assert.deepEqual(commands, [])
+  await board.getByRole('button', { name: /CO₂/ }).click()
+  await page.locator('#indoor-air').getByText(/Low 625 ppm · High 710 ppm/).waitFor()
+  assert.equal(views.at(-1), undefined)
+  await click('Close indoor air')
+  await board.getByRole('button', { name: 'Homatics Wi-Fi' }).click()
+  await page.locator('#homatics').getByText('1 Mbps').waitFor()
+  await page.locator('#homatics').getByText('fixture.homatics').waitFor()
+  await click('Remote')
+  await click('OK')
+  await page.locator('#homatics').getByText(/Sent at/).waitFor()
+  await click('Close Homatics')
+  await board.getByRole('button', { name: 'Projector remote' }).click()
+  await page.locator('#projector').getByText('fixture.projector').waitFor()
+  await click('Back')
+  await page.locator('#projector').getByText(/Sent at/).waitFor()
+  await click('Close projector')
+  assert.deepEqual(commands, [['homatics', 'status'], ['homatics', 'DPAD_CENTER'], ['projector', 'status'], ['projector', 'BACK']])
+  const locked = page.waitForResponse(res => res.url() === remote + '/lock')
+  await click('Lock')
+  assert.equal((await locked).status(), 204)
+  for (const [path, input] of routes) assert.equal((await send(path, { ...input, grant })).status, 403)
+  assert.equal((await post(local.origin, '/check', { grant: local.grant })).status, 204)
+  assert.doesNotMatch(await page.content(), /710 ppm|fixture\.homatics|fixture\.projector/)
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
+test('Finance on private HTTPS uses only the configured reader after unlock', browserOptions, async t => {
+  const reads = []
+  const finance = (month, signal, span, isRemote) => {
+    assert.equal(isRemote, true)
+    reads.push([month, span])
+    return { checked: Date.now(), today: '2026-01-09', start: '2026-01-01', end: '2026-01-09',
+      assets: 1200, liabilities: 0, netWorth: 1200, income: 0, spending: 0, transactions: [],
+      accounts: [{ name: 'Example savings', type: 'depository', balance: 1200, liability: false }] }
+  }
+  const { server, page, grant, snapshot } = await enrolledPage(t, { tailnet, finance })
+  assert.ok(snapshot.finance)
+  assert.doesNotMatch(JSON.stringify(snapshot), /Example savings/)
+  const read = (input, origin = remote) => forward(server, new URL(remote).host, '/finance', JSON.stringify(input), origin)
+  assert.equal((await read({ month: 0 })).status, 403)
+  assert.equal((await read({ grant, month: 0 }, 'http://localhost:8765')).status, 403)
+  assert.equal((await read({ grant, month: 0, key: 'untrusted' })).status, 400)
+  assert.deepEqual(reads, [])
+  await page.locator('#open-finance').click()
+  await page.locator('#finance-accounts').getByText('Example savings').waitFor()
+  assert(await page.locator('#finance-editor').isHidden())
+  assert.deepEqual(reads, [[0, 1]])
+  const locked = page.waitForResponse(res => res.url() === remote + '/lock')
+  await page.getByRole('button', { name: 'Lock', exact: true }).click()
+  assert.equal((await locked).status(), 204)
+  await page.locator('#workspace').waitFor({ state: 'detached' })
+  assert.doesNotMatch(await page.content(), /Example savings/)
+  assert.equal((await read({ grant, month: 0 })).status, 403)
+  // Let in-flight poster requests drain before the loopback server closes.
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
+test('the HTTPS hostname can enroll and unlock with its own passkey and hides unconfigured sources', browserOptions, async t => {
+  const { server, origin, launcher } = await fixture(t, { tailnet })
   const page = await withAuthenticator(t)
   await simulateProxy(page, server)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
@@ -7656,13 +8993,21 @@ test('the HTTPS hostname can enroll and unlock with its own passkey', browserOpt
   const signed = page.waitForResponse(response => response.url() === origin + '/auth/finish'
     && !!response.request().postDataJSON().credential?.response?.signature)
   await page.getByRole('button', { name: 'Unlock with passkey' }).click()
-  const { grant, idle, projector, finance } = await (await signed).json()
+  const { grant, idle, projector, homatics, airthings, finance } = await (await signed).json()
   assert.equal(finance, false)
   assert.equal((await forward(server, new URL(remote).host, '/finance', JSON.stringify({ grant, month: 0 }), remote)).status, 404)
   assert.equal(projector, undefined)
+  assert.equal(homatics, undefined)
+  assert.equal(airthings, undefined)
+  assert.equal((await forward(server, new URL(remote).host, '/indoor-air', JSON.stringify({ grant }), remote)).status, 404)
+  for (const action of ['status', 'traffic', 'HOME']) {
+    assert.equal((await forward(server, new URL(remote).host, '/homatics', JSON.stringify({ grant, action }), remote)).status, 404)
+  }
   assert.equal((await forward(server, new URL(remote).host, '/projector', JSON.stringify({ grant, action: 'status' }), remote)).status, 404)
   await page.getByText('Milestones', { exact: true }).waitFor()
   await page.getByText('Private tailnet', { exact: true }).last().waitFor()
+  assert(await page.locator('#home-finance').isHidden())
+  assert(await page.locator('#open-finance').isHidden())
   // Finish forwarding all the image requests before expiring the grant
   // and tearing down the proxy, including the Mac-rendered posters.
   await page.waitForFunction(() => {

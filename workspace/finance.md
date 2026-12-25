@@ -1,26 +1,40 @@
 ---
 type: Reference
 title: Household finance with Sure
-description: Review household balances and spending in the read-only Sure trial. Plan for personal investing, separate access and retirement.
+description: Review household balances and daily spending, compare statements and try retirement dates in a read-only trial with fictional data.
 tags: [finance, investments, retirement, planning, research, privacy]
 sources:
   - resource: Household finance and investment collaboration goals, 2026-12-25
   - resource: /workspace/README.md
   - resource: /workspace/finance.mjs
+  - resource: /workspace/public/finance-review.js
+  - resource: /workspace/public/finance-plan.js
   - resource: /workspace/sure/trial.mjs
   - resource: /workspace/sure/household.rb
+  - resource: /workspace/sure/statements.mjs
+  - resource: /workspace/sure/recovery.rb
   - resource: https://github.com/we-promise/sure
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/LICENSE
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.9
   - resource: https://github.com/we-promise/sure/releases/tag/v2026.12.22-alpha
   - resource: https://github.com/we-promise/sure/blob/943203a8f19bd91b660a1497947e1293371ba76f/app/controllers/retirement_plans_controller.rb
   - resource: https://github.com/we-promise/sure/security
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/SECURITY.md
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/config/routes.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/db/schema.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/family.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/account_sharings_controller.rb
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/accounts/_account.json.jbuilder
   - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/transactions/_transaction.json.jbuilder
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/balances/_balance.json.jbuilder
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/sync_cache.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/base_calculator.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/forward_calculator.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/api/v1/balances_controller.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/api/v1/budget_categories_controller.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/entry.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/recurring_transaction.rb
+  - resource: https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/services/api_rate_limiter.rb
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/compose.example.yml
   - resource: https://github.com/we-promise/sure/blob/v2026.12.9/docs/hosting/docker.md
@@ -84,11 +98,12 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
 # Household finance with Sure
 
 **December 25, 2026 · Local trial.** Use **Sure** as the household ledger.
-Start with what we own and owe, income, spending and transaction review.
-The read-only Finance view has been tested with fictional accounts only.
-Investment performance, family collaboration and retirement scenarios come
-later. No private dashboard deployment, bank connection or invitation was
-part of this trial.
+The [Finance view](README.md#household-finance) shows what we own and owe,
+what we spent and which entries to review. You can [check a statement](#check-a-statement)
+or [compare retirement dates](#compare-retirement-dates) in the open tab.
+The trial used fictional data only. Brokerage setup, investment performance
+and family collaboration are on hold. No live deployment or financial
+connection was made.
 
 The December 23 comparison favored Actual plus Portfolio Performance for
 envelope budgeting and returns. Starting fresh changes the choice: the
@@ -97,49 +112,305 @@ transactions, planning retirement and learning about investments together.
 Running both Sure and Actual would require matching imports, transfers and
 corrections across two ledgers without resolving portfolio sharing.
 
-## What works in the trial
+## Review the household
 
-The [Finance view](README.md#household-finance) shows current USD balances
-for an explicit selection of accounts. **Activity** covers one calendar
-month, through today for the current month. Changing the month leaves the
-balance sheet current. Filter transactions by account, name, category or
-activity. Choose **Uncategorized** to see entries to review in Sure.
+1. **Accounts.** Start with the selected USD balances. List each joint
+   account once. Value the house and vehicle separately from any loans.
+   Card and loan balances show what is owed; an overpayment is negative.
+   The owner, source and **Through** date come from the Mac's account list.
+   **Read** tells when the dashboard asked Sure. An earlier or missing
+   verification date remains visible even after a fresh read. If names
+   repeat, the numbers beside them refer to positions in the account list.
+   Open **Net worth change** to compare the same accounts over the selected
+   dates. The heading at the top of Finance always shows current balances.
+2. **Activity.** Choose a month, optionally including the month before it.
+   The current month runs through today. The two-month view gives combined
+   figures and separate monthly amounts. The balance sheet stays current.
+   In **Compare spending**, the first 25 days of December are compared
+   with November 1–25 in the sample. The shorter span determines how many
+   days count, including in February. Select an amount to see the entries
+   for that category and date range. [Check a monthly spending limit](#check-a-monthly-spending-limit)
+   for the whole household or a single category. Check coverage before
+   interpreting a change: an incomplete import can make spending look lower.
+   Open **Balance changes** to see the opening, change and closing for bank
+   accounts, card debt and loan debt. A positive debt change means more is
+   owed. A missing opening, adjustment, excluded entry or unexplained change
+   in one account prevents a subtotal for its group. Under **What changed
+   in bank accounts**, select a line to see the bank side of the payments.
+3. **Transactions.** Below net worth, choose the last day of the period
+   or its final seven days to see the entries behind those figures.
+   The seven-day option appears when all seven dates are loaded. In the
+   list, **Today** or **Latest** opens the most recent day with activity.
+   Narrow the list by day, account, activity or text.
+   Choose a month label, account or spending category to see its entries.
+   **Net spending** includes tagged refunds. Filtered income and spending
+   cover all matches, including later pages. The totals above the list stay
+   unchanged.
+4. **Needs review.** Inspect uncategorized entries, possible transfers,
+   untagged debt credits, posting differences and possible repeats.
+   Repeats share an account, date, signed amount and normalized name.
+   Keep legitimate identical purchases. Correct the source in Sure and
+   refresh. The dashboard never deletes, categorizes or clears an entry.
+5. **Next 30 days.** In the current month, the optional list under
+   Accounts shows [future-dated entries](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/entry.rb#L564-L570)
+   from tomorrow through day 30. Charges are negative and deposits are
+   positive. Split entries may appear in parts. Check due dates and
+   automatic payments with the provider. An empty list means only that
+   Sure has no visible entries dated in that range. The list stays separate
+   from spending, balances and statement checks.
+
+**Spending** counts purchases, interest and one-time costs, less credits
+explicitly tagged `IS:refund` in Sure. Give the credit the original expense
+category. A refund can make that category negative. Untagged ordinary
+credits count as income. A suggested transfer still affects income or
+spending until its kind changes in Sure. Confirm transfers, pair the two
+sides of card payments and split mortgage payments into principal and
+interest. Confirmed transfers, card payments, loan principal, investment
+contributions and investment activity stay outside spending. **Difference**
+is income less net spending. Paying down debt also uses cash, so this figure
+alone cannot tell you how much cash is available.
+
+**Where did the cash go?** In the December example, income exceeded
+spending by $2,691.75. Bank accounts rose by $1,805.60. The $750 principal
+payment and $200 retirement contribution used cash. Card debt rose $63.85,
+so that portion of spending has yet to come out of the bank.
+
+| December bank entries | Effect on bank balances |
+| --- | ---: |
+| Pay and savings interest | +$3,252.35 |
+| Expenses paid directly from the bank, including mortgage interest | −$446.75 |
+| Card payment | −$50.00 |
+| Mortgage principal | −$750.00 |
+| Retirement contribution | −$200.00 |
+| Transfer from checking to savings | $0.00 |
+| **Change in bank balances** | **+$1,805.60** |
+
+**Why did net worth change?** The December balance sheet went from
+$233,900.00 to $236,391.75. Its **$2,491.75 increase** includes the
+$1,805.60 bank increase, $200 added to retirement savings, $750 less
+mortgage debt, $63.85 more card debt and a $200 drop in the car estimate.
+That last change reduced net worth without affecting spending or cash.
+
+The optional comparison uses the same selected accounts at both dates.
+For banks, cards and loans, it uses the same checks as a statement. For
+other balances it requests the [last closing value](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/api/v1/balances_controller.rb#L10-L20)
+before the period and the last one through its end. Sure can [stop recording
+daily values](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/forward_calculator.rb#L141-L147)
+after the last change. **Last balance** identifies an earlier value carried
+forward over quiet days. **Through** separately records the owner's last
+verification. Missing history or an unresolved posting check for any
+account prevents a household comparison.
+
+**Posting.** Sure's [transaction response](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/transactions/_transaction.json.jbuilder)
+omits pending status. Its [balance calculations](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/sync_cache.rb)
+omit pending entries and split parents. The [reader](finance.mjs) checks each
+bank, card and loan account's incoming and outgoing amounts separately
+against [daily balances](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/balances/_balance.json.jbuilder).
+If Sure shows zero in one direction, entries in that direction appear as
+**Outside balance** and stay out of totals. A nonzero mismatch or a missing
+day with activity pauses activity totals. Check the dates beside the account
+and refresh after Sure updates. These checks cannot establish bank clearing.
+
+Sure [tracks property, vehicles and other non-cash assets and debts by valuation](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/balance/base_calculator.rb#L139-L162).
+Their balances count in net worth. Ordinary income, spending or refunds on
+those accounts pause activity totals because Sure supplies no corresponding
+flows. Check the payment account for those entries. Loans have a separate
+principal calculation and can be checked against a statement.
+
+## Check a monthly spending limit
+
+Under **Spending by category**, open **Check a monthly spending limit**.
+Choose **All net spending** or one of the categories with recorded activity.
+Enter a limit and select **Check limit**. Select the net amount in a result
+to see the purchases and refunds behind it.
+
+In the fictional household, try **Groceries** with a $40 limit. The $38
+market purchase and $15.25 grocer visit, less the $8 refund, give $45.25
+in spending, **$5.25 over**. With **Include previous month** selected,
+try **All net spending** and $600. November ended at the limit. December
+was $39.40 below it through the 25th.
+
+Each month uses its own recorded dates, with no rollover or projection.
+Future entries and charges outside balances stay out. The difference tells
+you how recorded spending compares with the limit. Check account coverage,
+bank balances, pending charges and bills before deciding what to spend.
+The limit stays in the open tab. Closing the section, changing periods,
+refreshing, leaving Finance or locking clears it. Sure's budget stays
+unchanged.
+
+## Check a statement
+
+In the offline preview, start with December alone. Open **Check a statement**,
+choose **Daily checking**, then **Use sample statement** and **Compare**.
+Try changing the closing balance from `4853.25` to `4853.26`. To test a
+cycle from November 10 through December 9, first select **Include previous
+month**, then load the sample.
+
+* Choose an account and inclusive dates in the loaded period. Enter the
+  balance immediately before the first date and the balance at the end of
+  the last date. Use positive debt and negative credit balances.
+* For an entry check, paste only dates and signed dollar amounts, separated
+  by commas or tabs. For example, `2026-12-19,-3.25` is a purchase.
+  Deposits, refunds and payments received are positive. Use one posted
+  entry per line, up to 4,000 lines. Omit thousands separators in CSV.
+* The [comparison](public/finance-review.js) recombines splits, matches each
+  date and amount once per occurrence and lists unmatched entries on each
+  side. It checks the statement's own arithmetic too. Equal balances alone
+  cannot confirm all entries. Two different purchases on the same date for
+  the same amount are indistinguishable by this method.
+* A quiet period can use the last available closing balance. A missing
+  opening, unexplained activity, adjustment or excluded entry prevents a
+  comparison. If split details are incomplete, compare balances alone.
+
+Statement inputs and results stay in the open tab. Switching statement
+accounts, collapsing the section, changing the loaded period, refreshing,
+leaving Finance or locking clears them. **Through** stays unchanged.
+
+## Compare retirement dates
+
+Open **Compare retirement dates**. The offline preview has **Use sample
+plan**. Choose **Compare dates**, then expand **Year by year** for either
+date. Only the numbers entered here fund the plan. A house, emergency
+fund or another person's savings never enter it automatically.
+
+Use after-tax amounts in today's dollars, including housing, debt payments
+and health care in spending. Measure all dates from today, including when
+benefits start. Both alternatives cover the same total number of years.
+The [calculator](public/finance-plan.js) adds twelve monthly contributions
+at each working year's end. From retirement onward it takes one year's
+spending less available benefits at the beginning of the year. Surplus
+benefits stay outside the model. A shortfall is the amount still needed
+after using the remaining savings.
+
+The balance grows annually by `(1 + return) / (1 + inflation)`, rounded to
+cents. Use returns after taxes and fees, before inflation. A different
+first-year return applies once at each retirement date.
+
+**Savings targets** answer two questions: how much would cover every
+retirement withdrawal, and what monthly saving from now would reach that
+amount? The calculator works back from the last withdrawal, allowing a
+zero balance at the end. It then finds the lowest monthly contribution in
+whole cents, including the growth of existing savings. This replaces the
+monthly amount entered when testing the target. It adds no safety margin.
+If a 100% loss wipes out the savings needed for later years, no finite
+initial amount can fund the plan under those assumptions.
+
+**Fictional example.** The sample uses
+$10,000 saved, $1,200 a month in new savings, $3,200 monthly spending,
+$2,000 monthly benefits starting in 18 years and a 40-year horizon.
+It assumes a 5% return, 2.5% inflation and a 20% loss in the first
+retired year.
+
+| Retire in | Projected savings at retirement | Savings needed at retirement | Monthly saving needed | Outcome at $1,200 a month |
+| --- | ---: | ---: | ---: | --- |
+| 2040 | $250,911.36 | $479,132.78 | $2,356.05 | First shortfall: $12,406.35 in 2048 |
+| 2044 | $336,042.54 | $322,133.67 | $1,147.95 | No shortfall; $18,006.61 left at the end |
+
+To reproduce the 2044 threshold, change monthly savings to `1147.95`
+and compare. Then try `1147.94`: the final year falls short by $0.42.
+
+These are fixed assumptions. The calculator does not determine tax bills,
+benefit eligibility, required withdrawals or the probability of running
+out of money. Editing a field removes old results. Closing the section,
+refreshing, changing periods, leaving Finance or locking clears the inputs.
+
+## What works in the trial
 
 The [disposable trial](sure/trial.mjs) ran Sure v2026.12.9, its worker,
 PostgreSQL and Redis on an internal Docker network with no published
 ports. [Sure calculated the balances](sure/household.rb) from opening
 valuations and entries. The [reader](finance.mjs) used a temporary
-read-only key against the HTTP API. The trial removed its containers,
-network, credentials and database after checking two months.
+read-only key against the HTTP API. The self-hosted release
+[disables its API quota](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/services/api_rate_limiter.rb);
+the limit and remaining request headers both returned `Infinity`.
+The trial removed its containers, network, credentials and database
+after checking two months.
+
+Chromium and WebKit opened the self-contained preview at eight widths
+from 320 to 1,280 pixels. Both checked the nine sample statements, account
+changes, spending limits and retirement results without network requests.
+A temporary localhost dashboard also read the disposable Sure household
+after a virtual passkey sign-in. It checked a monthly and a cross-month
+statement, a grocery limit and both retirement dates. Locking cleared the
+view and revoked access. Separate tests covered remembered browsers and
+removing the reader settings.
+
+A simulated larger household exercised the reader's limits: 32 accounts,
+2,000 transactions in February 2024 and 2,000 in March. All 4,000 lines
+matched once across 40 pages, including repeated amounts on leap day.
 
 | Check | Result for the fictional household |
 | --- | --- |
-| Balance sheet | Seven selected accounts: $336,725 assets less $100,025 liabilities = **$236,700 net worth**. An eighth portfolio and its income stayed out. |
-| December | $3,250 income and **$250 spending**. A $50 purchase split into $38 and $12 counted once. Paying the card added no expense. |
-| Movements | A $700 savings transfer, $750 principal payment and $200 brokerage contribution stayed visible outside spending. The investment balance counts once in assets. |
+| Balance sheet | Seven selected accounts: $336,455.60 assets less $100,063.85 liabilities = **$236,391.75 net worth**. An eighth account and its income stayed out. |
+| Net worth change | $231,700.00 opening on November 1, $233,900.00 at November 30 and $236,391.75 on December 25. The $200 decrease in the car estimate affected December only. |
+| December 1–25 | $3,252.35 income, $568.60 expenses less an $8 refund = **$560.60 spending**. Difference: $2,691.75. |
+| Daily review | December 25: $42.10 spending and $2.35 income. December 19–25: $93.60 spending. |
+| Compare spending | Net spending was **$39.40 lower** on December 1–25 than on November 1–25. November included a $600 insurance payment. |
+| Monthly spending limit | A $600 limit applied separately to each month. At $40 for groceries, December was $5.25 over. |
+| December balances | Bank balances rose **$1,805.60**, from $16,650 to $18,455.60. Card debt rose $63.85 and the mortgage fell $750. |
+| Splits | The $50 card purchase counted once. Of a $1,000 mortgage payment, $250 interest counted as spending and $750 reduced principal. Card interest added $4.75. |
+| Movements | A $700 savings transfer, $50 card payment and $200 investment contribution stayed separate from spending. |
+| Posting | A $37.50 authorization stayed outside the card balance. The $42.10 posted purchase counted. |
+| Next 30 days | A $72.40 phone payment, $3,250 paycheck and $600 card charge appeared separately. The day 31 entry and the unselected account stayed out. |
+| Repeat import | Importing the same four-row CSV twice kept the original four transaction IDs, including two genuine $3.25 fares. Both fares appeared for review. |
 | November | $2,800 income and $600 spending. The same current balances were shown while reviewing the earlier month. |
+| [Statement fixtures](sure/statements.mjs) | Eight monthly balance comparisons, including one quiet month, plus a cross-month checking statement. A one-cent change to a posted line failed the comparison. |
 
-The [transaction response](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/views/api/v1/transactions/_transaction.json.jbuilder)
-provides signed cents, kinds and split flags. The reader drops excluded
-rows and split parents. It counts ordinary and one-time inflows and
-outflows outside investment and crypto accounts. **Difference** is income
-less those outflows. It can differ from the change in checking or from a
-Sure budget: loan payments are separate, and transfers can show two legs.
-Correct unmatched transfers and refunds in Sure. The transaction list
-does not establish whether bank activity has cleared.
+### Recovery and export
+
+The [restore rehearsal](sure/recovery.rb) recovered a PostgreSQL dump,
+generated application keys, reader settings and the single sample receipt
+from an encrypted temporary backup. A fresh application container used a
+second database and empty upload storage. Ownership, pending status, import
+history, splits, tags, transfers, the read key and receipt survived. Rebuilt
+daily balances matched. The test discarded its backup and one-use key.
+
+The [portable family export](https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb)
+listed the attachment without its bytes. Re-importing `all.ndjson` into an
+empty family preserved transaction splits and initially reproduced balances,
+but lost account owners and pending status. After recalculation, the card
+owed **$37.50 more**. Keep a complete, restorable backup even when keeping
+portable exports.
+
+## Before the first household statement
+
+Use fictional figures until the [security and recovery checks](#next-household-checks)
+are complete and a rollout is approved. No earlier ledger is needed. Pick
+one statement cycle and an opening date just before its first transaction.
+Use the same date for the whole household wherever possible. Keep the
+inventory and statements private and outside the checkout.
+
+| What to include | Starting value | What to check |
+| --- | --- | --- |
+| Checking, savings and cash | Posted balance or dated cash count | Enter each joint account once. Match both sides of transfers. |
+| Cards | Posted debt, negative for a credit balance | Match payments against the bank and review pending authorizations. |
+| Mortgage and other loans | Outstanding principal | Separate principal from interest and fees. Track any escrow balance separately. |
+| House, vehicles and other valuables | Dated estimate of the full value owned | Record the source and keep the debt separate. Using equity here would subtract the loan twice. |
+| Retirement accounts | Dated account value | Count each account once. Separately estimate what is available after tax for a scenario. |
+| Other amounts owed or due to the household | Dated outstanding amount | Check who owes whom and whether it is already included in another balance. |
+
+For each account, record a short name, owner, source and verification
+date. Start with posted entries after the opening date. Check the first
+and last balances and the individual amounts on each statement. Review
+any differences in Sure before advancing **Through**. Never put bank
+credentials, full account numbers or statement files in the dashboard
+configuration.
 
 ## Next household checks
 
-1. Reconcile a fictional statement with pending and posted purchases,
-   a refund, an interest charge, a split principal and interest payment
-   and a repeated import. Compare coverage dates, account balances and
-   spending. Test export and recovery before entering private records.
-2. Review patch support, backup custody and the Mac sign-in boundary.
-   A live rollout requires approval of the specific service, settings,
-   verification and rollback. Begin with manual valuations and statements.
-3. After the household ledger is reliable, add holdings and returns for
-   selected accounts. Keep a separate retirement selection and separate
-   access for [investing together](#investing-together).
+1. Confirm [patch support](#what-sure-offers) for the intended Sure release.
+   The dashboard's configured reader is available on localhost and private
+   HTTPS, including [remembered browsers](README.md#stay-signed-in-on-a-personal-browser).
+   Review access to both before connecting accounts. Agree on backup
+   location, retention, recovery key custody and how to restore the complete
+   upload store on a clean machine.
+2. For a separately authorized rollout, agree on the service, account list,
+   settings, verification and rollback. Start with manual valuations and
+   statements. Check one complete cycle before considering automation.
+3. Verify any future bill reminders against actual open occurrences. Sure's
+   [recurring transaction model](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/models/recurring_transaction.rb#L528-L549)
+   describes `next_expected_date` as a cached hint that can remain stale
+   after payment. Keep it out of due-date reminders.
 
 ## Finance in Inner Sanctum
 
@@ -171,11 +442,11 @@ on the Mac. Follow the [Genealogy reader](README.md#conditions-traffic-and-servi
 pattern: load on demand, clear on lock or expiry and keep secrets out of the
 browser. Keep financial data out of Home previews, search, Chat and OKF.
 
-Use Sure for account setup, imports, reconciliation and sharing permissions
-initially. The API supports transaction edits and splits, but account and
-budget routes only list and retrieve records. Consider confirmed category
-and split edits in Finance after read-only checks pass. Keep trading and
-money movement at the financial institution.
+Use Sure for account setup, imports, reconciliation, budgets and sharing
+permissions. Finance calculates spending from the selected transactions.
+It skips the [budget category endpoint](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/app/controllers/api/v1/budget_categories_controller.rb#L40-L59):
+even a GET with read scope can recalculate and save rollover amounts.
+Keep money movement at the financial institution.
 
 **Limits.** In [v2026.12.9](https://github.com/we-promise/sure/releases/tag/v2026.12.9)
 consolidated holdings are a preview and the returns dashboard is incomplete.
@@ -189,11 +460,16 @@ post transactions or change an account balance.
 
 The [Mac client](https://github.com/we-promise/sure/blob/v2026.12.9/docs/clients.md)
 still needs the web app, worker, PostgreSQL and Redis. Patch coverage for
-the tested release remains unconfirmed: the [security policy](https://github.com/we-promise/sure/security)
-listed only 0.7.0 and 0.7.1 as supported at review. Keep real records out
-until that is resolved.
+the tested release remains unconfirmed. On December 25, 2026, both the
+[published security policy](https://github.com/we-promise/sure/security)
+and [the copy in the tested release](https://github.com/we-promise/sure/blob/11516da1e529cd6d335cc74040d152585cdf84a2/SECURITY.md)
+listed only 0.7.0 and 0.7.1 as supported. Keep real records out until that
+is resolved.
 
 ## Investing together
+
+**Deferred.** The following ownership decisions and research are saved
+for later. Household Finance can be used independently.
 
 **Decision, December 25: independent ownership.** Each adult opens an
 individual brokerage account in their own name. Each controls their
@@ -363,12 +639,10 @@ Two defaults in the stable release need explicit tests:
 
 ## Further checks with fictional data
 
-The trial above covers the household reader. Keep databases and credentials
-outside the repository and private stores. A local, Git-ignored offline
-preview may contain fictional examples only. The additional checks below
-remain open. Record missing figures, manual corrections and steps that
-require leaving the dashboard. Repeat with Wealthfolio only if a gap
-warrants it.
+Keep databases and credentials outside the repository and private stores.
+A local, Git-ignored offline preview may contain fictional examples only.
+Repeat the household checks after a release change. The investment and
+sharing checks below are deferred.
 
 1. **Isolate a disposable instance.** Pin a reviewed stable release.
    Require loopback only, closed registration after setup, fresh secrets
@@ -391,19 +665,17 @@ warrants it.
    and check for duplicates. Then add a $3 dividend: cash and net worth
    should rise by $3, with contributions unchanged.
 3. **Check performance and planning.** A deposit at unchanged prices with
-   no fees or income should give zero investment return. Mark a home at
-   $300,000 with a $100,000 mortgage. Net worth rises by $200,000 while
-   retirement funding stays unchanged. Compare two retirement dates and
-   a market decline in year one. Check the first year's cash flow by hand.
+   no fees or income should give zero investment return. Before adding
+   account-based retirement inputs, verify each owner's consent, balance
+   date, tax treatment and available amount. Keep home equity separate.
 4. **Test three sign-ins.** Share one practice account with one viewer.
    Check lists, details, totals, searches and exports for all three. Revoke
    access and recheck an open tab. Any unintended visibility, change to
    household wealth or retained access blocks use with private records.
-5. **Test export and recovery.** Inspect Sure's [export ZIP](https://github.com/we-promise/sure/blob/v2026.12.9/app/models/family/data_exporter.rb)
-   and re-import `all.ndjson` into a fresh instance. Compare CSVs, splits,
-   balances and holdings. The ZIP lists attachments but omits their contents.
-   Separately restore an encrypted backup of the database, uploads, configuration
-   and keys. If comparing Wealthfolio, test a [restorable backup](https://wealthfolio.app/docs/guide/data-export/)
+5. **Extend the [restore rehearsal](#recovery-and-export).** Include more
+   than one user and attachment, holdings, permissions and encrypted
+   provider settings with fictional credentials. If comparing Wealthfolio,
+   test a [restorable backup](https://wealthfolio.app/docs/guide/data-export/)
    separately from its CSV and JSON exports. Delete the test copies.
 
 Proceed only if the figures reconcile, sharing stays within the agreed

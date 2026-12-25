@@ -42,7 +42,8 @@ async function album(t, items = [photo(1)]) {
           return route.fulfill({ json: { more: rows.length > 12,
             items: rows.slice(0, 12).map(item => ({ ...item, thumbnail })) } })
         }
-        if (action === 'get') return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(thumbnail, 'base64') })
+        if (action === 'get') return route.fulfill({ contentType: 'image/jpeg', body: Buffer.from(thumbnail, 'base64'),
+          headers: id === state.tagged ? { 'x-photo-location': 'included' } : {} })
         if (action === 'remove') {
           state.items = state.items.filter(item => item.id !== id)
           return route.fulfill({ json: {} })
@@ -95,6 +96,25 @@ async function remove(page, kind, accept = true) {
 async function finishLate(page, route, response) {
   await Promise.all([page.waitForEvent('requestfinished', req => req === route.request()), route.fulfill(response)])
 }
+
+test('a full tagged photo warns about location only while viewing that item', async t => {
+  const { page, state, tiles, button, status, requests, choose } = await album(t, [photo(2), photo(1)])
+  state.tagged = 'sample-2'
+  await tiles.first().click()
+  await page.locator('.album-view').waitFor()
+  assert.match(await status(), /includes its location/)
+  await button('‹ All photos & videos').click()
+  await tiles.last().click()
+  await page.locator('.album-view').waitFor()
+  assert.equal(await status(), '')
+  await button('‹ All photos & videos').click()
+  await choose()
+  state.part = (route, part) => route.fulfill({ json: { next: part.size } })
+  await button('Share with family').click()
+  await tiles.first().waitFor()
+  assert.equal(requests('part').length, 1)
+  assert.equal(Object.hasOwn(requests('part')[0], 'cameraGPS'), false)
+})
 
 test('the sender can cancel, retry and complete removal after a failed download', async t => {
   const { page, state, tiles, button, requests, urls } = await album(t)

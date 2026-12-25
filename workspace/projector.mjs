@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { lookup } from 'node:dns/promises'
 import { existsSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
 import { homedir } from 'node:os'
@@ -10,6 +11,7 @@ import { keys, mediaTypes, confirmation } from './public/projector-commands.js'
 const root = join(import.meta.dirname, 'projector')
 const python = join(root, '.venv/bin/python')
 const directory = join(homedir(), 'Library/Application Support/Inner Sanctum Projector')
+const homaticsDirectory = join(homedir(), 'Library/Application Support/Inner Sanctum Homatics')
 const percentage = n => Number.isInteger(n) && n >= 0 && n <= 100
 const sessionId = s => typeof s === 'string' && /^[0-9a-f]{24}$/.test(s)
 
@@ -67,9 +69,11 @@ export function validCommand(cmd) {
   return Object.keys(cmd).length === fields.length && fields.every(field => Object.hasOwn(cmd, field))
 }
 
-function worker(command, signal, stream) {
+function worker(command, signal, stream, target) {
   return new Promise((resolve, reject) => {
-    const child = spawn(python, ['-Es', join(root, 'controller.py')], {
+    const args = ['-BEs', join(root, 'controller.py')]
+    if (target === 'homatics') args.push('--homatics')
+    const child = spawn(python, args, {
       stdio: ['pipe', 'pipe', 'ignore'], env: { HOME: homedir(), PATH: '/usr/bin:/bin' },
     })
     let output = '', answered = false
@@ -82,7 +86,7 @@ function worker(command, signal, stream) {
     function fail() {
       clear()
       stop()
-      reject(new Error('Projector unavailable'))
+      reject(new Error('Remote unavailable'))
     }
     signal.addEventListener('abort', fail, { once: true })
     stream?.signal.addEventListener('abort', stop, { once: true })
@@ -109,13 +113,55 @@ function worker(command, signal, stream) {
 
 export function projectorSource(run = worker) {
   const config = run === worker && privateJSON(directory, 'device.json', null, 8192)
-  if (run === worker && (!existsSync(python) || !config)) return
+  if (run === worker && (!existsSync(python) || !config || config.target)) return
+  const source = remoteSource('projector', run, config)
+  source.wake = !!config?.ethernet
+  source.tour = !!config && existsSync(movies.summer.path)
+  source.winter = !!config && existsSync(movies.winter.path)
+  return source
+}
+
+export function homaticsSource({ run = worker, readConfig = () => privateJSON(homaticsDirectory, 'device.json', null, 8192),
+  resolve = lookup } = {}) {
+  const config = readConfig()
+  if (config?.target !== 'homatics' || !isIPv4(config.host) || !/^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(config.host)
+      || typeof config.peer !== 'string' || !/^[a-f0-9]{64}$/.test(config.peer)
+      || typeof config.receiver !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(config.receiver)
+      || (run === worker && !existsSync(python))) return
+  function paired() {
+    const current = readConfig()
+    return current?.target === config.target && current.host === config.host && current.peer === config.peer &&
+      current.receiver === config.receiver
+  }
+  const source = remoteSource('homatics', run, config, paired)
+  // A slow gateway sample must never queue a key or block the remote.
+  // Recheck the binding after the read in case the lease or pairing changed.
+  source.traffic = async (lan, signal) => {
+    signal.throwIfAborted()
+    const reading = await lan.wifi(config.host)
+    signal.throwIfAborted()
+    const addresses = await resolve(`${config.receiver}.local.`, { family: 4, all: true })
+    signal.throwIfAborted()
+    if (!paired() || !addresses.length || addresses.some(a => a.address !== config.host)) {
+      throw new Error('Check the paired receiver')
+    }
+    return reading
+  }
+  return source
+}
+
+function remoteSource(target, run, config, paired) {
   let busy = false, stream
   const source = async (input, signal) => {
     const { grant, ...command } = input
     if (!validCommand(command)) return { status: 400 }
+    if (target === 'homatics' && (command.action.startsWith('TV_INPUT') ||
+        ['tour', 'wakeLan', 'BRIGHTNESS_DOWN', 'BRIGHTNESS_UP', 'TV_ZOOM_MODE', '3D_MODE'].includes(command.action))) {
+      return { status: 400 }
+    }
     if (busy) return { status: 409 }
     signal.throwIfAborted()
+    if (paired && !paired()) return { status: 503, result: { error: 'identity' } }
     busy = true
     let pending
     try {
@@ -129,7 +175,7 @@ export function projectorSource(run = worker) {
         command.tourUrl = pending.url
         command.tourTitle = movie.title
       }
-      const result = await run(command, signal, pending)
+      const result = await run(command, signal, pending, target)
       signal.throwIfAborted()
       if (result.error) return { status: result.error === 'unsupported' ? 409 : 503, result: { error: result.error } }
       if (pending || ['stop', 'quit', 'load'].includes(command.action)) {
@@ -146,8 +192,5 @@ export function projectorSource(run = worker) {
       busy = false
     }
   }
-  source.wake = !!config?.ethernet
-  source.tour = !!config && existsSync(movies.summer.path)
-  source.winter = !!config && existsSync(movies.winter.path)
   return source
 }

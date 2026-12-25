@@ -8,6 +8,9 @@ Tailscale Serve can add a private HTTPS address.
 Each address has its own WebAuthn relying party and passkey.
 Signing in with a passkey or a [remembered browser](#stay-signed-in-on-a-personal-browser)
 opens the entire dashboard. There are no additional dashboard passkey prompts.
+Both addresses offer the same configured features. The Mac handles device
+connections, Bluetooth and local services. On a phone or tablet, connect
+to Tailscale and use the full private HTTPS address with its own passkey.
 
 ## Home and the Orb of the Secret Fire
 
@@ -56,9 +59,9 @@ also returns home.
 Choose a layout in the Home banner on desktop or phone, or in the Orb.
 You can also type its name in the Orb and press Enter:
 
-- **Daily** starts with the building, highlighted tasks and, on wide
+- **Daily** starts with [Home Hub](#home-hub), highlighted tasks and, on wide
   desktops, the calendar. Recent photos and the project shelf follow.
-- **Gallery** leads with the building, photos and project posters. Choosing
+- **Gallery** leads with Home Hub, photos and project posters. Choosing
   it switches the project shelf back from Updates to posters.
 - **Agenda** puts tasks and calendar events first.
 
@@ -88,8 +91,9 @@ Agenda. Select a view to open it, then select it again to collapse it.
   station readings. Select a location, then drag the graph or use the
   slider's arrow keys to compare the **forecast** for the same hour.
   The lines show temperature and sea-level pressure. Blue bars show
-  precipitation probability. Times use Central time. Indoor sensors
-  are unconnected.
+  precipitation probability. Times use Central time. On either dashboard,
+  **Indoor air · Wave Plus** opens [indoor measurements](airthings/README.md)
+  for the house. The weather providers receive no indoor readings.
 - **Traffic** reuses the [gateway device list](#explore-project-connections). Each
   dot represents an active device. Diamonds flag possible IoT devices
   based on their names. Expand a group for the evidence. **Start live
@@ -115,6 +119,9 @@ Agenda. Select a view to open it, then select it again to collapse it.
   clears this tab's copy. It also clears on lock, reload or after 15 minutes.
   **Open research** lists matching areas and open Personal tasks while
   the tree is closed. Leads never contribute to the diagram or counts.
+  **Gramps Web status** checks the service on the Mac. From there, use
+  **Open Genealogy** over Tailscale or **Open Gramps Web** on localhost
+  for the separate application.
 
 The [weather reader](weather.mjs) checks Madison (KMSN) and Eagle River
 (KEGV) for regional observations. [Open-Meteo](https://open-meteo.com/)
@@ -134,19 +141,40 @@ sample weather. Append `--genealogy` to open the tree first.
 
 ### Home Hub
 
+Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
+to the private Tailscale address. Home Hub starts here when Homatics or
+Wave Plus is configured. Both dashboards use the Mac's pairings, gateway
+and saved readings. No pairing or Bluetooth permission is needed on a phone.
+
+- Choose **Temperature**, **Humidity**, **CO₂** or **Radon · 24 h** to open
+  that chart. [Indoor air](airthings/README.md) also shows VOCs, pressure
+  and long-term radon. The time is the last successful Bluetooth read.
+  **Previous** flags a failed check or readings over ten minutes old.
+- **Homatics remote** controls the streaming dongle. **Homatics Wi-Fi**
+  opens [Traffic](projector/README.md#homatics-dongle-q) directly. Allow
+  about 90 seconds for the first download and upload rates. They cover
+  every app and local transfer on that device. Use **Projector remote**
+  for the display, HDMI and picture controls. Opening a remote reads
+  status. The overview sends no keys and starts no bandwidth sampling.
+- **Outside** selects the house in Conditions. **Network** opens the
+  gateway list. Both share the dashboard's existing checks.
+- **Devices & plans** lists the configured sources. **Other devices to
+  check** groups possible matches by name from the last gateway list.
+  **Refresh device list** reads the gateway again. See the
+  [Home Assistant plan](home-assistant.md) for evidence and access limits.
+  The Orb also finds **Indoor air**, **Homatics Wi-Fi** and both remotes.
+
 Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
 Switch between **Angled** and **Top down**. Choose an upper or lower level
 and adjust **Exterior opacity** to see how the footprint fits the shell.
 The sections are illustrative. **Open SimLake** requires its own sign-in.
-**Home** selects the separate house. It shows **Model pending** and links
-to the plans. On a paired Mac, choose **Home → Projector remote** or search
-the Orb for **Projector**. The [local remote](projector/README.md) has
+**Home** returns to the house. With no local sources it shows **Model
+pending** and links to plans. The [projector remote](projector/README.md) has
 playback, app, volume and input controls, plus Cast details, data usage
 and privacy checks. **Cast** can loop either
 [private SimLake movie](projector/README.md#simlake-video) when available.
 The [background player](projector/README.md#background-playback) runs
 independently of the dashboard.
-Other [Home Assistant plans](home-assistant.md) remain separate.
 
 The Mac keeps six reviewed WebPs and an optional `house.json` with `name`
 and `city` in `~/Library/Application Support/Inner Sanctum Artwork/`.
@@ -392,15 +420,36 @@ node workspace/sure/trial.mjs --preview
 The [runner](sure/trial.mjs) starts a uniquely named [Compose project](sure/compose.yaml)
 on the local Docker socket. It may pull three pinned images. No host ports
 or private folders are shared. It reads the API inside the web container,
-checks the balances and transactions, and removes the project and temporary
-credentials. If interrupted, use the printed project name to identify only
-that trial's resources. The optional `--preview` writes a self-contained
-`Finance.html` in a new temporary folder. Open it locally, switch months,
-filter by account and try **Uncategorized**. Delete the folder when done.
-Omit `--preview` to run the checks alone.
+checks [fictional statements](sure/statements.mjs) and compares a portable
+export with a [full restore](finance.md#recovery-and-export). It removes the
+project, encrypted test backup and temporary credentials. If interrupted,
+use the printed project name to identify only that trial's resources.
 
-In the dashboard, **Finance** (`/#finance`) is available on unlocked
-localhost only when the [reader](finance.mjs) is configured at startup.
+The optional `--preview` writes a self-contained `Finance.html` in a new
+temporary folder. Open it locally with fictional figures only:
+
+1. Choose **Today** or **Dec 19–25** below net worth. Try **Possible
+   repeats** and **Check posting**. Open **Balance changes** and select
+   **Transfers, net** to see why moving $700 into savings left bank
+   balances unchanged in total. Under Accounts, **Net worth change** shows
+   how a lower car estimate affects the household. **Next 30 days** shows
+   three future entries. With **Include previous month** selected, open
+   **Compare spending** and select a category amount to see its entries.
+2. Open **Check a monthly spending limit** under **Spending by category**.
+   Select **Groceries**, enter `40` and choose **Check limit**. Select the
+   December amount to see the three entries behind the $5.25 overage.
+3. Clear **Include previous month**. Open **Check a statement** →
+   **Use sample statement** → **Compare**. Change a cent or remove one
+   transit fare. Select **Include previous month** again for the cross-month
+   checking example.
+4. Open **Compare retirement dates** → **Use sample plan** → **Compare
+   dates**. Check monthly savings targets and expand either annual table.
+   Try removing the first-year loss.
+
+Delete the temporary folder when done. Omit `--preview` for checks alone.
+
+**Finance** (`/#finance`) appears on both private dashboards only when
+the [reader](finance.mjs) is configured at startup.
 The trial leaves this setting alone. The following describes the design
 for a separately approved connection:
 
@@ -410,18 +459,43 @@ for a separately approved connection:
   account ID. Sure permissions constrain what the key can read.
 - In the owner-only [workspace directory](#access-and-data), `sure.json`
   (mode `0600`) holds `key` and `accounts`. Each account has a distinct
-  Sure `id` (UUID) and an optional `through` date (`YYYY-MM-DD`) for the
-  latest statement or valuation the owner verified. Missing dates display
-  as unknown. The read timestamp tells when Sure was queried.
+  Sure `id` (UUID). Optional `owner` and `source` labels accept up to 64
+  characters each. Optional `through` (`YYYY-MM-DD`) records the latest
+  statement or valuation the owner verified. Missing dates display as
+  unknown. A read or comparison never advances that date.
 - Only the selected active USD accounts in Sure reports count. Unlisted
   accounts stay outside the view. The reader accepts up to 32 accounts
   and 2,000 source transactions per month, including excluded entries.
   It withholds all figures on incomplete pages, missing accounts, invalid
-  amounts or mixed currencies. The selector covers the current month
-  and 11 earlier months. Account balances always show the current values.
-- A remembered localhost browser can open Finance. Leaving Finance or
-  locking clears the view. No financial rows go to Home, the Orb, Chat,
-  OKF, browser storage or the private HTTPS listener. To disconnect,
+  amounts or mixed currencies. Select one or two adjacent months within
+  the current and previous eleven months. Balances always stay current.
+- Optional `netWorthHistory: true` in `sure.json` compares the same selected
+  accounts over the loaded period. It reuses bank, card and loan histories
+  and reads one prior close for a completely quiet account. Other accounts
+  need two closing values, one before the period and one through its end.
+  If any history is missing, Finance names the accounts to check and
+  withholds the comparison.
+- Optional `upcoming: true` in `sure.json` adds one request for transactions
+  dated tomorrow through day 30 when viewing the current month. It skips
+  excluded entries and split parents. If there are more than 100 source
+  records or no remaining quota, Finance shows a notice instead of a partial
+  list. It never guesses bill dates from past payments.
+- Each read requests one account at a time, transaction pages of 100,
+  one daily balance page per bank, card and loan, and up to 20 split
+  details. The self-hosted trial reported no API quota. The reader also
+  handles finite limits and HTTP 429. Reaching the quota during an optional
+  read leaves verified balances visible. A split beyond the detail limit
+  prevents line matching on its date. [Posting discrepancies](finance.md#review-the-household)
+  can pause activity totals while leaving current balances available.
+- [Spending limits](finance.md#check-a-monthly-spending-limit),
+  [statement comparisons](finance.md#check-a-statement) and [retirement
+  scenarios](finance.md#compare-retirement-dates) use the open tab only.
+  These inputs never go to the server or Sure. Only the offline preview
+  provides sample buttons. The retirement calculation uses manual inputs
+  and never takes the household balance sheet as available savings.
+- A remembered browser at either address can open Finance. Leaving Finance
+  or locking clears the view. No financial rows go to Home, the Orb, Chat,
+  OKF or browser storage. To disconnect,
   lock open sessions, remove the private configuration and revoke the
   read key in Sure. The next dashboard start hides the shortcut.
 
@@ -1406,8 +1480,13 @@ prevent either listener from starting:
 
 - `mailbox.mjs` and the banner files in `public/`: `lake.js`,
   `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
-- `finance.mjs`, `public/finance.js` and `public/finance.css`. The server
-  never needs the disposable `sure/` project.
+- `airthings.mjs`, `airthings/reader.mjs`, `projector.mjs`, `projector-tour.mjs`
+  and `public/projector-commands.js`. Keep the `house`, `airthings` and
+  `projector` JavaScript and CSS files in `public/`. Bluetooth setup and
+  remote pairing are optional.
+- `finance.mjs`, `public/finance.js`, `public/finance-review.js`,
+  `public/finance-plan.js` and `public/finance.css`. The server never
+  needs the disposable `sure/` project.
 - `clusters.mjs`, `mac-locations.mjs`, `universe.mjs` and `trending.mjs`. Keep the `explore`, `locations`,
   `universe`, `xray` and `trending` JavaScript and CSS files in `public/`
   alongside `bridges.js`, `roots.js` and `camera.js`.
@@ -1452,7 +1531,8 @@ That browser profile can reopen the same address after refreshes, browser
 quits and Mac restarts, with no fixed expiry. **Anyone using the profile
 has full dashboard access** until you lock it. This includes opening files,
 viewing the personal calendar and configured [Inbox preview](#inbox),
-changing plans, tasks and research notes, and managing connections.
+operating paired remotes, reading indoor history, changing plans, tasks
+and research notes, and managing connections.
 Shared Work edits, deletions and disconnecting
 Cloudflare still ask for confirmation. External services can require their
 own sign-in, and macOS can prompt for access. Leave the box unchecked on shared devices.
@@ -1511,7 +1591,10 @@ before the change. The following example uses a placeholder hostname.
    `/project-registry.md` return 404, the existing Serve configuration is
    unchanged, and Funnel is off. On the host Mac, `http://matterkeep:8765/`
    redirects to that HTTPS address if `matterkeep` resolves to `127.0.0.1`.
-   Other devices should bookmark the full HTTPS address.
+   Other devices should bookmark the full HTTPS address. A direct link
+   such as `https://machine.example.ts.net:8765/#house` keeps its destination
+   through unlock. Test the configured features with the HTTPS passkey,
+   then lock the tab and confirm that private data clears.
 4. For first use, open the private setup file on the host Mac. Replace the
    example name with the same full hostname. Use a passkey provider
    available to the devices you intend to use.
@@ -1613,6 +1696,11 @@ editing during a refresh, delayed saves, cover replacement, preview
 cancellation and lock cleanup. See the tests
 for [grouping](clusters.test.mjs), [project links](bridges.test.mjs),
 [map persistence](universe-http.test.mjs) and [Trending](trending.test.mjs).
+The [Finance tests](finance.test.mjs) check cents, splits, posting, refunds,
+changes in net worth, future entries, monthly limits, spending over equal
+date ranges, duplicate-sensitive matching and retirement targets at
+one-cent boundaries.
+The authenticated browser tests also check local-only input and clearing.
 Locations has tests for [cached Mac records](mac-locations.test.mjs),
 [Gather selections](gather-locations.test.mjs) and the [offline review](locations.test.mjs).
 The [Inbox tests](mailbox.test.mjs)

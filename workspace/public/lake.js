@@ -3,7 +3,8 @@
 const turn = 2 * Math.PI
 const { sin, cos } = Math
 const waterline = .715 // The edge of the ellipse in #palantir's mask.
-const miniature = .4, miniatureTop = .4
+const miniature = .44, miniatureTop = .29
+const miniatureLine = miniatureTop + waterline * miniature
 
 function flight(ctx, width, height, scale, phase, distant) {
   // Fade through the trees at either edge. The two groups take different
@@ -33,58 +34,93 @@ function flight(ctx, width, height, scale, phase, distant) {
   }
 }
 
-function water(ctx, surface, reflection, line, diameter, phase) {
-  const { width, height } = surface
-  const horizon = ctx.canvas.height - height
+// Integer cycles close the film loop. For deep-water gravity waves the
+// wave number scales with frequency squared, so longer waves travel faster.
+function wave(cycles, z, phase, offset = 0) {
+  return sin(cycles * cycles * z - cycles * phase + offset)
+}
+
+// Long waves lift the whole Orb at nearly constant draft. Short waves
+// mostly cancel across its footprint, but still tilt the reflecting surface.
+function swell(z, phase) {
+  return .007 * wave(4, z, phase) + .0025 * wave(7, z, phase)
+}
+
+// The miniature already has a shore. Only the banner needs to move the
+// distant reflections as well as the one immediately under the glass.
+function water(ctx, reflection, center, line, diameter, phase, surface) {
+  const { width, height } = ctx.canvas
+  const lift = swell(0, phase)
+  const horizon = surface ? height - surface.height : Math.ceil(line - lift * diameter)
+  const bottom = surface ? height : line + (.5 - lift) * diameter
   const size = reflection.width
-  // Project the same wave slopes onto the far bank and the nearby glass.
-  // The crests spread out towards the viewer, breaking up the reflection
-  // more and more as it leaves the shelter of the sphere.
-  for (let row = 0; row < height; row++) {
-    const y = horizon + row
-    const depth = row / height
-    const wave = depth / (1 + .75 * depth)
-    const wind = sin(wave * 94 - phase * 7) + .56 * sin(wave * 235 + phase * 11)
-    const chop = sin(wave * 183 - phase * 9) + .55 * sin(wave * 397 - phase * 13)
-    const drift = diameter * .012 * Math.sqrt(depth) * wind
-    const rise = diameter * .006 * depth * chop
-    const swell = width * .009 * depth * sin(wave * 47 - phase * 5)
-    ctx.drawImage(surface, 0, row + rise, width, 1, drift - swell, y, width + 2 * swell, 1)
-    const distance = (y - line) / diameter
+  // Limit the finest detail to two or more pixel rows per wave.
+  const detail = Math.min(25, Math.floor(Math.sqrt(Math.PI * diameter)))
+  // Crests travel from the far bank towards us, across the entire strip.
+  // Perspective compresses them in the distance. The resting line is z = 0.
+  for (let y = horizon; y < bottom; y++) {
+    const offset = (y - line) / diameter
+    const z = offset / (1 + offset)
+    const rise = swell(z, phase)
+    const cross = wave(12, z, phase) + (detail >= 18 ? .56 * wave(18, z, phase, .9) : 0)
+    const tilt = wave(13, z, phase, 1.5) + (detail >= 19 ? .5 * wave(19, z, phase, 3.2) : 0)
+    if (surface) {
+      const row = y - horizon
+      const depth = row / surface.height
+      const drift = diameter * .009 * Math.sqrt(depth) * cross
+      const fade = Math.min(1, row / (.04 * diameter))
+      const source = row + diameter * (rise * fade + .005 * depth * tilt)
+      ctx.drawImage(surface, 0, source, width, 1, drift, y, width, 1)
+    }
+    const distance = offset + lift
     if (distance < 0 || distance >= .5) continue
-    const ripple = sin(wave * 739 - phase * 16 + wind)
-    const slope = .006 + distance * .105
-    const sample = (waterline - 1.06 * distance - slope * (chop + .5 * ripple)) * size - 1
-    const span = diameter * (1 + slope * (chop + ripple))
-    const x = (width - span) / 2 + diameter * slope * (wind - .45 * ripple)
-    ctx.globalAlpha = (.61 + .09 * chop - .11 * ripple) * (1 - 4 * distance * distance)
-    ctx.drawImage(reflection, 0, sample, size, 1, x, y, span, 1)
+    // A change in mirror height moves the virtual image twice as far.
+    // Tilt breaks up the reflection more as the path to the glass lengthens.
+    const ripple = wave(detail, z, phase, .8)
+    const spread = .004 + .095 * distance
+    const sample = (waterline - distance + 2 * (lift - rise) - spread * (tilt + .66 * ripple)) * size - 1
+    const x = center - diameter / 2 + diameter * spread * (cross - .65 * ripple)
+    ctx.globalAlpha = (.61 + .12 * tilt - .04 * cross - .135 * ripple) * (1 - 4 * distance * distance)
+    ctx.drawImage(reflection, 0, sample, size, 1, x, y, diameter, 1)
     ctx.globalAlpha = 1
   }
 }
 
-// The two banner crops share a horizon. Keep the film's glowing sky, glass
-// bevel and glints, fading in the real wooded shoreline below the sun.
-function landscape(ctx, shore, wake, size) {
+// One low sun, screened by the glass at every scale. Its glow stays with
+// the distant shore as the Orb rides the water in the foreground.
+function afterglow(ctx, center, line, diameter) {
+  const y = line - .24 * diameter
+  const light = ctx.createRadialGradient(center, y, .32 * diameter, center, y, .92 * diameter)
+  light.addColorStop(0, '#ffc042b9')
+  light.addColorStop(.43, '#ff8c2240')
+  light.addColorStop(1, 'transparent')
+  return light
+}
+
+// The glass screens out some reflected sky directly underneath it.
+function shadow(ctx, center, line, diameter) {
+  const shade = ctx.createRadialGradient(center, line, 0, center, line, diameter / 2)
+  shade.addColorStop(0, '#031c25d9')
+  shade.addColorStop(1, 'transparent')
+  ctx.fillStyle = shade
+  ctx.fillRect(center - diameter / 2, line - diameter / 2, diameter, diameter)
+}
+
+// Cover the film's separate solar disc and its reflection with the same
+// wooded shore as the banner. Feather into the glass bevel and glints.
+function landscape(ctx, shore, size) {
   ctx.canvas.width = ctx.canvas.height = size
   ctx.setTransform(size, 0, 0, size, 0, 0)
   ctx.imageSmoothingQuality = 'high'
-  const width = shore.naturalWidth / shore.naturalHeight > 2 ? 3 : 1.16
-  ctx.drawImage(shore, (1 - width) / 2, -.058, width, 1.02)
-  ctx.drawImage(wake, .5 - 1.2 * miniature, miniatureTop + (waterline - .1) * miniature, 2.4 * miniature, .46 * miniature)
-  const light = ctx.createRadialGradient(.5, .36, 0, .5, .36, .45)
-  light.addColorStop(0, '#ffb753f0')
-  light.addColorStop(.58, '#ff762343')
-  light.addColorStop(1, 'transparent')
-  ctx.globalCompositeOperation = 'screen'
-  ctx.fillStyle = light
+  const width = shore.naturalWidth / shore.naturalHeight > 2 ? 3.26 : 1.25
+  ctx.drawImage(shore, (1 - width) / 2, -.124, width, 1.124)
+  ctx.fillStyle = afterglow(ctx, .5, miniatureLine, miniature)
   ctx.fillRect(0, 0, 1, 1)
+  shadow(ctx, .5, miniatureLine, miniature)
   const sky = ctx.createLinearGradient(0, 0, 0, 1)
-  sky.addColorStop(.25, 'transparent')
-  sky.addColorStop(.35, 'black')
-  sky.addColorStop(.7, 'black')
-  sky.addColorStop(.96, 'transparent')
-  const edge = ctx.createRadialGradient(.5, .5, .39, .5, .5, .497)
+  sky.addColorStop(.075, 'transparent')
+  sky.addColorStop(.19, 'black')
+  const edge = ctx.createRadialGradient(.5, .5, .435, .5, .5, .497)
   edge.addColorStop(0, 'black')
   edge.addColorStop(1, 'transparent')
   ctx.globalCompositeOperation = 'destination-in'
@@ -92,60 +128,67 @@ function landscape(ctx, shore, wake, size) {
   ctx.fillRect(0, 0, 1, 1)
   ctx.fillStyle = edge
   ctx.fillRect(0, 0, 1, 1)
-  const sun = ctx.createRadialGradient(.5, .26, .14, .5, .26, .225)
-  sun.addColorStop(0, 'black')
-  sun.addColorStop(1, 'transparent')
-  ctx.globalCompositeOperation = 'destination-out'
-  ctx.fillStyle = sun
-  ctx.fillRect(0, 0, 1, 1)
 }
 
 // Work in units of one Orb. These perspective coefficients track the
 // inner rim in sanctum.mp4; the still is frame zero of the same orbit.
-function inset(ctx, plate, frame, phase) {
+function inset(ctx, plate, mirror, phase, lakePhase = phase) {
   const c = cos(phase), s = sin(phase)
   const perspective = 1 / (1 - .108 * c)
   const x = .5 + (.026 * c + .1469 * s) * perspective
   const y = .5 + (.0688 * c - .0615 * s - .013) * perspective
   const radius = .2534 * perspective
-  ctx.save()
-  // Repeat the view inside its own miniature. A third repeat would be
-  // smaller than two CSS pixels, even in the largest banner.
-  for (let level = 0; level < 2; level++) {
-    ctx.translate(x - radius, y - radius)
-    ctx.scale(2 * radius, 2 * radius)
-    ctx.drawImage(plate, 0, 0, 1, 1)
-    ctx.translate((1 - miniature) / 2, miniatureTop)
-    ctx.scale(miniature, miniature)
-    if (level === 0) {
-      // Let the wet rim show between the glass and the broken reflection.
-      const height = frame.naturalHeight || frame.height
-      const width = frame.naturalWidth || frame.width
-      for (let i = 0; i < 10; i++) {
-        const swell = sin(phase * 7 - i * 1.7)
-        ctx.globalAlpha = (.64 + .16 * swell) * (1 - i * i / 100)
-        ctx.drawImage(frame, 0, (.63 - i * .04 + .03 * swell) * height, width, height * .04,
-          (.01 + i * .007) * swell, .796 + i * .04, 1, .043)
-      }
-      ctx.globalAlpha = 1
+  const lift = swell(0, lakePhase)
+  const top = miniatureTop - miniature * lift
+  const ratio = 2 * radius * miniature
+  const angle = Math.asin(2 * waterline - 1)
+
+  function repeat(levels) {
+    ctx.drawImage(plate, x - radius, y - radius, 2 * radius, 2 * radius)
+    if (!levels) {
+      // Sample the completed view once. Each reflection now contains the
+      // smaller Orbs and the same sunset, including in the navigation still.
+      mirror.drawImage(ctx.canvas, 0, 0, 1, 1)
+      return
     }
-    // Clip the miniature at the same curved line as the full-size glass.
+    ctx.save()
+    ctx.translate(x - ratio / 2, y - radius + 2 * radius * top)
+    ctx.scale(ratio, ratio)
+    const { a: diameter, e: left, f: upper } = ctx.getTransform()
     ctx.beginPath()
-    const angle = Math.asin(2 * waterline - 1)
+    ctx.ellipse(.5, waterline, .46, .077, 0, 0, turn)
+    ctx.fillStyle = '#0b282bd9'
+    ctx.fill()
+    // Clip the miniature at the same curved line as the full-size glass.
+    ctx.save()
+    ctx.beginPath()
     ctx.arc(.5, .5, .497, Math.PI - angle, turn + angle)
     ctx.ellipse(.5, waterline, .45, .065, 0, 0, Math.PI)
     ctx.clip()
-    ctx.drawImage(frame, 0, 0, 1, 1)
+    ctx.drawImage(mirror.canvas, 0, 0, 1, 1)
+    repeat(levels - 1)
+    ctx.restore()
+    // Only reflect outside the wet rim. Draw in whole pixel rows, and
+    // skip the reflection entirely once it's too small to resolve.
+    if (diameter >= 12) {
+      ctx.beginPath()
+      ctx.rect(-.1, 0, 1.2, 1.25)
+      ctx.ellipse(.5, waterline, .46, .077, 0, 0, turn)
+      ctx.clip('evenodd')
+      ctx.resetTransform()
+      water(ctx, mirror.canvas, left + diameter / 2, upper + (waterline + lift) * diameter, diameter, lakePhase)
+    }
+    ctx.restore()
   }
-  ctx.restore()
+  repeat(3)
 }
 
 export function bindLake(film, signal) {
   const lake = document.querySelector('header .lake')
   const shore = lake.querySelector('img')
-  const wake = document.querySelector('#palantir .wake')
-  const poster = document.querySelector('#palantir img:first-child')
-  const art = [shore, wake, poster]
+  const orb = document.querySelector('#palantir')
+  const poster = orb.querySelector('img:first-child')
+  const art = [shore, poster]
   const canvas = lake.querySelector('canvas')
   const ctx = canvas.getContext('2d')
   const surface = document.createElement('canvas')
@@ -158,11 +201,19 @@ export function bindLake(film, signal) {
   if (!ctx || !still || !mirror || !plate || !glass) return
   lens.className = 'inset'
   lens.setAttribute('aria-hidden', 'true')
-  wake.before(lens)
+  poster.after(lens)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const videoClock = film.requestVideoFrameCallback && film.cancelVideoFrameCallback
   let visible = false, frame, scale, line, diameter, decoded, lastFrame = -1
-  let stillURL
+  let stillURL, glow
+
+  function sizeMirror(size) {
+    reflection.width = reflection.height = size
+    mirror.scale(size, size)
+    mirror.beginPath()
+    mirror.arc(.5, .5, .495, 0, turn)
+    mirror.clip()
+  }
 
   // The dialog crops the central sunset; the overview shows the whole Orb.
   // Share one phase-zero rendering per shoreline crop, independent of playback.
@@ -173,9 +224,12 @@ export function bindLake(film, signal) {
     if (!still) return
     still.canvas.width = still.canvas.height = 720
     still.scale(720, 720)
+    sizeMirror(360)
+    mirror.drawImage(poster, 0, 0, 1, 1)
+    landscape(plate, shore, 432)
+    inset(still, plate.canvas, mirror, 0)
+    still.globalCompositeOperation = 'destination-over'
     still.drawImage(poster, 0, 0, 1, 1)
-    landscape(plate, shore, wake, 432)
-    inset(still, plate.canvas, poster, 0)
     still.canvas.toBlob(blob => {
       if (!blob || signal.aborted || source !== shore.currentSrc) return
       const previous = stillURL
@@ -188,21 +242,25 @@ export function bindLake(film, signal) {
 
   function paint(time, drawLake = true) {
     const phase = time / 30 * turn
+    const lakePhase = reduced.matches ? 0 : phase
     // Sample the current frame once. Downsampling softens the reflection
     // and keeps the strip work off the video decoder.
     const image = !film.hidden && film.readyState >= 2 ? film : poster
-    mirror.drawImage(image, 0, 0, reflection.width, reflection.height)
+    mirror.drawImage(image, 0, 0, 1, 1)
     glass.clearRect(0, 0, 1, 1)
-    inset(glass, plate.canvas, reflection, image === film ? phase : 0)
+    inset(glass, plate.canvas, mirror, image === film ? phase : 0, lakePhase)
     // An explicit Play can start the film under Reduce Motion. Follow the
     // marble in that case, leaving the surrounding lake and birds still.
     if (!drawLake) return
-    mirror.drawImage(lens, 0, 0, reflection.width, reflection.height)
     const { width, height } = canvas
     ctx.clearRect(0, 0, width, height)
-    flight(ctx, width, height, scale, phase, true)
-    flight(ctx, width, height, scale, phase, false)
-    water(ctx, surface, reflection, line, diameter, phase)
+    ctx.fillStyle = glow
+    ctx.fillRect(width / 2 - diameter, 0, 2 * diameter, height)
+    flight(ctx, width, height, scale, lakePhase, true)
+    flight(ctx, width, height, scale, lakePhase, false)
+    const lift = swell(0, lakePhase)
+    orb.style.setProperty('--heave', `${-lift * diameter / scale}px`)
+    water(ctx, reflection, width / 2, line, diameter, lakePhase, surface)
   }
   function showing() {
     return visible && !document.hidden && !signal.aborted && diameter
@@ -249,9 +307,10 @@ export function bindLake(film, signal) {
     if (!canvas.clientWidth) return
     // Rebuild only for layout or art changes. Cap work on large displays.
     scale = Math.min(devicePixelRatio, 2)
+    // Measure the resting position even if resized on a crest while paused.
+    orb.style.removeProperty('--heave')
     const box = canvas.getBoundingClientRect()
-    const patch = wake.getBoundingClientRect()
-    const orb = poster.getBoundingClientRect()
+    const glassBox = poster.getBoundingClientRect()
     const width = canvas.width = surface.width = Math.round(box.width * scale)
     const height = canvas.height = Math.round(box.height * scale)
     // Cache only the part of the lake that moves.
@@ -259,24 +318,23 @@ export function bindLake(film, signal) {
     surface.height = height - horizon
     const full = lake.clientWidth * scale
     still.drawImage(shore, (width - full) / 2, -horizon, full, height)
-    still.drawImage(wake, (patch.x - box.x) * scale, (patch.y - box.y) * scale - horizon,
-      patch.width * scale, patch.height * scale)
-    diameter = orb.width * scale
-    line = (orb.y - box.y) * scale + waterline * diameter
+    diameter = glassBox.width * scale
+    line = (glassBox.y - box.y) * scale + waterline * diameter
+    glow = afterglow(ctx, width / 2, line, diameter)
+    still.fillStyle = afterglow(still, width / 2, line - horizon, diameter)
+    still.fillRect(0, 0, width, surface.height)
+    shadow(still, width / 2, line - horizon, diameter)
     const pixels = lens.width = lens.height = Math.max(256, Math.ceil(diameter * 1.5))
     glass.setTransform(pixels, 0, 0, pixels, 0, 0)
-    landscape(plate, shore, wake, Math.ceil(.6 * pixels))
-    const size = reflection.width = reflection.height = Math.ceil(diameter * .5)
-    mirror.beginPath()
-    mirror.arc(size / 2, size / 2, size * .495, 0, turn)
-    mirror.clip()
+    landscape(plate, shore, Math.ceil(.6 * pixels))
+    sizeMirror(Math.ceil(diameter * .5))
     paint(film.currentTime)
     lake.classList.add('painted')
     play()
   }
   const resize = new ResizeObserver(prepare)
   resize.observe(lake)
-  resize.observe(wake)
+  resize.observe(orb)
   const view = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     refresh()
@@ -289,6 +347,7 @@ export function bindLake(film, signal) {
   signal.addEventListener('abort', () => {
     view.disconnect()
     resize.disconnect()
+    orb.style.removeProperty('--heave')
     lens.remove()
     if (stillURL) URL.revokeObjectURL(stillURL)
     play()

@@ -86,7 +86,7 @@ function counters(html, internet) {
     node.attrs.some(attr => attr.name === 'type' && attr.value.toLowerCase() === 'password'))) {
     throw new Error('Unexpected login page')
   }
-  const entries = new Map()
+  const entries = new Map(), addresses = new Set(), macs = new Set(), ambiguous = new Set()
   function add(id, label, sending, receiving) {
     if (!/^\d{1,20}$/.test(sending) || !/^\d{1,20}$/.test(receiving)) return
     entries.set(id, { label, sending: BigInt(sending), receiving: BigInt(receiving) })
@@ -106,9 +106,17 @@ function counters(html, internet) {
       for (const row of clients) {
         const field = name => row[head.indexOf(name)]
         if (field('Authentication State')?.toLowerCase() !== 'connected') continue
+        // Count all connected rows before discarding malformed counters or
+        // merging tables. Even a partial second row makes attribution unsafe.
+        const ip = field('IP Address')
+        if (isIPv4(ip)) {
+          if (addresses.has(ip)) ambiguous.add(ip)
+          addresses.add(ip)
+        }
         const mac = field('MAC Address')?.toLowerCase()
         if (!/^([\da-f]{2}:){5}[\da-f]{2}$/.test(mac)) continue
-        const ip = field('IP Address')
+        if (macs.has(mac)) ambiguous.add(mac)
+        macs.add(mac)
         add(mac, isIPv4(ip) ? ip : 'Unassigned Wi-Fi client', field('Receive Bytes'), field('Transmit Bytes'))
       }
     } else if (tx && rx) {
@@ -121,22 +129,36 @@ function counters(html, internet) {
     }
   }
   if (!entries.size) throw new Error('No gateway counters')
-  return entries
+  return { entries, ambiguous }
 }
 
 function sampler(read, name, timeout) {
   const url = `http://192.168.1.254/cgi-bin/${name}.ha`
+  const internet = name === 'broadbandstatistics'
   let pending, previous, expiry
   async function sample() {
-    const entries = counters(await page(read(url, timeout)), name === 'broadbandstatistics')
+    const { entries, ambiguous } = counters(await page(read(url, timeout)), internet)
     const checked = Date.now()
     const elapsed = checked - previous?.checked
     const rows = []
+    const wifi = new Map()
     for (const [id, current] of entries) {
       const old = previous?.entries.get(id)
-      const valid = old && elapsed > 0 && current.sending >= old.sending && current.receiving >= old.receiving
+      const valid = old && old.label === current.label && elapsed > 0 && elapsed <= 90000 &&
+        current.sending >= old.sending && current.receiving >= old.receiving
       const rate = key => valid ? Number(current[key] - old[key]) * 8000 / elapsed : null
       rows.push({ label: current.label, sending: rate('sending'), receiving: rate('receiving') })
+      // Only a unique, connected Wi-Fi client can supply device totals.
+      // Compare the same gateway MAC and IP before subtracting exact counters.
+      if (!internet && isIPv4(current.label) && !ambiguous.has(current.label) && !ambiguous.has(id)) {
+        wifi.set(current.label, {
+          sent: String(current.sending), received: String(current.receiving),
+          interval: valid && previous.wifi.get(current.label) ? {
+            start: previous.checked, sent: String(current.sending - old.sending),
+            received: String(current.receiving - old.receiving),
+          } : null,
+        })
+      }
     }
     rows.sort((a, b) => (b.sending + b.receiving) - (a.sending + a.receiving))
     // Byte counters may exceed Number.MAX_SAFE_INTEGER. Retain their exact
@@ -144,21 +166,30 @@ function sampler(read, name, timeout) {
     const totals = Array.from(entries.values(), ({ label, sending, receiving }) =>
       ({ label, sent: String(sending), received: String(receiving) }))
     const result = { checked, rows, totals, seconds: previous ? Math.round(elapsed / 1000) : null }
-    previous = { checked, entries, result }
+    previous = { checked, entries, result, wifi }
     clearTimeout(expiry)
     expiry = setTimeout(() => { previous = undefined }, 90000).unref()
     return result
   }
-  return () => {
+  function latest() {
     if (previous && Date.now() - previous.checked < 4500) return previous.result
     return pending ??= sample().finally(() => { pending = undefined })
   }
+  if (!internet) {
+    latest.wifi = async address => {
+      const result = await latest()
+      if (previous?.result !== result) throw new Error('Expired LAN sample')
+      return { checked: result.checked, client: previous.wifi.get(address) ?? null }
+    }
+  }
+  return latest
 }
 
 export function networkDeviceSource(read = readGateway) {
   let pending
   async function list() {
-    const devices = parseDeviceList(await page(read(deviceList)))
+    // A large device list on this gateway can take more than eight seconds.
+    const devices = parseDeviceList(await page(read(deviceList, 25_000)))
     return { checked: Date.now(), devices }
   }
   const source = () => pending ??= list().finally(() => { pending = undefined })

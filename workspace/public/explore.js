@@ -259,6 +259,9 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     }
     card('Locations and copies', 'copy', path(project, 'locations'), 'Find a file in the Mac index or a saved Gather inventory. Compare checksums and see what was last observed.')
     card('Project registry', 'book', '#connections', 'Recorded updates, components and evidence for operating requirements and shared locations.')
+    card('Knowledge graph', 'spark', '#knowledge', data.knowledge
+      ? 'Explore concepts and their links in Personal OKF. Read-only, on request.'
+      : 'Explore a fictional OKF bundle in 3D. The Personal reader is off.')
     if (data.photos) {
       card('Synology Photos', 'photos', '#photos', 'Indexed photographs and videos. Browse Personal and Shared separately.')
       card('Synology File Station', 'storage', '#nas', 'Browse permitted NAS folders one page at a time. Preview or save supported files up to 32 MiB.')

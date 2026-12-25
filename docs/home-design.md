@@ -7,6 +7,9 @@ sources:
   - resource: /workspace/public/index.html
   - resource: /workspace/public/app.js
   - resource: /workspace/public/home.js
+  - resource: /workspace/public/house.js
+  - resource: /workspace/public/airthings.js
+  - resource: /workspace/public/projector.js
   - resource: /workspace/public/lake.js
   - resource: /workspace/public/explore.js
   - resource: /workspace/public/universe.js
@@ -87,11 +90,11 @@ still image and disables the water, flight and floating effects.[^motion]
 
 | Layout | Desktop | Phone | Where it earns its space |
 | --- | --- | --- | --- |
-| Daily | At 1340 CSS pixels and above: the building, highlighted tasks and calendar across the top. Recent photos and project posters share the second row. | Building, priorities, planning shortcuts, photos, calendar, posters. | Start the day with the next commitment and a choice of projects. The initial layout in each tab. |
-| Gallery | The building and recent photos lead. A full-width poster shelf follows. | Building, photos and posters come before the lists. | Choose by sight. Upcoming commitments are farther down. |
-| Agenda | Highlighted tasks beside the calendar, followed by planning, the building, photos and posters. | Priorities first, then events and planning. | Check deadlines and appointments quickly, even on a small screen. |
+| Daily | At 1340 CSS pixels and above: Home Hub, highlighted tasks and calendar across the top. Recent photos and project posters share the second row. | Home Hub, priorities, planning shortcuts, photos, calendar, posters. | Start the day with the next commitment and a choice of projects. The initial layout in each tab. |
+| Gallery | Home Hub and recent photos lead. A full-width poster shelf follows. | Home Hub, photos and posters come before the lists. | Choose by sight. Upcoming commitments are farther down. |
+| Agenda | Highlighted tasks beside the calendar, followed by planning, Home Hub, photos and posters. | Priorities first, then events and planning. | Check deadlines and appointments quickly, even on a small screen. |
 
-On narrower desktops Daily pairs the building with tasks, then photos
+On narrower desktops Daily pairs Home Hub with tasks, then photos
 with the calendar. The sections move in the document so keyboard order
 follows the layout. Empty sections give back their space. Changing layout
 reuses the signed-in views and leaves the saved plans and highlights alone.
@@ -138,13 +141,37 @@ Layout and visibility choices stay in this tab as you browse or resize
 the window. New tabs, reloads and fresh unlocks start in Daily with all
 available sections shown, even with remembered sign-in.
 
-## A place, even before the sensors
+## Home Hub
 
-Home shows a single isolated view of the cabin. **Explore** opens
-the [architectural study](3d-home.md): choose a viewing angle and
-level, then fade the shell to locate the footprint. The house has
-its own label and **Model pending** state. Room models, sensor readings,
-network administration and TV controls remain [future work](../workspace/home-assistant.md).
+Open [the house on the Mac](http://localhost:8765/#house) or `/#house` on
+the private Tailscale dashboard. Both use the same device connections on the
+Mac. With Wave Plus or Homatics configured, the house comes first. The header uses
+the private property label. Three rows answer the everyday questions:
+
+1. **How is the air?** Four readings fit across a wide card or into two
+   columns on a phone. Select a reading to see its history. Show the last
+   read time, flag previous readings, leave gaps in the chart and use a
+   dash for a missing value. Keep VOCs, pressure and long-term radon in
+   the [full view](../workspace/airthings/README.md).
+2. **Which remote?** The [projector](../workspace/projector/README.md)
+   handles the picture and inputs. Homatics handles streaming and apps.
+   Open either to check status. **Homatics Wi-Fi** opens the dongle's
+   traffic directly. The overview never polls playback or starts sampling
+   traffic on its own.
+3. **What's happening outside and on the network?** Show an observation
+   and a count, each with its own source and timestamp. Open Conditions
+   or Network Devices for details. Reuse those panels' existing requests.
+
+**Devices & plans** keeps the same controls above the source list and
+[integration plan](../workspace/home-assistant.md). Show tentative
+network matches separately with a count and a way to confirm each model.
+Keep identifiers and raw names out of the summary. The gateway list
+cannot authorize a control or assign a room.
+
+**Cabin → Explore** opens the [architectural study](3d-home.md). Switching
+properties clears house readings and closes the remotes. Cabin smart devices
+are deferred. Without a local device integration the house retains its
+private label and plans. No floor plan is needed to use the house controls.
 
 ## Reading the day
 

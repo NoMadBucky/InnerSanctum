@@ -7,6 +7,7 @@ import { bindExplorer, exploreHash } from './explore.js'
 import { bindFiles } from './files.js'
 import { bindFinance } from './finance.js'
 import { bindHome } from './home.js'
+import { bindKnowledge } from './knowledge.js'
 import { bindLake } from './lake.js'
 import { bindPhotoSample, bindPhotoViewer } from './photo-sample.js'
 import { bindPhotoGather } from './photo-gather.js'
@@ -80,9 +81,10 @@ let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
 const connectionHash = /^#(?:connections|connection=[\w-]+)$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
-const systemsHash = /^#(conditions|genealogy)$/
+const systemsHash = /^#(conditions|genealogy|house)$/
+const financeHash = /^#finance(?:=(transactions|accounts|spending|statement|limit|retirement))?$/
 if (location.hash && !connectionHash.test(location.hash) && !libraryHash.test(location.hash) && !plannerHash.test(location.hash) && !exploreHash.test(location.hash) && !systemsHash.test(location.hash)
-    && !/^#(?:project=[a-z0-9-]+|chat|tasks|finance|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
+    && !financeHash.test(location.hash) && !/^#(?:project=[a-z0-9-]+|knowledge|chat|tasks|photos(?:=(?:shared|sample|gather|review))?|nas)$/.test(location.hash)) {
   history.replaceState(null, '', '/')
 }
 
@@ -505,13 +507,21 @@ function openLibrary(data) {
   const cloud = data.cloudflare && bindCloudflare({ request, element, signal: events.signal, dashboard })
   const photos = data.photos && bindPhotos({ request, element, icon, signal: events.signal })
   const controls = { element, icon, signal: events.signal }
+  const knowledge = bindKnowledge({ ...controls, request, available: data.knowledge })
   const universe = bindUniverse({ ...controls, projects, data, request, show })
   const sharedPhotos = { ...controls, sample: data.photoSample, request, image, viewer: bindPhotoViewer(controls) }
   const sample = bindPhotoSample(sharedPhotos)
   const gather = bindPhotoGather({ ...sharedPhotos, synology: photos?.gather })
   const review = bindPhotoReview({ ...controls, request, projects, mac: !!files, synology: photos?.gather })
   const tasks = data.tasks && bindTasks({ projects, request, element, icon, signal: events.signal, onRefresh: dashboard.refreshResearch })
-  const finance = data.finance && bindFinance({ ...controls, request })
+  const finance = data.finance && bindFinance({ ...controls, request,
+    visit(destination) {
+      // Browser Back and Forward can revisit a named section. Keep all
+      // financial inputs, dates, filters and account choices out of history.
+      const hash = destination ? `#finance=${destination}` : '#finance'
+      if (location.hash !== hash) history.pushState(null, '', hash)
+    },
+    editorURL: location.hostname === 'localhost' ? 'http://127.0.0.1:3077/' : undefined })
   $('#open-finance').hidden = !finance
   const briefs = data.briefs.map(brief => ({
     ...brief, guide: data.files.find(file => file.path === brief.path),
@@ -539,8 +549,20 @@ function openLibrary(data) {
   if (data.trending) bindTrending({ ...controls, request })
   const explorer = bindExplorer({ ...controls, data, projects, planner, files, tasks, request, artwork, show, universe, gather,
     homeSection: target => landing.jumpTo(target) })
-  const landing = bindHome({ ...controls, request, data, briefs, desk, image, show, enterMap: explorer.enter, universe })
+  const landing = bindHome({ ...controls, request, data, briefs, desk, image, show, enterMap: explorer.enter, universe, dashboard, finance })
   bindLake(film, events.signal)
+  const phoneSearch = matchMedia('(max-width: 440px)')
+  function searchHint() {
+    const hint = {
+      projects: location.hash === '#projects' ? 'Search projects and briefs' : '',
+      areas: 'Search areas',
+      assets: 'Search media assets',
+      files: files ? 'Search file names and paths' : 'Search guides',
+    }[view]
+    input.placeholder = hint || (phoneSearch.matches ? 'Search' : 'Search dashboard')
+    input.setAttribute('aria-label', hint || libraryLabel)
+  }
+  phoneSearch.addEventListener('change', searchHint, { signal: events.signal })
   function render() {
     const filter = input.value.trim().toLowerCase()
     const list = $('#results')
@@ -553,16 +575,10 @@ function openLibrary(data) {
     $('#collection').classList.toggle('at-home', view === 'projects' && !projectsOnly)
     if (view === 'projects' && !projectsOnly) $('#home-link').setAttribute('aria-current', 'page')
     else $('#home-link').removeAttribute('aria-current')
-    const hint = {
-      projects: projectsOnly ? 'Search projects and briefs' : '',
-      areas: 'Search areas',
-      assets: 'Search media assets',
-      files: files ? 'Search file names and paths' : 'Search guides',
-    }[view]
-    input.placeholder = hint || 'Search library'
-    input.setAttribute('aria-label', hint || libraryLabel)
+    searchHint()
     $('.library-title h1').textContent = projectsOnly ? 'Projects' : ({ files: 'Files', assets: 'Media assets', areas: 'Areas' })[view] ?? 'Library'
     const guides = $('#guide-matches')
+    const tools = landing.toolMatches(view === 'projects' && !projectsOnly ? filter : '')
     guides.replaceChildren()
     if (view === 'projects' && !projectsOnly && filter.length >= 2) {
       const terms = filter.split(/\s+/)
@@ -577,6 +593,7 @@ function openLibrary(data) {
       }
     }
     guides.hidden = !guides.childElementCount
+    if (!guides.hidden) guides.prepend(element('h2', 'Guides'))
     const areas = desk.render(view, filter, projectsOnly)
     const home = !$('#collection').hidden && !$('#desk').hidden
     landing.render(home, projectsOnly, filter)
@@ -616,7 +633,7 @@ function openLibrary(data) {
         else list.append(row(item))
       }
       if (view === 'projects' && !matches.length) $('#scope').textContent = ''
-      if (!matches.length && guides.hidden && $('#project-briefs').hidden) {
+      if (!matches.length && !tools && guides.hidden && $('#project-briefs').hidden) {
         const label = view === 'assets' ? 'media assets' : view
         list.append(element('li', `No ${label} match your search.`))
       }
@@ -696,7 +713,7 @@ function openLibrary(data) {
     }
     const chatting = location.hash === '#chat'
     const taskBoard = !!tasks && location.hash === '#tasks'
-    const finances = !!finance && location.hash === '#finance'
+    const finances = finance && location.hash.match(financeHash)
     const synology = !!photos && ['#photos', '#photos=shared', '#nas'].includes(location.hash)
     const sampling = location.hash === '#photos=sample'
     const gathering = location.hash === '#photos=gather'
@@ -706,15 +723,17 @@ function openLibrary(data) {
     const params = new URLSearchParams(location.hash.slice(1))
     const section = location.hash.match(libraryHash)
     const exploring = connectionHash.test(location.hash)
+    const graph = location.hash === '#knowledge'
     const map = location.hash.match(exploreHash)
     const project = !exploring && projects.get(params.get('project'))
-    $('#collection').hidden = !!project || chatting || exploring || !!map || taskBoard || finances || !!planning || synology || sampling || gathering || reviewing
+    $('#collection').hidden = !!project || chatting || exploring || graph || !!map || taskBoard || !!finances || !!planning || synology || sampling || gathering || reviewing
     explorer.leave(map?.[2])
+    knowledge.show(graph)
     sample.show(sampling)
     review.show(reviewing, desk.hasPhotos(), reviewing && gather.review())
     gather.show(gathering, desk.hasPhotos())
     if (tasks) tasks.show(taskBoard)
-    if (finance) finance.show(finances)
+    if (finance && !finances) finance.show(false)
     if (photos) {
       if ($('#collection').hidden) photos.home(false)
       photos.show(synology ? location.hash : '')
@@ -732,10 +751,13 @@ function openLibrary(data) {
     if (map) explorer.open(map[1], map[2])
     if ($('#collection').hidden) {
       const title = document.querySelector('#workspace main > section:not([hidden]) h1')
-      landing.location(reviewing ? 'Photo review' : gathering ? 'Gather photos' : sampling ? 'Sample library' : project?.name || title?.textContent)
+      landing.location(finances ? 'Finance' : reviewing ? 'Photo review' : gathering ? 'Gather photos' : sampling ? 'Sample library' : project?.name || title?.textContent)
     }
     if (map) {
       explorer.focus()
+    } else if (graph) {
+      $('#knowledge-title').focus({ preventScroll: true })
+      window.scrollTo(0, 0)
     } else if (reviewing) {
       $('#review-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
@@ -755,8 +777,7 @@ function openLibrary(data) {
       $('#tasks-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (finances) {
-      $('#finance-title').focus({ preventScroll: true })
-      window.scrollTo(0, 0)
+      finance.show(true, finances[1])
     } else if (exploring) {
       connections.open(params.get('connection'))
       $('#connections-title').focus({ preventScroll: true })
@@ -789,7 +810,8 @@ function openLibrary(data) {
       // Don't carry the passkey screen's scroll offset into Home. Leave
       // browser history navigation free to restore its own position.
       if (section || !event) window.scrollTo(0, 0)
-      if (system) dashboard.open(system)
+      if (system === 'house') landing.house()
+      else if (system) dashboard.open(system)
     }
   }
   $('#go-home').onclick = $('#home-link').onclick = $('#trail a').onclick = event => {

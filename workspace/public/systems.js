@@ -80,13 +80,13 @@ export function bindSystems({ data, request, element, signal, research }) {
   const summary = element('small', data.networkDevices ? 'Checking gateway…' : 'Gateway disabled')
   const modes = element('div')
   modes.className = 'system-modes'
-  const weather = conditions({ element, data, request, signal })
+  const weather = conditions({ element, data, request, signal, onChange: () => api.onHouseUpdate?.() })
   const left = element('div'), right = element('div')
   left.className = 'system-network'
   right.className = 'system-services'
   root.append(modes, weather.panel, left, right)
   const devices = element('div'), routes = element('div'), local = element('div'), cloud = element('div')
-  let snapshot
+  let snapshot, gatewayFailed = false, checking = false
   function link(label, id) {
     const a = element('a', label)
     a.href = `#connection=${id}`
@@ -133,6 +133,14 @@ export function bindSystems({ data, request, element, signal, research }) {
     target.replaceChildren(details)
   }
   const api = {
+    // Home Hub reuses the visible dashboard's two sources. It never fetches
+    // a second inventory or starts a bandwidth sample to populate a card.
+    house: () => ({ weather: weather.house(), network: snapshot, gatewayFailed, checking }),
+    selectHouse: weather.selectHouse,
+    checkingDevices(active) {
+      checking = active
+      api.onHouseUpdate?.()
+    },
     show(home) {
       root.hidden = !home
       weather.show(home)
@@ -173,6 +181,8 @@ export function bindSystems({ data, request, element, signal, research }) {
     },
     devices(result, failed) {
       snapshot = result
+      gatewayFailed = !!failed
+      api.onHouseUpdate?.()
       if (!result) {
         summary.textContent = 'Gateway unavailable'
         devices.replaceChildren(element('p', 'No device readings available.'))
@@ -321,7 +331,7 @@ export function bindSystems({ data, request, element, signal, research }) {
     sidebar.className = 'tree-sidebar'
     leads.className = 'tree-research'
     sidebar.append(tree.related, leads)
-    if (data.gramps) tree.panel.append(link('Go to Gramps Web →', 'gramps'))
+    if (data.gramps) tree.panel.append(link('Gramps Web status →', 'gramps'))
     genealogy.append(tree.banner, tree.panel, sidebar)
     root.setAttribute('aria-label', 'Conditions, traffic, services and genealogy')
     root.append(genealogy)

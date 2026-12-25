@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { closeSync, existsSync, openSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -145,6 +145,52 @@ function savePlan(db, input, first, last) {
   return update.run(...values, input.id, input.version).changes ? 200 : 409
 }
 
+function deletePlan(db, input, person) {
+  if (role(person) !== 'admin') return 403
+  if (!exact(input, ['id', 'version']) || !Number.isSafeInteger(input.id) ||
+      !Number.isSafeInteger(input.version)) return 400
+  return db.prepare('DELETE FROM plan WHERE id=? AND version=?').run(input.id, input.version).changes ? 200 : 409
+}
+
+// A phone can reconnect after a lost reply, a new login or a service restart.
+// Commit each change and its receipt together. Never replay a create, or apply
+// an edit against a different version, even if the original row is now gone.
+function nativePlanner(db, first, last) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS native_trip (
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS native_plan_receipt (
+      account TEXT NOT NULL, nonce TEXT NOT NULL, digest TEXT NOT NULL,
+      PRIMARY KEY(account, nonce)
+    ) STRICT;
+  `)
+  db.prepare('INSERT OR IGNORE INTO native_trip VALUES(1,?)').run(randomUUID())
+  const tripID = db.prepare('SELECT id FROM native_trip').get().id
+  const prior = db.prepare('SELECT digest FROM native_plan_receipt WHERE account=? AND nonce=?')
+  const remember = db.prepare('INSERT INTO native_plan_receipt VALUES(?,?,?)')
+  function apply(input, profile) {
+    const action = Object.hasOwn(input, 'plan') ? 'plan' : 'delete'
+    const row = input[action], { nonce } = input
+    if (!exact(input, [action, 'nonce']) || typeof nonce !== 'string' || !/^[\w-]{16,64}$/.test(nonce) ||
+        !row || typeof row !== 'object' || Array.isArray(row)) return 400
+    const fingerprint = digest(JSON.stringify([action, Object.keys(row).sort().map(k => [k, row[k]])]))
+    const receipt = prior.get(profile.account, nonce)
+    if (receipt) return receipt.digest === fingerprint ? 200 : 409
+    db.exec('BEGIN')
+    try {
+      const status = action === 'plan' ? savePlan(db, row, first, last) : deletePlan(db, row, profile.person)
+      if (status === 200) remember.run(profile.account, nonce, fingerprint)
+      db.exec(status === 200 ? 'COMMIT' : 'ROLLBACK')
+      return status
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  return { tripID, apply }
+}
+
 export function openTrip(folder, directory, iosClient, options = {}) {
   checkPrivate(folder, true)
   const { rosterDigest, trip, terrain, passBook, initialPlans = [] } = privateJSON(join(folder, 'trip.json'))
@@ -158,6 +204,13 @@ export function openTrip(folder, directory, iosClient, options = {}) {
   const db = openPlans(join(folder, 'plans.sqlite'), initialPlans, trip.start, through)
   const passes = passDownload(folder, passBook, db)
   const itinerary = db.prepare('SELECT * FROM plan ORDER BY day,time,id')
+  const { tripID, apply } = nativePlanner(db, trip.start, through)
+  // The flight schedule, clocks and approved attachment are loaded at
+  // startup. A replacement PDF can belong to the exact same reservation.
+  // Let a small plan refresh tell the phone when to fetch those details.
+  const { destination, region, zone, dayZones, start, flights, airports } = trip
+  const documents = { destination, region, zone, dayZones, start, through, flights, airports }
+  const documentRevision = digest(JSON.stringify([tripID, documents, passBook?.sha256]))
   const chat = tripChat(db)
   const clock = options.clock ?? Date.now
   const now = () => Math.floor(clock() / 1000)
@@ -167,6 +220,27 @@ export function openTrip(folder, directory, iosClient, options = {}) {
 
   const locations = familyLocations(db, chat, now)
   const album = familyAlbum(folder, db, now)
+  function authorized(profile) {
+    return profile && directory.matchesRoster(rosterDigest) && directory.webMember(profile.account) === profile.person
+  }
+
+  function nativeSync(token, route, input, reply) {
+    const profile = token && directory.session(token, now())
+    if (!authorized(profile)) return reply(401)
+    // Bind the queue to one trip, not just to a member of the family.
+    if (input.tripID !== tripID) return reply(409)
+    const { tripID: _, ...operation } = input
+    if (route === '/v1/chat') return chat.handle(operation, profile.person, now(), reply, true)
+    if (Object.keys(operation).length) {
+      const status = apply(operation, profile)
+      if (status !== 200) return reply(status)
+    }
+    // Normal polling and write acknowledgements need no second copy of
+    // the PDF. A missing file must not look like a detached reservation.
+    return reply(200, { tripID, documentRevision, nonce: operation.nonce, plans: itinerary.all(),
+      passPlanId: passes?.registered(), syncedAt: now() })
+  }
+
   async function nativeAlbum(token, req, res, reply) {
     const profile = token && directory.session(token, now())
     if (!profile) return reply(401)
@@ -176,14 +250,17 @@ export function openTrip(folder, directory, iosClient, options = {}) {
     if (!valid()) return reply(401)
     const input = await body(req, 720 * 1024)
     if (!input) return reply(400)
+    const native = Object.hasOwn(input, 'tripID')
+    if (native) {
+      if (input.tripID !== tripID) return reply(409)
+      delete input.tripID
+    }
     const me = profile.person
-    return album.handle(input, { key, me, valid, admin: role(me) === 'admin' }, res, reply)
+    return album.handle(input, { key, me, valid, native, admin: role(me) === 'admin' }, res, reply)
   }
   function nativeLocations(token, input, reply) {
     const profile = token && directory.session(token, now())
-    if (!profile || !directory.matchesRoster(rosterDigest) || directory.webMember(profile.account) !== profile.person) {
-      return reply(401)
-    }
+    if (!authorized(profile)) return reply(401)
     if (input.action === 'chart' && exact(input, ['action'])) {
       const map = trip.guide?.map
       return reply(200, { outline: map?.outline || '', roads: map?.driving?.roads.slice(0, map.driving.primary) || [] })
@@ -299,15 +376,8 @@ export function openTrip(folder, directory, iosClient, options = {}) {
         locations.acknowledge(me)
       }
     } else if (route === '/blonien/save' || route === '/blonien/delete') {
-      if (route === '/blonien/save') {
-        const status = savePlan(db, input, trip.start, through)
-        if (status !== 200) return reply(status)
-      } else {
-        if (role(me) !== 'admin') return reply(403)
-        if (!exact(input, ['id', 'version']) || !Number.isSafeInteger(input.id) ||
-            !Number.isSafeInteger(input.version)) return reply(400)
-        if (!db.prepare('DELETE FROM plan WHERE id=? AND version=?').run(input.id, input.version).changes) return reply(409)
-      }
+      const status = route === '/blonien/save' ? savePlan(db, input, trip.start, through) : deletePlan(db, input, me)
+      if (status !== 200) return reply(status)
     } else if (route !== '/blonien/session' || !exact(input, [])) return reply(400)
 
     db.prepare('DELETE FROM checkin WHERE expires<=?').run(now())
@@ -320,19 +390,20 @@ export function openTrip(folder, directory, iosClient, options = {}) {
       checkRequest: locations.request(), unread: chat.count(me), now: now(), expires: session.expires })
   }
 
-  // Read-only native preview. Use the authenticated native account, never
-  // a browser cookie. Exclude chat, status, location, album and terrain.
+  // Use the authenticated native account, never a browser cookie. Exclude
+  // chat, status, location, album and terrain from the itinerary cache.
   function snapshot(profile) {
-    if (!directory.matchesRoster(rosterDigest) || directory.webMember(profile.account) !== profile.person) return
-    const { destination, region, zone, dayZones, start, flights, airports } = trip
+    if (!authorized(profile)) return
     const id = passes?.registered()
     const pdf = id && passes.read()
     // A failed ticket read must not overwrite a good offline copy.
     if (id && !pdf) throw new Error('Pass unavailable')
-    return { account: profile.account, expires: profile.expires, syncedAt: now(),
-      destination, region, zone, dayZones, start, through, flights, airports, plans: itinerary.all(),
+    return { account: profile.account, person: profile.person, role: role(profile.person), tripID,
+      expires: profile.expires, syncedAt: now(),
+      ...documents, documentRevision, plans: itinerary.all(),
       passes: pdf ? { id, pdf: pdf.toString('base64') } : undefined }
   }
 
-  return { handle, snapshot, nativeLocations, nativeAlbum, close() { album.close(); locations.close(); sessions.clear(); db.close() } }
+  return { handle, snapshot, nativeSync, nativeLocations, nativeAlbum,
+    close() { album.close(); locations.close(); sessions.clear(); db.close() } }
 }

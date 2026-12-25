@@ -114,7 +114,7 @@ export function catalog() {
     { path: 'workspace/graph-research.md', status: 'Research',
       goal: 'Compare Groma, PyGraphistry, Graphiti and Gephi for private graph queries, visual exploration and dated evidence.' },
     { path: 'workspace/finance.md', status: 'Trial',
-      goal: 'Finance Plan: review net worth, accounts, daily transactions and spending in the Sure trial. Plan investment sharing and retirement later. Compare Wealthfolio and Actual Budget.' },
+      goal: 'Finance Plan: review net worth, daily transactions, refunds and spending. Check statements in the Sure trial. Compare Wealthfolio and Actual Budget. Plan for retirement.' },
     { path: 'workspace/atproto-spaces.md', status: 'Research',
       goal: 'Check ATProto Spaces membership and private channels. Review Airspace and Colibri with the read-only provider.' },
     { path: 'workspace/knowledge-sources.md', status: 'Future',
@@ -126,7 +126,7 @@ export function catalog() {
     { path: 'workspace/local-llm.md', status: 'Future', interest: 'Local LLM',
       goal: 'Verify local Chat with synthetic text, then check sources, speed and proposed actions.' },
     { path: 'workspace/home-assistant.md', status: 'Future', place: true,
-      goal: 'Plan room readings, home network and TV controls. Check support for the Aura frame and Oasis side table.' },
+      goal: 'Review house readings, TV controls and network sources. Check Google Cast speakers, HDHomeRun, the Aura frame and a possible Oasis side table.' },
     { path: 'docs/3d-home.md', status: 'On hold', place: true, goal: 'A separate model for each place' },
   ]
   return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items), places, briefs }

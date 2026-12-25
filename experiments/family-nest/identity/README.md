@@ -10,9 +10,10 @@ the phone's own profile and an opaque session token.
 ## Private iPhone preview
 
 The [December 21 service release](../publishing/README.md#surf-map-and-family-sharing)
-enabled the native trip, location and album APIs. The corresponding iPhone
-screens are still in development. TestFlight distribution is on hold.
-The build and review history below concerns the calendar pilot.
+enabled the native trip snapshot, location and album APIs. The local
+[0.2 (7) candidate](#local-iphone-trip-viewer) adds native chat and
+itinerary changes. It needs a [coordinated release](../publishing/README.md#native-trip-candidate).
+TestFlight distribution is on hold. The history below concerns the calendar pilot.
 
 On 2026-12-18 **Nest Preview 0.2 (6)** was installed and launched on the
 iPhone 16e. The [preview target](../NestPreview.xcconfig) uses
@@ -148,6 +149,7 @@ and keep request bodies, responses and authorization headers out of logs.
    `/v1/google/begin`, `/v1/google/finish`,
    `/v1/session`, `/v1/calendar` and `/v1/sign-out`. The service also
    accepts `/v1/trip`, `/v1/locations` and `/v1/album` for the trip client.
+   Build 7 also needs `/v1/chat` and `/v1/plans` from this checkout.
    Suppress caching and request-body and authorization logging.
    The simulator fixture bridge on port 4781
    can impersonate any lab seat and must stay private to the Mac.
@@ -291,7 +293,8 @@ the date, time and time zone of each airport. The last arrival day stays
 visible for connections and ground transport. Guide conditions use Hawaiʻi
 time regardless of the selected itinerary day.
 
-The [trip chat](chat.mjs) uses the same web session and private database.
+The [trip chat](chat.mjs) uses the web session or a verified native session
+and the same private database.
 It adds message, reaction and per-member read tables without changing
 the plan schema. The sender comes from the verified session. Retrying
 the same send uses the original nonce. Replies reference a message ID.
@@ -359,14 +362,23 @@ Videos may include sound. Web camera options depend on file picker support.
 The native camera limits recordings to 60 seconds. Photos and Files imports
 use the system pickers. The app converts selected photos, including HEIC,
 to JPEG. Playback uses temporary protected files on iOS and revocable
-in-memory URLs in the browser. The offline trip and chat omit album items.
+in-memory URLs in the browser. Build 7 caches the first 12 previews
+separately from the trip. Keeping a photo or video stores a protected
+private copy. Explicit sharing queues it for upload. After acknowledgement,
+the app keeps previously saved items and camera captures that have no
+other copy. It removes temporary copies of directly shared imports.
+Export to Photos requests add-only permission.
 
 The [album service](album.mjs) requires local FFmpeg with the `fd` input
 protocol and `mjpeg`, `libx264` and `aac` encoders. The Mac uses
 `/opt/homebrew/bin/ffmpeg`. Install FFprobe alongside it for the media
 tests. Check for skipped tests before approving a release. The service
-accepts sequential 512 KiB parts with an item UUID for retries. Stop is
-available before the final part is submitted. Incomplete transfers expire
+accepts sequential 512 KiB parts with an item UUID for retries. Native
+`resume` reports the offset of this login's unfinished transfer or a
+completed receipt. A new login or service restart restarts an incomplete
+item at byte zero. `removed_media` keeps retired UUIDs so a missed final
+reply cannot resurrect a removed item. Pausing stops further attempts;
+an in-flight final part can still succeed. Incomplete transfers expire
 after 120 seconds without progress. Input and shared copies are each
 limited to 32 MiB per item. The shared quota including thumbnails is 2 GiB.
 
@@ -381,8 +393,8 @@ copies from a consistent backup. Removal cannot erase earlier backups.
 
 ### Local iPhone trip viewer
 
-The deployed [service](service.mjs) accepts `POST /v1/trip` with `{}` and
-a valid native bearer token. For all three native trip routes the [proxy](../publishing/nginx.conf)
+The [service](service.mjs) accepts `POST /v1/trip` with `{}` and a valid
+native bearer token. For native trip routes the [proxy](../publishing/nginx.conf)
 rejects requests carrying a browser origin or cookies before forwarding
 the authorization header. The [snapshot](trip.mjs)
 checks the reserved account and roster digest. It returns the account and
@@ -391,23 +403,64 @@ rows and any matching, verified PDF. If the registered PDF is unreadable,
 refresh fails to protect a good saved copy. Chat, check-ins, location,
 album, guide data and credentials are excluded.
 
-In the local [Trip tab](../FamilyNest/TripScreen.swift), **Keep on this
-device** saves the current snapshot. Pull to refresh before losing coverage.
-Refresh leaves the original session deadline in place. The [vault](../FamilyNest/SavedTrip.swift)
-uses AES-GCM with the session token as associated data, a device-only
-Keychain key and a file protected while locked and excluded from backups.
-Removal, sign-out, a new login or a rejected session clears the copy.
-If the service is unreachable, the phone can reopen the saved trip only
-for that login until its 12-hour deadline. Offline devices learn about
-revocations on reconnect. Keep the independent PDFs for longer journeys.
+Build 7 opens [Trip](../FamilyNest/TripScreen.swift) first and saves the
+snapshot automatically. The service now includes the verified person,
+role, trip ID and plan versions. The ID is created once in `native_trip`
+in `plans.sqlite`. Preserve the database, including `native_plan_receipt`,
+when upgrading the same trip. Start a new database and album for a new
+trip. Older snapshots remain readable until their original expiry.
+
+`/v1/plans` accepts the trip ID for a lightweight refresh and optionally
+a nonce plus `plan` or `delete`. The mutation and receipt commit together.
+Retries by the same account with the same payload return the current
+itinerary. A conflicting version or reused nonce with different content
+returns 409. Only the administrator can delete. The `documentRevision`
+returned by both `/v1/plans` and `/v1/trip` changes when the configured
+flights, clocks or approved PDF change. This prompts a new verified
+snapshot even when the same reservation still owns the passes. Polls
+omit the PDF and passenger list. `/v1/chat` uses the same
+trip ID and web room. Only the author receives their own retry IDs.
+An unchanged chat page or album list can be refreshed without resending
+message bodies or thumbnails. The current phone sends the trip ID on
+every album operation. Existing album clients remain compatible.
+
+The [store](../FamilyNest/TripStore.swift) uses two [protected stores](../FamilyNest/SavedTrip.swift)
+with AES-GCM, device-only Keychain keys, complete file protection and
+backup exclusion:
+
+* The last successful trip and passes, most recent 40 chat messages,
+  album previews and last opened calendar are bound to the current
+  session. Calendar times retain the zone of the request. A refresh
+  leaves the original 12-hour deadline in place. The app clears these
+  copies on expiry, rejection, replacement or explicit sign-out.
+  Offline devices learn about revocations on reconnect.
+* A separate key per service, account and trip protects saved changes,
+  a private chat draft, pending sends and private media. Explicit saves
+  reach disk first. Chat saves a draft after 350 ms of idle time or when
+  leaving the chat. It keeps the text and parent ID without storing a
+  quoted message in the journal. Only **Send** moves it to the queue.
+  Relaunch, reconnect or foregrounding resumes delivery. Rejected edits
+  stay available for comparison. After expiry the same verified member
+  can reopen this work after downloading the same trip. **Sign out and
+  clear** discards it. App deletion and phone replacement lose local work.
+  Check the waiting count before removing a build.
+
+There is no general background sync or push. Location has its own
+explicit consent and expiry. For longer journeys, use [separate PDFs](../FamilyNest/TripPDF.swift)
+and airline boarding passes. The itinerary includes confirmed plans,
+names and booking references. Exports to Files and Photos remain after
+sign-out and can sync to other devices.
 
 The local Trip tab groups each flight's departure and arrival by the
 airport's calendar date and sorts them alongside plans by instant. An
 overnight connection has its own day even without a plan. Trip status
 distinguishes a saved itinerary from saved QR passes. When a successful
 refresh no longer includes previously attached passes, the app flags
-their removal and updates any saved copy without them. A failed refresh
-leaves the previous snapshot in place.
+their removal and updates its own saved copy. Replaced passes prompt
+the member to save the new PDF in Files. If a small refresh detects a
+change but the full download fails, the app flags the older copy on Trip,
+in the pass viewer and at export. An encrypted session marker keeps this
+warning through an offline relaunch without overwriting the usable PDF.
 
 On 2026-12-23 the [saved trip test](../Tests/SavedTripTests.swift) reopened
 the encrypted copy and decoded five distinct fictional QR codes in order.
@@ -427,6 +480,68 @@ camera and microphone permissions, locked-screen delivery, cellular
 interruptions, battery use and member sign-ins on physical devices before
 distribution. The API release left TestFlight, installed apps and provider
 settings unchanged.
+
+### Verify the iPhone candidate
+
+Run the [Swift and loopback checks](../README.md#verify-without-a-simulator)
+and `npm test` in `identity/` with FFmpeg and FFprobe. Use Xcode with the
+resolved package versions. From `experiments/family-nest`, set `SIM` to
+the ID of a **disposable iPhone Simulator** and `BUILD` to an external
+temporary directory. The tests save a fictional image to simulator Photos.
+
+```sh
+xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
+  -configuration Debug -destination "platform=iOS Simulator,id=${SIM:?}" \
+  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}/Debug" \
+  FAMILY_GOOGLE_CLIENT_ID=123-test.apps.googleusercontent.com \
+  FAMILY_IDENTITY_ORIGIN=https://offline.invalid \
+  -parallel-testing-enabled NO test
+xcodebuild -project FamilyNest.xcodeproj -scheme NestPreview \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "${BUILD:?}/Release" \
+  FAMILY_GOOGLE_CLIENT_ID=123-test.apps.googleusercontent.com \
+  FAMILY_IDENTITY_ORIGIN=https://offline.invalid CODE_SIGNING_ALLOWED=NO build
+```
+
+For manual runs use `-sample-trip` in Debug on the simulator. Use **Go
+offline** or relaunch with `-sample-trip -sample-offline` after saving
+the trip. The [fixture](../FamilyNest/TripRehearsal.swift) has a separate
+Keychain namespace and an in-memory server that resets on process exit.
+The [UI tests](../NestPreviewUITests/TripUITests.swift) use unique sample
+IDs, and cancel the Files pickers to avoid writing to a synced provider.
+Neither the fixture nor its controls ship in the Release app.
+
+On Apple silicon, also run the HTTP and PDF tests inside a booted
+disposable simulator. The Swift client talks to a temporary loopback
+service with its own database. The test uses in-memory keys; the UI tests
+above exercise the simulator Keychain separately. The iOS client also
+tests [photo and movie import](../FamilyNest/AlbumMedia.swift), including
+rotated HEIC and JPEG images with fictional GPS metadata.
+
+```sh
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios18.0-simulator \
+  -swift-version 6 -D NEST_PREVIEW \
+  FamilyNest/{TripStore,SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed,PhoneSecrets,AlbumMedia}.swift \
+  Tests/LocalTripTests.swift -o "${BUILD:?}/ios-native-sync"
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios18.0-simulator \
+  -swift-version 6 -D NEST_PREVIEW \
+  FamilyNest/{SavedTrip,TripPDF,FamilyIdentity,GoogleCalendar,CalendarFeed,PhoneSecrets}.swift \
+  Tests/SavedTripTests.swift -o "${BUILD:?}/ios-pdf-tests"
+for zone in America/Chicago Pacific/Honolulu; do
+  TMPDIR="$BUILD" SIMCTL_CHILD_TZ="$zone" node Tests/LocalTrip.mjs \
+    xcrun simctl spawn "${SIM:?}" "$BUILD/ios-native-sync" || exit 1
+  SIMCTL_CHILD_TMPDIR="$BUILD/" SIMCTL_CHILD_TZ="$zone" \
+    xcrun simctl spawn "$SIM" "$BUILD/ios-pdf-tests" || exit 1
+done
+```
+
+Before travel use, verify an approved signed build on real phones. Sign
+in as two authorized members against an approved test service, check
+the camera, microphone, Photos and Files permissions, lock and relaunch
+in airplane mode, then reconnect over cellular. Check a competing edit,
+a paused upload, expiry and an actual scan of each test pass. Review
+the app's privacy, encryption and location disclosures separately before
+distribution. A fictional unsigned build cannot be installed on an iPhone.
 
 ### Weather and daylight
 

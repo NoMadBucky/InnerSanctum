@@ -61,9 +61,10 @@ the display. Open the tree again to see recent edits. The reader stops on
 unexpected tree names, incomplete results, more than 5,000 people or
 families, or a 30-second timeout. No Gramps port is exposed by the panel.
 
-On localhost, **Connections → Gramps Web** also checks the application
-page and offers a separate tab for the full app. Sign out there
-separately. This shortcut is available only on the Mac.
+**Connections → Gramps Web** checks the application page on the host Mac
+from either dashboard. On Tailscale, **Open Genealogy** returns to the
+read-only tree. On localhost, **Open Gramps Web** opens the full app in
+a separate tab. Sign out there separately. The service stays on loopback.
 
 ## Remembering a Gramps sign-in
 

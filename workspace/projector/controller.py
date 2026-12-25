@@ -102,11 +102,14 @@ def remote_info(tv):
             "volume": tv.volume_info, "features": device.features(tv)}
 
 
-def send_remote(tv, action, value):
+def send_remote(tv, action, value, *, homatics=False):
     if action == "launch":
         if "APP_LINK" not in device.features(tv) or not re.fullmatch(r"[a-zA-Z]\w*(?:\.[a-zA-Z]\w*)+", value):
             raise Unavailable
-        tv.send_launch_app_command(value)
+        # Package launches depend on Play Store support. The dongle's
+        # Netflix shortcut has a documented app link. Never take a URI
+        # or a title identifier from the browser.
+        tv.send_launch_app_command("netflix://" if homatics and value == "com.netflix.ninja" else value)
     elif action == "text":
         if "IME" not in device.features(tv) or not 1 <= len(value) <= 256 or not value.isprintable():
             raise Unavailable
@@ -143,7 +146,8 @@ def cast_info(cast):
                       and type(t.get("trackId")) is int][:32]
             if tracks:
                 supported.append("subtitles")
-    session = f"{receiver.session_id}:{media.media_session_id}"
+    # Two idle receivers can report the same pair of empty session IDs.
+    session = f"{cast.uuid}:{receiver.session_id}:{media.media_session_id}"
     return {"app": label(cast.app_display_name), "volume": round(receiver.volume_level * 100),
             "muted": receiver.volume_muted, "actions": supported, "tracks": tracks,
             "session": hashlib.sha256(session.encode()).hexdigest()[:24],
@@ -283,7 +287,8 @@ def cast_request(config, command, usage, sender=None):
         result = {"cast": info}
         if command["action"] == "status":
             result["privacy"] = options
-            if info["media"] and cast.app_id == APP_MEDIA_RECEIVER and cast.socket_client.socket:
+            if (config.get("target", "projector") == "projector" and info["media"]
+                    and cast.app_id == APP_MEDIA_RECEIVER and cast.socket_client.socket):
                 result.update(local_movie(cast.media_controller.status.content_id, cast.socket_client.socket.getsockname()[0]))
         return result
     finally:
@@ -292,9 +297,12 @@ def cast_request(config, command, usage, sender=None):
             cast.disconnect(timeout=1)
 
 
-async def run(command, sender=None):
-    config = device.load()
+async def run(command, sender=None, store=device.STORE):
+    config = device.load(store)
     action = command["action"]
+    if store == device.HOMATICS and (action.startswith("TV_INPUT") or action in (
+            "tour", "wakeLan", "BRIGHTNESS_DOWN", "BRIGHTNESS_UP", "TV_ZOOM_MODE", "3D_MODE")):
+        raise Unavailable
     if action == "wakeLan":
         if "ethernet" not in config:
             raise Unavailable
@@ -303,7 +311,7 @@ async def run(command, sender=None):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.sendto(b"\xff" * 6 + mac * 16, (config["host"], 9))
         return {"wakeSent": True}
-    tv = device.client(device.STORE, config["host"])
+    tv = device.client(store, config["host"])
     usage = {}
     result = {"usage": usage, "address": config["host"]}
     try:
@@ -311,7 +319,7 @@ async def run(command, sender=None):
         if action in ("text", "launch") or action.upper() == action:
             if action == "text":
                 await asyncio.sleep(0.1)  # Accept the focused field's IME counters.
-            send_remote(tv, action, command.get("value"))
+            send_remote(tv, action, command.get("value"), homatics=store == device.HOMATICS)
             await asyncio.sleep(0.12)  # Keys are buffered; allow a state change to arrive.
         else:
             try:
@@ -333,7 +341,12 @@ if __name__ == "__main__":
     owner = os.getppid()
     sender = []
     try:
-        result = asyncio.run(run(json.load(sys.stdin), sender))
+        # Only a fixed worker argument can select the second credential set.
+        # Existing standalone projector clients invoke this script without one.
+        if sys.argv[1:] not in ([], ["--homatics"]):
+            raise Unavailable
+        store = device.HOMATICS if sys.argv[1:] else device.STORE
+        result = asyncio.run(run(json.load(sys.stdin), sender, store))
         print(json.dumps(result, allow_nan=False), flush=True)
         if sender:
             cast, playback = sender[0]

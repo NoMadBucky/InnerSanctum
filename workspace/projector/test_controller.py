@@ -26,7 +26,7 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.store = Path(folder.name) / "projector"
 
-    async def setup_pair(self, cancel=False):
+    async def setup_pair(self, cancel=False, store=None):
         async def start(tv):
             tv._pairing_message_protocol = Mock()
 
@@ -34,13 +34,67 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
               patch.object(device.AndroidTVRemote, "async_start_pairing", start),
               patch.object(device.AndroidTVRemote, "async_finish_pairing", new_callable=AsyncMock) as finish,
               patch.object(device, "prompt", return_value="ABCDEF", side_effect=device.DeviceError if cancel else None)):
-            await device.pair(HOST, RECEIVER, self.store)
+            await device.pair(HOST, RECEIVER, store or self.store)
             finish.assert_awaited_once_with("ABCDEF")
 
     async def test_cancel_removes_unpaired_keys(self):
         with self.assertRaises(device.DeviceError):
             await self.setup_pair(cancel=True)
         self.assertEqual(list(self.store.parent.iterdir()), [])
+
+    async def test_homatics_has_its_own_pairing_and_cannot_replace_the_projector(self):
+        await self.setup_pair()
+        original = {name: (self.store / name).read_bytes() for name in device.FILES}
+        dongle = self.store.parent / "homatics"
+        with (patch.object(device, "HOMATICS", dongle), patch.object(device, "check_homatics") as check):
+            with self.assertRaises(device.DeviceError):
+                await self.setup_pair(cancel=True, store=dongle)
+            self.assertFalse(dongle.exists())
+            await self.setup_pair(store=dongle)
+            check.assert_called_with(HOST, RECEIVER)
+            self.assertEqual(device.load(dongle)["target"], "homatics")
+            self.assertNotEqual((dongle / "key.pem").read_bytes(), original["key.pem"])
+            with self.assertRaises(device.DeviceError):
+                await self.setup_pair(store=dongle)
+            device.forget(dongle)
+            self.assertFalse(dongle.exists())
+        self.assertEqual(original, {name: (self.store / name).read_bytes() for name in device.FILES})
+        with patch.object(device, "HOMATICS", self.store), self.assertRaises(device.DeviceError):
+            device.load(self.store)
+
+    def test_homatics_checks_model_and_cast_identity_before_prompting(self):
+        info = {"ssdp_udn": f"uuid:{RECEIVER}", "model_name": "Dongle Q", "manufacturer": "SEI Robotics"}
+        with patch.object(device.http.client, "HTTPSConnection") as make:
+            conn = make.return_value
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps({"device_info": info})
+            device.check_homatics(HOST, RECEIVER)
+            conn.request.assert_called_once_with("GET", "/setup/eureka_info?params=device_info")
+            for change in [{"model_name": "Other TV"}, {"ssdp_udn": "wrong"}, {"manufacturer": "Other"}]:
+                response.read.return_value = json.dumps({"device_info": {**info, **change}})
+                with self.assertRaises(device.DeviceError):
+                    device.check_homatics(HOST, RECEIVER)
+            self.assertEqual(conn.close.call_count, 4)
+
+    async def test_remote_worker_uses_only_selected_store_and_never_casts_a_movie_to_homatics(self):
+        tv = Mock()
+        tv._transport.get_extra_info.return_value = None
+        with (patch.object(device, "load", return_value={"host": HOST, "target": "homatics"}) as load,
+              patch.object(device, "client", return_value=tv) as client,
+              patch.object(device, "connect", new_callable=AsyncMock),
+              patch.object(controller, "remote_info", return_value={}),
+              patch.object(controller, "cast_request", return_value={}) as cast):
+            for action in ["tour", "wakeLan", "TV_INPUT", "TV_INPUT_HDMI_1", "TV_ZOOM_MODE", "3D_MODE", "BRIGHTNESS_UP"]:
+                with self.assertRaises(controller.Unavailable):
+                    await controller.run({"action": action}, store=device.HOMATICS)
+            client.assert_not_called()
+            await controller.run({"action": "status"}, store=device.HOMATICS)
+            load.assert_called_with(device.HOMATICS)
+            client.assert_called_once_with(device.HOMATICS, HOST)
+            cast.assert_called_once()
+            tv.send_key_command.assert_not_called()
+            tv.disconnect.assert_called_once()
 
     async def test_owner_only_setup_no_overwrite_or_code_retention(self):
         await self.setup_pair()
@@ -97,6 +151,16 @@ class Commands(unittest.TestCase):
         with self.assertRaises(controller.Unavailable):
             controller.send_remote(self.tv, "text", "test")
 
+    def test_homatics_netflix_shortcut_uses_only_a_fixed_app_link(self):
+        controller.send_remote(self.tv, "launch", "com.netflix.ninja", homatics=True)
+        self.tv.send_launch_app_command.assert_called_once_with("netflix://")
+        for value in ["netflix://", "https://example.com", "netflix://title/99"]:
+            with self.assertRaises(controller.Unavailable):
+                controller.send_remote(self.tv, "launch", value, homatics=True)
+        self.tv.send_launch_app_command.reset_mock()
+        controller.send_remote(self.tv, "launch", "com.netflix.ninja")
+        self.tv.send_launch_app_command.assert_called_once_with("com.netflix.ninja")
+
     def test_filtered_privacy(self):
         data = {"device_info": {"ssdp_udn": f"uuid:{RECEIVER}", "secure_pairing_enabled": False,
                                 "mac_address": "private"}, "opt_in": {"stats": True, "cloud_ipc": "false"}}
@@ -139,6 +203,16 @@ class Commands(unittest.TestCase):
         with self.assertRaises(controller.Unavailable):
             self.send("pause")
         self.media.pause.assert_not_called()
+
+    def test_idle_cast_session_is_bound_to_one_receiver(self):
+        self.media.status = MediaStatus()
+        self.cast.status.session_id = None
+        self.cast.uuid = RECEIVER
+        session = controller.cast_info(self.cast)["session"]
+        self.cast.uuid = "other"
+        with self.assertRaises(controller.Unavailable):
+            controller.send_cast(self.cast, {"action": "volume", "value": 20, "session": session})
+        self.cast.set_volume.assert_not_called()
 
     def test_stream_volume_targets_media_session(self):
         def sent(payload, *, inc_session_id, callback_function):

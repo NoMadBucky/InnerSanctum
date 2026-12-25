@@ -89,7 +89,9 @@ async function setup(t) {
     if (status === 200 && path === 'album' && input.action === 'get') {
       assert.match(response.headers.get('content-type'), /^(image\/jpeg|video\/mp4)$/)
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
-      return Buffer.from(await response.arrayBuffer())
+      const media = Buffer.from(await response.arrayBuffer())
+      assert.equal(response.headers.get('x-photo-location'), media.includes('Exif\0\0') ? 'included' : null)
+      return media
     }
     const value = await response.json()
     if (status !== 200) assert.deepEqual(value, {})
@@ -250,6 +252,131 @@ test('all four members can add and change plans and reservations; only the admin
   assert.equal(added.value.plans.length, 1)
 })
 
+test('native chat and plans require a current phone, its trip and no browser credentials', async t => {
+  const s = await setup(t)
+  const cookie = await s.login('alex')
+  const claims = { email: roster.alex, email_verified: true, sub: 'alex-user' }
+  const phone = s.db.signIn(claims, s.now())
+  const auth = { authorization: `Bearer ${phone.token}` }
+  const { tripID, person, role } = await s.nativeTrip(auth, 200)
+  assert.equal(role, 'member')
+  assert.equal(person, 'alex')
+  assert.match(tripID, /^[a-f0-9-]{36}$/)
+  for (const path of ['plans', 'chat']) {
+    const input = path === 'chat' ? { tripID, before: 0 } : { tripID }
+    await s.nativeTrip({}, 401, input, path)
+    await s.nativeTrip({ cookie }, 401, input, path)
+    await s.nativeTrip({ ...auth, cookie }, 401, input, path)
+    await s.nativeTrip({ ...auth, origin }, 403, input, path)
+    await s.nativeTrip(auth, 409, { ...input, tripID: crypto.randomUUID() }, path)
+    await s.nativeTrip(auth, 400, { ...input, person: 'evan' }, path)
+    await s.nativeTrip(auth, 200, input, path)
+  }
+  await s.nativeTrip(auth, 409, { tripID: 'other', action: 'list', as: 'alex', before: 0 }, 'album')
+  await s.nativeTrip(auth, 200, { tripID, action: 'list', as: 'alex', before: 0 }, 'album')
+  const second = { authorization: `Bearer ${s.db.signIn(claims, s.now()).token}` }
+  await s.nativeTrip(auth, 401, { tripID }, 'plans')
+  await s.nativeTrip(auth, 401, { tripID, before: 0 }, 'chat')
+  await s.nativeTrip(second, 200, { tripID }, 'plans')
+  s.db.disable('alex')
+  await s.nativeTrip(second, 401, { tripID }, 'plans')
+  await s.nativeTrip(second, 401, { tripID, before: 0 }, 'chat')
+})
+
+test('offline itinerary changes commit once, survive restart and cannot overwrite another member', async t => {
+  const s = await setup(t)
+  const auth = name => ({ authorization: `Bearer ${s.db.signIn({
+    email: roster[name], email_verified: true, hd: 'school.test', sub: `${name}-user`,
+  }, s.now()).token}` })
+  let member = auth('alex')
+  const admin = auth('barry')
+  const { tripID, documentRevision } = await s.nativeTrip(member, 200)
+  assert.match(documentRevision, /^[\w-]{43}$/)
+  const send = (input, status = 200, headers = member) => s.nativeTrip(headers, status, { tripID, ...input }, 'plans')
+  const plan = { ...initial, id: 0, version: 0, title: 'Meeting', day: trip.start, time: '10:30', kind: 'Meetup' }
+  const create = { plan, nonce: crypto.randomUUID() }
+  await send({ plan }, 400)
+  await send({ ...create, plan: { ...plan, day: '2031-02-29' } }, 400)
+  await send({ ...create, plan: { ...plan, flight: 'EXAMPLE' } }, 400)
+  const result = await send(create)
+  assert.deepEqual(result, { tripID, documentRevision, nonce: create.nonce, plans: [
+    { ...initial, id: 1, version: 1 }, { ...plan, id: 2, version: 1 },
+  ], syncedAt: s.now() })
+  await s.restart()
+  member = auth('alex')
+  assert.deepEqual(await send({ ...create, plan: Object.fromEntries(Object.entries(plan).reverse()) }), result)
+  await send({ ...create, plan: { ...plan, title: 'Changed' } }, 409)
+  const edit = { plan: { ...result.plans[1], title: 'Updated' }, nonce: crypto.randomUUID() }
+  const changed = await send(edit)
+  assert.equal(changed.plans[1].version, 2)
+  assert.deepEqual(await send(edit), changed)
+  await send({ ...edit, nonce: crypto.randomUUID() }, 409)
+  const cookie = await s.login('evan')
+  const shared = (await s.post('session', cookie)).value
+  assert.deepEqual(shared.plans, changed.plans)
+  const revised = (await s.post('save', cookie, { ...changed.plans[1], title: 'New family time' })).value
+  assert.deepEqual((await send(edit)).plans, revised.plans)
+  await send({ plan: changed.plans[1], nonce: crypto.randomUUID() }, 409)
+  const deletion = { nonce: crypto.randomUUID(), delete: { id: 2, version: 3 } }
+  await send(deletion, 403)
+  await send({ ...deletion, delete: { id: 2, version: 2 } }, 409, admin)
+  assert.equal((await send(deletion, 200, admin)).plans.length, 1)
+  await send(deletion, 200, admin)
+  assert.equal((await send(create)).plans.length, 1)
+  assert.equal((await send(create, 200, admin)).plans.length, 2)
+  s.advance(43200)
+  await send(create, 401)
+})
+
+test('native and browser chat use the same room; only the sending phone gets retry identifiers', async t => {
+  const s = await setup(t)
+  const auth = name => ({ authorization: `Bearer ${s.db.signIn({
+    email: roster[name], email_verified: true, sub: `${name}-user`,
+  }, s.now()).token}` })
+  const a = auth('alex'), b = auth('evan')
+  const { tripID } = await s.nativeTrip(a, 200)
+  const send = (headers, input, status = 200) => s.nativeTrip(headers, status, { tripID, ...input }, 'chat')
+  const message = { text: 'Meet at the bus?', parent: 0, nonce: crypto.randomUUID() }
+  const { id } = await send(a, message)
+  await s.restart()
+  assert.deepEqual(await send(a, message), { id })
+  await send(a, { ...message, text: 'Changed' }, 409)
+  assert.equal((await send(a, { before: 0 })).messages[0].nonce, message.nonce)
+  const other = await send(b, { before: 0 })
+  assert.equal(other.unread, 1)
+  assert.equal(other.messages[0].nonce, undefined)
+  assert.equal(other.messages[0].person, 'alex')
+  const poll = { before: 0, known: other.revision }
+  assert.deepEqual(await send(b, poll), { unchanged: true, unread: 1 })
+  await send(b, { ...poll, known: [] }, 400)
+  await send(b, { ...poll, before: id }, 400)
+  assert.equal((await send(b, { seen: id })).unread, 0)
+  assert.deepEqual(await send(b, poll), { unchanged: true, unread: 0 })
+  const cookie = await s.login('evan')
+  const web = (await s.post('chat', cookie, { before: 0 })).value
+  assert.equal(web.messages.length, 1)
+  assert.equal(web.messages[0].text, message.text)
+  assert.equal(web.messages[0].nonce, undefined)
+  assert.equal(web.revision, undefined)
+  await s.post('chat', cookie, poll, 400)
+  await s.post('chat', cookie, { id, reaction: '✅', active: true })
+  const reacted = await send(b, poll)
+  assert.notEqual(reacted.revision, other.revision)
+  assert.equal(reacted.messages[0].reactions.length, 1)
+  await s.post('chat', cookie, { parent: id, nonce: crypto.randomUUID(), text: 'Yes!' })
+  const latest = await send(a, { before: 0, known: reacted.revision })
+  const reply = latest.messages[1]
+  assert.equal(reply.originalText, message.text)
+  assert.equal(reply.person, 'evan')
+  await send(b, { remove: id }, 403)
+  await send(a, { remove: id })
+  const erased = await send(b, { before: 0, known: latest.revision })
+  assert.equal(erased.messages[1].originalText, '')
+  await send(a, message, 409)
+  await s.restart()
+  assert.equal((await send(b, { before: 0, known: erased.revision })).messages.length, 2)
+})
+
 test('the album checks membership, client, payload size and file type before accepting media', async t => {
   const s = await setup(t)
   const alex = await s.login('alex')
@@ -271,6 +398,68 @@ test('the album checks membership, client, payload size and file type before acc
 
 const encoder = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg'].find(existsSync)
 const probe = encoder?.replace(/ffmpeg$/, 'ffprobe')
+test('only a trip-bound native photo may opt into a GPS tag on the final upload part',
+  { skip: !encoder && 'Requires FFmpeg' }, async t => {
+    const s = await setup(t)
+    const member = await s.login('alex')
+    const phone = s.db.signIn({ email: roster.evan, email_verified: true, sub: 'evan-user' }, s.now())
+    const auth = { authorization: `Bearer ${phone.token}` }
+    const { tripID } = await s.nativeTrip(auth, 200)
+    const ios = (input, status = 200) => s.nativeTrip(auth, status, { as: 'evan', tripID, ...input }, 'album')
+    const bytes = execFileSync(encoder, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=360x240',
+      '-frames:v', '1', '-f', 'mjpeg', 'pipe:1'])
+    const cameraGPS = { latitude: -21.987654, longitude: 159.456789, altitude: -14.75 }
+    const part = { action: 'part', id: crypto.randomUUID(), kind: 'photo', offset: 0,
+      size: bytes.length, data: bytes.toString('base64'), cameraGPS }
+    const get = id => s.post('album', member, { action: 'get', as: 'alex', id })
+    await s.post('album', member, { ...part, as: 'alex' }, 400)
+    await ios({ ...part, tripID: undefined }, 400)
+    await ios({ ...part, tripID: crypto.randomUUID() }, 409)
+    await ios({ ...part, kind: 'video' }, 400)
+    for (const value of [null, [], {}, 'GPS', { ...cameraGPS, altitude: null }, { ...cameraGPS, altitude: 100001 },
+      { ...cameraGPS, latitude: '22' }, { ...cameraGPS, longitude: 181 }, { ...cameraGPS, latitude: -91 },
+      { ...cameraGPS, altitude: -12001 }, { ...cameraGPS, extra: 'private' }]) {
+      await ios({ ...part, cameraGPS: value }, 400)
+    }
+    const chunk = 512 * 1024
+    const first = { ...part, size: chunk + 1, data: Buffer.concat([bytes], chunk).toString('base64') }
+    await ios(first, 400)
+    assert.deepEqual(await ios({ ...first, cameraGPS: undefined }), { next: chunk })
+    const last = { ...first, offset: chunk, data: 'AA==' }
+    assert.deepEqual(await ios(last), { next: chunk + 1 })
+    const shared = await get(part.id)
+    assert.equal(shared.toString('ascii', 6, 12), 'Exif\0\0')
+    const tiff = shared.subarray(12)
+    assert.equal(tiff.readUInt16LE(10), 0x8825)
+    const directory = tiff.readUInt32LE(18)
+    assert.equal(tiff.readUInt16LE(directory), 7)
+    const value = key => tiff.readUInt32LE(directory + 2 + 12 * key + 8)
+    const rational = at => tiff.readUInt32LE(at) / tiff.readUInt32LE(at + 4)
+    const degrees = at => rational(at) + rational(at + 8) / 60 + rational(at + 16) / 3600
+    assert.equal(String.fromCharCode(value(1), value(3)), 'SE')
+    assert.ok(Math.abs(degrees(value(2)) + cameraGPS.latitude) < 1e-8)
+    assert.ok(Math.abs(degrees(value(4)) - cameraGPS.longitude) < 1e-8)
+    assert.equal(value(5), 1)
+    assert.equal(rational(value(6)), -cameraGPS.altitude)
+    // Tagging never applies to caches, the map, or a later ordinary upload
+    // of the very same tagged JPEG (for example, via the web file picker).
+    const list = await ios({ action: 'list', before: 0 })
+    assert.ok(!Buffer.from(list.items[0].thumbnail, 'base64').includes('Exif\0\0'))
+    assert.ok(!JSON.stringify(list).includes('latitude'))
+    assert.deepEqual((await s.nativeTrip(auth, 200, { action: 'list' }, 'locations')).pins, [])
+    const ordinary = { ...part, as: 'alex', id: crypto.randomUUID(), size: shared.length,
+      data: shared.toString('base64'), cameraGPS: undefined }
+    await s.post('album', member, ordinary)
+    assert.ok(!(await get(ordinary.id)).includes('Exif\0\0'))
+    await ios({ ...last, cameraGPS: { latitude: 0, longitude: 0 } })
+    assert.deepEqual(await get(part.id), shared)
+    await s.restart()
+    const again = await s.login('alex')
+    assert.deepEqual(await s.post('album', again, { action: 'get', as: 'alex', id: part.id }), shared)
+    await ios({ action: 'remove', id: part.id })
+    await ios(last, 404)
+  })
+
 test('family photos and movies are re-encoded, private, retryable and excluded from saved trips',
   { skip: (!probe || !existsSync(probe)) && 'Requires FFmpeg and FFprobe' }, async t => {
     const s = await setup(t)
@@ -296,19 +485,33 @@ test('family photos and movies are re-encoded, private, retryable and excluded f
     const original = tags(movie)
     assert.ok(movie.length > chunk && original.includes(marker) && original.includes('159.4567'))
     const id = crypto.randomUUID()
+    const { tripID } = await s.nativeTrip(auth, 200)
+    const resume = { tripID, action: 'resume', kind: 'video', id, size: movie.length }
+    assert.deepEqual(await ios(resume), { next: 0 })
+    await ios({ ...resume, size: 0 }, 400)
+    await ios({ ...resume, size: 32 * 1024 * 1024 + 1 }, 400)
+    await ios({ ...resume, offset: 1 }, 400)
+    await s.post('album', a, { ...resume, as: 'alex' }, 400)
     const part = offset => ({ action: 'part', id, kind: 'video', offset, size: movie.length,
       data: movie.subarray(offset, offset + chunk).toString('base64') })
     await ios(part(chunk), 409)
     assert.equal((await ios(part(0))).next, chunk)
+    assert.deepEqual(await ios(resume), { next: chunk })
+    assert.deepEqual(await ios({ ...resume, id: crypto.randomUUID() }), { next: 0 })
     assert.deepEqual(readdirSync(root), [])
     const other = await s.login('evan')
     await s.post('album', other, { ...part(chunk), as: 'evan' }, 409)
     s.advance(121)
+    assert.deepEqual(await ios(resume), { next: 0 })
     await ios(part(chunk), 409)
     for (let i = 0; i < movie.length; i += chunk) {
       assert.equal((await ios(part(i))).next, Math.min(i + chunk, movie.length))
     }
     assert.equal((await ios(part(0))).next, movie.length)
+    assert.deepEqual(await ios(resume), { next: movie.length })
+    assert.deepEqual(await ios({ ...list, tripID, known: [id] }), { unchanged: true, more: false })
+    await ios({ ...list, tripID, known: Array(13).fill(id) }, 400)
+    await ios({ ...list, tripID, known: ['bad-id'] }, 400)
     const copy = await s.post('album', a, { action: 'get', id, as: 'alex' })
     assert.equal(copy.toString('ascii', 4, 8), 'ftyp')
     const shared = tags(copy)
@@ -345,16 +548,22 @@ test('family photos and movies are re-encoded, private, retryable and excluded f
     await s.restart()
     assert.deepEqual(readdirSync(root).sort(), [id, share.id].sort())
     const items = (await ios(list)).items
+    assert.deepEqual((await ios({ ...list, tripID, known: [id] })).items, items)
     assert.deepEqual(items.map(x => [x.id, x.removable]), [[share.id, false], [id, true]])
     assert.equal((await ios({ ...list, before: items[0].seq })).items.length, 1)
     assert.ok(items.every(x => Buffer.from(x.thumbnail, 'base64').readUInt16BE() === 0xffd8))
     await ios({ action: 'remove', id: share.id }, 403)
     await ios({ action: 'remove', id })
+    await ios(resume, 404)
     s.db.signOut(phone.token)
     await ios(list, 401)
     const b = await s.login('barry')
     await s.post('album', b, { action: 'get', as: 'barry', id }, 404)
     await s.post('album', b, { action: 'remove', as: 'barry', id: share.id })
+    await s.restart()
+    const retry = await s.login('natalie')
+    await s.post('album', retry, share, 404)
+    assert.deepEqual((await s.post('album', retry, { ...list, as: 'natalie' })).value.items, [])
     assert.deepEqual(readdirSync(root), [])
   })
 
@@ -593,6 +802,39 @@ test('download requires a matching registration, approved private file and activ
   s.db.disable('evan')
   await s.nativeTrip(auth, 401)
   await s.post('passes', active, { id: 1 }, 401)
+})
+
+test('lightweight refresh notices replacement passes and flight changes on the same trip', async t => {
+  const s = await setup(t)
+  const phone = s.db.signIn({ email: roster.alex, email_verified: true, sub: 'alex-user' }, s.now())
+  const auth = { authorization: `Bearer ${phone.token}` }
+  const cookie = await s.login('alex')
+  await s.post('save', cookie, { ...initial, id: 1, version: 1, day: trip.end, kind: 'Reservation', confirmation: 'TICKET' })
+  const { tripID } = await s.nativeTrip(auth, 200)
+  async function replace(label, schedule = trip.flights) {
+    const bytes = Buffer.from(`%PDF-1.4\n${label}`)
+    const passBook = { planId: 1, day: trip.end, confirmation: 'TICKET',
+      sha256: createHash('sha256').update(bytes).digest('hex') }
+    writeFileSync(join(s.dir, 'passes.pdf'), bytes, { mode: 0o600 })
+    s.write('trip.json', { rosterDigest, trip: { ...trip, flights: schedule }, passBook })
+    await s.restart()
+    const poll = await s.nativeTrip(auth, 200, { tripID }, 'plans')
+    assert.equal(poll.passPlanId, 1)
+    assert.equal(poll.passes, undefined)
+    assert.equal(poll.flights, undefined)
+    assert.ok(!JSON.stringify(poll).includes(passBook.sha256))
+    const full = await s.nativeTrip(auth, 200)
+    assert.equal(full.documentRevision, poll.documentRevision)
+    assert.equal(full.passes.pdf, bytes.toString('base64'))
+    assert.deepEqual(full.flights, schedule)
+    return poll.documentRevision
+  }
+  const original = await replace('First')
+  assert.equal(await replace('First'), original)
+  const updated = await replace('New codes')
+  assert.notEqual(updated, original)
+  const flights = { ...trip.flights, confirmation: 'UPDATED' }
+  assert.notEqual(await replace('New codes', flights), updated)
 })
 
 test('itinerary orders local plans around flights and follows overnight trips and connections', () => {

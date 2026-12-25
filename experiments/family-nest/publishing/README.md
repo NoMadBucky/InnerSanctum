@@ -10,7 +10,8 @@ without JavaScript.
 For the private planner, see the [December 23 website release](#travel-day-release)
 and [rollback to swell1a](#rollback-to-swell1a). The [December 21 service release](#surf-map-and-family-sharing)
 enabled the [native trip APIs](#private-trip-route).
-The iPhone trip features remain on hold for TestFlight.
+The [native trip candidate](#native-trip-candidate) is local. The iPhone
+trip features remain on hold for TestFlight.
 
 ## First publication
 
@@ -453,6 +454,8 @@ connecting it to the Mac service:
 docker build --quiet --build-context webconfig=./publishing \
   --file publishing/Dockerfile --tag nest-trip-local:check ./site
 docker run --rm --network=none --read-only --tmpfs /tmp nest-trip-local:check -t
+docker run --rm --network=none --read-only --tmpfs /tmp -i \
+  --entrypoint /bin/sh nest-trip-local:check -s < Tests/PreviewProxy.sh
 ```
 
 The local image passed `nginx -t` and matched all 90 static files.
@@ -588,6 +591,51 @@ schema, permission, expiry, media and rollback tests with disposable data.
 Restore databases and album from backup only with separate approval and
 reconciliation of later writes.
 
+## Native trip candidate
+
+The local **Nest Preview 0.2 (7)** client needs a coordinated service and
+proxy change. The last recorded release is still [travel1](#travel-day-release).
+
+On 2026-12-25 the isolated image passed the [proxy checks](#local-verification)
+for all five native trip routes. Only the album forwarded a base64-encoded
+512 KiB part, and it rejected a body over 720 KiB. POST responses including
+errors carried `private, no-store`. A loopback rehearsal opened a disposable
+database with the service at `d8b153a`, upgraded to the candidate, reverted
+and upgraded again. It preserved the phone session, trip ID, original and
+added plans, chat message, remaining photo, retired upload ID and retry
+receipts. Both databases passed SQLite integrity checks. This used fictional
+accounts and local files. The deployed installation was not inspected.
+
+The following is a proposed scope, subject to the [approval boundaries](#approval-boundaries).
+
+1. **Target and action:** preserve the current site image and the
+   `fyi.lounge.familynest.identity` LaunchAgent, service and settings on
+   the Mac. Warn users that browser sessions will end. With the service
+   stopped, back up the private configuration, account and plan databases
+   and album together. Update `service.mjs`, `trip.mjs`, `chat.mjs` and
+   `album.mjs` together, preserving `calendar-reader`, OAuth and trip
+   configuration. Restart the service. Recreate only `site` in
+   `familynest-site` with the reviewed `nginx.conf` and unchanged public
+   assets. Leave the tunnel and waitlist alone.
+2. **Verify:** before activation run the [isolated proxy](#local-verification),
+   [web](#travel-day-release) and [native](../identity/README.md#verify-the-iphone-candidate)
+   checks. Use a disposable trip for writes and retries. After activation
+   check the five native trip routes over loopback and HTTPS. Require
+   `private, no-store`, rejection of unsigned, browser or mixed credentials,
+   and no unexpected routes. Verify the story, invitation, planner,
+   signed-out login and calendar boundaries. For approved member reads,
+   confirm the same trip ID across refreshes, versions, role, QR attachment,
+   chat and album without logging private content. Compare the existing
+   plans, messages, accounts and media against the backup.
+3. **Rollback:** stop native testing. Restore the pre-change site image
+   and service modules together. Verify the previous routes, including
+   the calendar pilot and web planner. Preserve current databases, album
+   and the additional `native_trip`, `native_plan_receipt` and
+   `removed_media` tables. Reconcile any album removals made during
+   rollback before resuming interrupted uploads. Leave queued work on
+   phones intact. Device installation and TestFlight changes require
+   their own approval, checks and rollback.
+
 ## Preview and artwork
 
 Serve only `site/` for the local story preview. From this directory:
@@ -666,11 +714,13 @@ routes, including callback queries, cookies and authorization headers.
   requires explicit consent.
 * **Native:** the original five sign-in and calendar routes remain.
   `/v1/trip`, `/v1/locations` and `/v1/album` accept exact JSON POSTs
-  with a native bearer token. The proxy rejects a browser origin or any
-  cookie on those three paths before stripping headers. The service
-  checks the native login independently of the browser session.
-* **Limits:** chat and location polling share a separate rate limit from
-  login and calendar. Only the two [album routes](../identity/README.md#family-album)
+  with a native bearer token. The candidate adds `/v1/chat` and
+  `/v1/plans`. The proxy rejects a browser origin or any cookie on these
+  trip paths before stripping headers. The service checks the native
+  login independently of the browser session.
+* **Limits:** the candidate allows 180 requests per minute per visitor
+  for chat, location and native plan polling, separate from login and
+  calendar. Only the two [album routes](../identity/README.md#family-album)
   accept up to 720 KiB per request for a 512 KiB part. Other trip JSON
   requests are limited to 16 KiB. Keep FFmpeg available to the Mac service
   and `album/` beside `plans.sqlite` in private storage.

@@ -59,7 +59,8 @@ export function identityService(directory, clientID, keys = googleKeys, clock = 
     try {
       if (trip && req.url.startsWith('/blonien/')) return await trip.handle(req, res, reply)
       if (req.method !== 'POST' || req.headers.origin) return reply(403)
-      if (req.headers.cookie && ['/v1/locations', '/v1/trip', '/v1/album'].includes(req.url)) return reply(401)
+      const sync = req.url === '/v1/chat' || req.url === '/v1/plans'
+      if (req.headers.cookie && (sync || ['/v1/locations', '/v1/trip', '/v1/album'].includes(req.url))) return reply(401)
       const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization)?.[1]
       if (req.url === '/v1/album' && trip) return await trip.nativeAlbum(token, req, res, reply)
       const input = await body(req)
@@ -71,6 +72,7 @@ export function identityService(directory, clientID, keys = googleKeys, clock = 
         return profile ? reply(200, profile) : reply(403)
       }
       if (req.url === '/v1/locations' && trip) return trip.nativeLocations(token, input, reply)
+      if (sync && trip) return trip.nativeSync(token, req.url, input, reply)
       // The native snapshot uses the phone session, independent of web login.
       if (req.url === '/v1/trip' && trip) {
         const profile = token && directory.session(token, now())

@@ -142,7 +142,9 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
   }
 
   async function load() {
+    if (refresh.disabled) return
     refresh.disabled = true
+    dashboard?.checkingDevices?.(true)
     try {
       const response = await request('/network-devices')
       if (!response.ok) throw new Error()
@@ -164,11 +166,12 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
       report(snapshot ? 'Previous gateway snapshot' : 'Gateway unavailable')
     } finally {
       refresh.disabled = false
+      dashboard?.checkingDevices?.(false)
     }
   }
 
   refresh.onclick = load
-  if (dashboard) dashboard.refreshDevices = () => refresh.click()
+  if (dashboard) dashboard.refreshDevices = load
   search.oninput = filter.onchange = render
   load()
   return section

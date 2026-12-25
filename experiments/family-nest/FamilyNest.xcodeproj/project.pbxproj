@@ -9,16 +9,32 @@
 		F10000000000000000000011 /* FamilySignal in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000012 /* FamilySignal */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		F30000000000000000000011 /* NestPreview */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F10000000000000000000006 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F20000000000000000000005;
+			remoteInfo = NestPreview;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		F10000000000000000000001 /* FamilyNest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FamilyNest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F20000000000000000000001 /* NestPreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NestPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F20000000000000000000002 /* NestPreview.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NestPreview.xcconfig; sourceTree = "<group>"; };
+		F30000000000000000000001 /* NestPreviewUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NestPreviewUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F10000000000000000000002 /* FamilyNest */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = FamilyNest;
+			sourceTree = "<group>";
+		};
+		F30000000000000000000002 /* NestPreviewUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NestPreviewUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -38,13 +54,14 @@
 			children = (
 				F10000000000000000000002 /* FamilyNest */,
 				F20000000000000000000002 /* NestPreview.xcconfig */,
+				F30000000000000000000002 /* NestPreviewUITests */,
 				F10000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
 		F10000000000000000000004 /* Products */ = {
 			isa = PBXGroup;
-			children = (F10000000000000000000001 /* FamilyNest.app */, F20000000000000000000001 /* NestPreview.app */);
+			children = (F10000000000000000000001 /* FamilyNest.app */, F20000000000000000000001 /* NestPreview.app */, F30000000000000000000001 /* NestPreviewUITests.xctest */);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -84,6 +101,19 @@
 			productReference = F20000000000000000000001 /* NestPreview.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F30000000000000000000005 /* NestPreviewUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F30000000000000000000009 /* UI test configurations */;
+			buildPhases = (F30000000000000000000007 /* Sources */);
+			buildRules = ();
+			dependencies = (F30000000000000000000012 /* NestPreview */);
+			fileSystemSynchronizedGroups = (F30000000000000000000002 /* NestPreviewUITests */);
+			name = NestPreviewUITests;
+			packageProductDependencies = ();
+			productName = NestPreviewUITests;
+			productReference = F30000000000000000000001 /* NestPreviewUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -104,7 +134,7 @@
 			productRefGroup = F10000000000000000000004 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (F10000000000000000000005 /* FamilyNest */, F20000000000000000000005 /* NestPreview */);
+			targets = (F10000000000000000000005 /* FamilyNest */, F20000000000000000000005 /* NestPreview */, F30000000000000000000005 /* NestPreviewUITests */);
 		};
 /* End PBXProject section */
 
@@ -124,6 +154,12 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		F30000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F20000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -138,7 +174,39 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		F30000000000000000000012 /* NestPreview */ = {
+			isa = PBXTargetDependency;
+			target = F20000000000000000000005 /* NestPreview */;
+			targetProxy = F30000000000000000000011 /* NestPreview */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		F3000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fyi.lounge.familynest.preview.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = NestPreview;
+			};
+			name = Debug;
+		};
+		F3000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fyi.lounge.familynest.preview.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = NestPreview;
+			};
+			name = Release;
+		};
 		F2000000000000000000000C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F20000000000000000000002 /* NestPreview.xcconfig */;
@@ -220,6 +288,12 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		F30000000000000000000009 /* UI test configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F3000000000000000000000C /* Debug */, F3000000000000000000000D /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		F20000000000000000000009 /* Preview configurations */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (F2000000000000000000000C /* Debug */, F2000000000000000000000D /* Release */);

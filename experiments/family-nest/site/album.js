@@ -60,7 +60,7 @@ export function familyAlbumView(me, post, expired) {
     if (r.status === 401) expired()
     if (!r.ok) throw Error(r.status)
     if (media && !['image/jpeg', 'video/mp4'].includes(r.headers.get('content-type'))) throw Error()
-    return media ? r.blob() : r.json()
+    return media ? { blob: await r.blob(), tagged: r.headers.get('X-Photo-Location') === 'included' } : r.json()
   }
   function picture(url, kind, alt) {
     const node = el(kind === 'video' ? 'video' : 'img', 'album-view')
@@ -111,9 +111,9 @@ export function familyAlbumView(me, post, expired) {
     }
     status.textContent = `Loading ${kind}…`
     try {
-      const blob = await send({ action: 'get', id }, v, true)
+      const { blob, tagged } = await send({ action: 'get', id }, v, true)
       if (version !== v) return
-      status.textContent = ''
+      status.textContent = tagged ? 'This photo includes its location. Saved copies can reveal where it was taken.' : ''
       const view = picture(preview(blob), kind, who(item))
       view.onerror = () => {
         if (v !== version) return

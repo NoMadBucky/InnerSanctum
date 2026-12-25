@@ -1,10 +1,10 @@
 # Family Nest
 
-An iPhone app for an invite-only family. Each person has their own
-Atmosphere account and PDS. A separate family group controls access to
-shared Spaces; a person's contributions are written on their own PDS.
-See the [design](Design.md) for calendar, Signal Protocol messages, photos
-and documents, location, and the proposed `blonien.lounge.fyi` route.
+For travel, use the [private planner](https://familynest.lounge.fyi/blonien).
+The [iPhone and iPad trip app](#iphone-design-preview) is a local candidate for
+the **NestPreview** scheme. The recorded [TestFlight pilot](#nest-preview-on-testflight)
+only has Calendar. The separate **FamilyNest** scheme contains the
+[practice app](#try-it-on-an-iphone) and [Atmosphere and Signal experiments](Design.md).
 
 ## Private trip planner
 
@@ -33,8 +33,9 @@ any edits or uploads and reload once while online.
   time. **All days** and the printed itinerary include a short summary
   on the arrival day. Check your airline for delays and gate changes.
 * On a phone, **Trip PDFs** opens **Bookings**. Save the itinerary and
-  any attached passes separately. On iPhone, spread two fingers on the
-  print preview, then choose **Share → Save to Files → On My iPhone**.
+  any attached passes separately. On iPhone or iPad, spread two fingers on
+  the print preview, then choose **Share → Save to Files → On My iPhone**
+  or **On My iPad**.
   If the pass download needs a second tap, **Download again** is available
   for one minute. Open both files in airplane mode. Check every pass page.
   Keep the airline's boarding passes separately.
@@ -87,14 +88,88 @@ any edits or uploads and reload once while online.
 
 ### iPhone design preview
 
-The December 21 release included the [native APIs](publishing/README.md#private-trip-route).
-The Trip, Family and Album tabs remain in local development. TestFlight
-distribution is on hold during design work. Use the website for the trip.
-The [read-only Trip tab](identity/README.md#local-iphone-trip-viewer) can
-save an encrypted copy until the current login expires. It lists departures
-and arrivals under the local dates at each airport. Check both the itinerary
-and QR pass status after refreshing. A 12-hour session can end during a
-travel day. Keep the separate PDFs available.
+**Nest Preview 0.2 (7) for iPhone and iPad** is in the checkout for iOS
+and iPadOS 18 or later.
+On a wide iPad, the next event and passes sit beside the itinerary. Album
+puts the photo beside the sharing and export controls. A narrow window
+or accessibility text size switches to one column. With a keyboard, use
+Command-N for a plan, Command-S to save it, Command-Return to send chat
+and the arrow keys to step through QR passes. Native collaboration requires
+the [matching service and proxy](publishing/README.md#native-trip-candidate).
+Deployment, installation and TestFlight distribution are separate decisions.
+Use the [website instructions](#travel-days-and-offline-copies) until the
+family has a verified build and service.
+
+**Choose one device for the app per person.** Signing in on iPad replaces
+that account's iPhone app session, and vice versa. Use the web planner on
+the other device. Drafts, queued changes and private photos stay on the
+device where you made them. Let it finish sharing before switching.
+
+**Before leaving coverage:** Sign in while online. Open **Trip**, pull
+down to refresh and check the saved itinerary, QR status and sign-in
+deadline. Open **Calendar** to save its agenda. Under **Flight details &
+trip PDFs**, save the itinerary and the original QR passes separately to
+**On My iPhone** or **On My iPad**. Save airline boarding passes separately. In airplane
+mode, relaunch the app and also open the files in Files. Check every QR
+page. The PDFs contain private details, retain the last confirmed version
+and outlast the app's 12-hour login. Replace them after important changes.
+
+* **Trip:** **Up next** jumps to the next timed item or flight. Each
+  airport uses its own clock, including after midnight. Use **+** or
+  **Edit** to change a plan or booking. Only an administrator can delete
+  one. To undo an offline deletion before sync starts, open **Edit** and
+  choose **Cancel deletion**. Review competing edits before choosing a
+  version. Changing a reservation’s date, type or confirmation may detach
+  QR passes for everyone. If a new download fails, you may see **Travel
+  details changed** on the older copy. Refresh and check the booking before
+  using it. After **QR passes updated**, replace the saved PDF in Files.
+  Check the airline for live flight updates.
+* **Chat:** Your draft saves privately on this device after a short pause.
+  Tap **Send** even when offline. **Waiting to send** means the message
+  is queued here. **Sent** confirms delivery to the family server. If
+  Chat shows **!**, check the conversation and move the failed message
+  back to a draft before retrying. Long-press a message to reply. Older
+  history, reactions and removal require a connection. Everyone in the
+  trip can read this chat, including through the web planner. The family
+  server stores the messages. There are no push notifications.
+* **Album:** Take or choose a photo or short video (up to 32 MiB to share).
+  **Keep on this iPhone** or **Keep on this iPad** saves it privately.
+  **Share with family** queues a copy for everyone. Pause or resume the
+  same item after an interruption. A final upload might already have
+  arrived. Shared previews are cached; open and keep full files online.
+  Save a new camera capture before closing the app. If you share it
+  directly from the camera review, the app keeps a local copy too.
+  For photos or videos imported from elsewhere, keep them first, then
+  share from the saved copy if you want the app to retain it.
+  **Save to Photos** makes a separate copy that can sync with iCloud.
+  If a local file is damaged, open its entry to remove it and choose the
+  original again. Other uploads can continue. If a new recording is too
+  large, save it to Photos before closing the app and trim it there.
+* **Photo locations:** **Keep camera locations** starts on. With your
+  permission and a recent fix, photos taken here keep their location
+  privately. A Wi-Fi iPad may have only an approximate location or none.
+  This never starts live map sharing. **Include location with family**
+  starts off for every photo. Turning it on shares coordinates that anyone
+  on the trip can save, even after the photo is removed. Photos exports
+  keep the tag. Imported photos and shared videos omit location tags in
+  the family album.
+* **RAW:** Choose **RAW** to use the rear 1× camera. The app checks for
+  Apple ProRAW, then Bayer RAW. If neither is available, choose **Photo**
+  for JPEG. Sharing sends only a JPEG and retains the original DNG here.
+  Save the DNG to Files or use **Save RAW to Photos** before signing out.
+  **Save JPEG to Photos** saves only the companion. Keep exported originals
+  private: they can contain coordinates and sync through iCloud.
+* **Family:** Check-ins and optional location sharing need a connection.
+  Pins expire within two minutes. A request never starts tracking.
+* **Calendar:** The last saved 30-day agenda is read-only and uses its
+  original time zone until refreshed. Trip edits leave Google Calendar alone.
+
+Open the app when service returns and leave it open until the waiting
+count clears. Check for review warnings in Trip, Chat and Album. If the
+login expires, reconnect and sign back in with the same account on the
+same device to resume saved work. **Sign out and clear** deletes unsent
+changes, drafts and private copies for this trip. Files, Photos and copies
+already shared with family remain.
 
 ## Nest Preview on TestFlight
 
@@ -119,8 +194,8 @@ Keychain accessible, and Docker and the [tunnel](publishing/README.md)
 running. The preview has its own Keychain and installs alongside the
 original Family Nest 0.2 (3). Switching from the old private server address
 requires one new Google sign-in. The practice tabs belong to the main app.
-Build 6 remains the calendar pilot. Trip, Family and Album need physical
-device checks, a new build number and separate distribution approval.
+Build 6 remains the recorded calendar pilot. Build 7 needs physical
+device checks and separate distribution approval.
 
 ## Google sign-in and account recovery
 
@@ -317,11 +392,32 @@ swiftc -swift-version 6 \
 TZ=America/Chicago "$TMPDIR/family-nest-offline"
 
 swiftc -swift-version 6 -D NEST_PREVIEW \
-  FamilyNest/{SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed}.swift \
+  FamilyNest/{SavedTrip,TripPDF,FamilyIdentity,GoogleCalendar,CalendarFeed}.swift \
   Tests/SavedTripTests.swift -o "$TMPDIR/nest-trip-tests"
 TZ=Pacific/Honolulu "$TMPDIR/nest-trip-tests"
 TZ=America/Chicago "$TMPDIR/nest-trip-tests"
+
+swiftc -swift-version 6 -D NEST_PREVIEW \
+  FamilyNest/{TripStore,SavedTrip,FamilyIdentity,GoogleCalendar,CalendarFeed}.swift \
+  Tests/LocalTripTests.swift -o "$TMPDIR/native-sync"
+TZ=Pacific/Honolulu node Tests/LocalTrip.mjs "$TMPDIR/native-sync"
+TZ=America/Chicago node Tests/LocalTrip.mjs "$TMPDIR/native-sync"
 ```
+
+The [native sync test](Tests/LocalTrip.mjs) needs the [service dependencies](identity/package.json),
+Node 22.13+ and local FFmpeg. It uses a disposable trip on a random
+loopback port. It tests two members, restart, conflicting edits and
+deletions, lost replies, private drafts, chat history, unread counts,
+interrupted media, missing and damaged files, encrypted copies, session
+replacement, a failed QR download, chat during a blocked download, photo
+location consent and a revised flight. Add `-O -D NEST_LARGE_MEDIA_TEST`
+and `FamilyNest/SampleDNG.swift` to the native sync compile command for
+the large-file checks. These reopen a 39 MB synthetic DNG byte for byte,
+share only the JPEG, transfer a padded 32 MiB sample over 64 requests and
+reject a file one byte over the limit. Local timings exclude the public
+proxy and cellular network.
+See [simulator verification](identity/README.md#verify-the-native-candidate)
+for the in-app checks.
 
 The **disposable** Alice/Bob trial verifies cross-PDS edits, retries,
 conflicts, departure, outsider denial, sealed delivery, private blobs

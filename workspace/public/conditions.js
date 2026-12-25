@@ -52,7 +52,7 @@ function drawWeather(chart, rows, axes, index) {
   }
 }
 
-export function conditions({ element, data, request, signal }) {
+export function conditions({ element, data, request, signal, onChange }) {
   const panel = element('div'), dial = element('div'), current = element('div')
   panel.className = 'system-weather'
   dial.className = 'weather-dial'
@@ -76,9 +76,13 @@ export function conditions({ element, data, request, signal }) {
   const refresh = element('button', 'Refresh weather')
   refresh.className = 'text-button'
   refresh.hidden = !data.weather || !!data.demo
+  const air = element('button', 'Indoor air · Wave Plus')
+  air.className = 'text-button'
+  air.id = 'house-air'
+  air.setAttribute('aria-haspopup', 'dialog')
   const names = { house: data.places.house.name, cabin: 'Cabin' }
   const buttons = {}
-  let selected = 'house', selectedTime, snapshot, axes, timer, job, visible = false
+  let selected = 'house', selectedTime, snapshot, axes, timer, job, visible = false, failed = false
   const other = () => selected === 'house' ? 'cabin' : 'house'
   function plot() {
     const { hours } = snapshot[selected]
@@ -96,6 +100,7 @@ export function conditions({ element, data, request, signal }) {
   }
   function choose(key) {
     selected = key
+    air.hidden = key !== 'house'
     for (const [name, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(name === key))
     const { observed, station, airport, area, hours, forecastAt, previousForecast } = snapshot[key]
     const source = data.demo ? 'Sample readings' : `NWS · ${airport} (${station})`
@@ -148,7 +153,7 @@ export function conditions({ element, data, request, signal }) {
     const rows = [...result.house.hours, ...result.cabin.hours]
     axes = { temperature: axis(rows, 'temperature'), pressure: axis(rows, 'pressure') }
     choose(selected)
-    status.textContent = data.demo ? 'Simulated weather' : `Checked ${checkedAt(result.checked)} · Indoor sensors not connected`
+    status.textContent = data.demo ? 'Simulated weather' : `Checked ${checkedAt(result.checked)} · Outdoor weather`
   }
   async function load() {
     if (job || !visible || !data.weather) return
@@ -160,9 +165,13 @@ export function conditions({ element, data, request, signal }) {
       const response = await request('/weather', {}, controller.signal)
       if (!response.ok) throw new Error()
       const result = await response.json()
-      if (!controller.signal.aborted) display(result)
+      if (!controller.signal.aborted) {
+        display(result)
+        failed = false
+      }
     } catch {
       if (controller.signal.aborted) return
+      failed = true
       summary.textContent = snapshot ? 'Previous weather' : 'Weather unavailable'
       status.textContent = snapshot ? `Refresh failed · Showing previous readings from ${checkedAt(snapshot.checked)}` : 'Weather unavailable. Try refreshing.'
       if (!snapshot) dial.replaceChildren(element('p', 'Hourly forecast unavailable.'))
@@ -171,6 +180,7 @@ export function conditions({ element, data, request, signal }) {
         job = undefined
         refresh.disabled = false
         timer = setTimeout(load, 5 * 60_000)
+        onChange?.()
       }
     }
   }
@@ -198,6 +208,11 @@ export function conditions({ element, data, request, signal }) {
   chart.onpointermove = event => { if (chart.hasPointerCapture(event.pointerId)) seek(event) }
   dial.append(element('p', data.weather ? 'Checking hourly forecast…' : 'Weather source unavailable.'))
   current.append(picker, details, status, refresh)
+  if (data.airthings) current.append(air)
   panel.append(dial, current)
-  return { panel, summary, show }
+  return {
+    panel, summary, show,
+    house: () => ({ observed: snapshot?.house.observed, station: snapshot?.house.station, failed, checked: snapshot?.checked }),
+    selectHouse() { if (snapshot) choose('house') },
+  }
 }

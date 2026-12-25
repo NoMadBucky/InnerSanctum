@@ -8,15 +8,21 @@ struct AgendaEvent: Identifiable, Codable, Sendable {
     let end: Date
     let allDay: Bool
 
-    var timing: String {
+    var timing: String { timing(in: .current) }
+
+    func timing(in zone: TimeZone) -> String {
+        var calendar = Calendar.current
+        calendar.timeZone = zone
+        let date = Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: zone)
+        let time = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)
         if allDay {
-            let last = Calendar.current.date(byAdding: .day, value: -1, to: end) ?? start
+            let last = calendar.date(byAdding: .day, value: -1, to: end) ?? start
             if last <= start { return "All day" }
-            return "All day · through \(last.formatted(date: .abbreviated, time: .omitted))"
+            return "All day · through \(last.formatted(date))"
         }
-        return start.formatted(date: .omitted, time: .shortened) + " – " +
-            end.formatted(date: Calendar.current.isDate(start, inSameDayAs: end) ? .omitted : .abbreviated,
-                          time: .shortened)
+        let finish = calendar.isDate(start, inSameDayAs: end) ? time :
+            Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
+        return start.formatted(time) + " – " + end.formatted(finish)
     }
 }
 

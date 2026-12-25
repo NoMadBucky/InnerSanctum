@@ -2,6 +2,21 @@
 
 ## 2026-12-25
 
+* **[Household finance](workspace/finance.md) · fictional trial.**
+  Added daily and weekly review, changes in net worth, cash and debt,
+  owner and source labels, refunds, monthly spending comparisons and
+  [limits](workspace/finance.md#check-a-monthly-spending-limit),
+  a 30-day list of future entries and local
+  [statement comparisons](workspace/finance.md#check-a-statement).
+  Checked eight monthly statements, one crossing months, a one-cent
+  difference and a repeated CSV import. A [full restore](workspace/finance.md#recovery-and-export)
+  preserved balances, ownership, pending status and a receipt. The portable
+  export lost information and recalculation overstated card debt by $37.50.
+  Added a [retirement comparison](workspace/finance.md#compare-retirement-dates)
+  with monthly savings targets and annual shortfalls. Verified the offline
+  preview in Chromium and WebKit and read Sure from a temporary dashboard
+  behind a passkey. Removed the trial services. No live deployment, bank
+  connection or brokerage activity.
 * **[Saved Gramps sign-in](workspace/gramps/README.md#remembering-a-gramps-sign-in)
   · private release at 12:00 CST.** With **Remember in Mac Keychain**
   selected, the Mac saves the sign-in after a successful read of

@@ -80,6 +80,9 @@ header svg { flex: none }
   }
 }
 header .emblem { grid-row: 1 / 3; box-shadow: none; isolation: isolate }
+/* The glass and its wet edge ride the same swell. Leave the button,
+   focus outline and tooltip in place. */
+#palantir :is(img, video, .inset) { transform: translateY(var(--heave, 0px)) }
 /* The front of the waterline curves towards us. Keep the glass seated in
    the same place as the film takes over from the still. */
 #palantir :is(img:first-child, video, .inset) {
@@ -94,15 +97,14 @@ header .emblem { grid-row: 1 / 3; box-shadow: none; isolation: isolate }
 }
 #palantir .wake {
   position: absolute; inset: 67% auto auto -70%; width: 240%; height: 46%; pointer-events: none; z-index: 1;
+  /* Only the meniscus touches the glass. Exclude the painted outer rings. */
+  mask-image: radial-gradient(ellipse 20% 16% at 50% 21.74%, black 95%, transparent 111%);
 }
 /* The offline photo samples embed the artwork without a canvas or film. */
 .lake:not(.painted) ~ #palantir .wake {
+  mask-image: radial-gradient(ellipse 21% 46% at 50% 41%, black 78%, transparent);
   background: radial-gradient(ellipse 11% 34% at 52% 60%, #ffb648ed 12%, transparent),
     radial-gradient(ellipse 21% 33% at 50% 55%, #179b68ce 55%, transparent);
-}
-/* Leave a narrow wet rim over the glass; the canvas moves the outer ripples. */
-.lake.painted ~ #palantir .wake {
-  mask-image: radial-gradient(ellipse 21% 17% at 50% 21.74%, black 96%, transparent 116%);
 }
 #palantir:has(video:not([hidden])) img:first-child { visibility: hidden }
 #palantir span {
@@ -128,37 +130,50 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 }
 #home-rail button { font-size: .9rem; gap: .4rem; padding-inline: .45rem; min-height: 2.8rem }
 #home-rail button:hover { color: var(--brass) }
-#section-index { width: min(27rem, 94vw); overscroll-behavior: contain; scroll-padding-block: 4.2rem }
+#section-index { width: min(48rem, 94vw); overscroll-behavior: contain; scroll-padding-block: 4.2rem }
 #section-index .dialog-top, #section-index > .split {
   position: sticky; background: var(--paper); padding: .65rem 1.25rem; z-index: 1;
 }
 #section-index .dialog-top { top: 0 }
 #section-index h2 { font-size: 1.75rem }
-#section-index > .split { bottom: 0; border-top: 1px solid var(--line) }
-#section-list { padding: .5rem 1.2rem; background: #fffefa }
-#section-list > div { display: flex; align-items: center }
-#section-list button { justify-content: start; flex: 1; gap: .7rem; min-height: 2.83rem; font-size: .98rem }
+#section-index > .split { bottom: 0; border-top: 1px solid var(--line); gap: .25rem 1rem; flex-wrap: wrap }
+#section-index > .split small { margin-right: auto }
+#section-list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8rem; padding: .5rem 1.2rem 1rem; background: #fffefa }
+#section-list > div > div { display: flex; align-items: center; border-bottom: 1px solid #e9ebe4 }
+#section-list button { justify-content: start; text-align: left; line-height: 1.3; flex: 1; gap: .7rem; min-height: 2.85rem; font-size: .95rem }
+#section-list button svg { flex: none }
 #section-list button svg:first-child { color: var(--brass) }
 #section-list button svg:last-child { margin-left: auto; color: var(--muted) }
-#section-list button:hover, #show-everything:hover { color: var(--brass); text-decoration: underline }
+#section-list button:hover { color: var(--brass); text-decoration: underline }
 #section-list h3 {
   margin: .65rem 0 0; padding-bottom: .35rem; border-bottom: 1px solid var(--line);
   font: 640 .75rem/1.4 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
 }
 #section-list label { display: grid; place-items: center; width: 2.9rem; min-height: 2.8rem; cursor: pointer }
 #section-list input { width: 1.18rem; height: 1.18rem; margin: 0; accent-color: var(--ink); cursor: pointer }
-#section-list button:disabled { opacity: .55; cursor: default; text-decoration: none }
-#section-list > div:has(label) button svg:last-child { display: none }
-#show-everything:disabled { cursor: default }
+#section-list div:has(> label) button svg:last-child { display: none }
+#section-list div:has(> label input:not(:checked)) button { color: var(--muted) }
+#section-index button:disabled { opacity: .55; cursor: default; text-decoration: none }
+@media (max-width: 700px) {
+  #section-index { width: min(26rem, 94vw); scroll-padding-bottom: 6rem }
+  #section-list { grid-template-columns: 1fr; gap: .5rem }
+  #section-index > .split small { flex-basis: 100% }
+  #section-index > .split { padding-block: .5rem .25rem }
+}
 #collection .tucked { display: none }
 #collection [data-section]:focus-visible { outline-offset: .28rem }
 
 /* Keep navigation still when typing a query. */
 .library-tools { display: flex; flex-direction: column }
-.library-tools nav { flex-wrap: wrap; gap: .2rem clamp(.85rem, 1.6vw, 1.65rem) }
-.photo-shortcuts { display: flex; align-items: center; gap: .45rem; font-weight: 560 }
+.library-tools nav, .library-views, .library-apps {
+  display: flex; align-items: center; gap: clamp(.8rem, 1.38vw, 1.6rem);
+}
+.library-tools nav { flex-wrap: wrap; row-gap: 0; min-width: 0; container: library / inline-size }
+.library-views, .library-apps { flex-wrap: wrap; row-gap: 0 }
+.library-apps::before { content: ''; width: 1px; height: 1.2rem; background: #c6d0c3 }
+.photo-shortcuts { display: flex; align-items: center; gap: .6rem; font-weight: 560 }
 .photo-shortcuts a { display: flex; align-items: center; min-height: 2.7rem }
-.photo-shortcuts small { font-weight: 600; color: var(--brass); font-size: .73rem }
+.photo-shortcuts small { font-weight: 600; color: var(--brass); font-size: .8rem }
 .photo-shortcuts a:hover { color: var(--brass) }
 .photo-shortcuts a:hover small { text-decoration: underline }
 .at-home .library-title h1 {
@@ -172,13 +187,24 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 .at-home .library-tools nav { flex: 1; border-bottom: 0 }
 .at-home .library-tools .overview { margin: 0; gap: 1.1rem }
 .at-home .map-link:is(.library-title a) { padding: .55rem 0; border: none }
-.at-home #open-containers { margin: 0 }
-.at-home .library-tools .search { width: clamp(12rem, 20vw, 19rem) }
+.at-home #open-containers { margin-left: auto }
+.at-home .library-tools .search { width: clamp(13.5rem, 16vw, 19rem) }
 .at-home .search input { padding-block: .55rem; border-radius: 2rem }
 .at-home nav :is(button, a) { padding-block: .52rem; color: var(--ink) }
 .at-home nav :is(button, a):hover { color: var(--brass) }
 .at-home nav span { background: transparent; color: var(--muted); padding: 0; font-weight: 460 }
 .at-home nav button { gap: .4rem }
+#tool-matches { margin-block: 1.25rem }
+#tool-matches h2, #guide-matches h2 { font-size: 1.65rem; display: inline }
+#tool-hint { margin-left: .65rem }
+#guide-matches h2 { flex-basis: 100% }
+#tool-matches > div { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .55rem }
+#tool-matches button {
+  padding: .45rem .85rem; min-height: 2.75rem; text-align: left; font-size: .94rem; background: #e3ece2;
+  border: 1px solid #c6d5c8; border-radius: .7rem;
+}
+#tool-matches button:hover { color: white; background: var(--ink) }
+#tool-matches svg { width: .9rem; height: .9rem; flex: none }
 #home-link { display: grid; place-items: center; min-width: 2rem; min-height: 2.6rem; border-radius: .55rem }
 #home-link[aria-current] { background: #e1e8db; color: #1c534c }
 #daybook, #home-library {
@@ -436,6 +462,10 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 }
 #jump-list button:is(.lit, :hover) { color: #ffdda1; background: #fff1 }
 #jump-list button:focus-visible { outline-offset: -2px }
+#jump-list button svg { flex: none; color: #e9cc93; width: .95rem }
+#jump-list:empty { display: none }
+#jump-list:empty ~ .map-door { display: none }
+#jump-list:empty ~ p { margin-top: 1rem }
 .destinations p { color: #decda9; font-size: .87rem; min-height: 2.7em }
 @media (prefers-reduced-motion: no-preference) {
   #project-shelf #cards { scroll-behavior: smooth }
@@ -452,7 +482,6 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 @media (min-width: 1340px) {
   #workspace:has(.at-home:not([hidden])) { max-width: 110rem; padding-inline: max(3vw, 2.5rem) }
   header .emblem { width: clamp(8rem, 13svh, 10.5rem) }
-  .at-home .library-tools nav { gap: clamp(1.25rem, 2vw, 2.3rem) }
   .at-home #daybook, .at-home #home-library { gap: clamp(1.5rem, 1.95vw, 2.4rem) }
   #collection[data-layout=daily] #home-library { margin-top: 1.5rem }
   #daybook:has(> #home-calendar) #expand-place:not(.pending) { min-height: clamp(15rem, 26svh, 22rem) }
@@ -495,10 +524,9 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   }
 }
 @media (max-width: 1100px) {
-  .at-home .library-tools nav { gap: .8rem; font-size: .94rem }
+  .library-tools nav { font-size: .94rem }
   .at-home .library-tools { gap: .9rem; justify-content: space-between }
   .at-home .library-tools .overview { gap: .85rem }
-  .at-home .library-tools .search { width: 12.5rem }
   #daybook, #home-library { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) }
   #home-tasks li a { display: block; padding-block: .55rem }
   #home-tasks li a time { display: block; max-width: none; text-align: left; font-size: .78rem }
@@ -507,16 +535,33 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #home-planning #plan-nav a { padding-inline: .55rem }
   #project-shelf #cards { grid-auto-columns: calc(33.33% - .8rem) }
 }
-@media (min-width: 761px) and (max-width: 1399px) {
-  .at-home .library-tools nav { gap: .45rem; justify-content: space-between }
-  .at-home .library-tools .search { width: clamp(12rem, 18vw, 16rem) }
-  .at-home .library-tools { gap: 1.45rem }
+@media (min-width: 761px) {
+  .library-tools nav { column-gap: clamp(.75rem, 1vw, 1.25rem) }
+  @container library (max-width: 64rem) {
+    .library-views, .library-apps { column-gap: clamp(.65rem, 1.45cqw, 1rem); font-size: .93rem }
+    .library-tools nav button, .library-tools #open-tasks { gap: .3rem }
+    .library-tools nav span { padding-inline: .15rem }
+  }
+  @container library (max-width: 59rem) {
+    .library-tools #open-containers { font-size: 0; min-width: 2.4rem; height: 2.75rem; gap: 0; justify-content: center }
+    .library-tools #open-containers svg { width: 1.15rem; height: 1.15rem }
+  }
+  @container library (max-width: 54rem) {
+    .library-views, .library-apps { column-gap: .65rem; font-size: .88rem }
+    .library-tools nav span { padding-inline: 0; font-size: .73rem }
+    .library-tools nav .photo-shortcuts { gap: .55rem }
+  }
+  @container library (max-width: 49rem) {
+    .library-views { flex: 1 1 70%; justify-content: space-between; margin-right: 3.1rem }
+    .library-apps { flex: 1 1 70%; justify-content: space-between; margin-left: 2.8rem }
+    .library-apps::before { display: none }
+  }
 }
 @media (max-width: 1199px) {
   .at-home .library-tools { display: block; padding-bottom: .15rem }
   .at-home .library-tools .overview { flex-direction: row-reverse; align-items: center }
   .at-home .library-tools .search { flex: 1 }
-  .at-home .library-tools nav { justify-content: space-between; margin-top: .3rem }
+  .at-home .library-tools nav { margin-top: .3rem }
 }
 @media (max-width: 960px) {
   #daybook, #home-library { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) }
@@ -555,13 +600,27 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) :is(.session-actions, .brand) { align-self: center }
   #workspace:has(:is(#photo-gather, #photo-sample, #photo-review):not([hidden])) #open-inbox { display: none }
   #daybook, #home-library, .briefs { grid-template-columns: minmax(0, 1fr); gap: 1rem }
-  .photo-shortcuts { flex-direction: column; gap: 0 }
-  .library-tools nav .photo-shortcuts a, .at-home .library-tools nav .photo-shortcuts a { min-height: 1.62rem; padding-block: 0 }
-  #open-sample small { font-size: .76rem }
-  .library-tools nav, .at-home .library-tools nav { gap: .35rem }
+  /* One line for the four library views, another for tools. The controls
+     keep their labels, tap targets and keyboard order with every provider. */
+  .library-tools nav {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 .8rem; font-size: clamp(.84rem, 3.8vw, .96rem);
+  }
+  .library-views, .library-apps { grid-column: 2; justify-content: space-between; gap: .3rem }
+  .library-views { border-bottom: 1px solid #dfe3d8 }
+  .library-apps::before { display: none }
+  .library-tools nav :is(button, #open-tasks, #open-finance, .photo-shortcuts a) {
+    min-height: 2.75rem; gap: .18rem; padding-block: .4rem;
+  }
+  .library-tools nav span { font-size: .75rem; padding-inline: 0 }
+  .library-tools nav [aria-pressed=true] span { background: transparent; color: inherit }
+  #home-link { grid-area: 1 / 1 / 3 / 2 }
+  .library-tools nav #open-containers { grid-area: 1 / 3 / 3 / 4; margin: 0 }
+  .photo-shortcuts { gap: clamp(.55rem, 3vw, 1.25rem) }
+  .photo-shortcuts small { font-size: .83rem }
+  .library-apps:not(:has(> a:not([hidden]))) .photo-shortcuts { width: 100%; justify-content: space-around }
   .at-home .library-tools .overview { gap: .65rem }
   .at-home .library-tools .search { min-width: 0; width: auto }
-  .at-home nav :is(button, a) { min-height: 2.8rem }
   #daybook { margin-top: 1rem }
   #hub { padding: .95rem 1rem .6rem; border-radius: .92rem }
   #daybook:has(> #photos-row:not([hidden])) { grid-template-columns: minmax(0, 1fr) }
@@ -583,37 +642,39 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #home-tasks li a time { flex: 0 1 5.8rem; text-align: right }
   #home-tasks li { gap: .6rem }
   #home-tasks ol { max-height: 22rem }
-  #home-planning #plan-nav {
-    display: flex; flex-wrap: nowrap; overflow-x: auto; margin: .85rem 0 1.2rem;
-    scrollbar-width: thin; scrollbar-color: #c1cabf transparent;
-  }
-  #home-planning #plan-nav a { white-space: nowrap; padding: .65rem .55rem }
+  #home-planning #plan-nav { display: flex; flex-wrap: wrap; justify-content: center; margin: .85rem 0 1.2rem; gap: 0 .5rem }
+  #home-planning #plan-nav a { white-space: nowrap; min-height: 2.75rem; padding: .65rem .35rem }
   #home-library #home-libraries { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem }
   #home-calendar #calendar-list { max-height: none }
   #project-shelf #cards { grid-auto-columns: min(61vw, 15rem); gap: .9rem }
   .compass-body { display: flex; flex-direction: column; padding: 1rem; gap: .85rem }
-  #compass .dialog-top { padding-block: .38rem }
-  #compass-title { font-size: 1.7rem }
+  #compass { margin: 5svh auto auto; scroll-padding-top: 4rem }
+  #compass .dialog-top { position: sticky; top: 0; z-index: 1; background: #103b37; padding-block: .38rem }
+  #compass-title { font-size: clamp(1.32rem, 6.4vw, 1.7rem) }
   #orbit { max-width: 21rem }
+  .destinations #orbit { margin-top: 1rem }
+  #compass.searching:not(:has(.marble:enabled)) :is(#orbit, .map-door) { display: none }
   .destinations { width: 100% }
   .layout-picker { margin-bottom: .85rem }
-  #jump-list { max-height: 11rem }
+  /* One scroll surface: a second list inside a long dialog hides matches. */
+  #jump-list { height: auto; overflow: visible }
+  #compass.searching #jump-list { grid-template-columns: minmax(0, 1fr) }
   .destinations p { min-height: 0 }
+}
+@media (max-width: 625px) {
+  .library-tools #open-containers { font-size: 0; min-width: 2.4rem; height: 2.7rem; justify-content: center; gap: 0 }
+  .library-tools #open-containers svg { width: 1.15rem; height: 1.15rem }
 }
 @media (max-width: 540px) {
   #home-link { display: none }
+  .library-tools nav { grid-template-columns: minmax(0, 1fr) }
+  .library-views, .library-apps { grid-column: 1 }
   .library-tools .overview:has(#open-containers:not([hidden])) {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem;
   }
   .library-tools .library-title { grid-column: 1 / -1 }
   .at-home .library-tools .overview:has(#open-containers:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto }
   .at-home .library-tools .library-title { grid-area: 1 / 2 }
-  .library-tools #open-containers { font-size: 0; min-width: 2.4rem; height: 2.7rem; justify-content: center; gap: 0 }
-  .library-tools #open-containers svg { width: 1.15rem; height: 1.15rem }
-  .library-tools .photo-shortcuts { font-size: clamp(.71rem, 3.5vw, .88rem) }
-  .library-tools nav:has(#open-tasks:not([hidden])) { gap: 0 }
-  .at-home .library-tools nav :is(button, #open-sample, #open-tasks) { gap: .18rem }
-  .library-tools nav span { font-size: .72rem; padding-inline: 0 }
   #photos-row .photo-links { gap: 0 .45rem }
   #photos-row .photo-links a { font-size: .79rem }
   .photo-links a svg:last-child { display: none }
@@ -625,6 +686,10 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
   #project-shelf .split { display: grid; grid-template-columns: 1fr auto auto }
   #project-shelf h2 { grid-column: 1/3 }
   #all-projects { justify-self: start; grid-column: 1; font-size: .8rem }
+}
+@media (max-width: 460px) {
+  .library-tools nav :is(button, #open-tasks) { flex-direction: column; gap: 0; line-height: 1.3 }
+  .library-tools nav :is(button, #open-tasks) span:empty { display: none }
 }
 @media (max-width: 374px) {
   #open-inbox, #open-chat, #relock { min-width: 2.55rem }

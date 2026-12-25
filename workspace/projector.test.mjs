@@ -5,7 +5,7 @@ import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { projectorSource, validCommand } from './projector.mjs'
+import { homaticsSource, projectorSource, validCommand } from './projector.mjs'
 import { movies, shareTour } from './projector-tour.mjs'
 import { control } from './projector/loop.mjs'
 import { keys } from './public/projector-commands.js'
@@ -161,6 +161,68 @@ test('a projector request cannot queue another key or return after cancellation'
   await assert.rejects(first, /aborted/)
   await assert.rejects(source(command, job.signal), /aborted/)
   assert.deepEqual(calls, [{ action: 'HOME' }])
+})
+
+test('Homatics uses its own worker and rejects target overrides, setup, movies and projector controls', async () => {
+  const calls = []
+  const run = async (command, signal, stream, target) => {
+    calls.push({ target, command })
+    return { remote: {} }
+  }
+  const config = { target: 'homatics', host: '192.168.0.42', peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }
+  for (const invalid of [null, {}, { ...config, target: undefined }, { ...config, receiver: 'example.com' },
+    { ...config, host: '127.0.0.1' }, { ...config, host: '172.32.0.1' }, { ...config, peer: [config.peer] },
+    { ...config, receiver: [config.receiver] }]) {
+    assert.equal(homaticsSource({ run, readConfig: () => invalid }), undefined)
+  }
+  const homatics = homaticsSource({ run, readConfig: () => config })
+  const projector = projectorSource(run)
+  const signal = new AbortController().signal
+  for (const command of [{ action: 'pair' }, { action: 'forget' }, { action: 'status', host: config.host },
+    { action: 'HOME', target: 'projector' }, { action: 'status', store: 'projector' }, { action: 'wakeLan', confirm: true },
+    { action: 'tour', confirm: true, session }, { action: 'TV_INPUT_HDMI_1', confirm: true }, { action: 'TV_ZOOM_MODE' },
+    { action: 'launch', value: 'com.netflix.ninja' }]) {
+    assert.equal((await homatics(command, signal)).status, 400)
+  }
+  await homatics({ grant: 'private', action: 'MEDIA_PLAY_PAUSE' }, signal)
+  await projector({ grant: 'private', action: 'HOME' }, signal)
+  assert.deepEqual(calls, [
+    { target: 'homatics', command: { action: 'MEDIA_PLAY_PAUSE' } },
+    { target: 'projector', command: { action: 'HOME' } },
+  ])
+})
+
+test('Homatics Wi-Fi reads recheck the receiver and pairing without tying up the remote', async () => {
+  const config = { target: 'homatics', host: '192.168.0.42', peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }
+  let current = config, addresses = [config.host], finish
+  const source = homaticsSource({
+    run: async () => ({}), readConfig: () => current,
+    resolve: async (name, options) => {
+      assert.equal(name, `${config.receiver}.local.`)
+      assert.deepEqual(options, { family: 4, all: true })
+      return addresses.map(address => ({ address }))
+    },
+  })
+  const signal = new AbortController().signal
+  const sample = { checked: 123, client: null }
+  const lan = { wifi: async address => {
+    assert.equal(address, config.host)
+    return sample
+  } }
+  assert.deepEqual(await source.traffic(lan, signal), sample)
+  const pending = source.traffic({ wifi: () => new Promise(resolve => { finish = resolve }) }, signal)
+  assert.equal((await source({ action: 'MEDIA_PAUSE' }, signal)).status, 200)
+  current = null
+  finish(sample)
+  await assert.rejects(pending, /receiver/)
+  current = { ...config, peer: 'b'.repeat(64) }
+  await assert.rejects(source.traffic(lan, signal), /receiver/)
+  assert.deepEqual(await source({ action: 'HOME' }, signal), { status: 503, result: { error: 'identity' } })
+  current = config
+  for (addresses of [[], ['192.168.0.45'], [config.host, '192.168.0.45']]) {
+    await assert.rejects(source.traffic(lan, signal), /receiver/)
+  }
+  await assert.rejects(source.traffic(lan, AbortSignal.abort()), /aborted/)
 })
 
 test('projector sample covers both directions across all pairs, excluding other devices', () => {

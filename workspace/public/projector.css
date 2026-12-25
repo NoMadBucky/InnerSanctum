@@ -1,74 +1,84 @@
-.pj-launch {
-  justify-content: start; gap: .65rem; min-height: 2.9rem; padding: .6rem .9rem;
-  margin-top: .6rem; background: #ffefcc; color: var(--ink); border-radius: .8rem; font-weight: 650;
-}
-.pj-launch svg:last-child { margin-left: auto; width: 1rem }
-.pj-launch:hover { background: #ffdf9b }
-#projector {
+.pj-remote {
   width: min(42rem, 95vw); overscroll-behavior: contain; color: var(--ink);
   box-shadow: 0 .8rem 4rem #071e2a55; --pj-inset: clamp(.8rem, 3vw, 1.4rem);
 }
-#projector .dialog-top {
+.pj-remote .dialog-top {
   position: sticky; top: 0; background: var(--paper); padding: .9rem var(--pj-inset); z-index: 1;
 }
-#projector .dialog-top small { color: var(--brass); font-size: .68rem; font-weight: 720; letter-spacing: .13em }
-#projector h2 { margin-top: .28rem; font-size: 1.85rem }
-#projector h3 { font-size: 1rem; margin: 1.1rem 0 .4rem }
-#projector h3:first-child { margin-top: 0 }
-#projector p, #projector small { font-size: .85rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
-#projector p { margin-block: .35rem .8rem }
-#projector .pj-now {
+.pj-remote .dialog-top small { color: var(--brass); font-size: .68rem; font-weight: 720; letter-spacing: .13em }
+.pj-remote h2 { margin-top: .28rem; font-size: 1.85rem }
+.pj-remote h3 { font-size: 1rem; margin: 1.1rem 0 .4rem }
+.pj-remote h3:first-child { margin-top: 0 }
+.pj-remote p, .pj-remote small { font-size: .85rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
+.pj-remote p { margin-block: .35rem .8rem }
+.pj-remote .pj-now {
   display: grid; gap: .16rem; padding: 1.1rem var(--pj-inset); color: #fff9e6;
   background: radial-gradient(ellipse at right, #29585b, #122e37); font-size: .92rem; overflow-wrap: anywhere;
 }
-#projector .pj-now small { color: #d2e1df; font-size: .77rem }
-#projector .pj-now strong { font: 500 1.6rem/1.12 var(--serif); margin-top: .35rem }
-#projector progress { width: 100%; height: .55rem; accent-color: #ffd086; margin-block: .4rem }
-#projector .pj-tools, #projector .pj-tabs { display: flex; align-items: center; padding-inline: var(--pj-inset); gap: .45rem }
-#projector .pj-tools { justify-content: space-between; min-height: 3.2rem }
-#projector .pj-tools p { margin: 0 }
-#projector :is(.pj-tools, .pj-tabs) button { min-height: 2.6rem; font-size: .9rem; gap: .3rem }
-#projector .pj-tabs button { flex: 1; color: var(--muted); border-bottom: .18rem solid var(--line) }
-#projector .pj-tabs [aria-pressed=true] { color: var(--ink); border-color: var(--brass); font-weight: 740 }
-#projector :is(fieldset, section) { margin: 0; border: none; padding: 1rem var(--pj-inset) 1.3rem; min-width: 0 }
-#projector :is(fieldset, section) button, #projector > button {
+.pj-remote .pj-now small { color: #d2e1df; font-size: .77rem }
+.pj-remote .pj-now strong { font: 500 1.6rem/1.12 var(--serif); margin-top: .35rem }
+.pj-remote progress { width: 100%; height: .55rem; accent-color: #ffd086; margin-block: .4rem }
+.pj-remote .pj-tools, .pj-remote .pj-tabs { display: flex; align-items: center; padding-inline: var(--pj-inset); gap: .45rem }
+.pj-remote .pj-tools { justify-content: space-between; min-height: 3.2rem }
+.pj-remote .pj-tools p { margin: 0 }
+.pj-remote :is(.pj-tools, .pj-tabs) button { min-height: 2.6rem; font-size: .9rem; gap: .3rem }
+.pj-remote .pj-tabs button { flex: 1; color: var(--muted); border-bottom: .18rem solid var(--line) }
+.pj-remote .pj-tabs [aria-pressed=true] { color: var(--ink); border-color: var(--brass); font-weight: 740 }
+.pj-remote :is(fieldset, section) { margin: 0; border: none; padding: 1rem var(--pj-inset) 1.3rem; min-width: 0 }
+.pj-remote :is(fieldset, section) button, .pj-remote > button {
   border: 1px solid var(--line); background: #fffefa; border-radius: .75rem;
   padding: .64rem .65rem; min-height: 2.8rem; font-size: .88rem; line-height: 1.25;
 }
-#projector > button { margin: .5rem var(--pj-inset) }
-#projector button:enabled:hover { background: #e0eadf; color: var(--ink) }
-#projector button:enabled:active { background: #ffdf9b; color: var(--ink) }
-#projector button:disabled { cursor: default }
+.pj-remote > button { margin: .5rem var(--pj-inset) }
+.pj-remote button:enabled:hover { background: #e0eadf; color: var(--ink) }
+.pj-remote button:enabled:active { background: #ffdf9b; color: var(--ink) }
+.pj-remote button:disabled { cursor: default }
 .pj-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: center }
 .pj-main > div { text-align: center }
 .pj-group { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin: .6rem 0 }
 .pj-group > button { flex: 1 1 auto }
+.pj-main .pj-group > button { padding-inline: .45rem }
 .pj-group > span { flex: 1 }
-#projector .pj-pad {
+.pj-remote .pj-pad {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: .18rem; width: 10.75rem; margin: 0 auto 1rem;
   border-radius: 50%; padding: .38rem; background: #173840; box-shadow: inset 0 -.35rem .6rem #0a2735;
 }
-#projector .pj-pad button { color: #fff; background: transparent; border: none; border-radius: 50%; aspect-ratio: 1; font-size: 1.42rem }
-#projector .pj-pad button:nth-child(1), #projector .pj-pad button:last-child { grid-column: 2 }
-#projector .pj-pad button:nth-child(2) { grid-column: 1 }
-#projector .pj-pad button:nth-child(3) { color: var(--ink); background: #ffdf9b; font-size: 1rem; font-weight: 720 }
-#projector .pj-pad button:enabled:hover { background: #fff9e6; color: var(--ink) }
-#projector .pj-pad :focus-visible { outline-color: #ffcb6f }
-#projector details { border-top: 1px solid var(--line) }
-#projector summary { cursor: pointer; padding: .68rem 0; font-weight: 600 }
-#projector input:not([type=range]), #projector select {
+.pj-remote .pj-pad button { color: #fff; background: transparent; border: none; border-radius: 50%; aspect-ratio: 1; font-size: 1.42rem }
+.pj-remote .pj-pad button:nth-child(1), .pj-remote .pj-pad button:last-child { grid-column: 2 }
+.pj-remote .pj-pad button:nth-child(2) { grid-column: 1 }
+.pj-remote .pj-pad button:nth-child(3) { color: var(--ink); background: #ffdf9b; font-size: 1rem; font-weight: 720 }
+.pj-remote .pj-pad button:enabled:hover { background: #fff9e6; color: var(--ink) }
+.pj-remote .pj-pad :focus-visible { outline-color: #ffcb6f }
+.pj-remote details { border-top: 1px solid var(--line) }
+.pj-remote summary { cursor: pointer; padding: .68rem 0; font-weight: 600 }
+.pj-remote input:not([type=range]), .pj-remote select {
   padding: .6rem; border: 1px solid var(--line); background: white; border-radius: .6rem; max-width: 100%;
 }
-#projector input { flex: 2 1 10rem; min-width: 0; accent-color: var(--ink) }
-#projector input[type=file] { display: block; margin-top: .55rem; font-size: .9rem }
-#projector input[type=range] { min-height: 2.8rem }
-#projector code { display: block; background: #e8ede5; padding: .65rem; border-radius: .55rem; margin: .8rem 0 }
-#projector .pj-counter { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: .3rem; font-size: .88rem; margin-block: .55rem; font-variant-numeric: tabular-nums }
-#projector .pj-counter span { text-align: right }
-#projector section > div { margin-block: .8rem }
+.pj-remote input { flex: 2 1 10rem; min-width: 0; accent-color: var(--ink) }
+.pj-remote input[type=file] { display: block; margin-top: .55rem; font-size: .9rem }
+.pj-remote input[type=range] { min-height: 2.8rem }
+.pj-remote code { display: block; background: #e8ede5; padding: .65rem; border-radius: .55rem; margin: .8rem 0 }
+.pj-remote .pj-counter { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: .3rem; font-size: .88rem; margin-block: .55rem; font-variant-numeric: tabular-nums }
+.pj-remote .pj-counter span { text-align: right }
+.pj-remote section > div { margin-block: .8rem }
+.pj-activity-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem }
+.pj-directions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-bottom: 1rem }
+.pj-directions > div {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem; padding: .9rem; background: #e2ede6;
+  border-radius: .85rem; font-size: .9rem; font-variant-numeric: tabular-nums;
+}
+.pj-directions > div + div { background: #f6ead4 }
+.pj-directions b, .pj-directions small { flex-basis: 100% }
+.pj-directions b { font-size: 1.45rem; margin-top: .35rem; overflow-wrap: anywhere }
+.pj-directions span { margin-left: auto; font-size: .76rem; color: var(--muted) }
+.pj-directions .active { color: #16563f; font-weight: 720 }
+.pj-directions .active::before { content: ''; display: inline-block; margin-right: .3rem; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor }
 @media (max-width: 590px) {
   .pj-main { grid-template-columns: 1fr; gap: .65rem }
-  #projector .pj-counter { grid-template-columns: 1fr 1fr }
-  #projector .pj-counter strong { grid-column: span 2 }
-  #projector .pj-counter span { text-align: left }
+  .pj-remote .pj-counter { grid-template-columns: 1fr 1fr }
+  .pj-remote .pj-counter strong { grid-column: span 2 }
+  .pj-remote .pj-counter span { text-align: left }
+  .pj-directions > div { padding: .65rem }
+  .pj-directions span { flex-basis: 100% }
+  .pj-directions b { font-size: 1.05rem }
 }

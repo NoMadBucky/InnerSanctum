@@ -32,7 +32,7 @@ struct FamilyIdentity: Sendable {
         fileprivate let id: String
     }
 
-    enum Failure: Error { case expired, denied, unavailable, conflict }
+    enum Failure: Error { case expired, denied, unavailable, conflict, invalid }
     #if NEST_PREVIEW
     enum AlbumFailure: Error { case removed, tooLarge, format, full, busy }
     #endif
@@ -87,8 +87,8 @@ struct FamilyIdentity: Sendable {
         try profile(from: await post("session", token: token))
     }
 
-    func calendar(_ token: String) async throws -> CalendarFeed.Agenda {
-        let data = try await post("calendar", body: ["zone": TimeZone.current.identifier], token: token)
+    func calendar(_ token: String, zone: TimeZone = .current) async throws -> CalendarFeed.Agenda {
+        let data = try await post("calendar", body: ["zone": zone.identifier], token: token)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return try decoder.decode(CalendarFeed.Agenda.self, from: data)
@@ -98,8 +98,17 @@ struct FamilyIdentity: Sendable {
     func trip(_ token: String, for profile: Profile) async throws -> SavedTrip {
         let data = try await post("trip", token: token)
         let trip = try SavedTrip.decode(data)
-        guard trip.account == profile.account, trip.expires == profile.expires else { throw Failure.denied }
+        guard trip.account == profile.account, trip.expires == profile.expires,
+              trip.person == nil || trip.person == profile.person else { throw Failure.denied }
         return trip
+    }
+
+    func plans(_ token: String, payload: Data) async throws -> Data {
+        try await post("plans", token: token, payload: payload)
+    }
+
+    func chat(_ token: String, payload: Data) async throws -> Data {
+        try await post("chat", token: token, payload: payload)
     }
 
     func locations(_ token: String, payload: Data) async throws -> Data {
@@ -126,7 +135,7 @@ struct FamilyIdentity: Sendable {
         request.httpMethod = "POST"
         #if NEST_PREVIEW
         if route == "session" { request.timeoutInterval = 7 }
-        if route == "locations" { request.timeoutInterval = 10 }
+        if ["locations", "plans", "chat"].contains(route) { request.timeoutInterval = 10 }
         #endif
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -134,7 +143,7 @@ struct FamilyIdentity: Sendable {
         return try await load(request)
     }
 
-    private static func fetch(_ request: URLRequest) async throws -> Data {
+    static func fetch(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await PrivateHTTP.session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode
         #if NEST_PREVIEW
@@ -151,6 +160,7 @@ struct FamilyIdentity: Sendable {
         #endif
         switch status {
         case 200: return data
+        case 400: throw Failure.invalid
         case 401: throw Failure.expired
         case 403: throw Failure.denied
         case 409: throw Failure.conflict
