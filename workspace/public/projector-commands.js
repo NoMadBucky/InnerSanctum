@@ -13,15 +13,17 @@ export const keys = {
   TV_INPUT_HDMI_1: 'HDMI 1', TV_INPUT_HDMI_2: 'HDMI 2', TV_INPUT_HDMI_3: 'HDMI 3', TV_INPUT_HDMI_4: 'HDMI 4',
   BRIGHTNESS_DOWN: 'Brightness −', BRIGHTNESS_UP: 'Brightness +', TV_ZOOM_MODE: 'Zoom mode', '3D_MODE': '3D mode',
   CHANNEL_UP: 'Channel +', CHANNEL_DOWN: 'Channel −', LAST_CHANNEL: 'Last channel',
-  PAGE_UP: 'Page up', PAGE_DOWN: 'Page down', DEL: 'Backspace', ENTER: 'Enter', CLEAR: 'Clear',
+  PAGE_UP: 'Page up', PAGE_DOWN: 'Page down', DEL: 'Backspace', ENTER: 'Enter', CLEAR: 'Clear', PERIOD: 'Decimal point',
   ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, String(i)])),
 }
+
+export const tvApps = { Plex: 'com.plexapp.android', HDHomeRun: 'com.silicondust.view' }
 
 export const mediaTypes = ['video/mp4', 'video/webm', 'application/x-mpegURL', 'audio/mpeg',
   'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/flac', 'image/jpeg', 'image/png', 'image/webp']
 
 export function confirmation(action, value) {
-  if (['POWER', 'SLEEP', 'WAKEUP', 'wakeLan', 'MEDIA_STOP', 'stop', 'quit', 'load', 'launch', 'tour'].includes(action)
+  if (['POWER', 'SLEEP', 'WAKEUP', 'wakeLan', 'MEDIA_STOP', 'stop', 'quit', 'load', 'launch', 'tour', 'movieNight', 'channel'].includes(action)
       || action.startsWith('TV_INPUT') || (['volume', 'stream_volume'].includes(action) && value > 50)) return true
   return false
 }

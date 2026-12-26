@@ -17,7 +17,7 @@ const maxStudio = 24
 
 // This is a tab-local selection, never a dashboard data source. File objects,
 // search terms and inventories have no path to the server or to Chat.
-export function bindPhotoGather({ element, icon, viewer, signal, synology, request, image, sample, offline = false }) {
+export function bindPhotoGather({ element, icon, viewer, signal, synology, request, image, sample, reviewImage, offline = false }) {
   const panel = document.getElementById('photo-gather')
   const $ = name => document.getElementById('gather-' + name)
   const dialog = $('dialog'), body = $('body'), options = $('options')
@@ -590,6 +590,18 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     add('Credit', item.credit)
     if (s.kind !== 'synology') add(s.saved ? 'Saved SHA-256' : 'SHA-256', item.sha256 || (item.failed ? 'Read failed' : 'Not checked'))
     info.replaceChildren(element('h3', 'File details'), list)
+    if (reviewImage && s.kind !== 'example' && filters.photo(item)) {
+      const review = button('Review this image', () => {
+        // The viewer can be sorted or filtered independently of its source.
+        // Resolve a NAS item in the original selection before closing it.
+        if (s.kind === 'synology') {
+          const row = s.rows[s.items.indexOf(item)]
+          reviewImage({ id: row.id, source: `${s.space ? 'space' : 'folder'}:${s.reviewKey}` })
+        } else reviewImage({ id: item.id, source: selectionId(s) })
+      })
+      review.className = 'gather-related'
+      list.before(review)
+    }
     if (s.space) info.append(element('p', '¹ Synology time in your device’s zone. Previews only. Open Synology Photos for originals or playback.'))
     if (item.cameraJpeg) info.append(element('p', 'This preview uses the JPEG inside the CR2. Open the original in a RAW editor to check the sensor data and edits.'))
     else if (s.studio) info.append(element('p', 'The Mac makes a JPEG up to 2048 px from the NAS file. A preview can use an embedded image. Check the full original separately.'))
@@ -708,7 +720,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     return node
   }
   const filters = {
-    photo: item => ['photo', 'raw'].includes(item.kind), video: item => item.kind === 'video',
+    photo: item => ['photo', 'raw', 'still'].includes(item.kind), video: item => item.kind === 'video',
     favorite: item => item.favorite, review: item => item.issue || item.failed,
     related: item => matches.related.has(item.id), identical: item => matches.identical.has(item.id),
     undated: item => !item.meta.date,
@@ -804,13 +816,14 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
     },
     // Only the direct transition to Photo review can carry the selected
     // NAS listing. Its previews are always discarded here and read afresh.
-    review() {
+    review(groupsFor) {
       return {
-        local: local().map(({ id, kind, label, added, observedAt, items }) => ({
-          id, kind, label, added, observedAt,
-          items: items.map(({ id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, file, blob, sha256 }) => ({
+        local: local().map(s => ({
+          id: s.id, kind: s.kind, label: s.title ?? s.label, added: s.added, observedAt: s.observedAt,
+          selectionId: selectionId(s), groups: groupsFor(selectionId(s)),
+          items: s.items.map(({ id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, file, blob, sha256, checkedAt }) => ({
             id, name, path, size, modified, meta, thumb, issue, dimensions, cameraJpeg, attached: !!file,
-            sha256,
+            sha256, checkedAt,
             open: blob && (job => displayPhoto({ blob, cameraJpeg }, job)),
           })),
         })),

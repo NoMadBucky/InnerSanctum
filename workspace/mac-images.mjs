@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { addAbortListener } from 'node:events'
-import { describePhoto } from './public/photo-files.js'
+import { stillImage } from './public/photo-files.js'
 
 const fields = new Set(['grant', 'view', 'offset', 'checked'])
 const integer = n => Number.isSafeInteger(n) && n >= 0
@@ -28,10 +28,7 @@ function visibleImages(index, aliases) {
   const rows = []
   for (const { item } of index.files) {
     if (item.alias && !aliases.has(item.alias)) continue
-    if (item.kind !== 'image') {
-      const { kind } = describePhoto(item)
-      if (kind !== 'photo' && kind !== 'raw') continue
-    }
+    if (item.kind !== 'image' && !stillImage(item)) continue
     byRoot.get(item.path.slice(0, item.path.indexOf('/'))).count++
     rows.push(index.byID.get(item.id))
   }
@@ -53,7 +50,7 @@ function image(record) {
   return { id, reviewKey, name, path, ...(alias ? { alias } : {}), size, modified, preview: canThumbnailImage(record, true) }
 }
 
-export function macImages(index, input, aliases) {
+export function macImages(index, input, aliases, links) {
   if (!valid(input, aliases)) return null
   const checked = index?.checked ?? 0
   if (input.checked !== undefined && input.checked !== checked) return { checked, stale: true }
@@ -61,12 +58,25 @@ export function macImages(index, input, aliases) {
 
   const { rows, roots } = visibleImages(index, aliases)
   const result = { checked, total: rows.length, roots: roots.map(root => ({ ...root })), items: [], next: null }
+  // Resolve the current occurrence only. Never include annotations, private
+  // keys or links outside this grant, including on a cached image listing.
+  const uses = new Map()
+  if (links !== undefined) result.revision = links?.revision ?? null
+  for (const row of links?.files ?? []) if (row.id) uses.set(row.id, row)
   // Reserve space for the largest next offset and count UTF-8 JSON, including
   // escaped names. Only compute review keys for the requested page.
   let bytes = Buffer.byteLength(JSON.stringify({ ...result, next: Number.MAX_SAFE_INTEGER }))
   let offset = input.offset ?? 0
   while (offset < rows.length && result.items.length < pageSize) {
     const item = image(rows[offset])
+    const usage = uses.get(item.id)
+    if (usage) {
+      const direct = usage.projects.filter(alias => aliases.has(alias))
+      const related = usage.related?.filter(alias => aliases.has(alias))
+      if (direct.length) item.links = direct
+      if (related?.length) item.relatedProjects = related
+      if (item.alias && item.alias === usage.cover) item.cover = true
+    }
     bytes += Buffer.byteLength(JSON.stringify(item)) + 1
     if (bytes > pageBytes) {
       if (!result.items.length) return null

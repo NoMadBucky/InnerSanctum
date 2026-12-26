@@ -1,4 +1,4 @@
-import { confirmation, keys, mediaTypes } from './projector-commands.js'
+import { confirmation, keys, mediaTypes, tvApps } from './projector-commands.js'
 import { rate } from './network-devices.js'
 
 export function bytes(value) {
@@ -201,7 +201,8 @@ function usagePanel({ element, button, request, gateway, signal, homatics }) {
   }
 }
 
-export function bindRemote({ element, icon, request, signal, gateway, wake, tour, winter, homatics = false }) {
+export function bindRemote({ element, icon, request, signal, gateway, wake, tour, winter, homatics = false,
+  confirmAction = message => window.confirm(message) }) {
   const device = homatics ? 'Homatics' : 'projector'
   const name = homatics ? 'Homatics' : 'Projector'
   const endpoint = homatics ? '/homatics' : '/projector'
@@ -224,6 +225,7 @@ export function bindRemote({ element, icon, request, signal, gateway, wake, tour
     dialog.replaceChildren()
   }
   signal.addEventListener('abort', close, { once: true })
+  dialog.oncancel = event => { event.preventDefault(); close() }
   dialog.onclose = () => { if (!dialog.open) close() }
   window.addEventListener('hashchange', close, { signal })
   document.addEventListener('visibilitychange', () => { if (document.hidden) close() }, { signal })
@@ -310,7 +312,8 @@ export function bindRemote({ element, icon, request, signal, gateway, wake, tour
       input.onkeydown = event => { if (event.key === 'Enter') submit.click() }
       return group(input, submit)
     }
-    const apps = new Map([['com.netflix.ninja', 'Netflix'], ['com.google.android.youtube.tv', 'YouTube'],
+    const apps = new Map([[tvApps.Plex, 'Plex'], [tvApps.HDHomeRun, 'HDHomeRun'],
+      ['com.netflix.ninja', 'Netflix'], ['com.google.android.youtube.tv', 'YouTube'],
       ['com.spotify.tv.android', 'Spotify'], ['com.amazon.amazonvideo.livingroom', 'Prime Video']])
     const shortcuts = group(...Array.from(apps, ([id, title]) => button(title, () => send('launch', id))))
     const launch = more('Open an app', shortcuts,
@@ -326,7 +329,7 @@ export function bindRemote({ element, icon, request, signal, gateway, wake, tour
     remote.append(more('More playback controls', group(...['MEDIA_PLAY', 'MEDIA_PAUSE', 'CAPTIONS', 'MEDIA_AUDIO_TRACK', 'MEDIA_TOP_MENU',
         'MEDIA_SKIP_BACKWARD', 'MEDIA_SKIP_FORWARD', 'MEDIA_STEP_BACKWARD', 'MEDIA_STEP_FORWARD'].map(name => key(name)))),
       more('Channels and keypad', group(...['CHANNEL_DOWN', 'CHANNEL_UP', 'LAST_CHANNEL', 'GUIDE', 'INFO', 'PAGE_UP', 'PAGE_DOWN', 'APP_SWITCH'].map(name => key(name))),
-        group(...Array.from('1234567890', n => key(n)))))
+        group(...Array.from('1234567890', n => key(n)), key('PERIOD', '.'), key('ENTER'))))
 
     const controls = element('div')
     const type = element('select')
@@ -420,8 +423,12 @@ export function bindRemote({ element, icon, request, signal, gateway, wake, tour
         const effect = keys[action] ?? ({ launch: `Open ${apps.get(value) ?? value}`, load: 'Replace playback with this link',
           tour: `Replace current playback and loop the silent SimLake ${value === 'winter' ? 'winter holiday movie' : 'drone lake tour'} from the Mac`,
           wakeLan: 'Send a Wake-on-LAN packet', stop: 'Stop playback', quit: 'End the Cast session' })[action] ?? `Set volume to ${value}%`
-        const resume = homatics && action === 'launch' && value === 'com.netflix.ninja' ? '\nNetflix may resume playback.' : ''
-        if (!window.confirm(`Home · Living room ${homatics ? 'Homatics Dongle Q' : 'projector'}\n${effect}?${resume}`)) return
+        const resume = action !== 'launch' ? ''
+          : homatics && value === 'com.netflix.ninja' ? '\nNetflix may resume playback.'
+            : value === tvApps.HDHomeRun ? '\nHDHomeRun may start Live TV and use a tuner.'
+              : value === tvApps.Plex ? '\nThis may interrupt playback.' : ''
+        if (!await confirmAction(`Home · Living room ${homatics ? 'Homatics Dongle Q' : 'projector'}\n${effect}?${resume}`, active)) return
+        if (busy || active.aborted || !dialog.open || document.hidden) return
         command.confirm = true
       }
       busy = true

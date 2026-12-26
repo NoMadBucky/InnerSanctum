@@ -5,6 +5,7 @@ import { basename, extname, join } from 'node:path'
 import { branches } from './clusters.mjs'
 import { canThumbnailImage, macImages, thumbnailCache } from './mac-images.mjs'
 import { macLocations } from './mac-locations.mjs'
+import { artworkExtensions, stillExtensions } from './public/photo-files.js'
 
 const roots = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Movies', 'Music', 'GitHub']
 // Reviewed component boundaries. A new registry row or URL never grants file
@@ -27,18 +28,20 @@ const watch = [...roots, ...components.map(([, path]) => path)]
 const MB = 1024 * 1024
 const formats = new Map()
 function register(kind, extensions, type = '', mode = 'raw', limit = 128 * MB) {
-  for (const ext of extensions.split(' ')) {
+  for (const ext of typeof extensions === 'string' ? extensions.split(' ') : extensions) {
     // Notes stay searchable and previewable under Files → Documents.
     const asset = kind !== 'code' && ext !== 'md' && ext !== 'txt'
     formats.set(`.${ext}`, { kind, type, mode, limit, asset })
   }
 }
+register('image', stillExtensions)
 register('image', 'jpg jpeg jfif', 'image/jpeg')
 for (const ext of ['png', 'gif', 'webp', 'avif', 'bmp']) register('image', ext, `image/${ext}`)
 register('image', 'ico', 'image/x-icon')
 register('image', 'svg', 'image/svg+xml', 'raw', 4 * MB)
 register('image', 'tif tiff heif heic dng icns cr2 nef arw psd', 'image/png', 'image')
-register('design', 'ai sketch fig indd afdesign afphoto procreate usdz obj glb gltf blend stl eps xd')
+register('design', artworkExtensions)
+register('design', 'indd usdz obj glb gltf blend stl')
 register('video', 'mp4 m4v', 'video/mp4')
 register('video', 'mov', 'video/quicktime')
 register('video', 'webm', 'video/webm')
@@ -210,8 +213,8 @@ export function createLibrary(home = homedir()) {
   function locations(input, state, aliases) {
     return macLocations(current, input, state, aliases)
   }
-  function images(input, aliases) {
-    return macImages(current, input, aliases)
+  function images(input, aliases, links) {
+    return macImages(current, input, aliases, links)
   }
   async function preview({ id, page = 1, pdfText = false, thumbnail = false, review = false }, signal, ownerSignal) {
     const record = current?.byID.get(id)

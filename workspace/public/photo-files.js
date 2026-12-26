@@ -11,14 +11,29 @@ const movies = {
   mp4: 'mp4', m4v: 'mp4', mov: 'quicktime', webm: 'webm', mpg: 'mpeg', mpeg: 'mpeg',
   mkv: 'x-matroska', avi: 'x-msvideo', mts: 'mp2t', m2ts: 'mp2t', '3gp': '3gpp', ogv: 'ogg',
 }
-const raw = new Set('arw cr2 cr3 crw dng erf fff iiq kdc mrw nef nrw orf pef raf raw rw2 sr2 srf srw x3f'.split(' '))
+const raw = new Set(('3fr ari arw bay cap cin cr2 cr3 crw cs1 dc2 dcr dng erf fff gpr iiq k25 kdc mdc mef mos mrw ' +
+  'nef nrw orf ori pef ptx pxn raf raw rw2 rwl rwz sr2 srf srw x3f').split(' '))
+// Preserve the Design category in Files for native artwork. These sources
+// can be reviewed alongside their published renditions without decoding
+// them. Leave page-layout documents and 3D scenes out of the image queue.
+export const artworkExtensions = new Set('afdesign afphoto ai ait cdr cgm eps epsf epsi fig odg procreate sketch xd'.split(' '))
+// Listing is deliberately broader than decoding. Share this extension list
+// across Files, project assets, Mac review, Gather and File Station. A name
+// alone never makes an original eligible for a new kind of preview.
+export const stillExtensions = new Set([...Object.keys(images), ...raw,
+  ...artworkExtensions,
+  ...('aseprite avifs bpg clip cur dds dib dpx emf exr farbfeld fit fits fts hdr heics heifs icb icns ico iff ' +
+    'insp j2c j2k jfi jif jng jp2 jpc jpf jpm jps jpx jxr kra ktx ktx2 mng mpo ora pam pbm pcx pfm pgm pic pict pjpe ' +
+    'pjpeg pnm ppm psb psd pspimage pxd pxm qoi ras rgb rgba sai sai2 sgi svg svgz tga vda vst wbmp wdp wmf xbm xcf xpm').split(' ')])
+const extension = name => name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toLowerCase()
+export const stillImage = item => stillExtensions.has(extension(item.name))
 const companions = new Set(['xmp', 'aae', 'acr', 'dop', 'thm', 'pp3', 'arp', 'rrdata', 'redlamp', 'lrv', 'srt', 'json'])
 const mib = 1024 * 1024
 
 export function describePhoto(item) {
-  const ext = item.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toLowerCase()
+  const ext = extension(item.name)
   const kind = Object.hasOwn(images, ext) ? 'photo' : Object.hasOwn(movies, ext) ? 'video'
-    : raw.has(ext) ? 'raw' : companions.has(ext) ? 'sidecar' : 'other'
+    : raw.has(ext) ? 'raw' : stillExtensions.has(ext) ? 'still' : companions.has(ext) ? 'sidecar' : 'other'
   return {
     title: item.name, format: ext?.toUpperCase() || 'File', kind, video: kind === 'video',
     mime: kind === 'photo' ? `image/${images[ext]}` : kind === 'video' ? `video/${movies[ext]}` : '',
@@ -225,6 +240,7 @@ async function prepareRaw(item, job) {
 export async function preparePhoto(item, job) {
   job.throwIfAborted()
   if (!item.size) item.issue = 'Empty file'
+  else if (item.kind === 'still') item.issue = `${item.format} · Listed only`
   else if (item.kind === 'other') item.issue = 'Unknown format · Listed only'
   else if (item.kind === 'sidecar') item.issue = 'Companion file · Listed only'
   if (item.issue) return

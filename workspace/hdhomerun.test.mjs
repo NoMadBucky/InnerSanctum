@@ -5,7 +5,7 @@ import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { hdHomeRunSource } from './hdhomerun.mjs'
+import { checkChannel, hdHomeRunSource } from './hdhomerun.mjs'
 
 const config = { host: '192.168.0.48', deviceId: '10AB00CD', access: 'both' }
 const signal = new AbortController().signal
@@ -80,6 +80,7 @@ test('HDHomeRun requires a private owner-only binding, exact device ID and expli
   writeFileSync(path, JSON.stringify(config))
   const reader = open()
   assert.ok(reader.available(false) && reader.available(true))
+  assert.equal(reader.available(), false)
   chmodSync(path, 0o640)
   assert.equal(open(), undefined)
   assert.equal(reader.available(true), false)
@@ -108,7 +109,8 @@ test('HDHomeRun verifies discovery before each fixed GET and returns only recept
   const result = await unit.source(signal, true, 'lineup')
   assert.ok(result.checked >= status.checked && result.checked <= Date.now())
   assert.deepEqual(result, { checked: result.checked, channels: [
-    { number: '3.2', name: 'Arts & TV' }, { number: '3.10', name: 'Café' }, { number: '10.1', name: 'North' },
+    { number: '3.2', name: 'Arts & TV', favorite: false }, { number: '3.10', name: 'Café', favorite: true },
+    { number: '10.1', name: 'North', favorite: true },
   ] })
   assert.deepEqual(unit.requests.map(req => req.url), ['/discover.json', '/status.json', '/discover.json', '/lineup.json'])
   for (const req of unit.requests) {
@@ -116,6 +118,27 @@ test('HDHomeRun verifies discovery before each fixed GET and returns only recept
     assert.equal(req.headers.host, config.host)
     assert.deepEqual(Object.keys(req.headers).sort(), ['accept', 'connection', 'host'])
   }
+})
+
+test('channel shortcuts require a fresh unique station and spare capacity on the approved dashboard', async t => {
+  const unit = await tuner(t, 'local')
+  const ready = (remote = false, number = '3.10', station = 'Café') => checkChannel(unit.source, signal, remote, number, station)
+  assert.equal(await ready(true), false)
+  assert.equal(unit.requests.length, 0)
+  assert.equal(await ready(), true)
+  assert.deepEqual(unit.requests.map(r => r.url), ['/discover.json', '/lineup.json', '/discover.json', '/status.json'])
+  assert.equal(await ready(false, '3.1'), false)
+  assert.equal(await ready(false, '3.10', 'Old station'), false)
+  unit.data['/lineup.json'] = [...lineup, lineup[1]]
+  assert.equal(await ready(), false)
+  unit.data['/lineup.json'] = [{ ...lineup[1], Tags: 'notfavorite,drm', Favorite: '1' }]
+  assert.equal((await unit.source(signal, false, 'lineup')).channels[0].favorite, false)
+  unit.data['/status.json'] = [idle[0], { ...idle[1], Other: true }]
+  assert.equal(await ready(), false)
+  unit.data['/status.json'] = idle.map(item => ({ ...item, NetworkRate: 100 }))
+  assert.equal(await ready(), false)
+  unit.config = null
+  assert.equal(await ready(), false)
 })
 
 test('HDHomeRun rejects changed or ambiguous names, hardware, file permissions and audiences', async t => {
@@ -182,6 +205,7 @@ test('HDHomeRun never follows a redirect or accepts partial, oversized or non-JS
   for (const reply of [
     res => res.writeHead(302, { Location: '/stream' }).end(),
     res => res.writeHead(206).end(JSON.stringify(device)),
+    res => res.writeHead(200, { 'Content-Range': 'bytes 0-99/200' }).end(JSON.stringify(device)),
     res => res.writeHead(200, { 'Content-Type': 'text/plain' }).end(JSON.stringify(device)),
     res => res.writeHead(200, { 'Content-Encoding': 'gzip' }).end(JSON.stringify(device)),
     res => res.end(JSON.stringify(device) + ' '.repeat(16384)),

@@ -15,6 +15,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright-core'
 import { start } from './server.mjs'
 import { compareHours } from './airthings.mjs'
+import { auraFrame } from './aura.mjs'
 import { blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
 import { canonFixture, jpeg as fixtureJpeg, large as canonOffset } from './canon-fixture.mjs'
@@ -31,11 +32,14 @@ import { homeAssistantSource } from './home-assistant.mjs'
 import { houseStudy } from './house-study.mjs'
 import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
+import { knowledgePage } from './knowledge-page.mjs'
 import { createLibrary } from './library.mjs'
 import { nestCredential, nestSource } from './nest.mjs'
+import { networkDeviceSource } from './network-devices.mjs'
 import { networkInventorySource } from './network-inventory.mjs'
 import { oasisSource } from './oasis.mjs'
 import { planning } from './planning.mjs'
+import { plexSource } from './plex.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
 import { photoSample, samplePreviews } from './photo-samples/catalog.mjs'
 import { writePhotoInventory } from './public/photo-inventory.js'
@@ -88,7 +92,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
     await fetch(origin + '/house.js'), await fetch(origin + '/house.css'), await fetch(origin + '/home-devices.js'), await fetch(origin + '/hdhomerun.js'),
-    await fetch(origin + '/room-presence.js'),
+    await fetch(origin + '/room-presence.js'), await fetch(origin + '/aura.js'), await fetch(origin + '/aura-share.js'),
+    await fetch(origin + '/plex.js'),
     await fetch(origin + '/oasis.js'), await fetch(origin + '/oasis.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
     await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
@@ -104,20 +109,22 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/trending.js'), await fetch(origin + '/trending.css'),
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
     await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
+    await fetch(origin + '/quick-notes.js'), await fetch(origin + '/daybook.js'),
     await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/lake.js'), await fetch(origin + '/nas.js'),
     await fetch(origin + '/house-model.css'), await fetch(origin + '/house-model.js'), await fetch(origin + '/house-scene.js'),
     await fetch(origin + '/projector.js'), await fetch(origin + '/projector.css'), await fetch(origin + '/projector-commands.js'),
     await fetch(origin + '/photo-sample.css'), await fetch(origin + '/photo-sample.js'),
     await fetch(origin + '/photo-gather.css'), await fetch(origin + '/photo-gather.js'),
     await fetch(origin + '/photo-review.css'), await fetch(origin + '/photo-review.js'),
-    await fetch(origin + '/photo-progress.js'), await fetch(origin + '/review-sources.js'),
+    await fetch(origin + '/photo-progress.js'), await fetch(origin + '/review-sources.js'), await fetch(origin + '/review-projects.js'),
+    await fetch(origin + '/review-tags.js'), await fetch(origin + '/review-picker.js'), await fetch(origin + '/review-viewer.js'),
     await fetch(origin + '/photo-formats.js'),
     await fetch(origin + '/photo-files.js'), await fetch(origin + '/photo-inventory.js'), await fetch(origin + '/photo-metadata.js'),
     await fetch(origin + '/feeds.js'), await fetch(origin + '/photos.js'), await fetch(origin + '/photos.css'),
     await fetch(origin + '/spaces.js')]) {
     assert.equal(response.status, 200)
     const text = await response.text()
-    assert.doesNotMatch(text, /homeassistant\.local|home-assistant\.json|room-presence\.json|presence\/reader\.py|hdhomerun\.json|hdhr-[\da-f]{8}|DeviceAuth|TargetIP|\/lineup\.json/i)
+    assert.doesNotMatch(text, /homeassistant\.local|home-assistant\.json|room-presence\.json|presence\/reader\.py|hdhomerun\.json|hdhr-[\da-f]{8}|DeviceAuth|TargetIP|\/lineup\.json|aura\.json/i)
     assert.doesNotMatch(text,
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com|house\.json|place:(?:yard|water)|\.webp\?place|sunbeams|gibbon-river|Tetons/i)
   }
@@ -144,6 +151,9 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/home-assistant', '/home-assistant.mjs', '/home-assistant.json',
     '/room-presence', '/room-presence.mjs', '/room-presence.json', '/presence/reader.py', '/presence/uv.lock',
     '/hdhomerun', '/hdhomerun.mjs', '/hdhomerun.json', '/discover.json', '/status.json', '/lineup.json',
+    '/plex', '/plex.json', '/plex.mjs', '/device-json.mjs', '/home-assistant-movie-night.yaml', '/check-movie-night.py',
+    '/living-room-preview.mjs', '/preview/Inner-Sanctum-Living-Room.html', '/preview/Inner-Sanctum-Home-Assistant-options.pdf',
+    '/aura', '/aura.mjs', '/aura.json',
     '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
     '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
     '/projector', '/projector.mjs', '/projector-tour.mjs', '/projector/loop.mjs', '/projector/controller.py', '/projector/device.py', '/device.json', '/key.pem',
@@ -164,7 +174,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/sure/manage.mjs', '/sure/ledger.rb', '/sure/persistent.yaml', '/sure/connection.mjs', '/sure/backup.mjs',
     '/sure/gateway.conf', '/sure/reader.cnf', '/sure/service.mjs', '/sure/rehearse.mjs', '/sure/instance.json',
     '/sure/household.rb', '/sure/trial.mjs', '/sure/recovery.rb', '/sure/statements.mjs', '/preview/Finance.html', '/atproto-spaces.md',
-    '/knowledge', '/knowledge.mjs', '/knowledge-access.json', '/knowledge-sample.mjs', '/preview/Knowledge.html',
+    '/knowledge', '/knowledge.mjs', '/knowledge-access.json', '/knowledge-archive-access.json', '/knowledge-archive.mjs',
+    '/knowledge-page.mjs', '/knowledge-sample.mjs', '/preview/Knowledge.html',
     '/knowledge-sources.md', '/mailbox.md', '/logic-pro.md',
     '/local-llm.md', '/docs/home-design.md', '/docs/3d-home.md',
     '/planning-preview.html', '/barry-feeds.opml', '/planning.json', '/planning', '/reading', '/calendar', '/events.mjs',
@@ -177,7 +188,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
-    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge', '/hdhomerun', '/room-presence',
+    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge', '/hdhomerun', '/plex', '/room-presence',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-inventory', '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
@@ -874,8 +885,8 @@ async function checkKnowledgeSample(t, engine, executablePath) {
   assert.deepEqual(errors, [])
 }
 
-async function withAuthenticator(t) {
-  const browser = await chromium.launch({ executablePath })
+async function withAuthenticator(t, args) {
+  const browser = await chromium.launch({ executablePath, args })
   t.after(() => browser.close())
   const context = await browser.newContext()
   const page = await context.newPage()
@@ -893,15 +904,18 @@ async function addAuthenticator(page) {
   })
 }
 
-async function enrolledPage(t, options = {}, prepare) {
+async function enrolledPage(t, { loopbackTLS, ...options } = {}, prepare) {
   const setup = await fixture(t, options)
   const { origin, launcher } = setup
-  const page = await withAuthenticator(t)
+  // Browser cancellation must propagate to the listener for command tests.
+  // Playwright's buffered route.fulfill() proxy cannot forward a disconnect.
+  const args = options.tailnet && loopbackTLS ? await streamProxy(t, setup.server, dirname(launcher), {}) : undefined
+  const page = await withAuthenticator(t, args)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   t.after(() => assert.deepEqual(errors, []))
   const click = name => page.getByRole('button', { name, exact: true }).click()
-  if (options.tailnet) await simulateProxy(page, setup.server)
+  if (options.tailnet && !args) await simulateProxy(page, setup.server)
   await prepare?.(page, origin)
   await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
   await page.waitForURL(origin + '/')
@@ -1041,6 +1055,109 @@ test('Knowledge graph: the private HTTPS listener checks its own access, clears 
   assert.deepEqual(requests, [true, true, true])
   await page.unrouteAll({ behavior: 'wait' })
 })
+
+function archiveFixture() {
+  const record = { source: 'Obsidian', id: 'o1234567890abcdef', title: 'Orchard', kind: 'Note', group: 'Garden',
+    aliases: ['Pommes'], tags: ['spring'], date: '2025-02-25', dateFrom: 'Journal filename' }
+  const root = { id: 'index', type: 'Archive index', title: 'Personal archive', virtual: true, tags: [] }
+  const source = { id: 'source', type: 'Archive source', title: 'Obsidian', virtual: true, tags: [] }
+  const book = { id: 'books/1234567', type: 'Book', title: 'An orchard guide', tags: [], archive: record }
+  const page = { id: 'notion', type: 'Notion', title: '</script><img src=x> orchard', virtual: true, tags: [],
+    archive: { source: 'Notion', id: 'p4:r2', kind: 'CSV row', group: 'Garden', title: 'Orchard' } }
+  return { archive: { root: root.id, date: '2025-05-08', matched: 1, stale: 0, possible: 1, sources: { Obsidian: 1, Notion: 1 } },
+    nodes: [root, source, book, page], links: [
+      { source: root.id, target: source.id, via: ['Source'] },
+      { source: source.id, target: book.id, via: ['Collection member'] },
+      { source: book.id, target: page.id, via: ['Page link'] },
+    ] }
+}
+
+for (const scope of ['local', 'tailnet']) {
+  test(`Knowledge graph: ${scope} archive search, source navigation, revocation and lock`, browserOptions, async t => {
+    const isRemote = scope === 'tailnet'
+    let allowed = true
+    const knowledge = async (signal, remote) => {
+      assert.equal(remote, isRemote)
+      return allowed ? archiveFixture() : { nodes: [{ id: 'lake', type: 'Place', title: 'Lake', tags: [] }], links: [] }
+    }
+    const { page, snapshot } = await enrolledPage(t, { knowledge, ...(isRemote && { tailnet }) })
+    assert.doesNotMatch(JSON.stringify(snapshot), /Pommes|books\/1234567/)
+    if (isRemote) await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => { location.hash = 'knowledge' })
+    await page.locator('#kg-personal').click()
+    const title = page.locator('#kg-detail h2')
+    await title.getByText('Personal archive').waitFor()
+    await page.locator('.kg-links .kg-row').click()
+    await page.getByRole('button', { name: 'Browse all Obsidian records' }).click()
+    assert.equal(await page.locator('#kg-origin').inputValue(), 'Obsidian')
+    assert.equal(await page.locator('#kg-match').innerText(), '1 result')
+    const query = page.locator('#kg-query')
+    await query.fill('pommes 2025-02 spring')
+    await query.press('Enter')
+    assert.equal(await title.textContent(), 'An orchard guide')
+    assert.match(await page.locator('#kg-detail').innerText(), /books\/1234567.md/)
+    assert.equal(await page.locator('.kg-record a').count(), 0)
+    await page.locator('.kg-links .kg-row').click()
+    assert.equal(await title.textContent(), '</script><img src=x> orchard')
+    assert.equal(await page.locator('#kg-detail img').count(), 0)
+    assert.doesNotMatch(await page.locator('#kg-detail').innerText(), /\.md/)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true)
+    await page.locator('#kg-archive').click()
+    assert.equal(await title.textContent(), 'Personal archive')
+    await query.fill('orchard')
+    await page.locator('#kg-origin').selectOption('Notion')
+    assert.equal(await page.locator('#kg-matches .kg-row').count(), 1)
+    assert.match(await page.locator('#kg-matches').innerText(), /p4:r2/)
+    allowed = false
+    await page.locator('#kg-personal').click()
+    await title.getByText('Lake').waitFor()
+    assert.equal(await page.locator('#kg-archive').isVisible(), false)
+    assert.equal(await page.locator('#kg-origin option').count(), 0)
+    assert.doesNotMatch(await page.content(), /Pommes|p4:r2|2025-05-08/)
+    allowed = true
+    await page.locator('#kg-personal').click()
+    await title.getByText('Personal archive').waitFor()
+    await query.fill('Pommes')
+    await page.locator('#relock').click()
+    await page.locator('#workspace').waitFor({ state: 'detached' })
+    assert.doesNotMatch(await page.content(), /Pommes|p4:r2|2025-05-08/)
+    if (isRemote) await page.unrouteAll({ behavior: 'wait' })
+  })
+}
+
+test('Knowledge graph: standalone archive opens exact local cards without fetching or interpreting source content',
+  browserOptions, async t => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-archive-fixture-')))
+    t.after(() => rmSync(home, { recursive: true, force: true }))
+    const archive = join(home, 'Knowledge archive - 2025-05-08'), output = join(home, 'viewer')
+    mkdirSync(archive)
+    mkdirSync(output)
+    const viewer = join(output, 'Start here.html'), source = join(archive, 'Start here.html')
+    writeFileSync(viewer, knowledgePage(archiveFixture()))
+    writeFileSync(source, '<title>Card viewer</title>')
+    const browser = await chromium.launch({ executablePath })
+    t.after(() => browser.close())
+    const page = await browser.newPage({ offline: true })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('request', request => { if (/^https?:/.test(request.url())) errors.push(request.url()) })
+    await page.goto(pathToFileURL(viewer).href)
+    await page.locator('#kg-detail h2').getByText('Personal archive').waitFor()
+    const input = page.locator('#kg-query')
+    await input.fill('p4:r2')
+    await input.press('Enter')
+    assert.equal(await page.locator('#kg-detail h2').textContent(), '</script><img src=x> orchard')
+    assert.equal(await page.locator('#kg-detail img').count(), 0)
+    const next = page.context().waitForEvent('page')
+    await page.locator('.kg-record a').click()
+    const card = await next
+    await card.waitForLoadState()
+    assert.equal(card.url(), `${pathToFileURL(source).href}#p4:r2`)
+    assert.equal(await card.evaluate(() => window.opener === null), true)
+    await page.locator('#reset').click()
+    await page.locator('#kg-detail h2').getByText('Personal archive').waitFor()
+    assert.deepEqual(errors, [])
+  })
 
 test('Knowledge graph: closing the graph cancels the pending reader and the example remains available without WebGL',
   browserOptions, async t => {
@@ -2453,7 +2570,9 @@ test('Home: phone Orb keeps search and matches in reach and preserves the map, f
     assert((await results.boundingBox()).y < (await orbit.boundingBox()).y)
     await match.focus()
     await page.setViewportSize({ width: 1280, height: 860 })
-    await page.locator('.compass-body > #orbit :focus').waitFor()
+    // Phone search also puts the focused map directly under .compass-body,
+    // but after the results. Wait for the desktop media query to move it.
+    await page.locator('.compass-body > #orbit:first-child :focus').waitFor()
     assert((await orbit.boundingBox()).x < (await search.boundingBox()).x)
     await search.clear()
     await page.setViewportSize({ width: 390, height: 844 })
@@ -6869,6 +6988,189 @@ test('plans check source-qualified selections, revisions, valid dates and privat
   assert.equal(readFileSync(file, 'utf8'), 'broken')
 })
 
+test('private quick notes preserve old plans, enforce project and revision checks, and open no URLs', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-quick-notes-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'planning.json')
+  const legacy = { revision: 5, plans: [], steps: [{ id: 'personal:1234567', next: 'Inspect artwork', follow: '' }], saved: [] }
+  writeFileSync(file, JSON.stringify(legacy), { mode: 0o600 })
+  const session = { pages: new Set(['bijou']) }
+  const change = { action: 'note', revision: 5, id: '', text: 'Look at the poster 🎞️', alias: 'bijou',
+    url: 'https://example.org/poster', archived: false }
+  const request = fields => planning(directory, { ...change, ...fields }, session)
+  assert.deepEqual(request({ action: 'list' }).result, { ...legacy, notes: [] })
+  assert.deepEqual(JSON.parse(readFileSync(file)), legacy)
+  for (const invalid of [{ alias: 'unknown' }, { alias: '__proto__' }, { archived: 1 }, { text: ' ' },
+    { text: 'a'.repeat(2001) }, { text: '\0' }, { text: '\ud800' }, { url: 'file:///etc' },
+    { url: 'javascript:alert(1)' }, { url: 'https://user:password@example.org/' }, { url: 'http://example.org\\suffix' }]) {
+    assert.equal(request(invalid).status, 400)
+  }
+  assert.equal(request({ id: 'unknown' }).status, 409)
+  const saved = request({ body: 'unrelated', updated: 4 })
+  assert.equal(saved.status, 200)
+  const [note] = saved.result.notes
+  assert.deepEqual(Object.keys(note).sort(), ['alias', 'archived', 'id', 'text', 'updated', 'url'])
+  assert.ok(note.updated > 4)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.equal(request({ id: note.id }).status, 409)
+  const archived = request({ revision: 6, id: note.id, text: 'Edit', archived: true, url: '' })
+  assert.equal(archived.result.notes.length, 1)
+  assert.equal(archived.result.notes[0].archived, true)
+  assert.equal(request({ revision: 7, action: 'remove-note', id: '' }).status, 400)
+  assert.deepEqual(request({ revision: 7, action: 'remove-note', id: note.id }).result, { ...legacy, revision: 8, notes: [] })
+  const full = Array.from({ length: 500 }, () => ({ ...note, id: crypto.randomUUID() }))
+  writeFileSync(file, JSON.stringify({ ...legacy, notes: full }))
+  assert.equal(request({}).status, 422)
+  assert.equal(request({ id: full.at(-1).id, text: 'Updated in place' }).status, 200)
+  writeFileSync(file, JSON.stringify({ ...legacy, notes: [note, note] }))
+  assert.equal(request({ action: 'list' }).status, 503)
+  assert.equal(request({}).status, 503)
+})
+
+for (const secure of [false, true]) {
+  test(`Home shortcuts (${secure ? 'private HTTPS' : 'localhost'}): Today, Continue, quick notes and connected projects`,
+    browserOptions, async t => {
+      const items = [
+        { id: 'personal:1234567', title: 'Inspect the print', status: 'Pending', project: 'bijou', due: '2020-05-01', order: 1 },
+        { id: 'work:1234567', title: 'Delegated proof', status: 'Pending', assignment: 'others', project: 'bho', due: '2020-05-01', order: 1 },
+      ]
+      const tasks = ({ action }) => {
+        assert.equal(action, 'list')
+        return { status: 200, result: { items, order: { ids: [items[0].id] }, unavailable: [], writable: ['personal'], workProject: 'bho' } }
+      }
+      const now = new Date()
+      const date = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+      let loads = 0
+      const calendar = () => {
+        loads++
+        return { events: [{ title: 'Proofs and mounts', start: date, end: '2099-01-01' }] }
+      }
+      const outside = []
+      const { page, click, origin } = await enrolledPage(t, { tasks, calendar, tailnet: secure ? tailnet : undefined }, async page => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        page.on('request', r => { if (r.url().includes('example.org')) outside.push(r.url()) })
+      })
+      const editor = page.locator('#plan-editor'), start = page.locator('#start-items'), notes = page.locator('#note-list')
+      const save = async () => {
+        await editor.getByRole('button', { name: 'Save', exact: true }).click()
+        await editor.waitFor({ state: 'hidden' })
+      }
+      const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll('dialog[open]')].every(d => d.scrollWidth <= d.clientWidth)))
+      await page.locator('#start-today small').getByText(/1 due · 1 highlighted · 1 scheduled/).waitFor()
+      await page.locator('#start-today').click()
+      assert.match(await start.innerText(), /Inspect the print[\s\S]*Overdue[\s\S]*Proofs and mounts/)
+      assert.doesNotMatch(await start.innerText(), /Delegated proof/)
+      await click('Close shortcuts')
+      await page.locator('#clear-calendar').click()
+      await page.locator('#start-today').click()
+      assert.doesNotMatch(await start.innerText(), /Proofs and mounts/)
+      assert.match(await start.innerText(), /Calendar not loaded/)
+      await page.keyboard.press('Escape')
+      await page.locator('#quick-capture').click()
+      await editor.getByLabel('Note', { exact: true }).fill('Snowpetrel <img>\nCheck rights')
+      await editor.getByLabel('Related project').selectOption('bijou')
+      const url = editor.getByLabel('Web link (optional)')
+      await url.fill('https://user@example.org/private')
+      assert.equal(await url.evaluate(input => input.checkValidity()), false)
+      await url.fill('https://example.org/private')
+      await save()
+      await page.locator('#capture-status').getByText('Saved to Quick notes.').waitFor()
+      assert.equal(page.url(), origin + '/')
+      await page.keyboard.press('Control+k')
+      await page.locator('#jump').fill('Snowpetrel')
+      assert.equal(await page.locator('#jump-list button').count(), 0)
+      await page.locator('#jump').clear()
+      await click('Actions')
+      await page.locator('#jump-list').getByText('Find quick notes').click()
+      await notes.getByText(/Snowpetrel/).waitFor()
+      assert.equal(await notes.locator('img').count(), 0)
+      assert.equal(await notes.locator('a[target=_blank]').getAttribute('rel'), 'noopener noreferrer')
+      await click('Draft task')
+      assert.equal(await page.locator('#task-text').inputValue(), 'Check rights\n\nhttps://example.org/private')
+      assert.equal(await page.locator('#task-destination').inputValue(), 'bijou')
+      await click('Close task')
+      await page.locator('#note-search').fill('Mountains')
+      assert.equal(await notes.locator('article').count(), 0)
+      await page.locator('#note-search').fill('Bijou rights')
+      await notes.getByRole('link', { name: 'Bijou' }).click()
+      await page.locator('#project-title').getByText('Bijou').waitFor()
+      assert.equal(await page.locator('#back').textContent(), 'Quick notes')
+      await click('Capture a note')
+      assert.equal(await editor.getByLabel('Related project').inputValue(), 'bijou')
+      await editor.getByLabel('Web link (optional)').fill('https://example.org/negative')
+      await save()
+      await click('Quick notes · 2')
+      assert.equal(await page.locator('#note-project').inputValue(), 'bijou')
+      await notes.getByText('example.org', { exact: true }).waitFor()
+      assert.equal(await page.locator('#note-search').inputValue(), '')
+      await notes.locator('article').first().getByText('Edit note').click()
+      await editor.getByLabel('Show in').selectOption('archived')
+      await save()
+      assert.equal(await notes.locator('article').count(), 1)
+      await page.locator('#note-status').selectOption('archived')
+      await notes.getByText('Archived').waitFor()
+      await notes.getByRole('link', { name: 'Bijou' }).click()
+      await click('Open tasks · 1')
+      await page.locator('#tasks-title:focus').waitFor()
+      assert.equal(await page.locator('#task-project').inputValue(), 'bijou')
+      assert.doesNotMatch(await page.locator('#task-list').innerText(), /Delegated/)
+      await page.locator('#go-home').click()
+      await page.locator('#start-continue').click()
+      assert.deepEqual((await start.locator('strong').allTextContents()).slice(0, 3), ['Tasks', 'Bijou', 'Quick notes'])
+      await start.getByText('Bijou', { exact: true }).click()
+      await page.locator('#project-title:focus').waitFor()
+      await page.keyboard.press('Control+k')
+      await page.locator('#jump').fill('> capture')
+      await page.locator('#jump').press('Enter')
+      await editor.waitFor()
+      assert.equal(await editor.getByLabel('Related project').inputValue(), 'bijou')
+      await click('Close plan editor')
+      await page.locator('#go-home').click()
+      await page.locator('#start-projects').click()
+      const rows = page.locator('#plan-rows')
+      await rows.locator('.plan-row').first().waitFor()
+      await rows.getByRole('button', { name: 'Edit plan: Bijou' }).click()
+      await editor.getByLabel('Where it stands').fill('Notebook action')
+      await editor.getByLabel('Review on').fill('2020-01-09')
+      await save()
+      await page.locator('#plan-filter').selectOption('due')
+      assert.equal(await rows.locator('.plan-row').count(), 1)
+      await rows.getByText(/Registry ·/).click()
+      assert.ok(await rows.locator('details p').isVisible())
+      await page.locator('#plan-filter').selectOption('')
+      await page.locator('#plan-sort').selectOption('name')
+      await page.locator('#plan-search').fill('Notebook Bijou')
+      assert.equal(await rows.locator('.plan-row').count(), 1)
+      await page.setViewportSize({ width: 320, height: 680 })
+      await fits()
+      await page.locator('#plan-nav [href="#notes"]').click()
+      await notes.locator('article').first().waitFor()
+      await fits()
+      await notes.locator('article').first().getByText('Edit note').click()
+      await fits()
+      await click('Close plan editor')
+      await page.locator('#go-home').click()
+      await page.locator('#start-continue').click()
+      await fits()
+      await click('Clear recent destinations')
+      assert.equal(await page.locator('#start-continue small').textContent(), 'Photo review')
+      assert.equal(loads, 1)
+      assert.deepEqual(outside, [])
+      await click('Lock')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      assert.doesNotMatch(await page.content(), /Snowpetrel|Notebook action|Proofs and mounts/)
+      await click('Unlock with passkey')
+      await page.locator('#start-continue').click()
+      assert.doesNotMatch(await start.innerText(), /Recent in this tab/)
+      await start.getByText('Quick notes', { exact: true }).click()
+      await notes.getByText(/Snowpetrel/).waitFor()
+      await click('Lock')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+}
+
 test('the reader uses fixed public sources, filters EFF, rejects unsafe XML and keeps front-page order', async () => {
   const opml = readFileSync(join(import.meta.dirname, 'barry-feeds.opml'), 'utf8')
   assert.deepEqual([...opml.matchAll(/xmlUrl="([^"]+)"/g)].map(match => match[1]), feeds.map(([, url]) => url))
@@ -8758,7 +9060,7 @@ test('Photo review: a passive Mac listing uses private temporary IDs and retires
     await click('Close photo review dialog')
     assert.match(await detail.innerText(), /Pictures\/Poppy.png[\s\S]*Dimensions[\s\S]*1 × 1/)
     await click('Mark integrated')
-    assert.equal(await grid.getByText('Poppy.png').count(), 0)
+    await grid.getByText('Poppy.png').waitFor({ state: 'detached' })
     await click('Show album picks')
     assert.deepEqual(seen.filter(req => req.view), [{ ...list, offset: 0 }])
     assert.ok(seen.filter(req => req.id).every(req => first.items.some(i => i.preview && i.id === req.id)))
@@ -8773,6 +9075,476 @@ test('Photo review: a passive Mac listing uses private temporary IDs and retires
     assert.match(await grid.locator('button').filter({ hasText: 'Poppy.png' }).innerText(), /Integrated/)
     await click('Lock')
     assert.doesNotMatch(await page.content(), /Poppy\.png|Unsupported.raf/)
+  })
+
+for (const secure of [false, true]) {
+  test(`Photo review (${secure ? 'private HTTPS' : 'localhost'}): project use, unsupported formats, autosave, link changes and lock`,
+    browserOptions, async t => {
+      const { library, write, journal } = sampleMac(t)
+      const file = write(`${journal}/Cover.psb`, 'Original layers')
+      write(`${journal}/Design/BijouMetal-preview.png`, samplePNG)
+      write('Pictures/Field trip/Bijou-stills.JP2', 'Copy to review')
+      write('Pictures/Field trip/Illustration.ai', 'Original vector')
+      const { items: [cover] } = await library.list({ view: 'assets', alias: 'bijou', query: 'Cover.psb' })
+      const { items: [camera] } = await library.list({ view: 'assets', alias: 'bijou', query: 'Camera.png' })
+      const { items: [vector] } = await library.list({ view: 'files', kind: 'design', query: 'Illustration.ai' })
+      const requests = []
+      const { origin, server, page, click, grant } = await enrolledPage(t, { library, tailnet: secure ? tailnet : undefined }, async page => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        page.on('request', req => {
+          if (/\/(?:photo-progress|library\/preview)$/.test(req.url())) requests.push(req.postDataJSON())
+        })
+      })
+      const send = (path, fields) => forward(server, new URL(origin).host, path, JSON.stringify({ grant, ...fields }), origin)
+      const display = { role: 'proof', version: '', note: 'Private provenance', featured: false,
+        relations: [{ to: vector.id, kind: 'derived', reason: 'Private source' }],
+        projects: [{ to: 'landing', kind: 'uses', reason: 'Internal reason' }] }
+      assert.equal((await send('/universe', { action: 'file', revision: 0, id: cover.id, display })).status, 200)
+      const projectCover = { accent: 'amber', start: 'assets', purpose: '', relations: [], cover: camera.id }
+      assert.equal((await send('/universe', { action: 'project', revision: 1, alias: 'bijou', display: projectCover })).status, 200)
+      const list = JSON.parse((await send('/library', { view: 'images' })).body)
+      const layer = list.items.find(row => row.name === 'Cover.psb')
+      assert.deepEqual(layer.links, ['landing'])
+      assert.equal(layer.preview, false)
+      assert.equal(list.items.find(row => row.id === camera.id).cover, true)
+      assert.deepEqual(list.items.find(row => row.id === vector.id).relatedProjects, ['bijou', 'landing'])
+      assert.doesNotMatch(JSON.stringify(list), /Private provenance|Internal reason|Private source|derived/)
+      assert.equal((await send('/photo-progress', { action: 'load' })).status, 403)
+      await page.locator('#open-review').click()
+      const grid = page.locator('#review-grid'), detail = page.locator('#review-detail')
+      const project = page.locator('#review-project'), saved = page.locator('#review-save-note')
+      const dialog = page.locator('#review-body')
+      await grid.getByText('Cover.psb').waitFor()
+      await project.selectOption(':shared')
+      assert.deepEqual(await grid.locator('strong').allTextContents(), ['Cover.psb'])
+      assert.match(await grid.innerText(), /2 projects · Bijou, Landing/)
+      await project.selectOption(':covers')
+      assert.deepEqual((await grid.locator('strong').allTextContents()).sort(), ['BijouMetal-preview.png', 'Camera.png'])
+      await grid.getByText('BijouMetal-preview.png').click()
+      await detail.getByText('Project folder · Catalog poster path').waitFor()
+      await click('Open BijouMetal-preview.png')
+      await dialog.locator('.pr-viewer-use').getByText(/Linked: Bijou \(catalog poster path\)/).waitFor()
+      await page.keyboard.press('Escape')
+      await click('Flag image')
+      await dialog.getByText('Catalog poster path: Bijou', { exact: true }).waitFor()
+      await click('Cancel')
+      await project.selectOption('')
+      await grid.getByText('Camera.png').click()
+      await detail.getByText('Project folder · Project cover').waitFor()
+      await click('Open Camera.png')
+      await dialog.locator('.pr-viewer-use').getByText(/Linked: Bijou \(project cover\)/).waitFor()
+      await page.keyboard.press('Escape')
+      await grid.getByLabel('Select Camera.png').check()
+      await grid.getByLabel('Select Illustration.ai').check()
+      await click('Flag selected')
+      await dialog.getByText('Project cover: Bijou', { exact: true }).waitFor()
+      await dialog.getByText('Check files and project use').click()
+      const art = dialog.locator('.pr-choice').filter({ hasText: 'Illustration.ai' })
+      assert.match(await art.innerText(), /No recorded link · Suggested: Bijou, Landing/)
+      await dialog.locator('.pr-choice').filter({ hasText: 'Camera.png' }).getByRole('checkbox').uncheck()
+      assert.equal(await dialog.getByText('Project cover: Bijou', { exact: true }).count(), 0)
+      await click('Cancel')
+      await click('Clear selection')
+      await grid.getByText('Illustration.ai').click()
+      assert.equal(await detail.getByText('Related file in File X-Ray', { exact: true }).count(), 2)
+      await page.locator('#review-format').selectOption('AI')
+      await click('Review suggestions · 1')
+      await dialog.getByLabel('All for Landing').uncheck()
+      await dialog.getByText('1 link across 1 image').waitFor()
+      await click('Confirm links')
+      await detail.getByText('Confirmed in Review').waitFor()
+      assert.match(await detail.innerText(), /Suggested · Landing/)
+      await click('Undo project change · 1')
+      await detail.getByText('Suggested · Bijou').waitFor()
+      await click('Clear filters')
+      await grid.getByText('Cover.psb').click()
+      assert.match(await detail.innerText(), /Bijou[\s\S]*Project folder[\s\S]*Landing[\s\S]*File X-Ray/)
+      await page.locator('#review-format').selectOption('PSB')
+      await page.locator('#review-all').check()
+      assert.ok(await page.locator('#review-bulk').isDisabled())
+      assert.ok(await page.locator('#review-integrate').isDisabled())
+      assert.ok(await page.locator('#review-choices').isHidden())
+      await click('Link projects')
+      await dialog.getByLabel('Bijou', { exact: true }).check()
+      await dialog.getByLabel('Landing', { exact: true }).check()
+      await click('Link to selection')
+      await detail.getByText('File X-Ray · Confirmed in Review').waitFor()
+      await page.locator('#review-all').check()
+      await click('Saved project choices')
+      await click('Check all')
+      await dialog.getByText('2 choices across 1 image').waitFor()
+      await click('Reset checked choices')
+      await detail.getByText('File X-Ray', { exact: true }).waitFor()
+      await detail.getByText('Project folder', { exact: true }).waitFor()
+      assert.doesNotMatch(await detail.innerText(), /Confirmed in Review/)
+      await page.locator('#review-all').check()
+      await click('Flag selected')
+      assert.match(await page.locator('#review-body').innerText(), /Linked: Bijou, Landing/)
+      await click('Flag for deletion')
+      await grid.getByText('Deletion candidate').waitFor()
+      await click('Images by project')
+      const landing = dialog.locator('.pr-project-list > div').filter({ hasText: 'Landing' })
+      // The project's own Logo.svg and the explicit use of Cover.psb are
+      // both recorded; only the related Illustration.ai is a suggestion.
+      assert.equal(await landing.locator('small').innerText(), '2 linked · 1 suggested')
+      await click('View archive and deletion candidates for Landing')
+      assert.equal(await project.inputValue(), 'landing')
+      assert.deepEqual(await grid.locator('strong').allTextContents(), ['Cover.psb'])
+      await click('Clear filters')
+      await page.locator('#review-format').selectOption('JP2')
+      await click('Review suggestions · 1')
+      await page.locator('#review-body summary').getByText('Project name in path', { exact: true }).waitFor()
+      await click('Confirm links')
+      await detail.getByText('Confirmed in Review').waitFor()
+      await page.locator('#review-all').check()
+      await click('Link projects')
+      await page.locator('#review-body').getByLabel('Design', { exact: true }).check()
+      await click('Link to selection')
+      await detail.getByRole('link', { name: 'Design' }).waitFor()
+      await saved.getByText('Autosaved privately.').waitFor()
+      const progress = requests.filter(body => body.action === 'save').at(-1).progress
+      assert.doesNotMatch(JSON.stringify(progress), /Cover|stills|Illustration|blob:|Provenance|Project folder|File X-Ray|landing/)
+      assert.equal(progress.version, 3)
+      assert.deepEqual(progress.places.flatMap(p => p.records).find(row => row[0] === layer.reviewKey)[4], { flag: 'delete' })
+      assert.equal(requests.filter(body => body.id === cover.id || body.id === vector.id).length, 0)
+      await detail.getByRole('link', { name: 'Bijou' }).click()
+      await page.locator('#project-title').getByText('Bijou').waitFor()
+      assert.equal(await page.locator('#back').getAttribute('href'), '#photos=review')
+      await page.locator('#back').click()
+      await detail.getByText('Bijou-stills.JP2', { exact: true }).waitFor()
+      assert.equal(await page.locator('#review-format').inputValue(), 'JP2')
+      assert.equal(await page.locator('#review-undo').isHidden(), true)
+      await detail.getByRole('link', { name: 'Bijou' }).click()
+      await click('Review project images')
+      await grid.getByText('Cover.psb').waitFor()
+      assert.equal(await project.inputValue(), 'bijou')
+      await grid.getByText('Bijou-stills.JP2').waitFor()
+      await grid.getByText('Cover.psb').click()
+      await click('Change flag')
+      assert.equal((await send('/universe', { action: 'reset-file', revision: 2, id: cover.id })).status, 200)
+      await click('Flag for archive')
+      await page.locator('#review-index-info').getByText(/Project links changed/).waitFor()
+      assert.equal(await grid.locator('button').count(), 0)
+      assert.ok(await page.locator('#review-dialog').isHidden())
+      await click('Read Mac index')
+      await grid.getByText('Cover.psb').click()
+      assert.doesNotMatch(await detail.innerText(), /Landing/)
+      await detail.getByText('Deletion candidate').waitFor()
+      await click('Lock')
+      assert.doesNotMatch(await page.content(), /Cover\.psb|Bijou-stills\.JP2|Private provenance/)
+      await click('Unlock with passkey')
+      await page.locator('#open-review').click()
+      await grid.getByText('Cover.psb').waitFor()
+      await click('Deletion candidates · 1')
+      assert.equal(await grid.locator('button').count(), 1)
+      await click('Clear filters')
+      await project.selectOption('design')
+      await grid.getByText('Bijou-stills.JP2').waitFor()
+      assert.equal(readFileSync(file, 'utf8'), 'Original layers')
+      await click('Lock')
+      await page.locator('#relock').waitFor({ state: 'detached' })
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+}
+
+test('Photo review: File X-Ray and Locations select the same image on a later page and reject a replacement',
+  browserOptions, async t => {
+    const { library, write, journal } = sampleMac(t)
+    const path = `${journal}/Masters/Poster.psb`
+    utimesSync(write(path, 'Layered print'), 1000, 1000)
+    for (let n = 0; n < 14; n++) write(`Pictures/Draft ${n}/Poster.psb`, `Other version ${n}`)
+    const { page, click, origin } = await homePage(t, { library })
+    await page.locator('[data-view=assets]').click()
+    await page.locator('#file-items').getByText('Poster.psb', { exact: true }).click()
+    const xray = page.locator('#file-xray')
+    await xray.getByText(`~/${path}`).waitFor()
+    await xray.getByRole('button', { name: 'Review this image' }).click()
+    const detail = page.locator('#review-detail'), grid = page.locator('#review-grid')
+    await detail.getByText(path, { exact: true }).waitFor()
+    assert.equal(page.url(), origin + '/#photos=review')
+    assert.equal(await page.locator('#review-page').inputValue(), '2')
+    assert.equal(await page.locator('#review-stages [aria-pressed=true]').getAttribute('data-stage'), '-1')
+    assert.equal(await grid.locator('button:focus[aria-pressed=true]').count(), 1)
+    await click('Flag image')
+    await click('Keep')
+    await click('Find in Locations and copies')
+    const file = page.locator('.loc-file')
+    await file.getByText(`~/${path}`).waitFor()
+    await file.getByRole('button', { name: 'Review this image' }).click()
+    await detail.getByText(path, { exact: true }).waitFor()
+    await detail.getByText('Keep', { exact: true }).waitFor()
+    await click('Find in Locations and copies')
+    await file.getByText(`~/${path}`).waitFor()
+    write(path, 'New version')
+    await library.list({ view: 'coverage', refresh: true })
+    await file.getByRole('button', { name: 'Review this image' }).click()
+    await page.locator('#review-notice').getByText(/No replacement was selected/).waitFor()
+    assert.equal(await grid.locator('button').count(), 0)
+    await click('Read Mac index')
+    await grid.locator('button').first().waitFor()
+    assert.equal(await grid.getByText('Keep', { exact: true }).count(), 0)
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage])), /Poster\.psb|Masters/)
+    await click('Lock')
+  })
+
+test('Photo review: 500-image limit, confirmation by project and private return to the last image on a later page',
+  { ...browserOptions, timeout: 45_000 }, async t => {
+    const { library, write } = sampleMac(t)
+    for (let i = 1; i <= 501; i++) write(`Pictures/Bijou/Frame-${i}.psb`, `Master ${i}`)
+    const { page, click, origin } = await homePage(t, { library })
+    const grid = page.locator('#review-grid'), detail = page.locator('#review-detail')
+    const dialog = page.locator('#review-dialog'), project = page.locator('#review-project')
+    await page.locator('#recent-files button').first().waitFor()
+    await page.locator('#open-review').click()
+    await grid.getByText(/\.psb$/).first().waitFor()
+    await page.locator('#review-format').selectOption('PSB')
+    await page.locator('#review-sort').selectOption('name')
+    assert.equal(await page.locator('#review-select-results').isHidden(), true)
+    assert.match(await page.locator('#review-selection-note').innerText(), /Select up to 500/)
+    await grid.getByLabel('Select Frame-1.psb', { exact: true }).check()
+    const pageNumber = page.locator('#review-page')
+    await pageNumber.fill('42')
+    await pageNumber.press('Enter')
+    await grid.getByLabel('Select Frame-501.psb', { exact: true }).click({ modifiers: ['Shift'] })
+    await page.locator('#review-notice').getByText(/range would select more than 500/).waitFor()
+    assert.equal(await page.locator('#review-selected').textContent(), '1 selected')
+    assert.equal(await grid.locator(':checked').count(), 0)
+    await grid.getByLabel('Select Frame-500.psb', { exact: true }).click({ modifiers: ['Shift'] })
+    assert.equal(await page.locator('#review-selected').textContent(), '500 selected')
+    assert.ok(await grid.getByLabel('Select Frame-501.psb', { exact: true }).isDisabled())
+    await click('Clear selection')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await click('Select a group')
+    const range = dialog.getByRole('combobox', { name: 'Image group' })
+    assert.deepEqual(await range.locator('option').allTextContents(), ['Images 1–500 of 501', 'Image 501 of 501'])
+    await dialog.locator('.pr-choice').filter({ hasText: /^Frame-1\.psbFirst image/ }).waitFor()
+    await dialog.locator('.pr-choice').filter({ hasText: /^Frame-500\.psbLast image/ }).waitFor()
+    await range.selectOption({ label: 'Image 501 of 501' })
+    assert.equal(await dialog.locator('.pr-choice').count(), 1)
+    assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth))
+    await click('Select 1 image')
+    assert.equal(await grid.locator(':checked').count(), 1)
+    assert.ok(await grid.getByLabel('Select Frame-501.psb', { exact: true }).isChecked())
+    assert.ok(await page.locator('#review-select-group').isHidden())
+    await click('Clear selection')
+    await click('Select a group')
+    assert.equal(await range.inputValue(), '500')
+    await range.selectOption('0')
+    await click('Select 500 images')
+    assert.equal(await pageNumber.inputValue(), '1')
+    assert.equal(await grid.locator(':checked').count(), 12)
+    await pageNumber.fill('42')
+    await pageNumber.press('Enter')
+    assert.equal(await grid.locator(':checked').count(), 8)
+    assert.ok(!await grid.getByLabel('Select Frame-501.psb', { exact: true }).isChecked())
+    await click('Clear selection')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await pageNumber.fill('1')
+    await pageNumber.press('Enter')
+    await click('Review suggestions · 501')
+    const group = dialog.getByRole('combobox', { name: 'Suggestion group' })
+    assert.deepEqual(await group.locator('option').allTextContents(), ['Images 1–500 of 501', 'Image 501 of 501'])
+    assert.equal(await dialog.locator('.pr-choices label span').count(), 500)
+    const first = dialog.getByRole('checkbox', { name: /^Frame-1\.psb/ })
+    await first.uncheck()
+    await group.selectOption({ label: 'Image 501 of 501' })
+    await dialog.getByText('1 link across 1 image').waitFor()
+    assert.equal(await dialog.locator('.pr-choices label span').count(), 1)
+    await group.selectOption({ label: 'Images 1–500 of 501' })
+    assert.ok(!await first.isChecked())
+    assert.ok(await dialog.getByLabel('All for Bijou').evaluate(input => input.indeterminate))
+    await dialog.getByText('499 links across 499 images').waitFor()
+    await group.selectOption({ label: 'Image 501 of 501' })
+    await click('Dismiss suggestions')
+    await page.locator('#review-suggestions').getByText('Review suggestions · 500').waitFor()
+    await click('Undo project change · 1')
+    await click('Review suggestions · 501')
+    await dialog.getByText('500 links across 500 images').waitFor()
+    await click('Confirm links')
+    await click('Review suggestions · 1')
+    assert.equal(await group.count(), 0)
+    await dialog.locator('.pr-choices label span').filter({ hasText: /^Frame-501\.psb/ }).waitFor()
+    await click('Dismiss suggestions')
+    await page.locator('#review-suggestions').waitFor({ state: 'hidden' })
+    await project.selectOption('bijou')
+    await click('Select all 500 results')
+    assert.equal(await page.locator('#review-selected').innerText(), '500 selected')
+    assert.ok(await page.locator('#review-integrate').isDisabled())
+    await click('Flag selected')
+    await dialog.getByText(/500 with project links/).waitFor()
+    await click('Flag for archive')
+    await page.locator('#review-archives').getByText('Archive · 500').waitFor()
+    await page.locator('#review-query').fill('Frame-41')
+    await page.locator('#review-results').getByText(/11 images here/).waitFor()
+    await click('Reselect last batch · 11 of 500')
+    assert.equal(await grid.locator(':checked').count(), 11)
+    await page.locator('#review-query').fill('Frame-')
+    await page.locator('#review-results').getByText(/500 images here/).waitFor()
+    assert.equal(await page.locator('#review-selected').textContent(), '')
+    await click('Reselect last batch · 500')
+    await click('Read Mac index')
+    await page.locator('#review-view-selected').waitFor({ state: 'hidden' })
+    assert.equal(await grid.locator(':checked').count(), 0)
+    assert.ok(await page.locator('#review-reselect').isHidden())
+    assert.ok(await page.locator('#review-undo').isHidden())
+    await click('Next')
+    await grid.getByText('Frame-18.psb', { exact: true }).click()
+    await page.locator('#review-all').check()
+    await page.locator('#review-save-note').getByText('Autosaved privately.').waitFor()
+    const resume = async () => {
+      await page.locator('#go-home').click()
+      await page.locator('#start-continue').click()
+      await page.locator('#start-items').getByText('Photo review', { exact: true }).click()
+    }
+    await resume()
+    await detail.getByText('Frame-18.psb', { exact: true }).waitFor()
+    assert.equal(await page.locator('#review-page').inputValue(), '2')
+    assert.equal(await project.inputValue(), 'bijou')
+    assert.equal(await page.locator('#review-sort').inputValue(), 'name')
+    assert.equal(await page.locator('#review-query').inputValue(), '')
+    assert.equal(await grid.locator(':checked').count(), 0)
+    assert.ok(await page.locator('#review-view-selected').isHidden())
+    assert.ok(await page.locator('#review-reselect').isHidden())
+    assert.equal(page.url(), origin + '/#photos=review')
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage])), /Frame-|psb|reviewKey/i)
+    await detail.getByText('Archive', { exact: true }).waitFor()
+    await page.locator('#go-home').click()
+    await page.locator('#start-continue').click()
+    await click('Clear recent destinations')
+    await page.locator('#start-continue').click()
+    await page.locator('#start-items').getByText('Photo review', { exact: true }).click()
+    await grid.locator('button').first().waitFor()
+    assert.equal(await page.locator('#review-page').inputValue(), '1')
+    assert.equal(await project.inputValue(), '')
+    assert.equal(await page.locator('#review-format').inputValue(), '')
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Frame-18\.psb/)
+  })
+
+test('Photo review: Gather uses only current groupings and rechecks indirect Mac evidence before a decision',
+  browserOptions, async t => {
+    const { library, write, journal } = sampleMac(t)
+    const name = 'Scenic-negative.psb', original = 'Original layers'
+    write(`${journal}/Design/${name}`, original)
+    const { page, origin, grant, click } = await homePage(t, { library })
+    await page.locator('#recent-files button').first().waitFor()
+    await page.locator('#open-gather').click()
+    // A hidden file input accepts setInputFiles before hash navigation
+    // finishes. Wait for the same picker a person would actually see.
+    await page.locator('#gather-add').waitFor()
+    await page.setInputFiles('#gather-files', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(original) })
+    await click('Add to view')
+    await page.locator('#gather-grid').getByText(name, { exact: true }).waitFor()
+    await page.locator('#gather-locations').click()
+    await page.locator('.loc-matrix tbody tr:first-child button').nth(1).press('Enter')
+    await page.locator('.loc-scope summary').click()
+    await page.locator('.loc-choices').getByLabel('Design', { exact: true }).check()
+    await click('Apply to this tab')
+    const file = page.locator('.loc-file')
+    await file.getByRole('button', { name: 'Review this image' }).click()
+    const detail = page.locator('#review-detail'), grid = page.locator('#review-grid')
+    await detail.getByText('Grouped in Locations').waitFor()
+    await click('Find in Locations and copies')
+    await file.getByText(name, { exact: true }).first().waitFor()
+    assert.equal(await page.locator('.loc-results [aria-pressed=true]').count(), 1)
+    await file.getByRole('button', { name: 'Review this image' }).click()
+    await detail.getByText('Grouped in Locations').waitFor()
+    assert.doesNotMatch(await detail.innerText(), /Bijou/)
+    await click('Read Mac index')
+    await detail.getByText('Same filename and size').waitFor()
+    await page.locator('#review-places button').filter({ hasText: 'Gather ·' }).click()
+    await click('Review suggestions · 1')
+    assert.match(await page.locator('#review-body').innerText(), /Design[\s\S]*Bijou/)
+    const display = { accent: 'amber', start: 'files', purpose: 'Changed', cover: '', relations: [] }
+    assert.equal((await post(origin, '/universe', { grant, alias: 'bijou', action: 'project', revision: 0, display })).status, 200)
+    await click('Confirm links')
+    await page.locator('#review-index-info').getByText(/Project links changed/).waitFor()
+    await detail.getByText('Grouped in Locations').waitFor()
+    assert.doesNotMatch(await detail.innerText(), /Bijou|Confirmed in Review/)
+    assert.equal(await grid.locator('button').count(), 1)
+    await click('Confirm Design')
+    await detail.getByText('Confirmed in Review').waitFor()
+    await page.locator('#review-save-note').getByText('Autosaved privately.').waitFor()
+    await click('Lock')
+    assert.doesNotMatch(await page.content(), /Scenic-negative\.psb/)
+  })
+
+test('Photo review: show a newly matched project before flagging and cancel a batch during a delayed reader check',
+  browserOptions, async t => {
+    const { library, write } = sampleMac(t)
+    write('Pictures/Unlabeled.png', samplePNG)
+    const { page, origin, grant, click } = await homePage(t, { library })
+    await page.locator('#recent-files button').first().waitFor()
+    const listing = await (await post(origin, '/library', { grant, view: 'images' })).json()
+    const camera = listing.items.find(item => item.name === 'Camera.png')
+    const paused = Promise.withResolvers(), release = Promise.withResolvers()
+    await page.route(origin + '/library/preview', async route => {
+      const { id, review } = route.request().postDataJSON()
+      if (id === camera.id && review) {
+        paused.resolve()
+        await release.promise
+      }
+      await route.continue()
+    })
+    try {
+      await page.locator('#open-review').click()
+      const grid = page.locator('#review-grid')
+      const picture = grid.locator('button').filter({ hasText: 'Unlabeled.png' })
+      await paused.promise
+      await picture.locator('img').waitFor()
+      await picture.click()
+      await click('Flag image')
+      const dialog = page.locator('#review-dialog')
+      assert.doesNotMatch(await dialog.innerText(), /Bijou/)
+      release.resolve()
+      await picture.getByText(/Suggested: Bijou/).waitFor()
+      await click('Flag for deletion')
+      await dialog.getByText(/New project suggestions arrived/).waitFor()
+      assert.match(await dialog.innerText(), /Suggested: Bijou/)
+      assert.equal(await page.locator('#review-deletions').textContent(), 'Deletion candidates · 0')
+      await click('Flag for archive')
+      await picture.getByText('Archive', { exact: true }).waitFor()
+      await grid.getByLabel('Select Unlabeled.png').check()
+      await click('Review selected')
+      // Hold the completed check at the browser boundary. Even a response
+      // delivered after cancellation must leave the stage and undo intact.
+      await page.evaluate(() => {
+        const original = window.fetch
+        window.fetch = async (path, init) => {
+          if (path !== '/check') return original(path, init)
+          window.fetch = original
+          const response = await original(path, init)
+          await new Promise(resolve => { window.releaseCheck = resolve })
+          window.checkCancelled = init.signal.aborted
+          return response
+        }
+      })
+      await click('Confirm selection')
+      await page.waitForFunction(() => !!window.releaseCheck)
+      assert.ok(await page.locator('#review-body').evaluate(node => node.inert))
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      await click('Tag selected')
+      const tag = page.locator('#review-tag-input')
+      await tag.fill('Next action')
+      await page.evaluate(() => window.releaseCheck())
+      await page.waitForFunction(() => window.checkCancelled !== undefined)
+      assert.ok(await page.evaluate(() => window.checkCancelled))
+      assert.equal(await tag.inputValue(), 'Next action')
+      assert.ok(await tag.isEditable())
+      await click('Cancel')
+      assert.equal(await page.locator('#review-stages [data-stage="1"]').textContent(), 'Reviewed · 0')
+      await click('Undo flag change · 1')
+      await page.locator('#review-archives').getByText('Archive · 0').waitFor()
+      await page.route(origin + '/check', route => route.fulfill({ status: 204,
+        headers: { 'X-Library-Checked': String(listing.checked) } }), { times: 1 })
+      await click('Mark reviewed')
+      await page.locator('#review-notice').getByText(/Couldn’t verify the Mac index/).waitFor()
+      assert.equal(await page.locator('#review-stages [data-stage="1"]').textContent(), 'Reviewed · 0')
+      await click('Mark reviewed')
+      await page.locator('#review-stages [data-stage="1"]').getByText('Reviewed · 1').waitFor()
+      await click('Lock')
+    } finally { release.resolve() }
   })
 
 test('Photo review: Mac SVGs render in the queue and hide exact copies after review', browserOptions, async t => {
@@ -8820,6 +9592,65 @@ test('Photo review: Mac SVGs render in the queue and hide exact copies after rev
   await grid.getByText('Revision.svg').waitFor()
 })
 
+test('Photo review: a late duplicate preserves an open edit and the next image across a page boundary',
+  browserOptions, async t => {
+    const first = Promise.withResolvers(), later = Promise.withResolvers()
+    const library = {
+      ...sampleMac(t).library,
+      checked: () => 50,
+      images() {
+        const items = Array.from({ length: 28 }, (_, n) => {
+          const name = `${n <= 13 ? `First ${n}` : `Later ${n - 13}`}.png`
+          return { id: String(n), name, path: `Pictures/${name}`, reviewKey: String(n).padStart(64, '0'),
+            preview: [0, 12, 14, 15, 26].includes(n), size: samplePNG.length, modified: 100 }
+        })
+        return { checked: 50, items, total: items.length, roots: [{ name: 'Pictures', available: true, errors: 0 }], next: null }
+      },
+      async preview({ id }) {
+        if (id === '12') await first.promise
+        if (id === '15') await later.promise
+        const sha256 = ['0', '12', '14'].includes(id) ? 'a'.repeat(64) : id.padStart(64, '0')
+        return { type: 'image/png', pages: 1, content: samplePNG, sha256 }
+      },
+    }
+    const { page, click } = await homePage(t, { library })
+    const grid = page.locator('#review-grid'), detail = page.locator('#review-detail')
+    const selected = grid.locator('button[aria-pressed=true]')
+    try {
+      await page.locator('#open-review').click()
+      await detail.getByRole('heading', { name: 'First 0.png' }).waitFor()
+      await click('Mark reviewed')
+      await grid.getByText('First 12.png').waitFor()
+      await grid.getByLabel('Select First 2.png').check()
+      await click('Tag selected')
+      const input = page.locator('#review-tag-input')
+      await input.fill('Edited while loading')
+      first.resolve()
+      await grid.locator('img').waitFor()
+      assert.equal(await input.inputValue(), 'Edited while loading')
+      await click('Add tags')
+      await grid.getByText(/Edited while loading/).waitFor()
+      await page.locator('#review-query').fill('Later')
+      await grid.getByText('Later 12.png', { exact: true }).waitFor()
+      await grid.getByLabel('Select Later 1.png', { exact: true }).check()
+      await grid.locator('button').filter({ hasText: 'Later 1.png' }).locator('img').waitFor()
+      await grid.getByRole('button', { name: /Later 12\.png/ }).press('ArrowRight')
+      await selected.getByText('Later 13.png').waitFor()
+      assert.equal(await page.locator('#review-page').inputValue(), '1')
+      assert.equal(await page.locator('#review-selected').textContent(), '')
+      assert.ok(await selected.evaluate(node => node === document.activeElement))
+      later.resolve()
+      await grid.locator('img').nth(1).waitFor()
+      await selected.press('ArrowRight')
+      await selected.getByText('Later 14.png').waitFor()
+      assert.equal(await page.locator('#review-page').inputValue(), '2')
+      await click('Lock')
+    } finally {
+      first.resolve()
+      later.resolve()
+    }
+  })
+
 test('Photo review: search a large catalog locally, keep previews bounded and discard a pending batch on replacement',
   { ...browserOptions, timeout: 60000 }, async t => {
     const total = 50_003
@@ -8855,6 +9686,14 @@ test('Photo review: search a large catalog locally, keep previews bounded and di
     assert.equal(calls, 51)
     assert.equal(reads, 12)
     assert.equal(await grid.locator('button').count(), 12)
+    await click('Select a group')
+    const groups = page.getByRole('combobox', { name: 'Image group' })
+    assert.equal(await groups.locator('option').count(), 101)
+    await groups.selectOption('50000')
+    await page.locator('#review-dialog .pr-choice').filter({ hasText: /^Frame 50002\.png/ }).waitFor()
+    await click('Cancel')
+    assert.equal(await grid.locator(':checked').count(), 0)
+    assert.equal(reads, 12, 'Choosing a range must not load its previews')
     await page.locator('#review-query').fill('50002.png')
     await grid.getByText('Frame 50002.png').waitFor()
     await grid.locator('img').waitFor()
@@ -8902,6 +9741,82 @@ test('Photo review: search a large catalog locally, keep previews bounded and di
     assert.equal(reads, 13)
     await click('Lock')
   })
+
+test('Photo review: open the inspected image from a filtered Gather selection without carrying searches or NAS access forward',
+  browserOptions, async t => {
+    const { page, click, local, tiles, origin } = await gatheredPage(t, ({ api, method, limit }, ok) => {
+      if (method === 'count') return ok({ count: 16 })
+      if (api.endsWith('.Thumbnail')) return new Response(fixtureJpeg())
+      if (method !== 'list' || limit === '3') return
+      return ok({ list: Array.from({ length: 16 }, (_, id) => ({
+        id, type: id ? 'photo' : 'video', filename: id ? `Account ${id}.jpg` : 'Movie.mov', additional: { thumbnail: {} },
+      })) })
+    })
+    await local()
+    await click('Add source')
+    await click('Personal')
+    await tiles.getByText('Movie.mov').click()
+    const jump = page.locator('#sample-info').getByRole('button', { name: 'Review this image' })
+    assert.equal(await jump.count(), 0)
+    await click('Close viewer')
+    await page.locator('#gather-sort').selectOption('name')
+    await page.locator('#gather-query').fill('Account 14')
+    await tiles.click()
+    await page.locator('#sample-frame img').waitFor()
+    await jump.click()
+    const detail = page.locator('#review-detail')
+    await detail.getByText('Account 14.jpg', { exact: true }).waitFor()
+    assert.equal(await page.locator('#review-page').inputValue(), '2')
+    assert.equal(await page.locator('#review-query').inputValue(), '')
+    assert.equal(await page.locator('#review-stages [aria-pressed=true]').innerText(), 'All · 16')
+    assert.equal(page.url(), origin + '/#photos=review')
+    await page.goBack()
+    await tiles.getByText('private-local.png').click()
+    assert.equal(await tiles.count(), 1)
+    assert.doesNotMatch(await page.content(), /Account 14\.jpg|Movie\.mov/)
+    await jump.click()
+    await detail.getByRole('heading', { name: 'private-local.png' }).waitFor()
+    assert.equal(await page.locator('#review-grid button').count(), 1)
+    assert.equal(await page.locator('#review-page').inputValue(), '1')
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage])), /Account 14|private-local|reviewKey|selectionId/)
+    await click('Lock')
+  })
+
+for (const remote of [false, true]) {
+  test(`Photo review: a ${remote ? 'Synology' : 'local'} jump from Gather checks changed access without selecting a substitute`,
+    browserOptions, async t => {
+      const { page, click, origin, grant, tiles, local, calls } = await gatheredPage(t, ({ method, api, limit }, ok) => {
+        if (method === 'count') return ok({ count: 1 })
+        if (api.endsWith('.Thumbnail')) return new Response(fixtureJpeg())
+        if (method === 'list' && limit !== '3') return ok({ list: [
+          { id: 5, filename: 'Remote still.jpg', type: 'photo', additional: { thumbnail: {} } },
+        ] })
+      })
+      await local()
+      await click('Add source')
+      await click('Shared')
+      await tiles.getByText('Remote still.jpg').waitFor()
+      const urls = await tiles.locator('img').evaluateAll(images => images.map(img => img.src))
+      await tiles.getByText(remote ? 'Remote still.jpg' : 'private-local.png').click()
+      await page.locator('#sample-frame img').waitFor()
+      const { connection } = await (await post(origin, '/photos', { grant, action: 'status' })).json()
+      await post(origin, '/photos', { grant, action: 'disconnect', connection })
+      const before = calls.length
+      await page.locator('#sample-info').getByRole('button', { name: 'Review this image' }).click()
+      await page.locator('#review-notice').getByText(/access changed/).waitFor()
+      const grid = page.locator('#review-grid')
+      if (!remote) await page.locator('#review-detail').getByRole('heading', { name: 'private-local.png' }).waitFor()
+      assert.equal(await grid.locator('button').count(), remote ? 0 : 1)
+      assert.equal(calls.length, before)
+      assert.doesNotMatch(await page.content(), /Remote still\.jpg/)
+      assert.ok(await page.evaluate(urls => urls.every(url => window.revoked.includes(url)), urls))
+      await page.goBack()
+      await tiles.getByText('private-local.png').waitFor()
+      assert.equal(await tiles.count(), 1)
+      await click('Lock')
+      assert.doesNotMatch(await page.content(), /Remote still|private-local|private-roll/)
+    })
+}
 
 test('Photo review: local selections, offline inventories and Synology share one view and keep decisions separate',
   browserOptions, async t => {
@@ -8974,9 +9889,13 @@ test('Photo review: local selections, offline inventories and Synology share one
     await page.locator('#open-gather').click()
     await page.locator('#gather-start').waitFor()
     await page.setInputFiles('#gather-ledger', { name: 'test.jsonl', mimeType: 'text/plain', buffer: inventory })
-    await page.locator('#gather-grid').getByText('private-local.png').waitFor()
-    await page.locator('#gather-review').click()
+    await page.locator('#gather-grid').getByText('private-local.png').click()
+    await page.locator('#sample-info').getByRole('button', { name: 'Review this image' }).click()
     await page.locator('#review-album-count').getByText('1 album pick').waitFor()
+    await detail.getByRole('heading', { name: 'private-local.png' }).waitFor()
+    assert.match(await detail.innerText(), /Integrated[\s\S]*Saved only[\s\S]*Family, Travel/)
+    assert.equal(await page.locator('#review-stages [aria-pressed=true]').getAttribute('data-stage'), '-1')
+    await page.locator('#review-stages [data-stage="0"]').click()
     assert.equal(await grid.getByText('private-local.png').count(), 0)
     await click('Show album picks')
     await grid.getByText('private-local.png').waitFor()
@@ -9107,6 +10026,22 @@ test('Photo review: filtered Studio previews stay on the page and a second tab c
     assert.equal(downloads().length, 0)
     await click('Preview 3 NAS images on this page')
     assert.match(await page.locator('#review-body').innerText(), /3 whole files/)
+    await click('Cancel')
+    await click('Create preview')
+    await click('Open First.png')
+    await page.locator('#review-body small').getByText(/displayed/).waitFor()
+    await click('Zoom preview')
+    assert.equal(downloads().length, 1)
+    await click('Next image')
+    await page.locator('#review-dialog').getByText(/choose Create preview/).waitFor()
+    assert.equal(await page.locator('#review-heading').innerText(), 'Second.png')
+    assert.equal(await page.locator('#review-body img').count(), 0)
+    assert.ok(await page.getByRole('button', { name: 'Zoom preview' }).isHidden())
+    await click('Previous image')
+    await page.locator('#review-body small').getByText(/displayed/).waitFor()
+    assert.equal(downloads().length, 1)
+    await click('Close photo review dialog')
+    await click('Preview 2 NAS images on this page')
     await click('Create page previews')
     await grid.getByText('Preview unavailable').waitFor()
     assert.equal(await grid.locator('img').count(), 2)
@@ -9394,11 +10329,18 @@ test('Photo review: File Station lists without downloading, then requests only t
     await page.locator('#gather-review').click()
     await page.locator('#review-grid').getByText(file.name).waitFor()
     assert.match(await page.locator('#review-coverage').innerText(), /1 partial/)
+    await click('Locations, lists & progress')
     await click('NAS folders')
     await click('Camera roll')
     await click('List images from this page')
     await page.locator('#review-notice').getByText(/Subfolders are separate/).waitFor()
     assert.doesNotMatch(await page.locator('#review-coverage').innerText(), /partial/)
+    await page.locator('#review-all').check()
+    await click('View 1 selected')
+    await page.locator('#review-dialog').getByText(/choose Create preview/).waitFor()
+    assert.equal(await page.locator('#review-body img').count(), 0)
+    await page.keyboard.press('Escape')
+    await click('Clear selection')
     assert.deepEqual(file.ranges, [])
     await click('Create preview')
     await page.locator('#review-detail').getByText('Embedded camera JPEG').waitFor()
@@ -10364,7 +11306,7 @@ test('owner enrollment, verified unlock, replay rejection, lock and restart', br
   assert.equal(signed.status(), 200)
   assert.equal(signed.headers()['cache-control'], 'no-store')
   assert.equal((await post(origin, '/auth/finish', signed.request().postDataJSON())).status, 403)
-  await page.getByText('Milestones', { exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Milestones', exact: true }).waitFor()
   await page.getByRole('searchbox').fill('family-nest')
   assert.equal(await page.locator('#cards a.tile').count(), 1)
   await page.locator('#cards a.tile').click()
@@ -10383,12 +11325,12 @@ test('owner enrollment, verified unlock, replay rejection, lock and restart', br
   await page.goto(origin)
   assert.equal(existsSync(launcher), false)
   await click('Unlock with passkey')
-  await page.getByText('Milestones', { exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Milestones', exact: true }).waitFor()
   await page.reload()
   await page.getByRole('button', { name: 'Unlock with passkey' }).waitFor()
   assert.equal(await page.locator('#workspace').count(), 0)
   await click('Unlock with passkey')
-  await page.getByText('Milestones', { exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Milestones', exact: true }).waitFor()
   // Simulate returning from a suspended tab, where interval timers were paused.
   await page.evaluate(() => {
     const later = Date.now() + 16 * 60_000
@@ -10553,10 +11495,11 @@ const remote = `https://${tailnet}:8765`
 
 // Simulate Serve's forwarding to the loopback backend, without configuring a
 // tailnet or sending test passkeys or traffic to an external hostname.
-function forward(server, host, path, payload, origin) {
+function forward(server, host, path, payload, origin, workspaceGrant) {
   return new Promise((resolve, reject) => {
     const headers = { host }
     if (origin) Object.assign(headers, { origin, 'content-type': 'application/json' })
+    if (workspaceGrant) headers['x-workspace-grant'] = workspaceGrant
     const req = request({
       hostname: '127.0.0.1', port: server.address().port, method: payload ? 'POST' : 'GET',
       path, headers,
@@ -10576,7 +11519,7 @@ async function simulateProxy(page, server) {
     const url = new URL(req.url())
     if (url.protocol === 'file:') return route.continue()
     if (url.origin !== remote) return route.abort()
-    const result = await forward(server, url.host, url.pathname, req.postDataBuffer(), req.headers().origin)
+    const result = await forward(server, url.host, url.pathname, req.postDataBuffer(), req.headers().origin, req.headers()['x-workspace-grant'])
     await route.fulfill(result)
   })
 }
@@ -10980,18 +11923,849 @@ test('Gramps on private HTTPS: check the Mac service and open the tree without a
   assert.doesNotMatch(await page.content(), /June Reed|fixture-only/)
 })
 
-test('HDHomeRun local access excludes the private HTTPS dashboard and both reader actions', browserOptions, async t => {
+test('Aura Ink: both private dashboards share the gateway check and independently refresh, cancel and lock', browserOptions, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-frame-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const mac = '02:00:00:00:00:45'
+  const row = (name, status) => `<tr><th>MAC Address</th><td>${mac}</td></tr>
+    <tr><th>IPv4 Address / Name</th><td>192.0.2.45 / ${name}</td></tr>
+    <tr><th>Connection Type</th><td>Wi-Fi 5 GHz PrivateSSID</td></tr>
+    <tr><th>Last Activity</th><td>2026-12-24 09:30:41</td></tr>
+    <tr><th>Status</th><td>${status}</td></tr>`
+  const online = row('Aura-Sample', 'on')
+  let rows = online, checks = 0, delayed
+  const networkDevices = networkDeviceSource(async function* (url) {
+    assert.ok(url.endsWith('/devices.ha'))
+    checks++
+    if (delayed) { delayed.start.resolve(); await delayed.finish.promise }
+    if (!rows) throw new Error('Private diagnostic')
+    yield Buffer.from(`<h1>Device List</h1><table>${rows}</table>`)
+  }, auraFrame(directory))
+  const external = []
+  const prepare = async (page, origin) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    page.on('request', req => {
+      if (req.url().startsWith('http') && new URL(req.url()).origin !== origin) external.push(req.url())
+    })
+  }
+  const local = await enrolledPage(t, { networkDevices }, prepare)
+  const proxy = await enrolledPage(t, { networkDevices, tailnet }, prepare)
+  const route = '/network-devices'
+  const send = (grant, origin = remote) => forward(proxy.server, new URL(remote).host, route, JSON.stringify({ grant }), origin)
+  for (const { page, snapshot } of [local, proxy]) {
+    assert.equal(snapshot.aura, true)
+    assert.ok(!/02:00:00:00:00:45|Aura-Sample|PrivateSSID/.test(JSON.stringify(snapshot)))
+    await page.locator('#aura-summary').getByText('Possible match · Wi-Fi reported on').waitFor()
+  }
+  assert.equal(checks, 2)
+  assert.equal((await send(local.grant)).status, 403)
+  assert.equal((await send(proxy.grant, local.origin)).status, 403)
+  assert.equal((await post(local.origin, route, { grant: proxy.grant })).status, 403)
+  assert.equal((await post(local.origin, route, { grant: local.grant, mac })).status, 400)
+  for (const { page, click, origin } of [local, proxy]) {
+    const before = checks
+    const board = page.locator('#house-board'), card = page.locator('#aura')
+    const summary = page.locator('#aura-summary'), refresh = card.getByRole('button', { name: 'Refresh Aura Wi-Fi' })
+    await page.locator('#expand-place').click()
+    const sources = page.locator('#house-sources')
+    await sources.getByText('Aura Ink').waitFor()
+    assert.doesNotMatch(await sources.innerText(), /Possible Aura frame|Aura-Sample|192\.0\.2/)
+    await click('Aura Ink')
+    await card.getByText('Wi-Fi 5 GHz · Reported on').waitFor()
+    assert.match(await card.innerText(), /Gateway checked.*\nLast activity: 2026-12-24 09:30:41/)
+    assert.match(await card.innerText(), /Possible match by name only/)
+    assert.doesNotMatch(await card.innerText(), /Aura-Sample|192\.0\.2|PrivateSSID|02:00:00/)
+    assert.deepEqual(await card.locator('a').evaluateAll(links => links.map(a => [a.href, a.target, a.rel])), [
+      ['https://app.auraframes.com/', '_blank', 'noopener noreferrer'],
+      ['https://help.auraframes.com/hc/en-us/articles/218282928-Finding-the-Aura-app', '_blank', 'noopener noreferrer'],
+    ])
+    assert.equal(await card.locator('img, input, form, iframe').count(), 0)
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 720 })
+      for (const el of [board, card, page.locator('#aura-launch')]) {
+        assert.ok(await el.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `Width ${width}`)
+      }
+    }
+    assert.equal(checks, before)
+    rows = row('Aura-Sample', 'off')
+    const next = page.waitForResponse(res => res.url() === origin + route)
+    await refresh.click()
+    const result = await next
+    assert.equal(result.headers()['cache-control'], 'no-store')
+    assert.deepEqual(Object.keys(result.request().postDataJSON()), ['grant'])
+    assert.doesNotMatch(await result.text(), /02:00:00:00:00:45/)
+    await card.getByText('Wi-Fi 5 GHz · Reported off').waitFor()
+    assert.match(await summary.textContent(), /reported off/)
+    assert.match(await board.textContent(), /0 online/)
+    assert.equal(checks, before + 1)
+    await click('Close Aura Ink')
+    assert.equal(await card.innerHTML(), '')
+    await click('Close place')
+    await page.locator('#hub [data-place=cabin]').click()
+    assert.equal(await summary.textContent(), '')
+    await page.locator('#palantir').click()
+    await page.locator('#jump').fill('e-ink frame')
+    await page.locator('#jump').press('Enter')
+    await card.getByText('Wi-Fi 5 GHz · Reported off').waitFor()
+    assert.equal(checks, before + 1)
+    for (const [sample, message] of [[online + online, 'Multiple matches'], [row('Other', 'on'), 'No matching entry'],
+      ['', 'Gateway unavailable']]) {
+      rows = sample
+      await refresh.click()
+      await card.getByText(message).waitFor()
+      assert.doesNotMatch(await card.innerText(), /5 GHz|Reported (?:on|off)|Last activity|Private diagnostic/)
+      assert.ok(await card.getByRole('link', { name: 'Open Aura uploader' }).isVisible())
+    }
+    rows = online
+    await refresh.click()
+    await card.getByText('Wi-Fi 5 GHz · Reported on').waitFor()
+    delayed = { start: Promise.withResolvers(), finish: Promise.withResolvers() }
+    const canceled = page.waitForEvent('requestfailed', req => req.url() === origin + route)
+    await refresh.click()
+    await delayed.start.promise
+    await card.getByText('Checking Wi-Fi…').waitFor()
+    assert.ok(await refresh.isDisabled())
+    await visibility(page, true)
+    assert.equal(await summary.textContent(), '')
+    assert.equal(await card.innerHTML(), '')
+    rows = row('Aura-Late', 'off')
+    delayed.finish.resolve()
+    await canceled
+    delayed = undefined
+    await visibility(page, false)
+    await click('Aura Ink')
+    await card.getByText('Wi-Fi 5 GHz · Reported on').waitFor()
+    assert.doesNotMatch(await page.content(), /Aura-Late/)
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await page.evaluate(() => document.querySelector('#relock').click())
+    await locked
+    assert.equal(await page.locator('#aura, #aura-launch').count(), 0)
+    assert.doesNotMatch(await page.content(), /Aura-Sample|PrivateSSID|app\.auraframes\.com/)
+    rows = online
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await summary.getByText('Possible match · Wi-Fi reported on').waitFor()
+    rows = row('Aura-Sample', 'off')
+    await page.reload()
+    await summary.getByText('Possible match · Wi-Fi reported off').waitFor()
+    await click('Lock')
+    await page.locator('#workspace').waitFor({ state: 'detached' })
+  }
+  assert.equal((await send(proxy.grant)).status, 403)
+  assert.equal((await post(local.origin, route, { grant: local.grant })).status, 403)
+  assert.deepEqual(external, [])
+  await proxy.page.unrouteAll({ behavior: 'wait' })
+})
+
+test('Aura Ink: a local binding limits identification while leaving the shared inventory intact', browserOptions, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-local-frame-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const file = join(directory, 'aura.json')
+  writeFileSync(file, JSON.stringify({ mac: '02:00:00:00:00:45', access: 'local' }), { mode: 0o600 })
+  const networkDevices = networkDeviceSource(async function* () {
+    yield Buffer.from(`<h1>Device List</h1><table>
+      <tr><th>MAC Address</th><td>02:00:00:00:00:45</td></tr>
+      <tr><th>Name</th><td>Custom name</td></tr>
+      <tr><th>Connection Type</th><td>Wi-Fi</td></tr>
+      <tr><th>Status</th><td>on</td></tr></table>`)
+  }, auraFrame(directory))
+  const proxy = await enrolledPage(t, { tailnet, networkDevices })
+  assert.equal(proxy.snapshot.aura, undefined)
+  assert.equal(await proxy.page.locator('#aura, #aura-launch').count(), 0)
+  const permission = await forward(proxy.server, new URL(remote).host, '/check', JSON.stringify({ grant: proxy.grant, aura: true }), remote)
+  assert.equal(permission.status, 204)
+  assert.equal(permission.headers['x-aura-available'], undefined)
+  const result = await forward(proxy.server, new URL(remote).host, '/network-devices', JSON.stringify({ grant: proxy.grant }), remote)
+  assert.equal(result.status, 200)
+  assert.deepEqual(Object.keys(JSON.parse(result.body)).sort(), ['checked', 'devices'])
+  assert.doesNotMatch(result.body.toString(), /02:00:00:00:00:45/)
+  await proxy.page.unrouteAll({ behavior: 'wait' })
+  const { page, click } = await homePage(t, { networkDevices })
+  await click('Aura Ink')
+  const card = page.locator('#aura')
+  await card.getByText(/Matched by saved hardware address/).waitFor()
+  rmSync(file)
+  await click('Refresh Aura Wi-Fi')
+  await card.getByText('Connection changed').waitFor()
+  assert.doesNotMatch(await card.innerText(), /Reported on|Matched by saved|Custom name/)
+})
+
+test('Aura album: disconnecting Synology retires the prepared JPEG before a download', browserOptions, async t => {
+  const networkDevices = async () => ({ checked: Date.now(), devices: [] })
+  networkDevices.aura = remote => !remote
+  const { page, click, origin, grant, calls } = await gatheredPage(t, ({ api, method, limit }, ok) => {
+    if (method === 'count') return ok({ count: 1 })
+    if (api.endsWith('.Thumbnail')) return new Response(fixtureJpeg(6))
+    if (method === 'list' && limit !== '3') return ok({ list: [
+      { id: 3, filename: 'Example flower.jpg', type: 'photo', additional: { thumbnail: { cache_key: 'hidden-cache' } } },
+    ] })
+  }, { networkDevices })
+  const downloads = []
+  page.on('download', file => downloads.push(file.suggestedFilename()))
+  await click('Personal')
+  await page.locator('#gather-grid').getByText('Example flower.jpg').waitFor()
+  await page.locator('#gather-review').click()
+  await page.locator('#review-detail img').waitFor()
+  await click('Clear filters')
+  await click('Mark integrated')
+  await click('Prepare for Aura')
+  const image = page.locator('#review-body img[alt="JPEG prepared for Aura"]')
+  await image.waitFor()
+  const url = await image.getAttribute('src')
+  assert.ok(calls.some(row => row.size === '"xl"'))
+  const { connection } = await (await post(origin, '/photos', { grant, action: 'status' })).json()
+  assert.equal((await post(origin, '/photos', { grant, action: 'disconnect', connection })).status, 200)
+  const before = calls.length
+  await click('Download JPEG')
+  await page.locator('#review-notice').getByText(/access changed/).waitFor()
+  assert.equal(await page.locator('#review-body').innerHTML(), '')
+  assert.ok(await page.evaluate(url => window.revoked.includes(url), url))
+  assert.doesNotMatch(await page.content(), /Example flower/)
+  assert.equal(calls.length, before)
+  assert.deepEqual(downloads, [])
+})
+
+test('Plex and HDHomeRun local access excludes HTTPS schedule reads and station commands', browserOptions, async t => {
+  const plex = plexSource(null, {
+    readConfig: () => ({ host: '192.168.0.45', certificate: 'a'.repeat(32), machine: 'b'.repeat(40), access: 'local' }),
+    connect: assert.fail, key: assert.fail,
+  })
   const hdHomeRun = hdHomeRunSource(null, {
     readConfig: () => ({ host: '192.168.0.48', deviceId: '10AB00CD', access: 'local' }), connect: assert.fail,
   })
-  const { page, server, snapshot, grant } = await enrolledPage(t, { tailnet, hdHomeRun })
+  const projector = projectorSource(assert.fail)
+  const { page, server, snapshot, grant } = await enrolledPage(t, { tailnet, hdHomeRun, plex, projector })
   assert.equal(snapshot.hdHomeRun, undefined)
+  assert.equal(snapshot.plex, undefined)
   assert.equal(await page.locator('#hdhomerun').count(), 0)
+  await page.locator('#hub [data-place=house]').click()
+  await page.getByRole('button', { name: 'Plex & DVR' }).click()
+  assert.equal(await page.locator('#plex').getByText('Check schedule').count(), 0)
+  assert.equal((await forward(server, new URL(remote).host, '/plex', JSON.stringify({ grant, action: 'schedule' }), remote)).status, 404)
+  const channel = { grant, action: 'channel', value: '5.1', station: 'Station One', confirm: true }
+  assert.equal((await forward(server, new URL(remote).host, '/projector', JSON.stringify(channel), remote)).status, 409)
   for (const action of ['status', 'lineup']) {
     assert.equal((await forward(server, new URL(remote).host, '/hdhomerun', JSON.stringify({ grant, action }), remote)).status, 404)
   }
   await page.unrouteAll({ behavior: 'wait' })
 })
+
+test('Plex & DVR: on-demand private schedule, independent grants, failed refresh, cancellation and cleanup',
+  { ...browserOptions, skip: browserOptions.skip || !existsSync('/usr/bin/openssl') }, async t => {
+    const checks = [], external = []
+    let failure, waiting
+    const plex = async (signal, secure) => {
+      checks.push(secure)
+      if (waiting) {
+        const { started, release } = waiting
+        started.resolve(signal)
+        await release.promise
+      }
+      if (failure) throw new Error('Secret server diagnostic')
+      return { checked: Date.now(), recording: 1, upcoming: 6, starts: [1, 2, 3, 4, 5].map(i => Date.now() + i * 60000),
+        issues: 2, uncertain: 1 }
+    }
+    plex.available = () => true
+    const setup = (page, origin) => {
+      page.on('request', req => {
+        if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== origin) external.push(req.url())
+      })
+    }
+    const local = await enrolledPage(t, { plex }, setup)
+    const proxy = await enrolledPage(t, { tailnet, plex, loopbackTLS: true }, setup)
+    const schedule = { action: 'schedule' }
+    const send = (grant, origin = remote) => forward(proxy.server, new URL(remote).host, '/plex',
+      JSON.stringify({ grant, ...schedule }), origin)
+    assert.equal((await send(local.grant)).status, 403)
+    assert.equal((await send(proxy.grant, local.origin)).status, 403)
+    assert.equal((await post(local.origin, '/plex', { grant: proxy.grant, ...schedule })).status, 403)
+    for (const fields of [{}, { action: 'record' }, { ...schedule, token: 'secret' }, { ...schedule, host: '192.168.1.3' }]) {
+      assert.equal((await post(local.origin, '/plex', { grant: local.grant, ...fields })).status, 400)
+    }
+    for (const { page, click, snapshot, origin } of [local, proxy]) {
+      const count = checks.length
+      assert.equal(snapshot.plex, true)
+      const card = page.locator('#plex')
+      await click('Plex & DVR')
+      assert.ok(await card.getByText('Check schedule').isVisible())
+      assert.equal(await card.locator('.tv-controls').count(), 0)
+      assert.deepEqual(await card.locator('a').evaluate(node => [node.href, node.target, node.rel]),
+        ['https://app.plex.tv/desktop/', '_blank', 'noopener noreferrer'])
+      assert.equal(checks.length, count)
+      const response = page.waitForResponse(res => res.url() === origin + '/plex')
+      await card.getByRole('button', { name: 'Check schedule' }).press('Enter')
+      assert.equal((await response).headers()['cache-control'], 'no-store')
+      await card.getByText('1 recording now · 6 upcoming').waitFor()
+      assert.equal(await card.locator('button:focus').textContent(), 'Refresh schedule')
+      assert.equal(await card.locator('time').count(), 5)
+      assert.match(await card.innerText(), /Next · .*C[DS]T[\s\S]*2 paused or failed · 1 unclear/)
+      assert.equal(checks.at(-1), origin === remote)
+      failure = true
+      await click('Refresh schedule')
+      await card.getByText(/Schedule unavailable/).waitFor()
+      assert.equal(await card.locator('time').count(), 0)
+      assert.doesNotMatch(await card.innerText(), /Secret|upcoming/)
+      failure = false
+      waiting = { started: Promise.withResolvers(), release: Promise.withResolvers() }
+      const canceled = page.waitForEvent('requestfailed', req => req.url() === origin + '/plex')
+      await click('Refresh schedule')
+      const job = await waiting.started.promise
+      const stopped = once(job, 'abort')
+      await visibility(page, true)
+      await canceled
+      await stopped
+      assert.equal(await card.innerHTML(), '')
+      waiting.release.resolve()
+      waiting = undefined
+      await visibility(page, false)
+      await page.locator('#palantir').click()
+      await page.locator('#jump').fill('movie night')
+      await page.locator('#jump').press('Enter')
+      await card.getByText('Check schedule').waitFor()
+      assert.doesNotMatch(await card.innerText(), /upcoming/)
+      await click('Close Plex & DVR')
+      const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+      await click('Lock')
+      await locked
+      assert.equal(await card.count(), 0)
+    }
+    assert.deepEqual(checks, [false, false, false, true, true, true])
+    assert.deepEqual(external, [])
+    assert.equal((await send(proxy.grant)).status, 403)
+  })
+
+for (const secure of [false, true]) {
+  const label = secure ? 'private HTTPS' : 'localhost'
+  test(`Living room (${label}): closing a panel cancels station checks and the pending Movie Night worker`,
+    { ...browserOptions, skip: browserOptions.skip || secure && !existsSync('/usr/bin/openssl') }, async t => {
+      let waiting
+      const sent = []
+      async function delay(action, signal) {
+        if (waiting?.action !== action) return
+        waiting.started.resolve(signal)
+        waiting = undefined
+        await once(signal, 'abort')
+        // Return the original result even after cancellation. No later step
+        // may interpret a late positive check as permission to send keys.
+      }
+      const hdHomeRun = async (signal, remote, action) => {
+        assert.equal(remote, secure)
+        await delay(action, signal)
+        const checked = Date.now()
+        return action === 'lineup' ? { checked, channels: [{ number: '7', name: 'Public TV' }] }
+          : { checked, model: 'FLEX DUO', tuners: [{ state: 'idle' }, { state: 'idle' }] }
+      }
+      hdHomeRun.available = () => true
+      const projector = projectorSource(async ({ action }, signal) => {
+        await delay(action, signal)
+        signal.throwIfAborted()
+        sent.push(action)
+        return {}
+      })
+      const { page, click } = await enrolledPage(t, {
+        tailnet: secure ? tailnet : undefined, loopbackTLS: secure, hdHomeRun, projector,
+      })
+      async function cancel(action, button, dismiss) {
+        const started = Promise.withResolvers()
+        waiting = { action, started }
+        page.once('dialog', dialog => dialog.accept())
+        await click(button)
+        const job = await started.promise
+        const stopped = once(job, 'abort')
+        if (action === 'movieNight') {
+          assert.ok(await page.getByRole('button', { name: 'Tuners & channels' }).isDisabled())
+        }
+        if (dismiss === 'Escape') await page.keyboard.press('Escape')
+        else await click(dismiss)
+        await stopped
+        assert.deepEqual(sent, [])
+      }
+      await click('HDHomeRun')
+      const station = 'Send channel 7 · Public TV'
+      await click('Show channels')
+      await page.getByText('Public TV', { exact: true }).waitFor()
+      await cancel('lineup', station, 'Hide channels')
+      await click('Show channels')
+      await page.getByText('Public TV', { exact: true }).waitFor()
+      await cancel('status', station, 'Close HDHomeRun')
+      assert.equal(await page.locator('#hdhomerun').innerHTML(), '')
+      await click('Plex & DVR')
+      await cancel('movieNight', 'Movie Night', 'Close Plex & DVR')
+      assert.equal(await page.locator('#plex').innerHTML(), '')
+      await click('Plex & DVR')
+      await cancel('movieNight', 'Movie Night', 'Escape')
+      assert.equal(await page.locator('#plex').innerHTML(), '')
+      await click('Lock')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      assert.deepEqual(sent, [])
+    })
+
+  test(`Oasis (${label}): a read-only dashboard can refresh the table but cannot stage or send changes`,
+    browserOptions, async t => {
+      const mac = '02:00:00:00:00:19', calls = []
+      let brightness = 80
+      const oasis = oasisSource(null, {
+        readConfig: () => ({ host: '192.168.0.23', mac, control: false }),
+        run: async url => {
+          const command = [...url.searchParams.keys()][0]
+          calls.push(command)
+          if (command === 'GETMAC') return mac
+          if (command === 'GETSTATUS') return `4;0;725;24,63;0;100;0;0;15;${brightness};#aabbff;0;0;200;1;0;0;1;3.74`
+          assert.fail('Read-only controls issued a write')
+        },
+      })
+      const { page, click, origin, server, grant } = await enrolledPage(t, { oasis, tailnet: secure ? tailnet : undefined })
+      const panel = page.locator('#oasis-remote')
+      await click('Oasis Side Table')
+      await panel.getByText(/Read only/).waitFor()
+      const fields = panel.locator('fieldset:visible')
+      assert.equal(await fields.count(), 4)
+      assert.equal(await fields.locator(':is(button, input, select):enabled').count(), 0)
+      assert.equal(await fields.getByLabel('Brightness').inputValue(), '80')
+      assert.equal(await panel.getByLabel('Queued pattern').locator('option').count(), 2)
+      assert.equal(await panel.getByRole('button', { name: 'Restore lighting' }).count(), 0)
+      brightness = 63
+      await panel.getByRole('button', { name: 'Refresh' }).click()
+      await panel.getByRole('button', { name: 'Refresh', disabled: false }).waitFor()
+      assert.equal(await fields.getByLabel('Brightness').inputValue(), '63')
+      assert.equal(await fields.locator(':is(button, input, select):enabled').count(), 0)
+      const command = { grant, action: 'lights', zone: 1, changes: { brightness: 24 } }
+      assert.equal((await forward(server, new URL(origin).host, '/oasis', JSON.stringify(command), origin)).status, 409)
+      assert.deepEqual(calls, ['GETMAC', 'GETSTATUS', 'GETMAC', 'GETSTATUS'])
+      await click('Close Oasis Side Table')
+      assert.equal(await panel.innerHTML(), '')
+      await click('Lock')
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+
+  test(`Oasis (${label}): stage designs and presets, restore one zone and preserve a manual override`,
+    browserOptions, async t => {
+      let bottom = '1;0;3;36;#abcdef'
+      const writes = []
+      const mac = '02:00:00:00:00:19'
+      const oasis = oasisSource(null, {
+        readConfig: () => ({ host: '192.168.0.23', mac, control: true }),
+        run: async url => {
+          const [command, value] = [...url.searchParams][0]
+          if (command === 'GETMAC') return mac
+          if (command === 'GETSTATUS') return `4;0;725;24,63;0;100;0;0;15;120;#aabbff;0;0;200;1;0;0;1;3.74;${bottom}`
+          writes.push([command, value])
+          if (command === 'WRILED2') {
+            const [effect, , color, speed, brightness] = value.split(';')
+            bottom = `${effect};0;${speed};${brightness};${color}`
+          }
+          return 'OK'
+        },
+      })
+      const { page, click } = await enrolledPage(t, { oasis, tailnet: secure ? tailnet : undefined })
+      await click('Oasis Side Table')
+      const panel = page.locator('#oasis-remote'), ids = panel.getByLabel('Pattern IDs', { exact: true })
+      const strip = panel.getByRole('group', { name: 'Bottom lighting' })
+      await panel.getByText('Drawing · Penguin', { exact: true }).waitFor()
+      await click('Shoreline')
+      assert.equal(await ids.inputValue(), '33, 265, 162, 1469')
+      assert.match(await panel.innerText(), /Fibonacci Shell → Starfish → Dolphin → Sailboat/)
+      await click('Pick one from IDs')
+      assert.match(await ids.inputValue(), /^(33|265|162|1469)$/)
+      await panel.getByLabel('Find a pattern').fill('#24')
+      assert.equal(await panel.getByLabel('Matching patterns').locator('option').count(), 2)
+      await click('Random match')
+      assert.equal(await ids.inputValue(), '24')
+      await panel.getByLabel('Find a pattern').fill('missing fixture')
+      assert.ok(await panel.getByRole('button', { name: 'Random match' }).isDisabled())
+      await click('Garden')
+      page.once('dialog', dialog => dialog.dismiss())
+      await click('Replace queue')
+      await page.setViewportSize({ width: 320, height: 680 })
+      const choose = name => strip.getByRole('button', { name, exact: true }).click()
+      const restore = strip.getByRole('button', { name: 'Restore lighting' })
+      for (const [name, expected] of [['Reading', '130'], ['Intermission', '70'], ['Movie amber', '24']]) {
+        await choose(name)
+        assert.equal(await strip.getByLabel('Brightness').inputValue(), expected)
+        assert.equal(await strip.getByLabel('LED effect').inputValue(), '0')
+        assert.equal(await panel.getByLabel('Drawing speed').inputValue(), '725')
+      }
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      assert.deepEqual(writes, [])
+      await choose('Apply lighting')
+      await restore.waitFor()
+      assert.deepEqual(writes, [['WRILED2', '0;0;#ff9a42;3;24']])
+      await restore.click()
+      await restore.waitFor({ state: 'hidden' })
+      assert.deepEqual(writes[1], ['WRILED2', '1;0;#abcdef;3;36'])
+      await choose('Intermission')
+      await choose('Apply lighting')
+      await restore.waitFor()
+      bottom = '0;0;3;53;#112233'
+      await restore.click()
+      await strip.getByText(/The lighting changed/).waitFor()
+      assert.ok(await restore.isHidden())
+      assert.equal(await strip.getByLabel('LED color').inputValue(), '#112233')
+      assert.deepEqual(writes.slice(2), [['WRILED2', '0;0;#ffb770;3;70']])
+      assert.equal(await panel.getByLabel('Queued pattern').locator('option').count(), 2)
+      assert.equal(await ids.inputValue(), '245, 157, 156')
+      // The simulated top strip accepts a write but reports its old state.
+      const top = panel.getByRole('group', { name: 'Top lighting' })
+      await top.getByRole('button', { name: 'Movie amber' }).click()
+      await top.getByRole('button', { name: 'Apply lighting' }).click()
+      await top.getByText(/Lighting unconfirmed/).waitFor()
+      assert.equal(await top.getByRole('button', { name: 'Restore lighting' }).count(), 0)
+      assert.deepEqual(writes.slice(3), [['WRILED', '0;0;#ff9a42;15;24']])
+      assert.equal(await strip.getByLabel('LED color').inputValue(), '#112233')
+      await visibility(page, true)
+      assert.equal(await panel.innerHTML(), '')
+      await visibility(page, false)
+      await click('Lock')
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+
+  test(`Aura album (${label}): one reviewed JPEG, share cancellation, metadata removal and revoked access`,
+    browserOptions, async t => {
+      const { library, write } = sampleMac(t)
+      const original = fixtureJpeg(6)
+      write('Pictures/Private subject.jpg', original)
+      await library.list({ view: 'coverage' })
+      let allowed = true
+      const networkDevices = async () => ({ checked: Date.now(), devices: [], aura: { match: 'bound', status: 'on' } })
+      networkDevices.aura = remote => remote === secure && allowed
+      const external = [], checks = []
+      const { page, click, origin } = await enrolledPage(t, { library, networkDevices, tailnet: secure ? tailnet : undefined },
+        async (page, origin) => {
+          await page.emulateMedia({ reducedMotion: 'reduce' })
+          page.on('request', req => {
+            if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== origin) external.push(req.url())
+            if (req.url() === origin + '/check' && req.postDataJSON().aura) checks.push(req.postDataJSON())
+          })
+          await page.addInitScript(() => {
+            window.shared = []
+            window.revoked = []
+            const release = URL.revokeObjectURL
+            URL.revokeObjectURL = url => { window.revoked.push(url); release(url) }
+            Object.defineProperties(navigator, {
+              canShare: { value: data => Object.keys(data).length === 1 && data.files.length === 1 && data.files[0] instanceof File },
+              share: { value: async ({ files }) => {
+                const [photo] = files
+                window.shared.push([files.length, photo.name, photo.type, [...new Uint8Array(await photo.arrayBuffer())]])
+                if (window.shared.length === 1) throw new DOMException('Canceled', 'AbortError')
+              } },
+            })
+          })
+        })
+      await page.locator('#open-review').click()
+      const grid = page.locator('#review-grid'), detail = page.locator('#review-detail'), body = page.locator('#review-body')
+      const prepare = detail.getByRole('button', { name: 'Prepare for Aura' })
+      await grid.getByText('Private subject.jpg').click()
+      await click('Mark reviewed')
+      await click('Clear filters')
+      await grid.getByText('Private subject.jpg').click()
+      assert.equal(await prepare.count(), 0)
+      await click('Mark integrated')
+      await prepare.waitFor()
+      for (const action of ['Flag for deletion', 'Flag for archive', 'Keep']) {
+        await click('Flag image')
+        await click(action)
+        await detail.getByText('Change flag').waitFor()
+        assert.equal(await prepare.count(), 0)
+        await click('Change flag')
+        await click('Clear flag')
+        await prepare.waitFor()
+      }
+      await page.locator('#review-save-note').getByText('Autosaved privately.').waitFor()
+      await page.locator('#go-home').click()
+      await click('Aura Ink')
+      await click('Review album picks')
+      await page.waitForURL(origin + '/#photos=review')
+      await grid.getByText('Private subject.jpg').click()
+      assert.equal(await grid.locator('button').count(), 1)
+      assert.equal(await page.locator('#review-flag').inputValue(), 'none')
+      await prepare.click()
+      const image = body.getByRole('img', { name: 'JPEG prepared for Aura' })
+      await image.waitFor()
+      const url = await image.getAttribute('src')
+      assert.match(await body.innerText(), /8 × 16 JPEG/)
+      assert.doesNotMatch(await body.innerText(), /Private subject/)
+      assert.deepEqual(await body.locator('a').evaluate(a => [a.href, a.target, a.rel]),
+        ['https://app.auraframes.com/', '_blank', 'noopener noreferrer'])
+      assert.deepEqual(await page.evaluate(() => window.shared), [])
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 700 })
+        assert.ok(await page.locator('#review-dialog').evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+      }
+      await click('Share JPEG…')
+      await body.getByText('Sharing canceled.').waitFor()
+      await click('Share JPEG…')
+      await body.getByText(/Handed to the share sheet/).waitFor()
+      const download = page.waitForEvent('download')
+      await click('Download JPEG')
+      const copy = await download
+      assert.equal(copy.suggestedFilename(), 'Aura-photo.jpg')
+      const bytes = readFileSync(await copy.path())
+      assert.equal(bytes.readUInt16BE(0), 0xffd8)
+      assert.doesNotMatch(bytes.toString('latin1'), /Private|Exif|GPS/)
+      assert.notDeepEqual(bytes, original)
+      assert.deepEqual(await page.evaluate(() => window.shared), Array(2).fill([1, 'Aura-photo.jpg', 'image/jpeg', [...bytes]]))
+      await visibility(page, true)
+      assert.equal(await body.innerHTML(), '')
+      assert.ok(await page.evaluate(url => window.revoked.includes(url), url))
+      await visibility(page, false)
+      await prepare.click()
+      await image.waitFor()
+      allowed = false
+      await click('Share JPEG…')
+      await page.locator('#review-notice').getByText(/verify Aura access/).waitFor()
+      assert.equal(await body.innerHTML(), '')
+      assert.equal(await page.evaluate(() => window.shared.length), 2)
+      assert.equal(checks.length, 6)
+      assert.ok(checks.every(input => Object.keys(input).sort().join() === 'aura,grant,review'))
+      assert.deepEqual(external, [])
+      allowed = true
+      await prepare.click()
+      await image.waitFor()
+      await library.list({ view: 'coverage', refresh: true })
+      await click('Share JPEG…')
+      await page.locator('#review-notice').getByText(/expired or replaced/).waitFor()
+      assert.equal(await page.evaluate(() => window.shared.length), 2)
+      assert.equal(await body.innerHTML(), '')
+      await click('Lock')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      assert.doesNotMatch(await page.content(), /Private subject|Aura-photo|auraframes\.com/)
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+
+  test(`Aura Gather (${label}): bounded download fallback, canceled permission checks and expired grants`,
+    browserOptions, async t => {
+      const networkDevices = async () => ({ checked: Date.now(), devices: [] })
+      networkDevices.aura = remote => remote === secure
+      const { origin, page, click, server, grant } = await enrolledPage(t,
+        { networkDevices, tailnet: secure ? tailnet : undefined }, async page => {
+          await page.emulateMedia({ reducedMotion: 'reduce' })
+          await page.addInitScript(blocked => {
+            Object.defineProperties(navigator, {
+              share: { value: blocked ? () => { throw new Error('No file sharing') } : undefined },
+              canShare: { value: () => { throw new Error('Blocked by policy') } },
+            })
+          }, secure)
+        })
+      const checks = [], downloads = []
+      page.on('download', file => downloads.push(file.suggestedFilename()))
+      page.on('request', req => {
+        if (req.url() === origin + '/check' && req.postDataJSON().aura) checks.push(req.postDataJSON())
+      })
+      await page.locator('#open-gather').click()
+      await page.locator('#gather-add').waitFor()
+      const data = await page.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 4096
+        canvas.height = 2048
+        canvas.getContext('2d').fillRect(0, 0, 2048, 1024)
+        return canvas.toDataURL().split(',')[1]
+      })
+      await page.setInputFiles('#gather-files', { name: 'Private-file.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })
+      await page.getByLabel('Source name').fill('Private selection')
+      await click('Add to view')
+      await page.locator('#gather-grid').getByText('Private-file.png').waitFor()
+      await page.locator('#gather-review').click()
+      await page.locator('#review-detail img').waitFor()
+      await click('Clear filters')
+      await click('Mark integrated')
+      const body = page.locator('#review-body')
+      await click('Prepare for Aura')
+      await body.getByText(/2560 × 1280 JPEG/).waitFor()
+      assert.equal(await body.getByText('Share JPEG…').count(), 0)
+      assert.equal(checks.length, 1)
+      const download = page.waitForEvent('download')
+      await click('Download JPEG')
+      const file = await download
+      assert.equal(readFileSync(await file.path()).readUInt16BE(0), 0xffd8)
+      assert.equal(checks.length, 2)
+      // Pause a completed access check. Closing the dialog must stop even
+      // a response already buffered by the simulated private HTTPS proxy.
+      await page.evaluate(() => {
+        const fetch = window.fetch
+        window.fetch = async (path, init) => {
+          if (path !== '/check' || !JSON.parse(init.body).aura) return fetch(path, init)
+          window.fetch = fetch
+          const response = await fetch(path, init)
+          await new Promise(resolve => { window.releaseAura = resolve })
+          window.canceledAura = init.signal.aborted
+          return response
+        }
+      })
+      await click('Download JPEG')
+      await page.waitForFunction(() => !!window.releaseAura)
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => window.releaseAura())
+      await page.waitForFunction(() => window.canceledAura !== undefined)
+      assert.ok(await page.evaluate(() => window.canceledAura))
+      assert.equal(await body.innerHTML(), '')
+      await click('Prepare for Aura')
+      await body.getByText(/2560 × 1280 JPEG/).waitFor()
+      assert.equal((await forward(server, new URL(origin).host, '/lock', JSON.stringify({ grant }), origin)).status, 204)
+      await click('Download JPEG')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      assert.deepEqual(downloads, ['Aura-photo.jpg'])
+      assert.equal(checks.length, 5)
+      assert.ok(checks.every(input => Object.keys(input).sort().join() === 'aura,grant'))
+      assert.doesNotMatch(await page.content(), /Private-file|auraframes\.com/)
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+
+  test(`Living room (${label}): confirmed screen selection, both remotes, favorites and fresh tuner checks`,
+    browserOptions, async t => {
+      const calls = [], reads = [], prompts = []
+      let power = true
+      const run = async (command, signal, stream, target) => {
+        calls.push([target, command])
+        return { remote: { app: command.value, power, features: ['KEY', 'APP_LINK'] }, usage: {} }
+      }
+      const homatics = homaticsSource({ run, readConfig: () => ({ target: 'homatics', host: '192.168.0.42',
+        peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }) })
+      let busy = false, duplicate = false, stationName = 'Station One'
+      const hdHomeRun = (signal, remote, action) => {
+        reads.push([remote, action])
+        const checked = Date.now()
+        if (action === 'status') return { checked, model: 'FLEX DUO', tuners: [
+          { state: 'active', strength: 79, quality: 82, symbol: 99 },
+          busy ? { state: 'active', strength: 89, quality: 95, symbol: 100 } : { state: 'idle' },
+        ] }
+        return { checked, channels: [
+          { number: '5.1', name: stationName, favorite: true }, { number: '7', name: 'Public TV', favorite: false },
+          ...(duplicate ? [{ number: '5.1', name: 'Other station', favorite: false }] : []),
+        ] }
+      }
+      hdHomeRun.available = remote => remote === secure
+      const { page, click, origin } = await enrolledPage(t, {
+        tailnet: secure ? tailnet : undefined, projector: projectorSource(run), homatics, hdHomeRun,
+      }, page => page.emulateMedia({ reducedMotion: 'reduce' }))
+      const plex = page.locator('#plex'), tuner = page.locator('#hdhomerun')
+      function confirm(accept = true) {
+        page.once('dialog', dialog => {
+          prompts.push(dialog.message())
+          return accept ? dialog.accept() : dialog.dismiss()
+        })
+      }
+      const press = async (panel, name, target) => {
+        const sent = page.waitForResponse(res => res.url() === `${origin}/${target}`)
+        await panel.getByRole('button', { name, exact: true }).click()
+        return (await sent).status()
+      }
+      async function fits(panel) {
+        for (const width of [1440, 768, 390, 320]) {
+          await page.setViewportSize({ width, height: 720 })
+          for (const el of [panel, page.locator('#house-board')]) {
+            assert.ok(await el.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `${width}px`)
+          }
+        }
+      }
+      await click('Plex & DVR')
+      await fits(plex)
+      assert.equal(await plex.getByText('Check schedule').count(), 0)
+      confirm(false)
+      await click('Movie Night')
+      assert.match(prompts.at(-1), /Homatics.*\nWake.*\nHDMI-CEC/)
+      assert.deepEqual(calls, [])
+      confirm()
+      assert.equal(await press(plex, 'Movie Night', 'homatics'), 200)
+      assert.deepEqual(calls.pop(), ['homatics', { action: 'movieNight', confirm: true }])
+      await plex.getByLabel('Living room screen').selectOption('projector')
+      confirm()
+      assert.equal(await press(plex, 'Open Plex', 'projector'), 200)
+      await plex.getByText('Plex is in front.').waitFor()
+      assert.equal(await plex.locator('button:focus').textContent(), 'Open Plex')
+      assert.deepEqual(calls.pop(), ['projector', { action: 'launch', value: 'com.plexapp.android', confirm: true }])
+      // The last reported app name can persist when the screen goes to sleep.
+      power = false
+      confirm()
+      assert.equal(await press(plex, 'Open Plex', 'projector'), 200)
+      await plex.getByText(/Check that Plex opened/).waitFor()
+      assert.equal(calls.pop()[0], 'projector')
+      power = true
+      for (const target of ['projector', 'homatics']) {
+        await plex.getByLabel('Living room screen').selectOption(target)
+        await press(plex, 'Remote', target)
+        const panel = page.locator(`#${target}`)
+        await panel.getByText('Open an app').click()
+        assert.deepEqual(calls.pop(), [target, { action: 'status' }])
+        for (const [name, value] of [['Plex', 'com.plexapp.android'], ['HDHomeRun', 'com.silicondust.view']]) {
+          confirm()
+          await press(panel, name, target)
+          assert.deepEqual(calls.pop(), [target, { action: 'launch', value, confirm: true }])
+        }
+        await panel.getByText('Channels and keypad').click()
+        for (const [name, action] of [['5', '5'], ['Decimal point', 'PERIOD'], ['Enter', 'ENTER']]) {
+          await press(panel, name, target)
+          assert.deepEqual(calls.pop(), [target, { action }])
+        }
+        await page.keyboard.press('Escape')
+        await panel.waitFor({ state: 'hidden' })
+      }
+      assert.deepEqual(reads, [])
+      await plex.getByLabel('Living room screen').selectOption('projector')
+      await click('Tuners & channels')
+      assert.equal(await tuner.getByLabel('Living room screen').inputValue(), 'projector')
+      await tuner.getByLabel('Living room screen').selectOption('homatics')
+      await click('Show channels')
+      await click('Favorites (1)')
+      await fits(tuner)
+      assert.equal(await tuner.getByRole('listitem').count(), 1)
+      const query = tuner.getByRole('searchbox')
+      await query.fill('public')
+      assert.ok(await tuner.getByText('No matching channels.').isVisible())
+      await query.fill('one')
+      const channel = 'Send channel 5.1 · Station One · Favorite'
+      confirm(false)
+      await click(channel)
+      assert.match(prompts.at(-1), /Station One · Send 5\.1 and Enter/)
+      assert.deepEqual(reads, [[secure, 'status'], [secure, 'lineup']])
+      assert.deepEqual(calls, [])
+      confirm()
+      await press(tuner, 'Open HDHomeRun', 'homatics')
+      await tuner.getByText('HDHomeRun is in front.').waitFor()
+      assert.equal(await tuner.locator('button:focus').textContent(), 'Open HDHomeRun')
+      assert.deepEqual(calls.pop(), ['homatics', { action: 'launch', value: 'com.silicondust.view', confirm: true }])
+      confirm()
+      assert.equal(await press(tuner, channel, 'homatics'), 200)
+      await tuner.getByText(/Sent 5\.1 and Enter/).waitFor()
+      assert.deepEqual(calls.pop(), ['homatics', { action: 'channel', value: '5.1', confirm: true }])
+      assert.deepEqual(reads.slice(2), [[secure, 'lineup'], [secure, 'status']])
+      stationName = 'Reassigned'
+      confirm()
+      assert.equal(await press(tuner, channel, 'homatics'), 409)
+      await tuner.getByText(/Channel not sent/).waitFor()
+      assert.deepEqual(reads.slice(4), [[secure, 'lineup']])
+      assert.deepEqual(calls, [])
+      stationName = 'Station One'
+      busy = true
+      await tuner.getByLabel('Living room screen').selectOption('projector')
+      confirm()
+      assert.equal(await press(tuner, channel, 'projector'), 409)
+      await tuner.getByText(/Channel not sent/).waitFor()
+      assert.deepEqual(calls, [])
+      await click('Refresh tuners')
+      await tuner.getByText('Both tuners busy').waitFor()
+      assert.doesNotMatch(await tuner.innerText(), /Channel not sent|5\.1/)
+      await click('Show channels')
+      await tuner.getByText('Station One').waitFor()
+      assert.equal(await tuner.locator('li button').count(), 0)
+      busy = false
+      duplicate = true
+      await click('Refresh tuners')
+      await click('Show channels')
+      await tuner.getByText(/duplicate channel numbers/).waitFor()
+      assert.equal(await tuner.locator('li button').count(), 1)
+      await click('Favorites (1)')
+      await tuner.getByText('Station One').waitFor()
+      assert.equal(await tuner.locator('li button').count(), 0)
+      assert.deepEqual(calls, [])
+      await visibility(page, true)
+      assert.equal(await tuner.innerHTML(), '')
+      assert.equal(await plex.innerHTML(), '')
+      await visibility(page, false)
+      await click('Lock')
+      await page.locator('#workspace').waitFor({ state: 'detached' })
+      if (secure) await page.unrouteAll({ behavior: 'wait' })
+    })
+}
 
 test('HDHomeRun shares reception and locally filtered channels on both dashboards, with independent grants', browserOptions, async t => {
   const checked = Date.now()
@@ -11305,7 +13079,7 @@ test('the HTTPS hostname can enroll and unlock with its own passkey and hides un
     assert.equal((await forward(server, new URL(remote).host, '/homatics', JSON.stringify({ grant, action }), remote)).status, 404)
   }
   assert.equal((await forward(server, new URL(remote).host, '/projector', JSON.stringify({ grant, action: 'status' }), remote)).status, 404)
-  await page.getByText('Milestones', { exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Milestones', exact: true }).waitFor()
   await page.getByText('Private tailnet', { exact: true }).last().waitFor()
   assert(await page.locator('#home-finance').isHidden())
   assert(await page.locator('#open-finance').isHidden())

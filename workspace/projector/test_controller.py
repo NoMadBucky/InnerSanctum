@@ -1,14 +1,15 @@
 """Disposable credentials and protocol doubles only. No household device calls."""
 
+import asyncio
 import hashlib
 import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
-from androidtvremote2.remote import Feature
+from androidtvremote2.remote import Feature, RemoteKeyCode, RemoteProtocol
 from pychromecast.config import APP_MEDIA_RECEIVER
 from pychromecast.controllers.media import MediaStatus
 
@@ -123,6 +124,126 @@ class Pairing(unittest.IsolatedAsyncioTestCase):
         with patch.object(device.socket, "gethostbyname_ex", return_value=("", [], [HOST, "192.168.0.1"])):
             with self.assertRaises(device.DeviceError):
                 device.check_receiver(HOST, RECEIVER)
+
+
+class LivingRoom(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.tv = Mock(is_on=True, current_app="com.silicondust.view")
+        self.tv._transport.is_closing.return_value = False
+        self.tv._remote_message_protocol._active_features = Feature.KEY | Feature.APP_LINK
+        self.channel = {"action": "channel", "value": "5.10", "confirm": True}
+        self.movie = {"action": "movieNight", "confirm": True}
+
+    async def test_worker_rechecks_the_pairing_before_connecting(self):
+        expected = {"host": HOST, "peer": "a" * 64, "receiver": RECEIVER}
+        for store in (device.STORE, device.HOMATICS):
+            with (patch.object(device, "load", return_value={**expected, "peer": "b" * 64}),
+                  patch.object(device, "client") as client):
+                for command in [self.channel, self.movie, {"action": "launch", "value": "com.plexapp.android"}]:
+                    with self.assertRaises(device.DeviceError):
+                        await controller.run({**command, "paired": expected}, store=store)
+                client.assert_not_called()
+            with (patch.object(device, "load", return_value=expected),
+                  patch.object(device, "client", return_value=self.tv),
+                  patch.object(device, "connect", new_callable=AsyncMock),
+                  patch.object(controller, "remote_info", return_value={}),
+                  patch.object(controller.asyncio, "sleep", new_callable=AsyncMock)):
+                self.tv._transport.get_extra_info.return_value = None
+                with self.assertRaises(device.DeviceError):
+                    await controller.run(self.movie, store=store)
+                await controller.run({**self.movie, "paired": expected}, store=store)
+                self.tv.send_launch_app_command.assert_called_once_with("com.plexapp.android")
+                self.tv.reset_mock()
+
+    async def test_channel_keys_require_continuous_focus_and_confirmation(self):
+        with patch.object(controller.asyncio, "sleep", new_callable=AsyncMock):
+            for command in [{**self.channel, "confirm": False}, {**self.channel, "value": "5;ENTER"},
+                            {**self.channel, "value": "5.10\n"}, {**self.channel, "value": 5}]:
+                with self.assertRaises(controller.Unavailable):
+                    await controller.living_room(self.tv, command)
+            for app in [None, "com.plexapp.android", "com.silicondust.view.fake"]:
+                self.tv.current_app = app
+                with self.assertRaises(controller.Unavailable):
+                    await controller.living_room(self.tv, self.channel)
+            self.tv.send_key_command.assert_not_called()
+            self.tv.current_app = "com.silicondust.view"
+            await controller.living_room(self.tv, self.channel)
+            self.assertEqual(self.tv.send_key_command.call_args_list,
+                             [call("5"), call("PERIOD"), call("1"), call("0"), call("ENTER")])
+            self.tv.send_key_command.reset_mock()
+            self.tv.send_key_command.side_effect = lambda _: setattr(self.tv, "current_app", "launcher")
+            with self.assertRaises(controller.Unavailable):
+                await controller.living_room(self.tv, self.channel)
+            self.tv.send_key_command.assert_called_once_with("5")
+            self.tv.send_launch_app_command.assert_not_called()
+
+    async def test_transient_focus_and_power_changes_or_disconnection_stop_the_keys(self):
+        for event in ["app", "power", "connection"]:
+            self.tv.reset_mock()
+            self.tv._transport.is_closing.return_value = False
+
+            def interrupt(delay):
+                if event == "connection":
+                    self.tv._transport.is_closing.return_value = True
+                elif event == "app":
+                    callback = self.tv.add_current_app_updated_callback.call_args.args[0]
+                    callback("launcher")
+                    callback(self.tv.current_app)
+                else:
+                    callback = self.tv.add_is_on_updated_callback.call_args.args[0]
+                    callback(False)
+                    callback(True)
+
+            with patch.object(controller.asyncio, "sleep", side_effect=interrupt), self.assertRaises(controller.Unavailable):
+                await controller.living_room(self.tv, self.channel)
+            self.tv.send_key_command.assert_called_once_with("5")
+            self.tv.remove_current_app_updated_callback.assert_called_once_with(
+                self.tv.add_current_app_updated_callback.call_args.args[0])
+            self.tv.remove_is_on_updated_callback.assert_called_once_with(self.tv.add_is_on_updated_callback.call_args.args[0])
+
+    async def test_pinned_protocol_encodes_subchannel_and_app_shortcuts_without_a_socket(self):
+        loop = asyncio.get_running_loop()
+        tv = device.client(Path("/example"), HOST)
+        protocol = RemoteProtocol(loop.create_future(), loop.create_future(), tv._on_is_on_updated,
+                                  tv._on_current_app_updated, tv._on_volume_info_updated, loop, True, False)
+        tv._remote_message_protocol = protocol
+        tv._transport = Mock()
+        tv._transport.is_closing.return_value = False
+        protocol.is_on = True
+        self.addCleanup(protocol.close)
+
+        def focus(delay):
+            protocol.current_app = "com.silicondust.view"
+            tv._on_current_app_updated(protocol.current_app)
+
+        with patch.object(protocol, "_send_message") as send, patch.object(controller.asyncio, "sleep", side_effect=focus):
+            await controller.living_room(tv, self.channel)
+            self.assertEqual([RemoteKeyCode.Name(c.args[0].remote_key_inject.key_code) for c in send.call_args_list],
+                             ["KEYCODE_5", "KEYCODE_PERIOD", "KEYCODE_1", "KEYCODE_0", "KEYCODE_ENTER"])
+            send.reset_mock()
+            await controller.living_room(tv, self.movie)
+            controller.send_remote(tv, "launch", "com.silicondust.view")
+            self.assertEqual([c.args[0].remote_app_link_launch_request.app_link for c in send.call_args_list],
+                             ["market://launch?id=com.plexapp.android", "market://launch?id=com.silicondust.view"])
+
+    async def test_movie_night_waits_for_power_and_never_toggles(self):
+        for power in [None, False]:
+            self.tv.is_on = power
+            with patch.object(controller.asyncio, "sleep", new_callable=AsyncMock), self.assertRaises(controller.Unavailable):
+                await controller.living_room(self.tv, self.movie)
+        self.tv.send_key_command.assert_called_once_with("WAKEUP")
+        self.tv.send_launch_app_command.assert_not_called()
+        self.tv.send_key_command.reset_mock()
+        with patch.object(controller.asyncio, "sleep", side_effect=lambda _: setattr(self.tv, "is_on", True)):
+            await controller.living_room(self.tv, self.movie)
+            await controller.living_room(self.tv, self.movie)
+        self.tv.send_key_command.assert_called_once_with("WAKEUP")
+        self.assertEqual(self.tv.send_launch_app_command.call_args_list, [call("com.plexapp.android")] * 2)
+        self.tv._remote_message_protocol._active_features = Feature.KEY
+        self.tv.is_on = False
+        with self.assertRaises(controller.Unavailable):
+            await controller.living_room(self.tv, self.movie)
+        self.tv.send_key_command.assert_called_once_with("WAKEUP")
 
 
 class Commands(unittest.TestCase):

@@ -325,7 +325,8 @@ export function knowledgeScene(host, signal, select, unavailable) {
       if (!label) {
         label = document.createElement('button')
         label.textContent = name
-        label.title = item.duplicateTitle ? `${item.title} · ${item.id}.md` : item.title
+        const address = item.virtual ? item.archive?.id ?? item.description : `${item.id}.md`
+        label.title = item.duplicateTitle ? `${item.title} · ${address}` : item.title
         label.setAttribute('aria-label', label.title)
         label.style.setProperty('--tint', item.color)
         label.onclick = () => select(item)

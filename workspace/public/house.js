@@ -155,7 +155,7 @@ function assistantCard(card, element, icon, request) {
   return { check, clear }
 }
 
-export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun, presence }) {
+export function bindHouse({ data, element, icon, request, signal, dashboard, air, aura, homatics, projector, oasis, nest, googleHome, hdHomeRun, plex, presence }) {
   const cover = document.getElementById('expand-place')
   const scene = document.getElementById('place')
   const detail = scene.querySelector('.place-detail')
@@ -235,15 +235,20 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(link)
     }
   }
-  if (projector || homatics) {
+  if (projector || homatics || plex) {
     const header = group('house-heading')
     header.append(element('strong', 'Living room'))
+    if (plex) {
+      const movies = action('Plex & DVR', plex.open, 'play')
+      movies.append(icon('right'))
+      header.append(movies)
+    }
     if (homatics && data.homatics.traffic) {
       const traffic = action('Homatics Wi-Fi', homatics.traffic)
       traffic.append(icon('right'))
       header.append(traffic)
     }
-    const row = group('house-remotes')
+    const row = (projector || homatics) && group('house-remotes')
     for (const [source, name, hint, glyph] of [
       [projector, 'Projector remote', 'Display & HDMI', 'mac'],
       [homatics, 'Homatics remote', 'Streaming & apps', 'play'],
@@ -276,6 +281,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(button)
     }
   }
+  if (aura) board.append(aura.button)
   const assistant = data.homeAssistant ? assistantCard(group('house-assistant'), element, icon, request) : null
 
   // Keep the technical inventory in the expanded view, apart from controls.
@@ -294,10 +300,12 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   if (air) connected.append(entry('Wave Plus', 'Bluetooth · Read only', 'The Mac checks every 5 minutes while awake and keeps 7 days.'))
   if (homatics) connected.append(entry('Homatics Dongle Q', 'Paired · Streaming', 'Android TV Remote and Google Cast · Status on open.'))
   if (projector) connected.append(entry('Projector', 'Paired · Display', 'Android TV Remote and Google Cast · Status on open.'))
+  if (data.plex) connected.append(entry('Plex DVR', 'Local · Read only', 'Recording counts and start times on request. Manage recordings in Plex.'))
   if (oasis) connected.append(entry('Oasis Side Table', 'Local · Sand art', 'Status on open. Controls use the table confirmed on the Mac.'))
   if (nest) connected.append(entry('Nest thermostat', 'Google Device Access', 'Reads the approved thermostat on open.'))
   if (googleHome) connected.append(entry('Google Home', 'Local · Google Cast', 'Volume and mute for confirmed speakers and displays.'))
-  if (hdHomeRun) connected.append(entry('HDHomeRun', 'Local · Read only', 'Tuner availability and reception on open. Saved channels on request.'))
+  if (hdHomeRun) connected.append(entry('HDHomeRun', 'Local · Read only', 'Tuner availability and reception on open. Station buttons use a paired TV remote.'))
+  if (aura) connected.append(entry('Aura Ink', 'Gateway · Read only', 'Wi-Fi status from the device list. Choose photos and the destination separately.'))
   if (presence) connected.append(entry('Room presence', 'Local · Read only', 'Two mmWave sensors via ESPHome. Live while open. No history in Inner Sanctum.'))
   if (assistant) connected.append(entry('Home Assistant Green', 'Local · Read only', 'The Mac checks reachability and Core version. Devices and automations stay in Home Assistant.'))
   if (data.networkDevices) connected.append(entry('Gateway', 'Local · Read only', 'Device list on sign-in. Traffic sampling starts on request.'))
@@ -311,6 +319,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   }
   let active, timer, selected = false
   function context() {
+    aura?.update(!!active)
     if (!active) return
     const { weather, network, gatewayFailed, checking } = dashboard.house()
     const o = weather.observed
@@ -335,7 +344,8 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       gatewayFailed ? 'Gateway unavailable' : 'Checking gateway…'
     if (sources.hidden || !refresh) return
     refresh.disabled = checking
-    const hints = network ? gatewayHints(network.devices).filter(item => !hdHomeRun || item.name !== 'HDHomeRun') : []
+    const hints = network ? gatewayHints(network.devices).filter(item =>
+      (!hdHomeRun || item.name !== 'HDHomeRun') && (!aura || item.name !== 'Possible Aura frame')) : []
     const status = checking ? 'Checking gateway…' : gatewayFailed && network ? `Refresh failed · ${lastCheck.textContent}` : lastCheck.textContent
     evidence.textContent = network ? `${status} · Possible matches based on device names. Confirm each model before connecting.` : status
     list.replaceChildren(...hints.map(item => entry(item.name + (item.count > 1 ? ` × ${item.count}` : ''), item.path, item.note)))

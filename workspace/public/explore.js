@@ -15,7 +15,7 @@ const scope = { folder: '', direct: false, groupPage: 0, level: 0, page: 0, scro
   opened: null, peers: [], checked: null }
 const defaults = { ...scope, query: '', kind: '', order: 'recent', gallery: false, selected: '' }
 
-export function bindExplorer({ data, projects, planner, files, tasks, request, artwork, show, element, icon, signal, universe, homeSection, gather }) {
+export function bindExplorer({ data, projects, planner, files, tasks, request, artwork, show, element, icon, signal, universe, homeSection, gather, reviewImage }) {
   const panel = $('#explorer')
   const graph = $('#explore-map')
   const plane = $('#map-plane')
@@ -36,7 +36,7 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
   const layout = $('#map-layout')
   const refresh = $('#map-refresh')
   const alternative = $('#explore-alternative')
-  const locations = bindLocations({ panel: alternative, projects, mac: !!files, gather, request, show, element, icon, signal, universe,
+  const locations = bindLocations({ panel: alternative, projects, mac: !!files, gather, request, show, element, icon, signal, universe, reviewImage,
     navigate(alias) { location.hash = path(projects.get(alias), 'locations') } })
   const gathered = $('#gather-locations')
   if (gathered && gather) {
@@ -1062,7 +1062,9 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     enter, leave,
     rescanned() { locations.changed(true) },
     inventoryChecked: locations.inventoryChecked,
-    locate(item) {
+    groupsFor: locations.groupsFor,
+    locate(item, selection) {
+      if (selection) return locations.choose('', selection, `${selection}:${item.id}`)
       const alias = !panel.hidden && item.projects?.includes(project?.alias) ? project.alias
         : projects.has(item.alias) ? item.alias : ''
       locations.choose(alias, 'mac', item.id)

@@ -426,6 +426,12 @@ export function bindTasks({ projects, request, element, icon, signal, onRefresh 
   }
   return {
     show, home, reset, load,
+    forProject(alias) {
+      reset()
+      project.value = alias
+      filter()
+      location.hash = '#tasks'
+    },
     attach(planner) { plans = planner },
     current: () => stale ? undefined : snapshot,
     open(item) { edit(item, undefined, true) },

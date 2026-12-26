@@ -23,7 +23,7 @@ const fields = new Map([
   ['Connection Type', 'connection'], ['Last Activity', 'activity'], ['Status', 'status'],
 ])
 
-export function parseDeviceList(html) {
+function deviceRecords(html, frameMac) {
   const document = parse(html)
   const elements = Array.from(nodes(document))
   if (!elements.some(node => node.nodeName === 'h1' && text(node) === 'Device List')
@@ -33,16 +33,17 @@ export function parseDeviceList(html) {
   }
 
   for (const body of elements.filter(node => node.nodeName === 'tbody')) {
-    const devices = []
+    const devices = [], matched = []
     let device
     for (const row of body.childNodes.filter(node => node.nodeName === 'tr')) {
       const [label, value] = row.childNodes.filter(node => node.tagName)
       if (label?.nodeName !== 'th' || value?.nodeName !== 'td') continue
       const heading = text(label)
       if (heading === 'MAC Address') {
-        // The MAC row starts each record. Its value is not needed by the dashboard.
+        // Compare only the approved radio. No record retains a MAC address.
         device = { name: '', address: '', connection: '', activity: '' }
         devices.push(device)
+        if (frameMac && text(value).toLowerCase() === frameMac) matched.push(device)
       } else if (device && fields.has(heading)) {
         device[fields.get(heading)] = text(value).slice(0, 160)
       }
@@ -53,9 +54,13 @@ export function parseDeviceList(html) {
       const status = device.status.toLowerCase()
       device.status = status === 'on' || status === 'off' ? status : 'unknown'
     }
-    return devices
+    return { devices, matched }
   }
   throw new Error('Gateway device records were not found')
+}
+
+export function parseDeviceList(html) {
+  return deviceRecords(html).devices
 }
 
 async function* readGateway(url, timeout = 8000) {
@@ -185,14 +190,25 @@ function sampler(read, name, timeout) {
   return latest
 }
 
-export function networkDeviceSource(read = readGateway) {
+export function networkDeviceSource(read = readGateway, frame) {
   let pending
   async function list() {
     // A large device list on this gateway can take more than eight seconds.
-    const devices = parseDeviceList(await page(read(deviceList, 25_000)))
-    return { checked: Date.now(), devices }
+    const { devices, matched } = deviceRecords(await page(read(deviceList, 25_000)), frame?.mac)
+    const result = { checked: Date.now(), devices }
+    if (frame) result.aura = frame.report(devices, matched)
+    return result
   }
-  const source = () => pending ??= list().finally(() => { pending = undefined })
+  const source = remote => {
+    const current = pending ??= list().finally(() => { pending = undefined })
+    if (!frame) return current
+    // Share the gateway read, never a listener's permission to identify the
+    // frame. A withdrawn binding leaves the ordinary inventory available.
+    const allowed = frame.available(remote)
+    return current.then(result => allowed && frame.available(remote)
+      ? result : { checked: result.checked, devices: result.devices })
+  }
+  source.aura = frame?.available
   source.internet = sampler(read, 'broadbandstatistics', 8000)
   source.lan = sampler(read, 'lanstatistics', 65000)
   return source

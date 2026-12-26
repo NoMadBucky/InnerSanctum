@@ -62,6 +62,7 @@ const commands = {
     return entries.length > 0 && entries.every(([key, field]) => Object.hasOwn(lightFields, key) && lightFields[key](field))
   } },
 }
+const checkedLights = { ...commands.lights, expected: light => matches(lightFields, light) }
 
 function led(effect, speed, brightness, rgb) {
   const values = { effect: number(effect), speed: number(speed), brightness: number(brightness) }
@@ -192,7 +193,9 @@ export function oasisSource(directory, {
   let busy = false
   const source = async (input, signal) => {
     const { grant, action, ...fields } = input
-    if (typeof action !== 'string' || !Object.hasOwn(commands, action) || !matches(commands[action], fields)) return { status: 400 }
+    if (typeof action !== 'string' || !Object.hasOwn(commands, action)) return { status: 400 }
+    const rules = action === 'lights' && Object.hasOwn(fields, 'expected') ? checkedLights : commands[action]
+    if (!matches(rules, fields)) return { status: 400 }
     const reading = action === 'open' || action === 'status'
     if (!reading && !approved.control) return { status: 409, result: { error: 'readOnly' } }
     if (busy) return { status: 409, result: { error: 'inUse' } }
@@ -228,6 +231,8 @@ export function oasisSource(directory, {
       if (reading) return reply(state)
       if (!state.ready) return reply(state, 409, state.busy ? 'busy' : 'state')
       if (fields.version !== undefined && fields.version !== state.version) return reply(state, 409, 'queueChanged')
+      if (fields.expected && (state.code === 6 || Object.entries(fields.expected).some(
+        ([field, value]) => state.lights[fields.zone - 1]?.[field] !== value))) return reply(state, 409, 'lightingChanged')
       const writes = tableCommands(action, fields, state)
       if (!writes) return reply(state, 409, 'unsupported')
       for (const [name, value] of writes) {

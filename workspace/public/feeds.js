@@ -192,6 +192,7 @@ export function bindFeeds({ data, request, element, signal, datesChanged, headli
   }
   clear.onclick = () => {
     events = undefined
+    calendarCurrent = false
     clear.hidden = true
     load.textContent = 'Load calendar'
     calendarStatus.textContent = 'Events cleared for this visit.'
@@ -220,6 +221,7 @@ export function bindFeeds({ data, request, element, signal, datesChanged, headli
       nextAppointment()
       if (!signal.aborted) calendarStatus.textContent = 'Calendar unavailable. Check the connection and Keychain access on the Mac.'
         + (events ? ' Showing the previous results.' : '')
+      if (!signal.aborted) datesChanged()
     } finally { load.disabled = clear.disabled = false }
   }
   load.onclick = loadCalendar
@@ -304,6 +306,7 @@ export function bindFeeds({ data, request, element, signal, datesChanged, headli
   }, { once: true })
   return {
     events: () => events,
+    current: () => calendarCurrent,
     show(onHome, dates = false) {
       showingDates = dates
       home.hidden = !onHome || !(data.bluesky || data.calendar || data.reading || data.mailbox || data.trending)

@@ -73,7 +73,11 @@ function read(directory) {
       && validRecords(data.files, maxFiles, 'key', keyOf, fileDisplay)) return data
 }
 
-// Server-only input to the Locations matrix. Keep the destinations of
+export function mapRevision(directory) {
+  return read(directory)?.revision ?? null
+}
+
+// Server-only input to Locations. Keep the destinations of
 // unresolved links so an incomplete scan cannot imply a project is empty.
 // No private keys, annotation text, cover lookups or file-to-file links.
 export function locationLinks(directory, aliases, library) {
@@ -89,6 +93,43 @@ export function locationLinks(directory, aliases, library) {
     files.push({ id: file?.item.id, projects })
   }
   return { revision: data.revision, files }
+}
+
+// Use the map's current, permission-filtered view to distinguish an explicit
+// use from the project of a related file. Both ends must resolve in this
+// index. Never send the other file's ID, name, path or annotation to Review.
+export function reviewLinks(directory, aliases, library) {
+  const { result } = universe(directory, { action: 'list' }, aliases, library)
+  if (!result) return null
+  const rows = new Map()
+  for (const { item } of result.targets) rows.set(item.id, { id: item.id, projects: [] })
+  for (const { item, display } of result.files) {
+    rows.set(item.id, { id: item.id, projects: display.projects.map(link => link.to) })
+  }
+  for (const { alias, display } of result.projects) {
+    if (display.cover) rows.get(display.cover).cover = alias
+  }
+  // A direct relation suggests the other file's owner and explicit uses
+  // only. Never propagate a suggestion through a chain of related files.
+  const owners = new Map()
+  for (const { item } of [...result.targets, ...result.files]) {
+    owners.set(item.id, new Set([item.alias, ...rows.get(item.id).projects].filter(Boolean)))
+  }
+  function related(id, other) {
+    const row = rows.get(id)
+    for (const alias of owners.get(other)) {
+      if (owners.get(id).has(alias)) continue
+      row.related ??= []
+      if (!row.related.includes(alias)) row.related.push(alias)
+    }
+  }
+  for (const { item, display } of result.files) {
+    for (const { to } of display.relations) {
+      related(item.id, to)
+      related(to, item.id)
+    }
+  }
+  return { revision: result.revision, files: [...rows.values()] }
 }
 
 function validRequest(input) {

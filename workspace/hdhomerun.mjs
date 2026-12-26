@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns'
 import { get } from 'node:http'
 import { isIPv4 } from 'node:net'
+import { readDeviceJSON } from './device-json.mjs'
 import { privateJSON } from './preferences.mjs'
 
 function binding(config) {
@@ -39,29 +40,25 @@ function channels(rows) {
     if (typeof number !== 'string' || !/^\d{1,5}(?:\.\d{1,4})?$/.test(number)
         || typeof name !== 'string' || !name.trim() || name.length > 64
         || /[\p{C}<>]|:\/\//u.test(name)) throw unavailable()
-    return { number, name: name.trim() }
+    // Both the dedicated flag and the comma-separated Tags format are in
+    // use. Never forward other tags, stream locations or viewing details.
+    const favorite = row.Favorite === 1 || (typeof row.Tags === 'string'
+      && row.Tags.split(',').some(tag => tag.trim() === 'favorite'))
+    return { number, name: name.trim(), favorite }
   }).sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true }))
 }
 
-async function read(connect, options, path, limit) {
-  const response = await new Promise((resolve, reject) => {
-    connect({ ...options, path }, resolve).on('error', reject)
-  })
-  const type = response.headers['content-type'] ?? ''
-  if (response.statusCode !== 200 || !/^application\/json(?:\s*;|$)/i.test(type)
-      || response.headers['content-encoding'] || Number(response.headers['content-length']) > limit) {
-    response.destroy()
-    throw unavailable()
-  }
-  const chunks = []
-  let bytes = 0
-  for await (const chunk of response) {
-    bytes += chunk.length
-    if (bytes > limit) throw unavailable()
-    chunks.push(chunk)
-  }
-  if (!response.complete) throw unavailable()
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+// Channel buttons send keys to an already open Android app. The tuner
+// connection itself remains read-only. Check the audience and the live
+// lineup again, and avoid changing channels while capacity is uncertain.
+export async function checkChannel(source, signal, remote, number, station) {
+  const lineup = await source?.(signal, remote, 'lineup')
+  const matches = lineup?.channels.filter(channel => channel.number === number)
+  if (matches?.length !== 1 || matches[0].name !== station) return false
+  signal.throwIfAborted()
+  const status = await source(signal, remote, 'status')
+  return !!status && status.tuners.some(tuner => tuner.state === 'idle')
+    && status.tuners.every(tuner => ['idle', 'active'].includes(tuner.state)) && source.available(remote)
 }
 
 export function hdHomeRunSource(directory, {
@@ -72,6 +69,7 @@ export function hdHomeRunSource(directory, {
   if (!approved) return
   const { host, deviceId, access } = approved
   function available(remote) {
+    if (typeof remote !== 'boolean') return false
     const config = binding(readConfig())
     return config?.host === host && config.deviceId === deviceId && config.access === access
       && (!remote || access === 'both')
@@ -93,13 +91,12 @@ export function hdHomeRunSource(directory, {
     }
     // Validate the hardware before each read. Ignore DeviceAuth, advertised
     // URLs, viewing details and stream addresses, even on a matching device.
-    const device = await read(connect, options, '/discover.json', 16_384)
+    const { data: device } = await readDeviceJSON(connect, options, '/discover.json', 16_384)
     job.throwIfAborted()
     if (!available(remote)) return
     if (device?.DeviceID !== deviceId || device.ModelNumber !== 'HDFX-2US' || device.TunerCount !== 2) throw unavailable()
-    const result = action === 'status'
-      ? { model: 'FLEX DUO', tuners: tuners(await read(connect, options, '/status.json', 16_384)) }
-      : { channels: channels(await read(connect, options, '/lineup.json', 524_288)) }
+    const { data } = await readDeviceJSON(connect, options, `/${action}.json`, action === 'status' ? 16_384 : 524_288)
+    const result = action === 'status' ? { model: 'FLEX DUO', tuners: tuners(data) } : { channels: channels(data) }
     job.throwIfAborted()
     if (available(remote)) return { checked: Date.now(), ...result }
   }

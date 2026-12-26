@@ -47,7 +47,8 @@ const viewer = read('../public/photo-sample.js').replaceAll('you lock or reload'
 let picker = ''
 if (gather || canon || review) {
   const modules = ['../public/photo-metadata.js', '../public/photo-inventory.js', '../public/photo-files.js']
-  if (review) modules.push('../public/photo-progress.js', '../public/review-sources.js', '../public/photo-review.js')
+  if (review) modules.push('../public/photo-progress.js', '../public/review-sources.js', '../public/review-projects.js',
+    '../public/review-tags.js', '../public/review-picker.js', '../public/review-viewer.js', '../public/photo-review.js')
   else if (canon) modules.push('../canon-reader.js', './canon.js')
   else modules.push('../public/photo-formats.js', '../public/photo-gather.js')
   for (const path of modules) {
@@ -92,6 +93,8 @@ function offline(sample, embedded, gather, canon, review) {
   const controls = { sample, request, image, element, icon, signal: controller.signal, offline: true }
   if (review) {
     $('#review-gather').hidden = true
+    controls.projects = new Map([['grand-teton', { name: 'Grand Teton' }], ['glacier', { name: 'Glacier' }],
+      ['wildlife', { name: 'Wildlife', assets: [{ path: 'Mountain bluebird.webp', type: 'image/webp' }] }]])
     const local = sample.examples.sources.map(([label, ids], index) => ({
       kind: 'example', id: `example-${index}`, label, added: new Date().toISOString(),
       items: ids.map(id => sample.items.find(item => item.id === id)).filter(item => !item.video).map(item => {
@@ -160,9 +163,15 @@ ${symbols}
 <div class="dialog-top"><h2 id="tips-title">${review ? 'Try Photo review' : canon ? 'Canon RAW guide' : 'Try Photos'}</h2>
 <button id="done" aria-label="Close guide"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
 <div class="notes">
-${review ? `<p>These 14 image records use public photographs and simulated capture details. Two locations contain the same bluebird. Each has its own progress.</p>
-<p>Choose an image, mark it reviewed, then integrated. Try Select page to work in batches. Use the status and location charts to find remaining work.</p>
-<p>Add a checkpoint or save a practice progress file. Open that file here to resume after reloading. No network or real library access. Practice records stay separate from your dashboard.</p>` :
+${review ? `<p>Try these 14 public photos with example dates and cameras. Each copy has its own decisions.</p>
+<ol>
+<li>Choose <b>Review suggestions</b>, then <b>Check by evidence</b>. Uncheck <b>Project name in path</b>. Confirm the two Wildlife links. Use <b>Images by project</b> under Locations to see both copies of the bluebird.</li>
+<li>Choose <b>Clear filters</b>. Open a thumbnail’s larger preview. Check <b>Select</b> on a few images as you move through them. Close the preview and choose <b>View … selected</b> to inspect just that batch. Uncheck any you want to leave out.</li>
+<li>Close the preview and choose <b>Tag selected</b>. Try <b>Reselect last batch</b> to mark the same images Reviewed or Integrated. Integrated images become album picks. Use <b>Review tags</b> to find them again.</li>
+<li>Reselect the batch and try <b>Flag selected</b>. Expand <b>Check files and project use</b>. Uncheck individual photos, project matches or album picks. Flag the rest for archive or deletion, then try <b>Undo</b>. Originals stay in place.</li>
+<li>Filter by <b>Confirmed in Review</b> and select both bluebird images. Open <b>Saved project choices</b>. Check one Wildlife confirmation and choose <b>Reset checked choices</b>. Clear the filters to see that suggestion again.</li>
+</ol>
+<p>On phones, expand <b>Filters</b> or <b>Locations, lists &amp; progress</b> for more controls. Save a practice progress file and reopen it here to resume. This example stays offline and separate from your dashboard.</p>` :
   canon ? `<p>Choose up to 500 local test files. Each selection replaces the last one, including any favorites.</p>
 <p>Only visible tiles request the small JPEG. A missing thumbnail can still have a larger preview. Open a tile and use <b>Photo info</b> to see the preview dimensions and bytes requested from that file.</p>
 <p>Compare two camera JPEGs on the same page. The first stays pinned while you move through the filmstrip. Zoom shows only the selected image. Changes stay in this tab.</p>
@@ -184,7 +193,7 @@ ${review ? `<p>These 14 image records use public photographs and simulated captu
 <li>In <b>All photos</b>, open a landscape. Use <b>Compare</b> to see a sample edit. Arrow keys or a swipe move between stills. Press <b>Z</b> to zoom and use the arrows to pan.</li>
 <li>Open <b>Videos</b> to play the Gibbon River clip. Try <b>Needs review</b> to spot a missing companion or a pending backup.</li>
 </ol>`}
-<p><b>Keys</b> &nbsp; ${review ? 'Left and right arrows move between images · Esc closes the dialog' : 'C compare · I info · F favorite · Z zoom · Esc close'}</p>
+<p><b>Keys</b> &nbsp; ${review ? 'Swipe or use left and right arrows to move between images · Tap or press Z to zoom, then scroll or use arrows to pan · Space toggles the focused selection box · Esc closes the dialog' : 'C compare · I info · F favorite · Z zoom · Esc close'}</p>
 ${gather || canon || review ? '' : '<p>WebP stills and MP4 or WebM video are embedded. Source formats, dates, cameras, edits, storage and backup status are simulated. This file has no connection to your dashboard, NAS or personal library.</p>'}
 ${canon ? '' : `<details><summary>Credits and sources</summary><pre>${escape(read('README.md'))}</pre></details>`}
 <details><summary>Font licenses</summary><pre>${escape(['dm-sans', 'newsreader'].map(name => read(`${fonts}/${name}/LICENSE`)).join('\n'))}</pre></details>

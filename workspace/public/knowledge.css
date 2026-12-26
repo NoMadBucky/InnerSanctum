@@ -114,6 +114,13 @@
 .kg-back, .kg-return { flex: none; gap: .25rem; color: var(--brass); font-size: .84rem; min-height: 2.25rem }
 #kg-detail p { color: #445853; font-size: .97rem; line-height: 1.55; margin-top: .55rem }
 #kg-detail code, #kg-detail > small { display: block; font-size: .78rem; margin-top: .6rem; color: var(--muted) }
+.kg-record {
+  display: grid; gap: .22rem; margin-top: .8rem; padding: .8rem 1rem; border-radius: .7rem;
+  color: #36554b; background: #edf3ec; font-size: .88rem;
+}
+#kg-detail .kg-record code { margin-top: .15rem }
+.kg-open { display: inline-flex; width: fit-content; align-items: center; min-height: 2.6rem; color: #24685c; font-weight: 630 }
+.kg-open:hover { text-decoration: underline }
 .kg-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .9rem }
 .kg-tag { font-size: .79rem; font-weight: 520; color: #416559; background: #edf2e9; min-height: 1.75rem; padding: .2rem .65rem; border-radius: 2rem }
 .kg-tag:hover { background: #dcebdc }
@@ -131,8 +138,9 @@
 .kg-row svg { width: 1.03rem; color: #59736b }
 .kg-row:is(:hover, :focus-visible) { background: #edf2e9; outline-offset: -3px }
 #kg-results { display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding-inline: var(--gutter) }
-.kg-result-head { gap: .9rem; padding-top: .9rem }
-#kg-type { flex: 1; min-width: 0; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .55rem; background: #fafbf5 }
+.kg-result-head { gap: .6rem; padding-top: .9rem; flex-wrap: wrap }
+#kg-origin, #kg-type { flex: 1; min-width: 0; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .55rem; background: #fafbf5 }
+#kg-origin { flex-basis: 100%; width: 100% }
 #kg-match { font-size: .87rem; color: var(--muted); margin: .6rem 0 }
 .kg-more, #kg-cancel { min-height: 2.75rem; color: var(--brass) }
 #kg-expanded { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: none; border-radius: 0; background: var(--kg-night) }

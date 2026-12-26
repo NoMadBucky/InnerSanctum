@@ -18,6 +18,45 @@ Use Oasis Control for the account library and the
 timers and firmware. The local remote sends pattern IDs to the table; it
 does not upload designs or sync account playlists.
 
+## Presets and pattern sets
+
+Choose **Movie amber** (12%), **Intermission** (35%) or **Reading**
+(65%) on the intended strip. The remote stages a solid color and a
+brightness relative to the table's reported maximum. Check the color
+and values, then choose **Apply lighting**. Drawing speed, playback
+and queue settings are separate.
+
+**Restore lighting** is available for one change per strip after the
+table reports the requested effect, color, speed and brightness. The
+Mac checks that strip again before restoring all four values. If another
+person changes the strip, refresh and review the new settings. Checks
+cannot prevent a simultaneous change on the device. Closing the remote,
+hiding the tab or locking discards the remembered values. Record the
+original settings separately before a hardware trial.
+
+**Shoreline**, **Garden** and **Night sky** fill **Pattern IDs** and
+preview the names in order. Enter comma-separated favorite IDs and
+use **Pick one from IDs**, or use **Random match** across the current
+search results, including matches beyond the first 50. Search `#24`
+for an exact ID. The choices stay in this panel. **Add to queue** sends
+the staged IDs. **Replace queue** asks for confirmation and stops the
+current drawing. Avoid changing the queue during a lighting trial.
+
+## Movie Night
+
+The [optional Green automation](../home-assistant.md#movie-night-lighting)
+uses one already-lit, dimmable Home Assistant light per instance. The
+direct Mac remote works independently. Before using an Oasis strip,
+verify its zone, brightness readback and response time on the actual
+table. Avoid competing automations. Manual changes should end the
+current run. Use the table's controls to restore brightness if needed.
+
+The community [Oasis Control 2.8.0](https://github.com/natekspencer/ha-oasis-control/tree/2.8.0)
+requires Home Assistant 2026.12 or later and separate account approval.
+Review cloud access and Bluetooth use before installation. Leave
+drawing speed with the local remote: its Side Table scale is 200–1,000,
+while the integration uses 100–400 for the same command.
+
 ## Bind the table on the workspace Mac
 
 1. In Oasis Control, confirm the physical Side Table and compare its serial

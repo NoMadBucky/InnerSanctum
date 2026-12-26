@@ -1,4 +1,4 @@
-import { checkPhoto } from './photo-files.js'
+import { checkPhoto, stillImage } from './photo-files.js'
 
 const number = n => n.toLocaleString()
 const count = (n, word) => `${number(n)} ${word}${n === 1 ? '' : 's'}`
@@ -73,7 +73,7 @@ const badges = {
 }
 
 // The standalone study injects only illustrated records, with no readers.
-export function bindLocations({ panel, projects, mac, gather, request, show, element, icon, signal, universe, navigate, examples }) {
+export function bindLocations({ panel, projects, mac, gather, request, show, element, icon, signal, universe, navigate, examples, reviewImage }) {
   const views = new Map(), groups = new Map(), checks = new Map()
   let selections = new Set()
   let sources, records, view, index, job, checking, delay, bank, rows, root
@@ -371,12 +371,15 @@ export function bindLocations({ panel, projects, mac, gather, request, show, ele
       element('p', projects.length ? projects.join(' · ') : 'Unassigned'))
     if (item.note) file.append(element('small', item.note))
     if (hasDigest(item)) file.append(checksum(item))
+    const review = reviewImage && !source.example && stillImage(item) &&
+      button('Review this image', () => reviewImage(original), 'photos')
     if (item.local) {
       const actions = box('actions')
       actions.append(button('File X-Ray', () => {
         universe.index(original.checked)
         show(original)
       }, 'info'))
+      if (review) actions.append(review)
       if (item.canCheck) {
         const control = button(checking ? 'Cancel check' : item.checkedAt ? 'Check again' : 'Check bytes', () => {
           if (!checking) return verify(original)
@@ -393,7 +396,10 @@ export function bindLocations({ panel, projects, mac, gather, request, show, ele
     } else if (!examples) {
       if (savedOnly(item)) file.append(element('small', 'Use Reconnect files in Gather to check an eligible original. The saved path alone cannot open it.'))
       else if (!item.checkedAt) file.append(element('small', 'Use Check for matches in Gather to compare eligible files.'))
-      file.append(link('Gather photos', '#photos=gather', 'albums'))
+      const actions = box('actions')
+      actions.append(link('Gather photos', '#photos=gather', 'albums'))
+      if (review) actions.append(review)
+      file.append(actions)
     }
     const message = element('p', note)
     message.role = 'status'
@@ -587,5 +593,5 @@ export function bindLocations({ panel, projects, mac, gather, request, show, ele
     const listed = index === undefined ? checks.values().next().value?.checked : index?.checked ?? 0
     if (listed === undefined || stamp > listed || stamp === 0 && listed) changed(true)
   }
-  return { open, choose, leave, changed, inventoryChecked }
+  return { open, choose, leave, changed, inventoryChecked, groupsFor: id => [...(groups.get(id) ?? [])] }
 }

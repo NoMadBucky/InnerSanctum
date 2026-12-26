@@ -1,6 +1,7 @@
 // A review file contains decisions, never reader handles. Only a current
 // listing can supply a path, a thumbnail or a way to open an image.
 export const reviewStages = ['Needs review', 'Reviewed', 'Integrated']
+export const reviewFlags = { keep: 'Keep', archive: 'Archive', delete: 'Deletion candidate' }
 export const maxReviewBytes = 20 * 1024 * 1024
 export const maxRecords = 250_000
 const maxPlaces = 2000
@@ -22,6 +23,28 @@ export function validReviewTags(tags) {
   return Array.isArray(tags) && tags.length <= 32 &&
     tags.every(tag => validLabel(tag) && tag === tag.trim() && tag.length <= 64 && !tag.includes(',')) &&
     new Set(tags.map(tag => tag.normalize().toLowerCase())).size === tags.length
+}
+
+// Only explicit decisions travel with a record. Evidence, paths, project
+// names, access to a reader and computed suggestions stay in the open view.
+function validDecision(value, projects, previous) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length
+      || Object.keys(value).some(key => !['flag', 'projects', 'dismissed'].includes(key))) return false
+  if (Object.hasOwn(value, 'flag') && (typeof value.flag !== 'string' || !Object.hasOwn(reviewFlags, value.flag))) return false
+  const seen = new Set()
+  for (const field of ['projects', 'dismissed']) {
+    const list = value[field]
+    if (list === undefined) continue
+    if (!Array.isArray(list) || !list.length || list.length > 128) return false
+    for (const alias of list) {
+      if (typeof alias !== 'string' || !/^[a-z0-9-]{1,64}$/.test(alias) || seen.has(alias)) return false
+      // A retired project must not block unrelated saves. Preserve only
+      // an existing decision of the same kind on this exact occurrence.
+      if (projects && !projects.has(alias) && !previous?.[field]?.includes(alias)) return false
+      seen.add(alias)
+    }
+  }
+  return true
 }
 
 export function reviewedCopies(book) {
@@ -68,7 +91,7 @@ export function observeImages(book, sources) {
     if (older && !added) continue
     const keep = map => new Map([...(map ?? [])].filter(([id]) => states.has(id)))
     const place = older ? { ...prior, complete: false, states } :
-      { key, label, checked, complete, states, tags: keep(prior?.tags), matches: keep(prior?.matches) }
+      { key, label, checked, complete, states, tags: keep(prior?.tags), matches: keep(prior?.matches), decisions: keep(prior?.decisions) }
     if (added || before !== states.size || place.complete !== prior?.complete || place.label !== prior?.label) changed = true
     next.set(key, place)
   }
@@ -81,11 +104,13 @@ export function observeImages(book, sources) {
 
 export function reviewCounts(book) {
   const stages = [0, 0, 0]
+  const flags = { keep: 0, archive: 0, delete: 0 }
   const places = []
   let finished = 0, total = 0
   for (const place of book.places.values()) {
     const parts = [0, 0, 0]
     for (const stage of place.states.values()) parts[stage]++
+    for (const { flag } of place.decisions.values()) if (flag) flags[flag]++
     const size = place.states.size
     total += size
     parts.forEach((n, i) => { stages[i] += n })
@@ -94,7 +119,7 @@ export function reviewCounts(book) {
     if (status === 'Integrated') finished++
     places.push({ ...place, stages: parts, total: size, status })
   }
-  return { total, stages, finished, places }
+  return { total, stages, flags, finished, places }
 }
 
 export function recordProgress(book, time = Date.now()) {
@@ -104,20 +129,24 @@ export function recordProgress(book, time = Date.now()) {
 }
 
 export function writeProgress(book) {
-  const places = Array.from(book.places.values(), ({ key, label, checked, complete, states, tags, matches }) => ({
+  const places = Array.from(book.places.values(), ({ key, label, checked, complete, states, tags, matches, decisions }) => ({
     key, label, checked, complete,
-    records: Array.from(states, ([id, stage]) => tags.has(id) || matches.has(id)
-      ? [id, stage, tags.get(id) ?? [], matches.get(id) ?? null] : [id, stage]),
+    records: Array.from(states, ([id, stage]) => {
+      const row = [id, stage]
+      if (tags.has(id) || matches.has(id) || decisions.has(id)) row.push(tags.get(id) ?? [], matches.get(id) ?? null)
+      if (decisions.has(id)) row.push(decisions.get(id))
+      return row
+    }),
   }))
-  const text = JSON.stringify({ version: 2, places, plans: book.plans, history: book.history })
+  const text = JSON.stringify({ version: 3, places, plans: book.plans, history: book.history })
   check(new TextEncoder().encode(text).length <= maxReviewBytes)
   return text
 }
 
-export function readProgress(text) {
+export function readProgress(text, projects, previous) {
   check(typeof text === 'string' && text.length <= maxReviewBytes && new TextEncoder().encode(text).length <= maxReviewBytes)
   const data = JSON.parse(text)
-  check(fields(data, ['version', 'places', 'plans', 'history']) && [1, 2].includes(data.version))
+  check(fields(data, ['version', 'places', 'plans', 'history']) && [1, 2, 3].includes(data.version))
   check(Array.isArray(data.places) && data.places.length <= maxPlaces)
   check(Array.isArray(data.history) && data.history.length <= maxHistory)
   check(Array.isArray(data.plans) && data.plans.length <= maxPlaces)
@@ -131,19 +160,23 @@ export function readProgress(text) {
     check(timestamp(checked) && typeof complete === 'boolean' && Array.isArray(records))
     n += records.length
     check(n <= maxRecords)
-    const states = new Map(), tags = new Map(), matches = new Map()
+    const states = new Map(), tags = new Map(), matches = new Map(), decisions = new Map()
     for (const row of records) {
-      check(Array.isArray(row) && (row.length === 2 || data.version === 2 && row.length === 4)
+      check(Array.isArray(row) && (row.length === 2 || data.version >= 2 && row.length === 4 || data.version === 3 && row.length === 5)
         && typeof row[0] === 'string' && digest.test(row[0])
         && !states.has(row[0]) && [0, 1, 2].includes(row[1]))
       states.set(row[0], row[1])
-      if (row.length === 4) {
+      if (row.length >= 4) {
         check(validReviewTags(row[2]) && (row[3] === null || row[1] > 0 && typeof row[3] === 'string' && digest.test(row[3])))
         if (row[2].length) tags.set(row[0], row[2])
         if (row[3]) matches.set(row[0], row[3])
+        if (row.length === 5) {
+          check(validDecision(row[4], projects, previous?.places.get(key)?.decisions.get(row[0])))
+          decisions.set(row[0], row[4])
+        }
       }
     }
-    book.places.set(key, { key, label, checked, complete, states, tags, matches })
+    book.places.set(key, { key, label, checked, complete, states, tags, matches, decisions })
   }
   for (const point of data.history) {
     check(fields(point, ['time', 'stages', 'finished', 'locations', 'planned']) && timestamp(point.time))

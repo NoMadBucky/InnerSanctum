@@ -72,6 +72,9 @@ test('locations returns independent local records, with times only for successfu
   assert.deepEqual(JSON.parse(JSON.stringify(before)), before)
   assert.deepEqual(before.map(s => s.label), ['Roll', 'Roll (2)'])
   assert.notEqual(before[0].selectionId, before[1].selectionId)
+  const review = gather.review(id => before[1].selectionId === id ? ['journal'] : [])
+  assert.deepEqual(review.local.map(s => [s.label, s.selectionId]), before.map(s => [s.label, s.selectionId]))
+  assert.deepEqual(review.local.map(s => s.groups), [[], ['journal']])
   const { id, selectionId, added, items } = before[0]
   assert.match(selectionId, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
   assert.deepEqual(before[0], {

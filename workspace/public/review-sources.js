@@ -1,11 +1,6 @@
-import { describePhoto, displayCopy, studioPhoto } from './photo-files.js'
+import { describePhoto, displayCopy, stillImage, studioPhoto } from './photo-files.js'
 import { photoMetadata } from './photo-metadata.js'
 import { maxRecords } from './photo-progress.js'
-
-function still(row) {
-  const { format, kind } = describePhoto(row)
-  return kind === 'photo' || kind === 'raw' || ['SVG', 'ICO', 'ICNS', 'PSD'].includes(format)
-}
 
 // A saved Gather inventory keeps its own occurrence IDs. Selecting a file
 // again from scratch creates a new occurrence, even with an identical name.
@@ -19,13 +14,13 @@ const copyKey = sha => /^[a-f0-9]{64}$/.test(sha) ? localKey('review-copy-v1', s
 
 export async function gatherImages(selections, examples = false) {
   const sources = []
-  for (const { id, label, kind, added, observedAt, items } of selections) {
+  for (const { id, label, kind, added, observedAt, items, groups, selectionId } of selections) {
     if ((kind === 'example') !== examples) continue
-    const images = items.filter(still)
+    const images = items.filter(stillImage)
     if (!images.length) continue
     const key = `${examples ? 'example' : 'gather'}:${await localKey(id, kind)}`
     sources.push({
-      key, label: `${examples ? 'Example' : 'Gather'} · ${label}`, complete: true,
+      key, label: `${examples ? 'Example' : 'Gather'} · ${label}`, complete: true, groups, selectionId,
       checked: Date.parse(observedAt || added),
       items: await Promise.all(images.map(async item => ({
         ...item, local: true, format: describePhoto(item).format, preview: !!item.thumb,
@@ -42,19 +37,20 @@ export async function gatherImages(selections, examples = false) {
 // Stage a whole observation. No search text, location from an inventory or
 // browser file ID ever goes to the Mac. Never combine two index generations.
 export async function macImages(request, signal, progress) {
-  let checked, offset = 0, total, roots, sources
+  let checked, offset = 0, total, roots, sources, revision
   do {
     const response = await request('/library', { view: 'images', offset, checked }, signal)
     if (!response.ok) throw new Error()
     const page = await response.json()
     signal.throwIfAborted()
-    if (!page.checked || page.stale || checked && checked !== page.checked) return
+    if (!page.checked || page.stale || checked && (checked !== page.checked || revision !== page.revision)) return
     if (!checked) {
       checked = page.checked
+      revision = page.revision
       total = page.total
       roots = page.roots
       sources = new Map(roots.map(root => [root.name, {
-        key: `mac:${root.name}`, label: `Mac · ${root.name}`, checked,
+        key: `mac:${root.name}`, label: `Mac · ${root.name}`, checked, revision,
         complete: root.available && !root.errors, items: [],
       }]))
     }
@@ -71,7 +67,7 @@ export async function macImages(request, signal, progress) {
     progress(offset + page.items.length, total)
     offset = page.next
   } while (offset !== null)
-  return { checked, roots, sources: [...sources.values()] }
+  return { checked, roots, sources: [...sources.values()], revision }
 }
 
 export function nasImages({ reviewKey, space, folder, rows, complete = false, checked = Date.now() }) {
@@ -83,7 +79,7 @@ export function nasImages({ reviewKey, space, folder, rows, complete = false, ch
       continue
     }
     seen.add(row.reviewKey)
-    if (row.folder || row.kind === 'video' || !(row.kind === 'photo' || still(row))) continue
+    if (row.folder || row.kind === 'video' || !(row.kind === 'photo' || stillImage(row))) continue
     const format = describePhoto(row).format
     const preview = space ? row.preview : format === 'CR2' ? row.camera : row.renderable
     items.push({

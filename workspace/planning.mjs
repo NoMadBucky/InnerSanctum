@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { projectMoves } from './catalog.mjs'
 import { preferences, privateJSON, savePrivateJSON, validDay } from './preferences.mjs'
 
@@ -22,6 +23,13 @@ function validPlan(plan) {
     && month(plan.target) && (plan.lead === '' || taskID(plan.lead)) && !!plan.reviewed && validDay(plan.reviewed)
 }
 const validStep = item => taskID(item?.id) && text(item.next, 500) && validDay(item.follow)
+function validNote(note) {
+  return note && text(note.id, 36) && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(note.id)
+    && text(note.text, 2000) && !!note.text.trim() && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]/u.test(note.text)
+    && (note.url === '' || !!webLink(note.url))
+    && text(note.alias, 64) && /^[a-z0-9-]*$/.test(note.alias)
+    && typeof note.archived === 'boolean' && Number.isSafeInteger(note.updated) && note.updated > 0 && note.updated <= 8.64e15
+}
 function validReference(item) {
   return item && !!webLink(item.url) && text(item.title, 500) && text(item.source, 100)
     && text(item.note, 1000) && Array.isArray(item.areas) && item.areas.length <= 100
@@ -32,8 +40,10 @@ function validReference(item) {
 function read(directory) {
   const data = privateJSON(directory, file, { revision: 0, plans: [], steps: [], saved: [] })
   if (!Number.isSafeInteger(data?.revision) || data.revision < 0) return
+  if (!Object.hasOwn(data, 'notes')) data.notes = []
+  if (data.notes?.length > 500) return
   for (const [list, key, valid] of [[data.plans, 'alias', validPlan], [data.steps, 'id', validStep],
-    [data.saved, 'url', validReference]]) {
+    [data.saved, 'url', validReference], [data.notes, 'id', validNote]]) {
     if (!Array.isArray(list) || !list.every(valid) || new Set(list.map(item => item[key])).size !== list.length) return
   }
   return data
@@ -57,8 +67,21 @@ export function planning(directory, input, session) {
   const { action, revision } = input
   if (action === 'list') return { status: 200, result: data }
   if (revision !== data.revision) return { status: 409 }
+  if (revision === Number.MAX_SAFE_INTEGER) return { status: 503 }
   const { plans, steps, saved } = data
-  if (action === 'plan') {
+  if (action === 'note' || action === 'remove-note') {
+    // Quick notes belong only to the owner's planning file. A link is
+    // display text until explicitly opened. No reader fetches its contents.
+    const { id, text, url, alias, archived } = input
+    if (id !== '' && !data.notes.some(note => note.id === id)) return { status: 409 }
+    data.notes = data.notes.filter(note => note.id !== id)
+    if (action === 'note') {
+      const note = { id: id || randomUUID(), text, url, alias, archived, updated: Date.now() }
+      if (!validNote(note) || alias && !session.pages.has(alias)) return { status: 400 }
+      if (data.notes.length >= 500) return { status: 422 }
+      data.notes.unshift(note)
+    } else if (!id) return { status: 400 }
+  } else if (action === 'plan') {
     const { alias, state, progress, goal, milestone, deadline, target, revisit, lead } = input.plan ?? {}
     const plan = { alias, state, progress, goal, milestone, deadline, target, revisit, lead, reviewed: today() }
     if (!session.pages.has(alias) || !validPlan(plan)) return { status: 400 }

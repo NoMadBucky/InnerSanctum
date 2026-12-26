@@ -42,6 +42,10 @@ export function validCommand(cmd) {
       if (typeof value !== 'string' || !Object.hasOwn(movies, value)) return false
       fields.push('value')
     }
+  } else if (action === 'channel') {
+    if (typeof value !== 'string' || !/^\d{1,5}(?:\.\d{1,4})?$/.test(value)
+        || typeof cmd.station !== 'string' || !cmd.station.trim() || cmd.station.length > 64) return false
+    fields.push('value', 'station')
   } else if (action === 'launch' || action === 'text' || action === 'load') {
     if (typeof value !== 'string') return false
     fields.push('value')
@@ -51,7 +55,7 @@ export function validCommand(cmd) {
       if (!mediaUrl(value) || !mediaTypes.includes(cmd.type) || !sessionId(cmd.session)) return false
       fields.push('type', 'session')
     }
-  } else if (action !== 'status' && action !== 'wakeLan' && !Object.hasOwn(keys, action)) {
+  } else if (!['status', 'wakeLan', 'movieNight'].includes(action) && !Object.hasOwn(keys, action)) {
     if (!sessionId(cmd.session)) return false
     fields.push('session')
     if (!['play', 'pause', 'stop', 'queue_next', 'queue_prev', 'quit'].includes(action)) {
@@ -69,7 +73,8 @@ export function validCommand(cmd) {
   return Object.keys(cmd).length === fields.length && fields.every(field => Object.hasOwn(cmd, field))
 }
 
-function worker(command, signal, stream, target) {
+function worker(command, signal, stream, target, { host, peer, receiver }) {
+  signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const args = ['-BEs', join(root, 'controller.py')]
     if (target === 'homatics') args.push('--homatics')
@@ -107,14 +112,30 @@ function worker(command, signal, stream, target) {
       try { resolve(JSON.parse(output)) } catch { fail() }
     })
     child.stdin.on('error', () => {})
-    child.stdin.end(JSON.stringify(command))
+    // Check the same pairing in the child. A rebind while Python is
+    // starting must not redirect the request. These fields stay on the Mac.
+    child.stdin.end(JSON.stringify({ ...command, paired: { host, peer, receiver } }))
   })
 }
 
-export function projectorSource(run = worker) {
-  const config = run === worker && privateJSON(directory, 'device.json', null, 8192)
-  if (run === worker && (!existsSync(python) || !config || config.target)) return
-  const source = remoteSource('projector', run, config)
+// A new pairing needs a fresh dashboard. In particular a rebind during
+// the lineup and tuner reads cannot redirect an already confirmed command.
+function sameRemote(config, current) {
+  return !!current && current.target === config.target && current.host === config.host &&
+    current.peer === config.peer && current.receiver === config.receiver
+}
+
+function validPairing(config) {
+  return isIPv4(config?.host) && /^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(config.host)
+    && typeof config.peer === 'string' && /^[a-f0-9]{64}$/.test(config.peer)
+    && typeof config.receiver === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(config.receiver)
+}
+
+export function projectorSource(run = worker, readConfig = run === worker
+  ? () => privateJSON(directory, 'device.json', null, 8192) : undefined) {
+  const config = readConfig?.()
+  if ((run === worker && !existsSync(python)) || (readConfig && (!validPairing(config) || config.target !== undefined))) return
+  const source = remoteSource('projector', run, config, readConfig && (() => sameRemote(config, readConfig())))
   source.wake = !!config?.ethernet
   source.tour = !!config && existsSync(movies.summer.path)
   source.winter = !!config && existsSync(movies.winter.path)
@@ -124,14 +145,10 @@ export function projectorSource(run = worker) {
 export function homaticsSource({ run = worker, readConfig = () => privateJSON(homaticsDirectory, 'device.json', null, 8192),
   resolve = lookup } = {}) {
   const config = readConfig()
-  if (config?.target !== 'homatics' || !isIPv4(config.host) || !/^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(config.host)
-      || typeof config.peer !== 'string' || !/^[a-f0-9]{64}$/.test(config.peer)
-      || typeof config.receiver !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(config.receiver)
+  if (config?.target !== 'homatics' || !validPairing(config)
       || (run === worker && !existsSync(python))) return
   function paired() {
-    const current = readConfig()
-    return current?.target === config.target && current.host === config.host && current.peer === config.peer &&
-      current.receiver === config.receiver
+    return sameRemote(config, readConfig())
   }
   const source = remoteSource('homatics', run, config, paired)
   // A slow gateway sample must never queue a key or block the remote.
@@ -152,7 +169,7 @@ export function homaticsSource({ run = worker, readConfig = () => privateJSON(ho
 
 function remoteSource(target, run, config, paired) {
   let busy = false, stream
-  const source = async (input, signal) => {
+  const source = async (input, signal, allowChannel) => {
     const { grant, ...command } = input
     if (!validCommand(command)) return { status: 400 }
     if (target === 'homatics' && (command.action.startsWith('TV_INPUT') ||
@@ -165,17 +182,21 @@ function remoteSource(target, run, config, paired) {
     busy = true
     let pending
     try {
+      if (command.action === 'channel') {
+        if (!await allowChannel?.(command.value, command.station)) return { status: 409, result: { error: 'tuner' } }
+        delete command.station
+        signal.throwIfAborted()
+        if (paired && !paired()) return { status: 503, result: { error: 'identity' } }
+      }
       if (command.action === 'tour' && run === worker) {
         const movie = movies[command.value ?? 'summer']
         if (!existsSync(movie.path)) return { status: 404 }
-        const current = privateJSON(directory, 'device.json', null, 8192)
-        if (current?.host !== config.host || current?.peer !== config.peer || current?.receiver !== config.receiver) return { status: 409 }
         pending = await shareTour(config.host, signal, { ...movie, directory })
         command.tourHost = config.host
         command.tourUrl = pending.url
         command.tourTitle = movie.title
       }
-      const result = await run(command, signal, pending, target)
+      const result = await run(command, signal, pending, target, config)
       signal.throwIfAborted()
       if (result.error) return { status: result.error === 'unsupported' ? 409 : 503, result: { error: result.error } }
       if (pending || ['stop', 'quit', 'load'].includes(command.action)) {

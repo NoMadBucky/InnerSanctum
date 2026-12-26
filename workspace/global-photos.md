@@ -8,6 +8,13 @@ sources:
   - resource: /workspace/public/photo-review.js
   - resource: /workspace/public/photo-progress.js
   - resource: /workspace/public/review-sources.js
+  - resource: /workspace/public/review-projects.js
+  - resource: /workspace/public/review-picker.js
+  - resource: /workspace/public/review-tags.js
+  - resource: /workspace/public/review-viewer.js
+  - resource: /workspace/public/photo-files.js
+  - resource: /workspace/public/aura-share.js
+  - resource: /workspace/review-store.mjs
   - resource: /workspace/mac-images.mjs
   - resource: /workspace/photo-progress.test.mjs
   - resource: /workspace/mac-images.test.mjs
@@ -160,6 +167,43 @@ the same size and time. A renamed or changed file can also start a new
 record. These identifiers are for organization. Preserve independent
 [original and backup evidence](photo-inventory.md).
 
+**Review a batch.** [Select up to 500 images](README.md#review-images-in-batches)
+across pages. For a longer list, choose **Select a group**. Use **View …
+selected** to inspect the batch and uncheck individual images before
+editing. Swipe through the [previews](public/review-viewer.js) or tap
+to zoom. A working preview is required to mark an image Reviewed or
+Integrated. Recognized but unsupported formats can still receive tags,
+project links and a Keep, Archive or Deletion candidate flag. Undo the
+last edit within the same listing. Counts for review, integration
+and file decisions are independent. Flagging an album pick leaves it in
+the album and excludes it from [Aura Ink sharing](home-assistant.md#share-one-reviewed-photo).
+
+**Share one photo with a frame.** In **Aura Ink → Review album picks**,
+choose an unflagged Integrated photo with an available preview. Inspect
+the new JPEG before sharing or downloading it. The browser strips camera
+metadata and the original filename. Check the visible image for private
+details and choose the frame in Aura. A downloaded copy stays on the
+device after you lock Inner Sanctum.
+
+**Check every project before retiring an asset.** [Project use](README.md#check-project-use-and-file-decisions)
+shows all known links for this occurrence from project folders, covers,
+catalog artwork paths, File X-Ray and explicit confirmations. A directly
+related file can suggest another project. Inspect the reasons for
+[suggestions](public/review-projects.js) and confirm or dismiss them by
+project, file or [type of evidence](public/review-picker.js). For a long
+list, choose a group of up to 500 images to review at a time.
+To revisit a batch, select the images and open **Saved project choices**.
+Reset individual confirmations or dismissals, or check an entire project.
+**Images by project** groups matches across all stages in open listings.
+Use the flag counts there to check archive and deletion candidates for
+one project or across projects. Shared files appear under every matching
+project. A filename match can be coincidental. A matching copy can serve
+a different purpose. Suggestions never create further links on their
+own. Coverage ends at the current catalog and authorized
+listings; a project may also reference an image from elsewhere. Check the
+flagged list, missing sources and verified backups before doing any work
+on originals. Review performs no file moves or deletions.
+
 The [Mac reader](mac-images.mjs) pages at most 1,000 image records or
 512 KiB per request. It keeps a shared RAM budget of **48 Mac thumbnails,
 12 MiB and five minutes**, evicting the oldest when needed. Entries belong
@@ -171,9 +215,10 @@ from Review. Decisions and searchable review tags autosave in private
 workspace state. **Save progress** also records a checkpoint. **Needs
 review** hides known exact copies of earlier picks and reviewed images
 using identifiers derived from full-file checksums. Unknown copies stay
-visible, and each occurrence retains its own stage. Downloads are
-optional backups. The saved
-progress contains no media, file paths, or reader handles. This design
+visible, and each occurrence retains its own stage. A progress download
+backs up decisions, including flags and explicit project choices. It
+contains no media, file paths, computed suggestions or reader handles.
+Album and flagged lists can contain filenames and paths. This design
 requires no permanent Studio thumbnail directory or photo database.
 
 ## What Gather can show

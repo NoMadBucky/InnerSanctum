@@ -1,8 +1,10 @@
+import { tvControls } from './plex.js'
+
 const time = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'America/Chicago', timeZoneName: 'short',
 }).format
 
-export function bindHDHomeRun({ element, icon, request, signal }) {
+export function bindHDHomeRun({ element, icon, request, signal, homatics, projector, confirmAction }) {
   const dialog = element('dialog')
   dialog.id = 'hdhomerun'
   dialog.className = 'home-device'
@@ -16,6 +18,7 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
     dialog.close()
     dialog.replaceChildren()
   }
+  dialog.oncancel = event => { event.preventDefault(); close() }
   dialog.onclose = () => { if (!dialog.open) close() }
   signal.addEventListener('abort', close, { once: true })
   window.addEventListener('hashchange', close, { signal })
@@ -41,14 +44,14 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
     return row
   }
 
-  function open() {
+  function open(preferred) {
     if (signal.aborted || document.hidden || dialog.open) return
     controller = new AbortController()
     const active = controller.signal
     const header = element('div'), heading = element('div')
     const done = button('', 'close', close)
     done.setAttribute('aria-label', 'Close HDHomeRun')
-    heading.append(element('small', 'HOME / READ ONLY'), element('h2', 'HDHomeRun'))
+    heading.append(element('small', 'HOME / TV TUNER'), element('h2', 'HDHomeRun'))
     header.className = 'dialog-top'
     header.append(heading, done)
     const content = element('div'), summary = element('div'), status = element('div')
@@ -69,16 +72,20 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
     toggle.setAttribute('aria-controls', lineup.id)
     controls.append(toggle, count)
     content.className = 'home-device-body'
-    content.append(summary, slots, note, controls, lineup)
+    const tv = tvControls({ element, icon, request, signal: active, homatics, projector, confirmAction }, 'HDHomeRun', preferred)
+    content.append(summary, slots, note)
+    if (tv) content.append(tv.box)
+    content.append(controls, lineup)
     dialog.append(header, content)
     dialog.showModal()
     dialog.scrollTop = 0
-    let loading
+    let loading, canSend
     check()
 
     function hideChannels() {
       loading?.abort()
       loading = undefined
+      tv?.clear()
       toggle.setAttribute('aria-expanded', 'false')
       toggleLabel.textContent = 'Show channels'
       count.textContent = ''
@@ -89,11 +96,14 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
       hideChannels()
       controls.hidden = true
       status.textContent = message
+      summary.classList.remove('tuner-busy')
+      canSend = false
       slots.replaceChildren()
       note.textContent = ''
     }
     async function check() {
       if (active.aborted || refresh.disabled) return
+      const focused = document.activeElement === refresh
       refresh.disabled = true
       reset('Checking tuners…')
       try {
@@ -104,17 +114,24 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
         const { checked, model, tuners } = await response.json()
         if (active.aborted) return
         const idle = tuners.filter(tuner => tuner.state === 'idle').length
-        const label = tuners.some(tuner => tuner.state === 'unknown') ? 'Availability uncertain' : `${idle} of ${tuners.length} tuners idle`
+        const uncertain = tuners.some(tuner => tuner.state === 'unknown')
+        const busy = !uncertain && !idle
+        canSend = !!tv && !uncertain && !busy
+        summary.classList.toggle('tuner-busy', busy)
+        const label = uncertain ? 'Availability uncertain' : busy ? 'Both tuners busy' : `${idle} of ${tuners.length} tuners idle`
         status.replaceChildren(element('strong', label), element('small', `${model} · Checked ${time(checked)}`))
         slots.append(...tuners.map(reading))
         const inUse = tuners.filter(tuner => tuner.state === 'active')
-        if (!inUse.length) note.textContent = 'Signal readings appear when a tuner is in use.'
+        if (busy) note.textContent = 'A recording may be in progress. Wait for a free tuner before changing stations.'
+        else if (uncertain) note.textContent = 'Refresh to verify both tuners before changing stations.'
+        else if (!inUse.length) note.textContent = 'Signal readings appear when a tuner is in use.'
         else if (inUse.some(tuner => Object.values(tuner).includes(null))) note.textContent = 'A dash means the tuner didn’t report a reading.'
         controls.hidden = false
       } catch {
         if (!active.aborted) reset('Couldn’t verify the tuner. Check its connection and try Refresh.')
       } finally {
         refresh.disabled = false
+        if (!active.aborted && focused && document.activeElement === document.body) refresh.focus({ preventScroll: true })
       }
     }
     async function showChannels() {
@@ -136,6 +153,20 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
           return
         }
         const search = element('input'), list = element('ul')
+        const filters = element('div')
+        filters.className = 'home-device-actions'
+        // A filter can hide a duplicate, but the TV still receives only a number.
+        const counts = new Map()
+        for (const { number } of channels) counts.set(number, (counts.get(number) || 0) + 1)
+        const stars = channels.filter(channel => channel.favorite).length
+        let onlyFavorites = false
+        const favorites = button(`Favorites (${stars})`, 'star', () => {
+          onlyFavorites = !onlyFavorites
+          favorites.setAttribute('aria-pressed', String(onlyFavorites))
+          filter()
+        })
+        favorites.setAttribute('aria-pressed', 'false')
+        favorites.disabled = !stars
         search.type = 'search'
         search.placeholder = 'Channel number or station'
         search.setAttribute('aria-label', 'Filter by channel number or station')
@@ -145,19 +176,38 @@ export function bindHDHomeRun({ element, icon, request, signal }) {
         list.tabIndex = 0
         function filter() {
           const query = search.value.trim().toLowerCase()
-          const matches = channels.filter(({ name, number }) => number.includes(query) || name.toLowerCase().includes(query))
-          count.textContent = !matches.length ? 'No matching channels.' : query ? `${matches.length} of ${channels.length} channels`
+          const matches = channels.filter(({ name, number, favorite }) => (!onlyFavorites || favorite)
+            && (number.includes(query) || name.toLowerCase().includes(query)))
+          count.textContent = !matches.length ? 'No matching channels.' : query || onlyFavorites ? `${matches.length} of ${channels.length} channels`
             : `${channels.length} saved channel${channels.length === 1 ? '' : 's'}`
-          list.replaceChildren(...matches.map(({ name, number }) => {
+          list.replaceChildren(...matches.map(({ name, number, favorite }) => {
             const item = element('li')
-            item.append(element('strong', number), element('span', name))
+            const selectable = canSend && counts.get(number) === 1
+            const row = element(selectable ? 'button' : 'div')
+            row.append(element('strong', number), element('span', name))
+            if (favorite) {
+              const star = element('span', '★')
+              star.setAttribute('role', 'img')
+              star.setAttribute('aria-label', 'Favorite')
+              row.append(star)
+            }
+            if (selectable) {
+              row.type = 'button'
+              row.setAttribute('aria-label', `Send channel ${number} · ${name}${favorite ? ' · Favorite' : ''}`)
+              row.onclick = () => tv.channel(number, name, job)
+            }
+            item.append(row)
             return item
           }))
           list.hidden = !matches.length
           list.scrollTop = 0
         }
         search.oninput = filter
-        lineup.append(search, list)
+        filters.append(search, favorites)
+        lineup.append(filters)
+        if (canSend) lineup.append(element('small', 'With HDHomeRun Live TV open, choose a station to send its number to the selected screen. Some remotes ignore the decimal point.'))
+        if (canSend && counts.size !== channels.length) lineup.append(element('small', 'Stations with duplicate channel numbers are listed for reference only.'))
+        lineup.append(list)
         filter()
       } catch {
         if (job.aborted) return

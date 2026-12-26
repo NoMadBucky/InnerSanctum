@@ -21,6 +21,8 @@ def parser():
     target.add_argument("--bundle")
     target.add_argument("--live-checkout")
     graph.add_argument("--expect-adoption")
+    graph.add_argument("--archive", help="Also index the Personal records of a sealed Knowledge archive")
+    graph.add_argument("--expect-archive", dest="manifest", help="Approved SHA-256 of the archive's SHA256SUMS.txt")
     task = groups.add_parser("task", help="Read or change Personal tasks using a JSON request on stdin")
     task.set_defaults(action="task")
     target = task.add_mutually_exclusive_group(required=True)
@@ -250,7 +252,11 @@ def main(argv=None):
                     from . import graph
                     if successor and expected is None:
                         raise Refused("Pin the adopted checkout for the Personal knowledge graph.")
-                    result = graph.snapshot(root, successor)
+                    archive = None
+                    if args.archive is not None or args.manifest is not None:
+                        from . import graph_archive
+                        archive = graph_archive.load(args.archive, args.manifest, checkout, root)
+                    result = graph.snapshot(root, successor, archive=archive)
                 elif args.action == "task":
                     from . import tasks
                     if successor and expected is None:

@@ -84,6 +84,14 @@ The [catalog](../workspace/catalog.mjs) selects reviewed files and supplies
 checkout as one bundle: the project and Personal have separate OKF roots.
 Home offers no general Personal or Work full-text search.
 
+For a dated Personal snapshot, the [archive index](../workspace/README.md#personal-archive-index)
+connects Notion, Evernote and Obsidian records to the OKF graph. On either
+private dashboard, choose **Knowledge graph → Open Personal OKF**. Search
+by title, alias, tag, date or record ID. Choose **Archive sources** to
+browse collections and journal years. To open a source on the Mac, paste
+the ID into the dated archive reader or choose **Open archive record**
+in the offline graph.
+
 Start with [workspace priorities](roadmap.md#private-workspace-priorities)
 for the global photos plan and Home design. The [future briefs](../workspace/index.md#future-development)
 include [Notion, Logseq and Obsidian](../workspace/knowledge-sources.md),

@@ -31,12 +31,37 @@
 .home-device-actions button { background: #f6f4ec; font-weight: 620; font-size: .85rem }
 .home-device-actions button:hover:not(:disabled) { background: #e4ebe0 }
 .home-device-actions :disabled { opacity: .6 }
-#hdhomerun { font-variant-numeric: tabular-nums }
-#hdhomerun .dialog-top { position: sticky; top: 0; z-index: 1; background: var(--paper) }
-#hdhomerun .dialog-top button { width: 2.75rem; height: 2.75rem }
-#hdhomerun .home-device-actions { align-items: center }
-#hdhomerun .home-device-actions button { padding-inline: .85rem; gap: .4rem }
-#hdhomerun small { color: var(--muted) }
+#house-board #aura-launch {
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: .55rem;
+  width: 100%; margin-top: .65rem; padding: .7rem .8rem; line-height: 1.3; font-size: .92rem;
+  color: #17363c; background: #f1eee3;
+}
+#house-board #aura-launch:hover { background: #fff7e0 }
+#house-board #aura-summary { text-align: right; color: #385555; font-weight: 560 }
+#aura-launch svg:last-child { width: 1rem }
+#aura { width: min(34rem, 94vw) }
+#aura .map-link { min-height: 2.75rem }
+.aura-network { align-items: start; padding: 1rem; background: #f4e9d7; border-radius: .85rem }
+.aura-network.available { background: #e8ede6 }
+.aura-network [role=status] { display: grid; gap: .3rem; flex: 1 1 14rem; font-variant-numeric: tabular-nums }
+.aura-network strong { font-size: 1.12rem; text-wrap: balance }
+.aura-network small { text-wrap: balance }
+.aura-network p { font-size: .9rem; margin-top: .25rem }
+.aura-network button { gap: .35rem }
+:is(#hdhomerun, #plex) { font-variant-numeric: tabular-nums }
+:is(#hdhomerun, #plex) .dialog-top { position: sticky; top: 0; z-index: 1; background: var(--paper) }
+:is(#hdhomerun, #plex) .dialog-top button { width: 2.75rem; height: 2.75rem }
+:is(#hdhomerun, #plex) .home-device-actions:not(.tv-controls > div) { align-items: center }
+:is(#hdhomerun, #plex) .home-device-actions button { padding-inline: .85rem; gap: .4rem }
+:is(#hdhomerun, #plex) small { color: var(--muted); line-height: 1.45 }
+.home-device-body .tv-controls { background: #f0eee5; border-radius: .8rem; padding: .8rem }
+.tv-controls label { flex: 1 1 10rem }
+.tv-controls button { flex: 1 0 auto }
+.tv-controls [role=status] { font-size: .9rem }
+#plex .map-link { min-height: 2.75rem; margin-right: auto }
+.plex-report:not(:empty) { display: grid; gap: .35rem; padding: .9rem; background: #e6eee6; border-radius: .8rem; font-size: .9rem }
+.plex-report time:first-of-type { font-weight: 650; color: #215446 }
+.plex-report span, .tuner-busy strong { color: #874609 }
 .tuner-summary { justify-content: space-between }
 .tuner-summary [role=status] { display: grid; flex: 1 1 12rem; gap: .15rem }
 .tuner-summary strong { font-size: 1.15rem }
@@ -50,16 +75,21 @@
 .tuner-pair span { color: #306050 }
 #tuner-lineup { display: grid; gap: .6rem }
 #tuner-lineup:empty { display: none }
-#tuner-lineup input { min-width: 0; font-size: 1rem }
+#tuner-lineup input { flex: 1 1 12rem; min-width: 0; font-size: 1rem }
+#tuner-lineup button[aria-pressed=true] { color: #fff; background: var(--ink) }
 #tuner-lineup ul {
   list-style: none; padding: 0; display: grid; gap: 0 1rem; align-content: start;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   max-height: min(21rem, 35svh); overflow-y: auto; overscroll-behavior: contain;
 }
-#tuner-lineup li {
-  display: grid; grid-template-columns: 4.5rem 1fr; gap: .8rem; padding: .5rem .25rem;
-  border-top: 1px solid var(--line); align-items: baseline;
+#tuner-lineup li { min-width: 0; border-top: 1px solid var(--line) }
+#tuner-lineup li > * {
+  width: 100%; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: .8rem;
+  padding: .5rem .25rem; align-items: baseline; text-align: left; overflow-wrap: anywhere;
 }
+#tuner-lineup li button { min-height: 2.75rem; border-radius: .4rem; align-content: center }
+#tuner-lineup li button:hover { background: #e6eee6 }
+#tuner-lineup [role=img] { color: var(--brass) }
 #tuner-lineup strong { color: var(--brass); text-align: right }
 .house-readings { padding: .15rem 0 .65rem; border-bottom: 1px solid var(--house-line) }
 .house-readings button { display: grid; justify-content: start; align-content: center; gap: .22rem; line-height: 1.25 }
@@ -96,15 +126,15 @@
 .house-presence svg { flex: none }
 .house-presence svg:last-child { width: 1rem }
 #room-presence { width: min(43rem, 94vw); font-variant-numeric: tabular-nums }
-#room-presence .dialog-top {
+:is(#room-presence, #aura) .dialog-top {
   position: sticky; top: 0; background: var(--paper); z-index: 1;
   padding: 1rem clamp(.8rem, 3vw, 1.6rem); gap: .5rem;
 }
-#room-presence .dialog-top button { width: 2.75rem; height: 2.75rem }
-#room-presence .dialog-top small { letter-spacing: .12em; font-weight: 650; font-size: .72rem; color: var(--brass) }
-#room-presence h2 { margin-top: .22rem }
-#room-presence small { color: var(--muted) }
-#room-presence .home-device-body { padding-top: .55rem; gap: .8rem }
+:is(#room-presence, #aura) .dialog-top button { width: 2.75rem; height: 2.75rem }
+:is(#room-presence, #aura) .dialog-top small { letter-spacing: .12em; font-weight: 650; font-size: .72rem; color: var(--brass) }
+:is(#room-presence, #aura) h2 { margin-top: .22rem }
+:is(#room-presence, #aura) small { color: var(--muted) }
+:is(#room-presence, #aura) .home-device-body { padding-top: .55rem; gap: .8rem }
 .presence-summary { align-items: center; gap: .35rem .55rem }
 .presence-summary button { min-width: 4.8rem }
 .presence-summary button:first-of-type { margin-left: auto }
@@ -209,6 +239,9 @@
   .house-context svg { display: none }
 }
 @container (max-width: 18rem) {
+  #house-board #aura-launch { grid-template-columns: auto 1fr auto; row-gap: .2rem }
+  #house-board #aura-summary { grid-column: 2; text-align: left }
+  #aura-launch svg:last-child { grid-column: 3; grid-row: 1 / 3 }
   #house-board .house-change { display: grid; grid-template-columns: 1fr auto; gap: .2rem }
   .house-change span:first-child { grid-column: 1 / -1 }
   .house-change span + span { max-width: none; text-align: left }

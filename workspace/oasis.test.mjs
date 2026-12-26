@@ -47,6 +47,8 @@ test('Oasis requires a private pin and keeps a read-only binding from sending wr
   const oasis = oasisSource(null, { readConfig: () => ({ ...binding, control: false }), run: assert.fail })
   assert.ok(oasis.available())
   assert.equal((await oasis({ action: 'play' }, signal)).result.error, 'readOnly')
+  const light = { effect: 0, color: '#ff9a42', speed: 10, brightness: 24 }
+  assert.equal((await oasis({ action: 'lights', zone: 1, expected: light, changes: { brightness: 85 } }, signal)).result.error, 'readOnly')
 })
 
 test('Oasis reads the reported queue and LED strips and maps typed controls to local commands', async () => {
@@ -94,6 +96,28 @@ test('Oasis reads the reported queue and LED strips and maps typed controls to l
   assert.equal((await source({ action: 'play' }, signal)).status, 409)
   await source({ action: 'append', patterns: [24] }, signal)
   assert.deepEqual(writes, [['CMDSTOP', ''], ['WRIJOBLIST', '24']])
+})
+
+test('Oasis lighting checks the complete strip before a change or restore, preserving other zones and overrides', async () => {
+  const { source, writes, report } = table()
+  const expected = { effect: 0, color: '#ffbb88', speed: 10, brightness: 85 }
+  const input = { action: 'lights', zone: 1, expected, changes: { color: '#ff9a42', brightness: 24 } }
+  for (const invalid of [{}, null, { ...expected, speed: '10' }, { ...expected, zone: 2 }, { ...expected, color: 'red' }]) {
+    assert.equal((await source({ ...input, expected: invalid }, signal)).status, 400)
+  }
+  for (const changed of [fixture.replace('85;', '65;'), fixture.replace('FFbb88', 'aabbcc'),
+    fixture.replace(/^4;/, '6;'), fixture.replace(';10;85;', ';15;85;')]) {
+    report(changed)
+    assert.equal((await source(input, signal)).result.error, 'lightingChanged')
+  }
+  assert.deepEqual(writes, [])
+  report(fixture.replace(';40;#ffffff', ';50;#ff00aa'))
+  assert.equal((await source(input, signal)).status, 200)
+  const restore = { ...input, expected: { ...expected, ...input.changes }, changes: expected }
+  assert.equal((await source(restore, signal)).result.error, 'lightingChanged')
+  report(fixture.replace('85;#FFbb88', '24;#ff9a42'))
+  assert.equal((await source(restore, signal)).status, 200)
+  assert.deepEqual(writes, [['WRILED', '0;0;#ff9a42;10;24'], ['WRILED', '0;0;#ffbb88;10;85']])
 })
 
 test('Oasis refuses raw commands, stale queues, unsupported lights and an unexpected or missing binding', async () => {

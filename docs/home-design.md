@@ -7,8 +7,13 @@ sources:
   - resource: /workspace/public/index.html
   - resource: /workspace/public/app.js
   - resource: /workspace/public/home.js
+  - resource: /workspace/public/daybook.js
+  - resource: /workspace/public/planning.js
+  - resource: /workspace/public/quick-notes.js
+  - resource: /workspace/public/photo-review.js
   - resource: /workspace/public/finance.js
   - resource: /workspace/public/house.js
+  - resource: /workspace/public/aura.js
   - resource: /workspace/public/house-model.js
   - resource: /workspace/public/airthings.js
   - resource: /workspace/public/projector.js
@@ -82,6 +87,13 @@ On a phone the search box sits above the marbles. As you type, the
 matches appear directly below it. A matching project keeps its marble
 available below the list. The whole dialog scrolls together.
 
+Choose **Actions** or type `>` for a shorter list, including Today,
+Continue, Quick capture, Find quick notes, Overview and Photo review.
+For example, type `> capture` and press Enter to save a thought from a
+project page. The form starts with that project selected. Use the
+dedicated [Quick notes](../workspace/README.md#quick-notes) search to
+find private text or links. Home search and the Orb use destination names.
+
 The [project map](../workspace/library-design.md#each-marble-is-a-world)
 carries the selected artwork into the project, its groups and files.
 Choose **Progress** to compare plans and next actions or **Sources**
@@ -114,6 +126,16 @@ follows the layout. Resizing keeps focus on the same control. Empty
 sections give back their space. Changing layout reuses the signed-in
 views and leaves saved plans and highlights alone.
 
+All layouts include [four shortcuts](../workspace/README.md#find-your-way-around-home).
+In Agenda the priorities and calendar come first. **Today** uses the
+already loaded tasks, plans, interests and calendar. It flags unavailable
+sources. **Continue** keeps six recent destinations in the signed-in tab.
+**Overview** puts due work and highlighted next tasks first, with filters
+for status and a choice of order. It separates the owner's plans from
+dated registry evidence. Use Services for current health. **Quick capture**
+saves a note, a link or both. Project pages connect the plan to related
+tasks, active interests, notes and images.
+
 Choose a layout in the Home banner on desktop or phone. From any page,
 open the Orb and choose a layout, or type its name and press Enter.
 On phones, **Projects**, **Areas**, **Files** and **Media assets** share
@@ -137,7 +159,13 @@ Media assets browser retain their own navigation.
 
 **Review** beside **Photos** opens [Photo review](../workspace/README.md#photo-review).
 The Orb can find it by name. Its progress chart counts listed images.
-The Synology card keeps its own counts and recent previews.
+Choose **Review project images** on a project to inspect its assets and
+suggested matches. Follow a project link from an image and return to
+the same listed Mac or Gather image with **Back**. **Continue** can
+also restore that position and filters. Clearing recent destinations,
+reloading or locking discards the position. NAS listings, searches and
+pending selections stay out of this history. The Synology card keeps its
+own counts and recent previews.
 
 ## Finding a section
 
@@ -217,12 +245,24 @@ these everyday questions:
    Keep Home Assistant's sign-in and entity data separate.
 7. **Is a TV tuner free?** Open [HDHomeRun](../workspace/home-assistant.md#hdhomerun-flex-duo)
    to check each tuner and see reception while in use. Read the saved
-   lineup only on request. Filter by number or station in the tab. Keep
-   current channels, viewer addresses and playback out of this panel.
+   lineup only on request. Filter by number, station or favorite. Confirm
+   the selected screen before sending keys. Recheck the lineup and
+   capacity, and keep viewer addresses and video out of the panel.
 8. **How do the rooms connect?** With the reviewed study installed,
    **Explore in 3D** opens the exterior. Use **Main floor** to see the
    cutaway, then **Plan → Dimensions** for approximate lengths. The
    room list also works with stills. Selecting a room sends no commands.
+9. **When did the gateway see the frame?** Open [Aura Ink](../workspace/home-assistant.md#aura-ink)
+   for the Wi-Fi report. Label tentative matches, distinguish the check
+   time from last activity and keep photo uploads in Aura. Let the owner
+   review one fresh JPEG before choosing a share target or download.
+10. **What records next?** [Plex & DVR](../workspace/home-assistant.md#plex-and-dvr)
+    shows counts and upcoming starts on request when approved. Keep
+    the guide and recording changes in Plex. Separate the confirmed
+    Movie Night app launch from playback-driven lighting on the Green.
+11. **How should the table look?** Stage a [pattern set or lighting preset](../workspace/oasis/README.md#presets-and-pattern-sets)
+    before applying it. Restore a strip only while its state still matches
+    the last verified change. Keep queue changes explicit.
 
 **Devices & plans** keeps the same controls above the source list and
 [integration guide](../workspace/home-assistant.md). Show tentative

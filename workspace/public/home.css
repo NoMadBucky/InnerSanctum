@@ -194,6 +194,49 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 .at-home nav :is(button, a):hover { color: var(--brass) }
 .at-home nav span { background: transparent; color: var(--muted); padding: 0; font-weight: 460 }
 .at-home nav button { gap: .4rem }
+#home-start {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem;
+  padding: .38rem; margin: .9rem 0 1.1rem; border-radius: .95rem; background: #e7ece3;
+}
+#home-start > * {
+  min-width: 0; display: flex; align-items: center; justify-content: flex-start; text-align: left;
+  padding: .6rem clamp(.45rem, 1.6vw, 1.6rem); border-radius: .65rem; gap: .8rem; line-height: 1.35;
+}
+#home-start span { min-width: 0 }
+#home-start strong, #home-start small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#home-start strong { font-size: .99rem; font-weight: 620 }
+#home-start small { color: var(--muted); font-size: .83rem; font-weight: 440; margin-top: .12rem }
+#home-start svg { color: var(--brass); width: 1.25rem; height: 1.25rem; flex: none }
+#home-start > :hover { background: #fffcf3 }
+#home-start #quick-capture { color: white; background: #1f5148 }
+#home-start #quick-capture:hover { background: #143d39 }
+#quick-capture :is(small, svg) { color: #f7e3bd }
+#start-dialog { width: min(94vw, 33rem); overscroll-behavior: contain; overflow-wrap: anywhere }
+#start-dialog .dialog-top { position: sticky; top: 0; background: var(--paper); z-index: 1 }
+#start-items { padding: .25rem 1.25rem 1.25rem }
+#start-items h3 { margin: 1rem 0 .4rem; font-size: .9rem; color: var(--brass) }
+#start-items :is(p, small) { display: block; font-size: .88rem; font-weight: 430; color: var(--muted) }
+#start-items p { margin-block: .8rem }
+#start-items > :is(button, div) {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 2.8rem;
+  text-align: left; padding: .65rem .25rem; border-bottom: 1px solid var(--line);
+}
+#start-items > .text-button { font-size: .87rem; color: var(--brass); border: none }
+#start-items button:hover { background: #e8ede4 }
+#start-items svg { flex: none; width: 1rem; color: var(--brass) }
+#start-items strong { font-weight: 590 }
+@media (max-width: 960px) {
+  #home-start > * { gap: .5rem; padding-inline: .55rem }
+  #home-start svg { width: 1rem }
+}
+@media (max-width: 760px) {
+  #home-start { margin: .55rem 0 .75rem; padding: .24rem; gap: .15rem; grid-template-columns: .8fr 1fr 1fr 1.25fr }
+  #home-start > * { flex-direction: column; justify-content: center; gap: .16rem; padding: .38rem 0; min-height: 2.8rem }
+  #home-start strong { font-weight: 570; font-size: clamp(.73rem, 3.18vw, .9rem) }
+  #home-start small { display: none }
+  #home-start svg { height: 1rem }
+  #start-items { padding: .25rem 1rem 1rem }
+}
 #tool-matches { margin-block: 1.25rem }
 #tool-matches h2, #guide-matches h2 { font-size: 1.65rem; display: inline }
 #tool-hint { margin-left: .65rem; overflow-wrap: anywhere }
@@ -459,6 +502,10 @@ html:has(#home-tools:not([hidden])) { scroll-padding-top: 3.5rem }
 .layout-picker button[aria-pressed=true] { color: var(--ink); background: #f3dcad }
 .layout-picker svg { width: 1.15rem; flex: none }
 .destinations .search { width: 100%; color: var(--ink) }
+#jump-actions { display: flex; gap: .3rem; margin-top: .6rem }
+#jump-actions button { flex: 1 0 auto; padding: .5rem .2rem; font-size: .84rem; border: 1px solid #ffdea44d; border-radius: .5rem }
+#jump-actions button:hover { background: #fff2 }
+#compass.searching #jump-actions { display: none }
 #jump-list {
   height: 17rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start;
   overflow: auto; margin-block: .65rem; scrollbar-color: #c5ac76 transparent; scrollbar-width: thin;

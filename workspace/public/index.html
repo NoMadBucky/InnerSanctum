@@ -153,6 +153,7 @@
         </div>
       </div>
       <main>
+        <p id="capture-status" role="status"></p>
         <section id="collection" aria-label="Library" data-layout="daily">
           <div class="library-tools">
           <div class="overview">
@@ -185,6 +186,24 @@
             <a id="open-containers" aria-label="Containers" title="Containers" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Containers</a>
           </nav>
           </div>
+          <section id="home-start" aria-label="Start here" hidden>
+            <button id="start-today" aria-haspopup="dialog">
+              <svg aria-hidden="true"><use href="#calendar"/></svg>
+              <span><strong>Today</strong><small>Priorities &amp; dates</small></span>
+            </button>
+            <button id="start-continue" aria-haspopup="dialog">
+              <svg aria-hidden="true"><use href="#play"/></svg>
+              <span><strong>Continue</strong><small>Photo review</small></span>
+            </button>
+            <a id="start-projects" href="#overview">
+              <svg aria-hidden="true"><use href="#nodes"/></svg>
+              <span><strong>Overview</strong><small>Project plans &amp; updates</small></span>
+            </a>
+            <button id="quick-capture" aria-haspopup="dialog" disabled>
+              <svg aria-hidden="true"><use href="#plus"/></svg>
+              <span><strong>Quick capture</strong><small>Private note or link</small></span>
+            </button>
+          </section>
           <section id="home-systems" aria-label="Conditions, traffic and services" hidden></section>
           <section id="home-finance" aria-label="Household finance" hidden>
             <a href="#finance" aria-label="Open household finance summary">
@@ -232,6 +251,7 @@
           <div id="home-planning" hidden>
             <div id="plan-nav" role="navigation" aria-label="Planning">
               <a href="#overview">Overview</a>
+              <a href="#notes">Quick notes</a>
               <a href="#reading">Reading</a>
               <a href="#ahead">Looking ahead</a>
               <a href="#review">Weekly review</a>
@@ -479,7 +499,7 @@
           <div class="pr-top">
             <h1 id="review-title" tabindex="-1">Photo review</h1>
             <button id="review-browse">View images<svg aria-hidden="true"><use href="#down"/></svg></button>
-            <div class="pr-actions">
+            <div class="pr-actions" id="review-tools">
               <a href="#photos=gather" id="review-gather"><svg aria-hidden="true"><use href="#plus"/></svg>Gather photos</a>
               <a href="#explore/locations" id="review-locations">Locations and copies</a>
               <button id="review-open">Import progress</button>
@@ -493,39 +513,38 @@
             <div>
               <div class="pr-line"><h2 id="review-total"></h2><strong id="review-percent"></strong></div>
               <div id="review-meter"></div>
-              <div class="pr-stages" id="review-stages" role="group" aria-label="Filter by review status"></div>
-              <small id="review-coverage"></small>
             </div>
-            <div>
-              <div class="pr-line"><h2>Progress over time</h2><button id="review-record">Add checkpoint</button></div>
-              <div id="review-history" role="list" aria-label="Dated image counts"></div>
-            </div>
+            <div class="pr-stages" id="review-stages" role="group" aria-label="Filter by review status"></div>
           </div>
           <div class="pr-line pr-notes">
-            <small>Progress covers listed images only. Copies count separately. The size of the whole archive is still unknown.</small>
+            <small id="review-coverage"></small>
             <small id="review-save-note" role="status">Private · Save progress to resume later.</small>
           </div>
-          <section class="pr-album" aria-labelledby="review-album-title">
-            <div class="pr-line">
-              <h2 id="review-album-title">Curated album</h2>
-              <strong id="review-album-count" role="status"></strong>
-            </div>
-            <ol>
-              <li>Inspect each image. Choose <strong>Reviewed</strong> to leave it out or <strong>Integrated</strong> to include it. Leave inaccessible images in <strong>Needs review</strong>.</li>
-              <li>Use <strong>Tag selected</strong> to add or remove searchable review tags across several images.</li>
-              <li>Export the picks for filing. Reuse matching Synology copies or copy missing files to your approved private NAS folder, verify the files by checksum, then record the verified NAS paths in Personal OKF.</li>
-            </ol>
-            <div class="pr-actions">
-              <button id="review-album-view" disabled>Show album picks</button>
-              <button id="review-album-export" disabled>Export album picks</button>
-            </div>
-            <small>The album export is a private list, with no images or file transfers.</small>
-          </section>
           <div id="review-notice" role="status"></div>
+          <button id="review-lists" aria-expanded="false" aria-controls="review-sidebar" hidden>
+            Locations, lists &amp; progress<svg aria-hidden="true"><use href="#down"/></svg>
+          </button>
           <div class="pr-layout">
-            <aside class="pr-places" aria-label="Review locations">
+            <aside id="review-sidebar" class="pr-places" aria-label="Review locations">
               <h2>Locations</h2>
               <div id="review-places"></div>
+              <button id="review-by-project" aria-haspopup="dialog" hidden>
+                Images by project<svg aria-hidden="true"><use href="#right"/></svg>
+              </button>
+              <section class="pr-album" aria-label="Album picks and file decisions">
+                <h2>File decisions</h2>
+                <div class="pr-actions">
+                  <button id="review-archives" disabled>Archive · 0</button>
+                  <button id="review-deletions" disabled>Deletion candidates · 0</button>
+                  <button id="review-flag-export" disabled>Export flagged list</button>
+                </div>
+                <small>Flags are reminders. No files are moved or deleted.</small>
+                <h2 id="review-album-count" role="status"></h2>
+                <div class="pr-actions">
+                  <button id="review-album-view" disabled>Show album picks</button>
+                  <button id="review-album-export" disabled>Export album picks</button>
+                </div>
+              </section>
               <div id="review-sources">
                 <div id="review-mac" hidden>
                   <button id="review-index">Read Mac index</button>
@@ -549,33 +568,91 @@
                 <button id="review-plan">Add location</button>
                 <small>Keep a checklist for drives, Lightroom, Apple Photos, phones, cards, cloud libraries, backups and physical albums. Unlisted locations have no image count yet.</small>
               </details>
+              <section class="pr-history">
+                <h2>Progress over time</h2>
+                <button id="review-record">Add checkpoint</button>
+                <div id="review-history" role="list" aria-label="Dated image counts"></div>
+                <small>Only listed images count. Each copy has its own decisions.</small>
+              </section>
             </aside>
             <div class="pr-images">
-              <div class="pr-filters">
-                <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
-                  <input id="review-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search image records" placeholder="Name, folder, tag, camera, date">
-                </label>
+              <div class="pr-filters" id="review-filters">
+                <div class="pr-search">
+                  <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                    <input id="review-query" type="search" autocomplete="off" spellcheck="false" maxlength="160" aria-label="Search image records" placeholder="Search images" title="Name, folder, project, tag, date or camera">
+                  </label>
+                  <button id="review-refine" aria-expanded="false" aria-controls="review-format review-sort review-project review-flag review-options" hidden>
+                    <svg aria-hidden="true"><use href="#filters"/></svg><span>Filters</span>
+                  </button>
+                </div>
                 <select id="review-format" aria-label="Image format"></select>
                 <select id="review-sort" aria-label="Sort images">
                   <option value="source">By location</option><option value="name">By name</option>
                   <option value="recent">Newest file</option><option value="size">Largest file</option>
                 </select>
+                <select id="review-project" aria-label="Filter by project">
+                  <option value="">All projects</option>
+                  <option value=":linked">With project links</option>
+                  <option value=":shared">Multiple project links</option>
+                  <option value=":covers">Covers and posters</option>
+                  <option value=":suggested">With suggestions</option>
+                  <option value=":confirmed">Confirmed in Review</option>
+                  <option value=":dismissed">With dismissed suggestions</option>
+                  <option value=":matched">Linked or suggested</option>
+                  <option value=":none">No recorded link</option>
+                  <option value=":unmatched">No link or suggestion</option>
+                </select>
+                <select id="review-flag" aria-label="Filter by file decision">
+                  <option value="">All file decisions</option>
+                  <option value="keep">Keep</option>
+                  <option value="archive">Archive</option>
+                  <option value="delete">Deletion candidates</option>
+                  <option value=":candidates">Archive or deletion</option>
+                  <option value="none">Unflagged</option>
+                </select>
+                <button id="review-suggestions" hidden>Review suggestions</button>
               </div>
-              <label id="review-copies"><input type="checkbox" id="review-hide" checked> Hide exact copies of reviewed or integrated photos</label>
-              <div class="pr-line pr-scope"><strong id="review-results" tabindex="-1" role="status"></strong><button id="review-clear">Clear filters</button></div>
+              <div class="pr-options" id="review-options">
+                <button id="review-by-tag" aria-haspopup="dialog" hidden>Review tags</button>
+                <label id="review-copies"><input type="checkbox" id="review-hide" checked> Hide exact copies of reviewed or integrated photos</label>
+                <label id="review-proposals" hidden><input type="checkbox" id="review-include"> Include suggested matches</label>
+              </div>
+              <div class="pr-line pr-scope">
+                <strong id="review-results" tabindex="-1" role="status"></strong>
+                <button id="review-undo" hidden>Undo</button>
+                <button id="review-density" aria-pressed="false" aria-controls="review-grid" aria-label="Large thumbnails" title="Large thumbnails">
+                  <svg aria-hidden="true"><use href="#expand"/></svg><span>Large thumbnails</span>
+                </button>
+                <button id="review-clear">Clear filters</button>
+              </div>
               <button id="review-render" hidden>Preview NAS images on this page</button>
               <div id="review-pages" class="pr-line">
                 <button id="review-prev">Previous</button>
                 <label>Page <input id="review-page" type="number" min="1" inputmode="numeric"> of <span></span></label>
                 <button id="review-next">Next</button>
               </div>
-              <div id="review-grid" role="group" aria-label="Images"></div>
-              <div class="pr-line" id="review-batch">
-                <label><input type="checkbox" id="review-all"> Select page</label>
-                <button id="review-bulk" disabled>Review selected</button>
-                <button id="review-integrate" disabled>Integrate selected</button>
-                <button id="review-tag" disabled>Tag selected</button>
+              <div id="review-batch" hidden>
+                <div class="pr-line">
+                  <label><input type="checkbox" id="review-all"> Select page</label>
+                  <button id="review-select-results">Select all results</button>
+                  <button id="review-select-group" aria-haspopup="dialog" hidden>Select a group</button>
+                  <button id="review-reselect" hidden>Reselect last batch</button>
+                  <button id="review-view-selected" aria-haspopup="dialog" aria-live="polite" aria-atomic="true" hidden>View <strong id="review-selected"></strong></button>
+                  <button id="review-deselect" hidden>Clear selection</button>
+                </div>
+                <div class="pr-actions" id="review-actions" hidden>
+                  <button id="review-bulk" disabled>Review selected</button>
+                  <button id="review-integrate" disabled>Integrate selected</button>
+                  <button id="review-revisit" aria-haspopup="dialog" hidden>Reset status</button>
+                  <button id="review-tag" disabled>Tag selected</button>
+                  <button id="review-link" disabled>Link projects</button>
+                  <button id="review-choices" aria-haspopup="dialog" hidden>Saved project choices</button>
+                  <button id="review-mark" disabled>Flag selected</button>
+                  <button id="review-unseen" hidden>Next page needing previews</button>
+                </div>
+                <small id="review-selection-note"></small>
               </div>
+              <div id="review-grid" role="group" aria-label="Images"></div>
               <p id="review-empty"></p>
             </div>
             <aside id="review-detail" aria-label="Image details" tabindex="-1"></aside>
@@ -815,9 +892,45 @@
                 <div id="overview-areas"></div>
               </div>
             </div>
-            <div class="split"><h2>Projects at a glance</h2><small>Select a row to edit your plan.</small></div>
+            <div class="split">
+              <h2>Projects at a glance</h2><a class="map-link" href="#explore/progress">Project progress</a>
+            </div>
+            <p id="plan-source">Select a row to edit your private plan. Registry entries show dated observations. Check Services for current health.</p>
+            <div id="plan-options">
+              <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                <input type="search" id="plan-search" aria-label="Find projects and plans" placeholder="Find a project or goal" autocomplete="off" maxlength="160">
+              </label>
+              <select id="plan-filter" aria-label="Filter project plans">
+                <option value="">All projects</option><option value="due">Due or overdue</option>
+                <option>Active</option><option>Waiting</option><option>Paused</option><option>Complete</option>
+                <option value="none">No plan yet</option>
+              </select>
+              <select id="plan-sort" aria-label="Sort project plans">
+                <option value="priority">Priorities first</option><option value="date">Latest registry entry</option><option value="name">Project name</option>
+              </select>
+              <small id="plan-count" role="status"></small>
+            </div>
             <div id="plan-rows"></div>
             <div class="briefs" id="plan-briefs"></div>
+          </section>
+          <section id="plan-notes" hidden>
+            <div class="split">
+              <p>Private to this workspace. Search notes, links and projects.</p>
+              <button id="new-note" class="primary compact" disabled><svg aria-hidden="true"><use href="#plus"/></svg>New note</button>
+            </div>
+            <div id="note-options">
+              <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
+                <input type="search" id="note-search" aria-label="Search quick notes" placeholder="Find a note or link" maxlength="160" autocomplete="off" spellcheck="false">
+              </label>
+              <select id="note-project" aria-label="Filter notes by project">
+                <option value="">All projects</option><option value=":none">No project</option>
+              </select>
+              <select id="note-status" aria-label="Filter notes by status">
+                <option value="open">Current</option><option value="archived">Archived</option><option value="">All notes</option>
+              </select>
+              <small id="note-count" role="status"></small>
+            </div>
+            <div id="note-list"></div>
           </section>
           <section id="plan-reading" hidden>
             <div id="reading-controls">
@@ -1157,6 +1270,7 @@
               <p class="kg-meta"><strong id="kg-source"></strong><span id="kg-stats"></span></p>
             </div>
             <div class="kg-actions">
+              <button id="kg-archive" hidden>Archive sources</button>
               <button id="kg-personal" hidden>Open Personal OKF</button>
               <button id="kg-example" hidden>Close Personal</button>
               <button id="kg-help" aria-label="About the knowledge graph" title="About the knowledge graph"><svg aria-hidden="true"><use href="#info"/></svg></button>
@@ -1198,7 +1312,11 @@
               </div>
               <div id="kg-detail"></div>
               <div id="kg-results" hidden>
-                <div class="kg-result-head"><select id="kg-type" aria-label="Concept type"></select><button id="kg-cancel">Done</button></div>
+                <div class="kg-result-head">
+                  <select id="kg-origin" aria-label="Filter by source" hidden></select>
+                  <select id="kg-type" aria-label="Concept type"></select>
+                  <button id="kg-cancel">Done</button>
+                </div>
                 <p id="kg-match" role="status"></p>
                 <div id="kg-matches"></div>
               </div>
@@ -1213,6 +1331,7 @@
             <p>Each point is a concept. Its color shows its type. Bigger points have more connections. Strands between types gather together in the overview. Select a point to see arrows along its Markdown links and OKF path fields. Distances only help arrange the view.</p>
             <p>Choose a point, label or list entry. <b>1 hop</b> shows direct neighbors in both directions. <b>2 hops</b> includes their neighbors. <b>All</b> includes concepts without links. Choose a color to browse that type across the bundle.</p>
             <p>Drag to orbit, right-drag to pan, and scroll or pinch to zoom. With the graph focused, use the arrow keys to rotate, + or − to zoom and 0 to fit. Use <b>Browse all concepts</b> to explore without the 3D view.</p>
+            <p id="kg-archive-info" hidden></p>
             <p id="kg-privacy"></p>
           </dialog>
         </section>
@@ -1351,9 +1470,11 @@
           <div id="project-library" hidden>
             <a class="map-link" id="project-files"><svg aria-hidden="true"><use href="#folder"/></svg>Project files</a>
             <a class="map-link" id="project-assets"><svg aria-hidden="true"><use href="#nodes"/></svg>All media assets</a>
+            <button class="map-link" id="project-review"><svg aria-hidden="true"><use href="#photos"/></svg>Review project images</button>
             <button class="map-link" id="project-chat"><svg aria-hidden="true"><use href="#bubble"/></svg>Discuss in Chat</button>
           </div>
           <section id="project-plan" hidden></section>
+          <section id="project-related" aria-label="Related work" hidden></section>
           <section id="project-metadata" aria-label="Project metadata" hidden></section>
           <section id="project-gallery" aria-labelledby="project-gallery-title" hidden>
             <div class="split">
@@ -1472,6 +1593,13 @@
           <button id="show-everything" class="text-button">Show all</button>
         </div>
       </dialog>
+      <dialog id="start-dialog" aria-labelledby="start-heading">
+        <div class="dialog-top">
+          <h2 id="start-heading"></h2>
+          <button aria-label="Close shortcuts"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div id="start-items"></div>
+      </dialog>
       <dialog id="compass" aria-labelledby="compass-title">
         <div class="dialog-top">
           <h2 id="compass-title">Orb of the Secret Fire</h2>
@@ -1494,8 +1622,13 @@
               </button>
             </div>
             <label class="search"><svg aria-hidden="true"><use href="#find"/></svg>
-              <input id="jump" type="search" aria-label="Find a destination" aria-controls="jump-list" placeholder="Find a destination" autocomplete="off" maxlength="128">
+              <input id="jump" type="search" aria-label="Find a destination" aria-controls="jump-list" placeholder="Find a destination or action" autocomplete="off" maxlength="128">
             </label>
+            <div id="jump-actions" role="group" aria-label="Quick actions">
+              <button id="jump-commands">Actions</button>
+              <button id="jump-capture" disabled>Quick capture</button>
+              <button id="jump-continue">Continue</button>
+            </div>
             <div id="jump-list" role="group" aria-label="Destinations"></div>
             <a href="#explore" class="map-door"><svg aria-hidden="true"><use href="#nodes"/></svg>Project map<svg aria-hidden="true"><use href="#right"/></svg></a>
             <a href="#knowledge" class="knowledge-door"><svg aria-hidden="true"><use href="#spark"/></svg>Knowledge graph<svg aria-hidden="true"><use href="#right"/></svg></a>

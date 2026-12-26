@@ -1,10 +1,11 @@
 import { bindReading } from './reading.js'
 import { bindSpaces } from './spaces.js'
 import { bindFeeds, day, clock, label } from './feeds.js'
+import { bindQuickNotes } from './quick-notes.js'
 
 const $ = selector => document.querySelector(selector)
 const visible = item => !item.archived && !['Completed', 'Failed'].includes(item.status)
-const names = { overview: 'Overview', reading: 'Reading', ahead: 'Looking ahead', review: 'Weekly review', account: 'Account & Spaces' }
+const names = { overview: 'Overview', notes: 'Quick notes', reading: 'Reading', ahead: 'Looking ahead', review: 'Weekly review', account: 'Account & Spaces' }
 function offset(days) {
   const date = new Date()
   date.setDate(date.getDate() + days)
@@ -25,7 +26,10 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   const remove = $('#remove-reference')
   const dateFilter = $('#date-filter')
   const hideOthers = $('#own-dates')
-  let current = '', project, state, loading, saving, onChange
+  const search = $('#plan-search'), filter = $('#plan-filter'), sort = $('#plan-sort')
+  const observers = new Set()
+  function notify() { for (const update of observers) update() }
+  let current = '', project, state, loading, saving
   const onDates = () => current === 'ahead' || current === 'review'
   let steps = new Map(), plans = new Map()
   const items = () => tasks?.current?.()?.items.filter(visible) ?? []
@@ -48,8 +52,12 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   }
   const reading = bindReading({ element, request, desk, signal, saved: () => state?.saved, editReference, draft, action,
     blueskyLinks: data.blueskyLinks })
+  const notes = bindQuickNotes({ projects, element, action, editor, field, records: () => state?.notes, tasks, draft })
   const feeds = bindFeeds({ data, request, element, signal, headlines: reading.headlines,
-    datesChanged() { if (onDates()) schedule() } })
+    datesChanged() {
+      if (onDates()) schedule()
+      notify()
+    } })
 
   function accept(result) {
     state = result
@@ -70,7 +78,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
       if (!signal.aborted) status.textContent = 'Saved notes or plans unavailable. Check the Mac and reload.'
     } finally {
       loading = refresh.disabled = false
-      if (!state && !signal.aborted) onChange?.()
+      if (!state && !signal.aborted) notify()
     }
   }
   async function save(change, revision) {
@@ -82,15 +90,19 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
       if (!response.ok) {
         warning.textContent = ({
           400: 'Check the selected fields and dates.',
-          409: 'Your plans, tasks or interests have changed. Copy your edits and reload before saving.',
-          422: 'The private planning file is full. Remove saved items before adding more.',
+          409: 'Your notes, plans, tasks or interests have changed. Copy your edits and reload before saving.',
+          422: 'The private planning file or note list is full. Remove saved items before adding more.',
         })[response.status] ?? 'Plans unavailable. Check the private data folder on the Mac.'
         return
       }
       const result = await response.json()
       if (signal.aborted) return
+      if (change.action === 'note' && !change.id && current === 'notes') notes.reset()
       dialog.close()
       accept(result)
+      if (change.action === 'note' || change.action === 'remove-note') {
+        $('#capture-status').textContent = change.action === 'note' ? 'Saved to Quick notes.' : 'Quick note removed.'
+      }
     } catch {
       if (!signal.aborted) warning.textContent = 'Couldn’t confirm this save. Reload before trying again.'
     } finally { saving = form.inert = false }
@@ -99,6 +111,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   $('#plan-editor .dialog-top button').onclick = () => { if (!saving) dialog.close() }
   dialog.oncancel = event => { if (saving) event.preventDefault() }
   dialog.onclose = () => {
+    if (dialog.open) return
     fields.replaceChildren()
     form.onsubmit = remove.onclick = null
   }
@@ -124,8 +137,10 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     fields.replaceChildren()
     warning.textContent = ''
     remove.hidden = !discard
+    const note = discard?.action === 'remove-note'
+    remove.textContent = note ? 'Remove note' : 'Remove saved item'
     if (discard) remove.onclick = () => {
-      if (confirm('Remove this saved reference and your note?')) save(discard, revision)
+      if (confirm(note ? 'Permanently remove this quick note and its link?' : 'Remove this saved reference and your note?')) save(discard, revision)
     }
     const change = build()
     form.onsubmit = event => { event.preventDefault(); save(change(), revision) }
@@ -196,36 +211,79 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     for (const text of details) if (text) body.append(element('small', text))
     return body
   }
-  function projectRow(item) {
+  const dueDate = task => task?.due?.includes('T') ? day(new Date(task.order)) : task?.due
+  function firstDate(plan, task) {
+    if (!plan || plan.state === 'Complete') return ''
+    return [plan.deadline, plan.revisit, dueDate(task), task && step(task.id)?.follow].filter(Boolean).sort()[0] ?? ''
+  }
+  function projectRow(item, overview) {
     const plan = plans.get(item.alias)
     const next = lead(plan)
     const row = element('div')
     row.className = 'plan-row'
     const link = element('a')
     link.href = `#project=${item.alias}`
-    link.append(cell(item.name, plan?.state ?? 'No plan yet'))
+    const date = firstDate(plan, next)
+    const urgency = date && date <= offset(0) && (date < offset(0) ? 'Overdue' : 'Due today')
+    link.append(cell(item.name, plan?.state ?? 'No plan yet', urgency))
+    if (urgency) link.lastChild.lastChild.className = 'overdue'
     const button = action('', () => editPlan(item))
     button.className = 'plan-details'
     button.setAttribute('aria-label', `Edit plan: ${item.name}`)
     const progress = plan?.progress || (plan ? 'Update progress' : item.note || 'No recorded update')
-    const when = plan ? `Reviewed ${label(plan.reviewed)}` : `Registry · ${item.date ?? 'Undated'}`
+    const when = plan ? `Plan reviewed ${label(plan.reviewed)}` : `Registry · ${item.date ?? 'Undated'}`
     const status = cell(progress, when)
     if (!plan) status.className = 'registry-summary'
     const task = next ? cell(step(next.id)?.next || next.title, step(next.id)?.next && next.title,
-      next.due && `Due ${label(next.due.slice(0, 10))}`) : cell(plan?.lead ? 'Task unavailable or closed' : 'Choose a task')
+      next.due && `Due ${label(dueDate(next))}`, step(next.id)?.follow && `Follow up ${label(step(next.id).follow)}`)
+      : cell(plan?.lead ? 'Task unavailable or closed' : tasks ? 'Choose a task' : 'Task access is off')
     const goal = cell(plan?.goal || 'Set a goal', plan?.target && `Target · ${label(plan.target)}`,
       plan?.milestone, plan?.deadline && `Due ${label(plan.deadline)}`, plan?.revisit && `Review ${label(plan.revisit)}`)
     button.append(status, task, goal)
     row.append(link, button)
     if (next) row.append(action('Edit next step', () => editStep(next)))
+    if (overview && plan) {
+      const registry = element('details')
+      registry.append(element('summary', `Registry · ${item.date ?? 'Undated'}`),
+        element('p', item.note || 'No recorded update'))
+      row.append(registry)
+    }
     return row
   }
   function table(target, list) {
     const header = element('div')
     header.className = 'plan-columns-title'
     for (const title of ['Project', 'Where it stands', 'Next step', 'Long-term goal']) header.append(element('span', title))
-    target.replaceChildren(header, ...list.map(projectRow))
+    target.replaceChildren(header, ...list.map(item => projectRow(item, target.id === 'plan-rows')))
+    if (!list.length) target.append(element('p', 'No matching projects. Try another search or status.'))
   }
+  function projectList() {
+    const today = offset(0)
+    const terms = search.value.trim().normalize().toLowerCase().split(/\s+/)
+    const order = tasks?.current?.()?.order?.ids ?? []
+    const matches = []
+    for (const item of projects.values()) {
+      const plan = plans.get(item.alias), next = lead(plan)
+      const date = firstDate(plan, next)
+      const due = !!date && date <= today
+      const status = plan?.state ?? 'none'
+      if (filter.value && !(filter.value === 'due' ? due : status === filter.value)) continue
+      const text = [item.name, item.alias, item.address, item.note, item.date, plan?.state, plan?.progress,
+        plan?.goal, plan?.milestone, next?.title, next && step(next.id)?.next].join(' ').normalize().toLowerCase()
+      if (!terms.every(term => text.includes(term))) continue
+      const rank = next ? order.indexOf(next.id) : -1
+      const group = due ? 0 : rank >= 0 ? 1 : ({ Active: 2, Waiting: 3, none: 4, Paused: 5, Complete: 6 })[status]
+      matches.push({ item, group, rank, date: date || '9999-12-31' })
+    }
+    matches.sort((a, b) => {
+      if (sort.value === 'name') return a.item.name.localeCompare(b.item.name)
+      if (sort.value === 'date') return (b.item.date ?? '').localeCompare(a.item.date ?? '')
+      return a.group - b.group || (a.group === 1 ? a.rank - b.rank : a.date.localeCompare(b.date))
+    })
+    $('#plan-count').textContent = `${matches.length} of ${projects.size}`
+    table($('#plan-rows'), matches.map(({ item }) => item))
+  }
+  search.oninput = filter.onchange = sort.onchange = projectList
   function overview() {
     const records = tasks?.current?.()
     $('#plan-overview a[href="#tasks"]').hidden = !tasks
@@ -234,7 +292,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     const taskRows = $('#overview-tasks')
     taskRows.replaceChildren(...priorities.map(item => {
       const row = action('', () => editStep(item))
-      row.append(cell(item.title, step(item.id)?.next, [name(item.project), item.due && label(item.due.slice(0, 10))].filter(Boolean).join(' · ')))
+      row.append(cell(item.title, step(item.id)?.next, [name(item.project), item.due && label(dueDate(item))].filter(Boolean).join(' · ')))
       return row
     }))
     if (!priorities.length) taskRows.append(element('small', tasks ? 'Use a star in Tasks to highlight an open task.' : 'Task access is off.'))
@@ -247,24 +305,16 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
       return row
     }))
     if (!areas.childElementCount) areas.append(action('Add a research interest', () => desk.edit()))
-    table($('#plan-rows'), [...projects.values()])
+    projectList()
   }
   $('#manage-areas').onclick = () => desk.showAreas()
 
-  function schedule() {
-    const week = current === 'review'
-    const today = offset(0), through = offset(7)
-    const dates = []
-    const add = (kind, value, title, detail, edit, time = '', instant = 0) => {
-      if (!value || (week && (kind === 'Target' || value > through)) || (!week && dateFilter.value && dateFilter.value !== kind)) return
-      dates.push({ kind, value, title, detail, edit, time, instant, sort: kind === 'Target' ? `${value}-99` : value })
-    }
-    const open = items().filter(item => !hideOthers.checked || item.assignment !== 'others')
+  function datedWork(open, add) {
     for (const item of open) {
       const timed = item.due?.includes('T')
       const date = timed && new Date(item.order)
       const detail = [name(item.project), item.assignment === 'others' && 'Assigned to others', step(item.id)?.next].filter(Boolean).join(' · ')
-      add('Deadline', timed ? day(date) : item.due, item.title, detail, () => editStep(item), timed ? clock(date) : '', item.order)
+      add('Deadline', dueDate(item), item.title, detail, () => editStep(item), timed ? clock(date) : '', item.order)
       add('Review', step(item.id)?.follow, item.title, detail, () => editStep(item))
     }
     for (const plan of plans.values()) {
@@ -276,6 +326,40 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
       add('Review', plan.revisit, item.name, plan.progress || plan.state, edit)
     }
     for (const area of desk.areas()) add('Review', area.revisit, area.name, 'Research interest', () => desk.edit(area))
+  }
+  // Home and the Orb use the same in-memory snapshot as Looking ahead.
+  // Opening Today never starts a task, calendar or network read.
+  function today() {
+    const now = new Date(), date = day(now)
+    const records = tasks?.current?.()
+    const open = items().filter(item => item.assignment !== 'others')
+    const byId = new Map(open.map(item => [item.id, item]))
+    const priorities = (records?.order?.ids ?? []).map(id => byId.get(id)).filter(Boolean)
+      .map(item => ({ title: item.title, detail: step(item.id)?.next || name(item.project), edit: () => editStep(item) }))
+    const due = []
+    datedWork(open, (kind, value, title, detail, edit, time) => {
+      if (kind === 'Target' || !value || value > date) return
+      due.push({ value, title, detail: [value < date ? `Overdue · ${label(value)}` : 'Today', time, kind, detail].filter(Boolean).join(' · '), edit })
+    })
+    due.sort((a, b) => a.value.localeCompare(b.value))
+    const events = (feeds.events() ?? []).filter(event => event.start <= date && event.until > now)
+    const warnings = [
+      !state && 'Private plans unavailable.',
+      tasks && (!records || records.unavailable.length) && 'Some tasks may be missing.',
+      data.calendar && !feeds.current() && (feeds.events() ? 'Calendar results may be incomplete or out of date.' : 'Calendar not loaded.'),
+    ].filter(Boolean)
+    return { due, priorities, events, warnings, active: [...plans.values()].filter(p => projects.has(p.alias) && p.state === 'Active').length }
+  }
+  function schedule() {
+    const week = current === 'review'
+    const today = offset(0), through = offset(7)
+    const dates = []
+    const add = (kind, value, title, detail, edit, time = '', instant = 0) => {
+      if (!value || (week && (kind === 'Target' || value > through)) || (!week && dateFilter.value && dateFilter.value !== kind)) return
+      dates.push({ kind, value, title, detail, edit, time, instant, sort: kind === 'Target' ? `${value}-99` : value })
+    }
+    const open = items().filter(item => !hideOthers.checked || item.assignment !== 'others')
+    datedWork(open, add)
     const events = feeds.events()
     for (const event of events ?? []) {
       add('Calendar', event.start, event.title, `Personal${event.detail}`, null, event.time, event.instant)
@@ -322,11 +406,28 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     }
   }
   dateFilter.onchange = hideOthers.onchange = schedule
+  function related(item) {
+    const section = $('#project-related'), { alias } = item
+    const count = state.notes.filter(note => note.alias === alias && !note.archived).length
+    section.replaceChildren(element('h2', 'Related work'),
+      action(`Quick notes · ${count}`, () => notes.open(alias)),
+      action('Capture a note', () => notes.capture(alias)))
+    if (tasks) {
+      const total = items().filter(task => task.project === alias).length
+      const partial = !tasks.current() || tasks.current().unavailable.length
+      section.append(action(partial ? 'Project tasks' : `Open tasks · ${total}`, () => tasks.forProject(alias)))
+    }
+    for (const area of desk.areas()) {
+      if (!area.paused && area.projects.includes(alias)) section.append(action(`Area · ${area.name}`, () => desk.showAreas(area.id)))
+    }
+    section.hidden = false
+  }
   function draw() {
     if (signal.aborted) return
-    onChange?.()
+    notify()
     if (onDates()) schedule()
     if (current === 'reading') reading.draw()
+    if (current === 'notes') notes.draw()
     if (!state) return
     if (current === 'overview') overview()
     const missing = tasks?.current?.()?.unavailable ?? []
@@ -340,6 +441,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     if (project) {
       $('#project-plan').hidden = false
       table($('#project-plan'), [project])
+      related(project)
     }
   }
   function show(view, item) {
@@ -347,9 +449,11 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     current = view
     project = item
     if (dialog.open) dialog.close()
+    $('#capture-status').textContent = ''
+    if (view !== 'notes') $('#note-list').replaceChildren()
     if (!onDates()) $('#date-rows').replaceChildren()
     panel.hidden = !view
-    $('#project-plan').hidden = true
+    $('#project-plan').hidden = $('#project-related').hidden = true
     const parent = view ? $('#planning-navigation') : home
     parent.append(nav)
     for (const link of nav.children) {
@@ -361,7 +465,7 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     if (!view) return draw()
     $('#planner-title').textContent = names[view]
     refresh.hidden = ['reading', 'account'].includes(view)
-    for (const id of ['overview', 'reading', 'account', 'dates']) {
+    for (const id of ['overview', 'notes', 'reading', 'account', 'dates']) {
       const selected = id === 'dates' ? onDates() : view === id
       $(`#plan-${id}`).hidden = !selected
     }
@@ -374,13 +478,16 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
   refresh.onclick = () => { ensure(true); if (tasks) tasks.load() }
   signal.addEventListener('abort', () => {
     state = undefined
+    observers.clear()
     plans.clear()
     steps.clear()
     dialog.close()
   })
   const planner = {
-    show, draw, editStep, editPlan, step, available: () => !!state,
-    observe(callback) { onChange = callback },
+    show, draw, editStep, editPlan, step, today, available: () => !!state,
+    capture: () => notes.capture(project?.alias),
+    findNotes: () => notes.open(),
+    observe(callback) { observers.add(callback) },
     project(alias) {
       const plan = plans.get(alias)
       const task = lead(plan)
@@ -395,6 +502,9 @@ export function bindPlanning({ data, projects, desk, tasks, element, request, si
     },
     reset() {
       reading.reset()
+      notes.reset()
+      search.value = filter.value = ''
+      sort.value = 'priority'
       dateFilter.value = ''
       hideOthers.checked = false
     },

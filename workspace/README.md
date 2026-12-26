@@ -56,6 +56,11 @@ arrow keys to choose another result. Escape closes the map. The central
 sunset returns home. On phones, search sits above the marbles and matches
 appear just below the field. A book marks a guide.
 
+Choose **Actions** or start an Orb search with `>` to narrow the list to
+frequent actions. Try `> capture`, `> review images` or `> project overview`.
+Use **Continue** to return to work in this tab. The Orb and Home can find
+**Quick notes** by name. Search the notes themselves in [Quick notes](#quick-notes).
+
 The Orb rises gently with waves crossing the lake. The setting sun
 glows behind the glass. Look inside the sunset marble to see the same
 backlit Orb, wooded shore and shifting reflection. The light changes
@@ -83,6 +88,20 @@ Use the first row on phones to browse **Projects**, **Areas**, **Files**
 and **Media assets**. The second row groups tools and photo actions.
 On desktops the same groups share a row when space allows. Home search
 and the Orb find the same enabled destinations.
+
+The four Home shortcuts work in all three layouts. In Agenda they follow
+the tasks and calendar.
+
+- **Today** brings together highlighted tasks, due and overdue work,
+  follow-ups, reviews and today's remaining calendar events. It shows up
+  to five per group from the loaded lists. Check the warnings for missing
+  sources. **Looking ahead** also includes tasks assigned to others.
+- **Continue** remembers up to six recent dashboard destinations, projects
+  or guides. Return to [Photo review](#photo-review) to resume a listed
+  Mac or Gather image. **Clear recent destinations**, lock and reload
+  clear this history. It stays in the signed-in tab.
+- **Overview** opens [project plans](#planning-and-reading) and dated updates.
+- **Quick capture** saves a private note, web link or both.
 
 On Home, type a name like `weekly review`, `project map` or `retirement`
 and press Enter to open it. A broader search like `project` keeps the
@@ -188,7 +207,8 @@ sample weather. Append `--genealogy` to open the tree first.
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
 to the private Tailscale address. Home Hub starts here when the house study,
-Homatics, Wave Plus, Oasis, Nest, Google Home, HDHomeRun, Room presence or Home Assistant is
+Homatics, Wave Plus, Oasis, Nest, Google Home, Plex DVR, HDHomeRun, Aura Ink,
+Room presence or Home Assistant is
 available for that dashboard. Both dashboards use the Mac's device connections.
 No pairing or Bluetooth permission is needed on a phone.
 
@@ -221,17 +241,32 @@ No pairing or Bluetooth permission is needed on a phone.
   every app and local transfer on that device. Use **Projector remote**
   for the display, HDMI and picture controls. Opening a remote reads
   status. The overview sends no keys and starts no bandwidth sampling.
+- **[Plex & DVR](home-assistant.md#plex-and-dvr)** lets you choose the
+  paired screen, open Plex or use **Movie Night** to wake it first if
+  needed. **Check schedule** shows counts and the next five recording
+  times when the optional private reader is enabled. Manage recordings
+  in Plex Web. The separate [Movie Night automation](home-assistant.md#movie-night-lighting)
+  on the Green follows playback only when its helper is on.
 - **Oasis Side Table** opens [the local sand table remote](oasis/README.md)
-  for playback, the pattern queue, drawing speed and lighting. **Open
-  Oasis Control** in the house details or the remote opens the official
-  web app.
+  for playback, the pattern queue, drawing speed and lighting. Stage a
+  pattern set, pick a random favorite or apply a lighting preset. Restore
+  the last verified lighting change on each strip while the remote stays
+  open. **Open Oasis Control** opens the official web app.
 - **Nest thermostat** shows temperature, humidity, HVAC state and available
   controls. **Google Home** chooses an approved speaker or display and
   adjusts its volume or mute. See the [Google device guide](nest/README.md).
 - **[HDHomeRun](home-assistant.md#hdhomerun-flex-duo)** checks both FLEX
   DUO tuners and shows reception while in use. **Show channels** loads
-  the saved lineup. Filter by number or station name. Both dashboards
-  use the Mac's read-only connection, with no tuning or streaming.
+  the saved lineup. Filter by number, station name or favorites. With a
+  free tuner and HDHomeRun in front, confirm a station to send keys
+  through a [paired remote](projector/README.md#plex-and-hdhomerun).
+  The Mac's tuner connection stays read-only.
+- **[Aura Ink](home-assistant.md#aura-ink)** shows the frame's Wi-Fi entry
+  from [Network Devices](#network-devices). **Possible match** means the
+  name is the only clue. **Refresh** checks the gateway again. A frame
+  reported off can still display a photo. **Review album picks** opens
+  [Photo review](#photo-review) to prepare one JPEG. **Open Aura uploader**
+  opens Aura's own sign-in. Manage schedules and Wi-Fi in the Aura Frames app.
 - **[Home Assistant Green](home-assistant.md#check-the-green-from-home-hub)**
   shows when the controller answered and its Core version. **Refresh**
   checks again. **Overview**, **Automations** and **ESPHome** open under
@@ -247,9 +282,18 @@ No pairing or Bluetooth permission is needed on a phone.
   [Home Assistant guide](home-assistant.md) for evidence and access limits.
   The Orb also finds **Indoor air**, **Homatics Wi-Fi** and both remotes.
 
-For an offline example, run `node workspace/house-preview.mjs` from the
-checkout. Open the printed HTML file to try fictional readings, missed
-checks and a disconnected radar. The example never contacts equipment.
+**Try Home Hub offline.** With workspace dependencies installed, run
+either command from the checkout and open the printed HTML file. Each
+example is self-contained, uses fictional devices and resets on reload.
+
+- `node workspace/living-room-preview.mjs` builds the living room preview.
+  Choose a screen, try Movie Night, check the schedule or send a favorite
+  channel. Try a manual lighting change during playback and restore an
+  Oasis light after applying a preset. Prepare a sample JPEG for Aura.
+  The playback events, share sheet and download are simulated. No devices
+  or accounts are contacted.
+- `node workspace/house-preview.mjs` shows fictional readings, missed
+  checks, a disconnected radar and Aura Ink's Wi-Fi panel.
 
 The checkout also has two optional Green examples: a
 [native dashboard](home-assistant-rooms.yaml) and a compact
@@ -432,8 +476,9 @@ also permits signed-in browsers on the private Tailscale dashboard and
 requires explicit approval for that scope. Remembered tabs have the same
 access as other unlocked tabs on their origin. Unlock again after enabling.
 
-**Open Personal OKF** requests a read-only snapshot and starts one hop from
-the concept with the most neighbors. **Refresh** rereads the bundle and
+**Open Personal OKF** requests a read-only snapshot. It starts at the
+[Personal archive](#personal-archive-index) when separately enabled, or
+one hop from the concept with the most neighbors. **Refresh** rereads the bundle and
 keeps the selection if its path still exists. Closing Personal, leaving
 the graph or locking clears the tab's copy. To disable the reader, remove
 the permission file and lock all browsers to clear already loaded copies.
@@ -463,6 +508,113 @@ unsafe Markdown files, individual Markdown inputs over 1 MiB,
 more than 10,000 visible entries, more than 64 MiB of
 scanned Markdown or more than 50,000 distinct references. The dashboard
 limits a read to 60 seconds and 8 MiB of JSON.
+
+### Personal archive index
+
+**Studio release · December 26, 2026.** On [localhost](http://localhost:8765/#knowledge)
+or the private Tailscale address ending in `/#knowledge`, unlock and
+choose **Open Personal OKF**. Both dashboards, including remembered
+browsers, use the same separately sealed December 25 Personal index.
+**Archive sources** returns to the three collections and journal years.
+See the [release checks](../log.md#2026-12-26).
+
+The [archive reader](../src/innersanctum/graph_archive.py) adds a dated
+Notion, Evernote and Obsidian index to the Personal graph. It uses the
+**Personal** classification in a sealed Knowledge archive. Work, Other,
+Logseq, restricted locators and previous versions stay out. Check the
+classification before approving a snapshot. The graph includes attachment
+labels and links. It replaces potentially sensitive titles with **See
+original title in archive** and skips suspect tags and aliases. This
+filter can miss sensitive text, so keep the entire graph private. It
+never opens native files, copies note bodies, runs plug-ins or creates
+OKF notes, appointments, journal entries or tasks.
+
+Choose **Archive sources** to browse notebooks, exported sections, vault
+folders and **Journals by year**. A journal date can be a creation date.
+Tables and rows remain independently searchable outside the year list.
+Use **Browse all concepts → All sources** to filter by source. **Find a
+concept** also matches aliases, dates, tags and exact archive IDs.
+An existing Obsidian citation shares its OKF point only while the path,
+ID, type and revision match. A changed citation gets a separate archive
+point with a review message. Equal files keep both addresses; the arrow
+on an identical-file link establishes no order of creation. Possible
+imports and suggested row-to-page matches stay in the archive for review.
+
+**Offline copy.** After reviewing the archive and verifying the approved
+digest of `SHA256SUMS.txt`, pipe the guarded graph directly to the
+[offline builder](knowledge-archive.mjs). Keep the data out of terminal
+output and Git. For an authorized Personal read:
+
+```sh
+uv run --locked innersanctum graph --live-checkout "$CHECKOUT" \
+  --expect-adoption "$ADOPTION_SHA256" --archive "$ARCHIVE" \
+  --expect-archive "$MANIFEST_SHA256" | node workspace/knowledge-archive.mjs
+```
+
+Use `~/Family History/Knowledge archive - YYYY-MM-DD/` for the sealed
+source. The reader checks the seal, pinned manifest and three fixed
+metadata files in `Records.noindex/`. It accepts up to 50,000 positions
+and 100,000 relationship rows. The graph limits above still apply.
+For development, use `--bundle` with disposable data and an isolated
+`HOME` for the builder.
+
+The offline builder also checks the local `Start here.html` reader
+against the dated seal and manifest before creating the copy.
+Open `Start here.html` inside the new `Personal knowledge graph - YYYY-MM-DD.noindex/`
+folder beside the archive. **Open archive record** opens the corresponding
+card in the local reader. The browser can retain the file URL and ID in
+history. The copy contains the combined graph summaries and connections.
+Keep it owner-only. The builder refuses to replace an existing folder.
+Move the old copy aside before rebuilding; remove unneeded copies separately.
+Locking the dashboard cannot revoke an offline file.
+
+**Dashboard access.** A release containing this reader and separate owner
+approval are required. `knowledge-access.json` alone grants no archive
+access. In the same private directory, `knowledge-archive-access.json`
+(mode `0600`) must specify `personal: "read"`, the same `adoption` digest,
+`snapshot` as `YYYY-MM-DD`, `sha256` as the approved manifest digest and
+`access` as `local` or `both`. Both permissions must cover the listener,
+including remembered browsers. The server checks them before and after
+reading. Private HTTPS also requires a matching seal that explicitly sets
+`localOnly` to `false`. A local-only archive stays on the Mac even with
+two `both` grants. Leave sealed files intact.
+The server selects the dated folder; browsers cannot supply a path or
+digest. Both listeners show the ID to paste into the Mac reader. Direct
+file links work only in the offline copy. To disable the index, remove
+its separate permission, lock all browsers and close any offline views.
+
+**Personal summaries on both dashboards.** A mixed local archive can
+contain historical Work and restricted locations. Keep its seal intact.
+With the owner's approval for a specific Personal selection and audience,
+use the [index builder](../src/innersanctum/graph_index.py) to create a
+separately sealed set of summaries. The builder preserves record IDs,
+labels, verified relationships, OKF citation checks and a count of possible
+matches. It omits the underlying text, files, candidate pairs and original
+locations. The Mac uses the citation checks privately to avoid duplicates.
+
+From the checkout, preview the selected snapshot and counts:
+
+```sh
+uv run --locked python -m innersanctum.graph_index \
+  --snapshot "$DAY" --expect-archive "$MANIFEST_SHA256" --access both
+```
+
+Use `local` for a Mac-only index. After checking the selection and
+audience, repeat the command with `--install "$INDEX_SHA256"` using the
+digest from the preview. The builder creates an owner-only
+`Knowledge archive - YYYY-MM-DD/` under
+`~/Family History/Personal graph indexes.noindex/`. It refuses replacement.
+The digest covers the audience and the source manifest. Changing the seal
+alone invalidates the copy. Building a copy leaves dashboard access unchanged.
+
+To enable this index, specify `index: "personal-graph-v1"` in the separate
+archive permission with `sourceSha256` set to the original manifest digest
+and `sha256` set to the **index** digest. Keep the snapshot and adoption
+checks described above. With `access: "both"` on both permissions and
+`localOnly: false` on the index, localhost and private HTTPS read the
+same summaries after unlock and **Open Personal OKF**. Refresh checks
+current OKF revisions. The archive selection stays fixed. A missing index
+never switches the reader to the mixed archive.
 
 ## Browse the library
 
@@ -968,7 +1120,15 @@ Tailscale connected. Safari's **Add to Home Screen** keeps the address handy.
 Choose **Review** beside **Photos** on Home,
 search the Orb for `Photo review`, or open `/#photos=review`. You can also
 open it from [Gather photos](#gather-photos) or [Locations and copies](#locations-and-copies).
-This view leaves the originals and their albums in place.
+From a project, **Review project images** opens all stages with that project
+selected and suggested matches included. This view leaves the originals
+and their albums in place.
+
+To review a specific image, choose **Review this image** in **File X-Ray**,
+**Locations and copies** or Gather’s **Photo info**. Review opens to that
+image, even on a later page or if it has already been integrated. The
+shortcut uses the current Mac index or the open selection in this tab.
+If a rescan replaces the file, reopen it in Files to check the new version.
 
 **Try it offline.** From the repository root with the workspace dependencies
 installed, run `node workspace/photo-samples/offline.mjs --review`. The
@@ -976,8 +1136,12 @@ printed `Photo-review.html` path is a temporary, owner-only file. Open it
 without a server. It uses 14 public example records in three locations,
 simulated camera details and no network access. Search for `bluebird` and
 mark one copy reviewed. Choose **All** to see both copies again and
-integrate the reviewed one. The second copy keeps its own status.
-Practice progress files stay separate from dashboard records.
+integrate the reviewed one. The second copy keeps its own status. Use
+**Review suggestions** and **Check by evidence**. Uncheck **Project name
+in path** to keep just the two Wildlife links. Confirm them, reselect the
+batch, flag both copies for archive and undo the flag.
+Practice progress files stay separate from dashboard records. The
+offline example excludes frame sharing.
 
 ### Find images
 
@@ -1001,16 +1165,165 @@ Practice progress files stay separate from dashboard records.
   jump from Gather carries over its selected listings and checks the
   current connection. Leaving Review clears its NAS listings and images.
 
-On a phone, **View images** jumps to the grid. Search the open listings
-by name, folder or available metadata. Filter
-by format, location and stage. Choose a thumbnail to see details, then
-open the image for a larger view. The grid shows up to 12 records per page.
+**View images** jumps to the grid. On smaller screens, expand **Filters**
+for more search options. On phones, **Locations, lists & progress** opens
+the sidebar, including **Images by project**. Search the open
+listings by name, folder, project, tag or available metadata. Filter by
+format, location, stage, project or flag. Once images have private tags,
+choose **Review tags** to match an exact tag across the open listings or
+find images with **No review tags**. This filter ignores filenames and
+provider tags. Sort by location, name, newest file or largest file.
+**Large thumbnails** gives each image more space.
+Choose a thumbnail to see details, then open it for a larger view. The
+preview shows the file's location, stage, tags, flag, linked projects
+and suggestions. Swipe or use the arrow buttons or left and right arrow
+keys to move between images, even across pages of 12. Tap a detail or
+press **Z** to zoom. Scroll or use the arrow keys to pan, then tap or
+press **Z** again to fit the image. Zoom uses the preview already on
+screen. Check **Select** or press
+Space on the focused checkbox to build a batch. Esc returns to the
+current thumbnail with your selection intact.
+
 Synology Photos supplies its existing previews. **Read camera details**
 requests available EXIF fields. For File Station, choose **Create preview**
-or confirm a page of previews. The Studio requests [embedded JPEG ranges](file-station.md#canon-range-requests)
+or confirm a page of previews. Stepping through larger previews leaves
+unrequested File Station images as placeholders. The Studio requests
+[embedded JPEG ranges](file-station.md#canon-range-requests)
 for eligible CR2s. It reads other supported files in memory, up to
-32 MiB each. Missing and unsupported previews leave visible records.
+32 MiB each. The [image list](public/photo-files.js) recognizes common
+stills, camera RAW, layered and vector artwork, icons and textures by
+extension. Illustrator, EPS, Affinity Designer, Sketch and Figma files
+appear here and stay under **Design** in Files. These and formats such
+as PSB or JPEG 2000 can be listed without a working preview. Page-layout
+documents and 3D models stay in Files. Unknown extensions can be missed.
 Use Gather to inspect videos, sidecars and possible pairs.
+
+### Review images in batches
+
+Check individual images or **Select page**. The selection follows you
+across pages. To select a range, check the first image, then Shift-click
+the last checkbox, even on a different page. Shift-click a checked box
+to clear a range. **Select all … results** includes every page when the
+filtered list has at most 500 images. For larger lists, start with
+**Select a group**. Choose a range of up to 500 in the current sort order
+and check its first and last files. The contact sheet opens at the start
+of that group. A new search, filter, sort or listing clears the selection.
+
+Choose **View … selected** to step through just your batch in the current
+sort order. Uncheck an image to leave it out. While the viewer stays open,
+you can go back and check it again. Close the viewer and open it again to
+see only the remaining selection.
+
+After an edit, **Reselect last batch** includes images that already had
+the chosen value and skips any you explicitly unchecked. The button
+shows how many still match the current filters and selects only those
+images. If you just marked a batch Reviewed in **Needs review**, choose
+**All** to bring it back into view.
+
+| Action | What changes |
+| --- | --- |
+| **Tag selected** | Enter comma-separated tags or reuse tags from other batches in the open listings. Review shows how many selected images have each tag and how many would change. Each image holds up to 32 private tags of 64 characters each. Provider tags stay intact. |
+| **Review selected** | Mark inspected images Reviewed. Already reviewed or integrated images keep their stage. |
+| **Integrate selected** | Add the selected images to the curated album picks. |
+| **Reset status** | Return just the Integrated picks to Reviewed, or send every selected Reviewed and Integrated image back to Needs review. Both choices remove the affected album picks and preserve tags, project choices and flags. |
+| **Link projects** | Check suggested links or choose one or more projects manually for the selection. Existing links stay in place. |
+| **Saved project choices** | Reset checked confirmations or dismissals, even after reopening progress. This appears when the selection has editable project decisions. |
+| **Flag selected** | Check affected projects, suggestions and album picks. Choose **Keep**, **Flag for archive**, **Flag for deletion** or **Clear flag**. |
+
+Advancing to Reviewed or Integrated requires a successful preview during
+this visit. You can correct an earlier status with **Reset status** after
+reopening progress, even if the preview is no longer available.
+**Next page needing previews** finds selected images on other pages.
+Check the count in the confirmation dialog: a missing preview or an
+existing status can leave some rows unchanged. Listed-only images still
+accept tags, flags and project links. **Undo** restores the previous
+values for the last edit while the listing stays open, even after autosave.
+For example, if 12 of 14 images are tagged **Landscape**, choose that
+tag and **Add tags** to update the other two. Undo affects just those two.
+
+### Check project use and file decisions
+
+For a first pass, open **Images by project** under **Locations**. The list
+separates recorded links from suggestions across all stages in the open
+listings. An image used in three projects counts in each row and once in
+the overall total. Choose a project to see its matches, then use **Review
+suggestions** to confirm links for just that project. Choose the count
+beside a project to inspect its archive and deletion candidates, including
+unconfirmed matches. These shortcuts replace your filters and clear the
+current selection.
+
+Choose **With suggestions** to revisit every image with undecided project
+links, including images already linked to another project. **Project
+matches flagged for archive or deletion** brings together candidates
+from all projects. **No link or suggestion** excludes both
+recorded and proposed matches. **No recorded link** can still show
+suggestions. Check the underlying evidence before making a decision.
+
+1. Choose **All** to include every stage. Inspect **Project use** for a
+   file's project folders, project cover, exact catalog artwork paths,
+   current File X-Ray links and earlier confirmations. Follow a project
+   name to see its page.
+   **Find in Locations and copies** opens the same Mac or Gather record
+   for a closer look at copies and their checksums.
+2. **Review suggestions** groups likely links by project and explains
+   each match. Checking images narrows this action to **Suggestions for
+   selection**. Its count shows how many checked images have suggestions.
+   Both this button and **Link projects** respect the current project
+   filter. **Clear selection** brings back suggestions for the full results.
+   For example, if a proof in one project is **Derived from**
+   a drawing in File X-Ray, Review suggests that project for the drawing.
+   It follows only direct file relationships. Other clues include a Gather
+   grouping, matching checksums and sizes, a distinctive artwork filename,
+   a matching filename and size, or a project name in a path.
+   A layered original and a published image can also match by a
+   distinctive name shared across formats when it points to one project.
+   Check a whole project or individual links. When the reasons vary, use
+   **Check by evidence** to select links across projects. For example,
+   choose **Uncheck all**, then check **Matching checksum and size** to
+   review those copies first. Check the link and image totals before
+   choosing **Confirm links** or **Dismiss suggestions**. For more than
+   500 matching images, use **Suggestion group** to jump ahead or go back.
+   Only the displayed group changes. Reopen the dialog for remaining
+   matches. Unsaved checkbox choices last until the dialog closes.
+3. Choose **Add project** for a missing link. Remove a confirmation or
+   restore a dismissal in the image details. To correct a batch, filter
+   by **Confirmed in Review** or **With dismissed suggestions**. Select
+   the images and open **Saved project choices**. Check individual choices
+   or a whole project. If you see both confirmations and dismissals, use
+   **Check by decision** to choose one kind. **Reset checked choices**
+   removes just those decisions. Suggestions can return. Links from
+   project folders, catalog artwork and File X-Ray stay in place.
+
+   A project filter shows recorded links; enable **Include suggested
+   matches** to widen it. Choose **Multiple project links** to find
+   shared files. **Covers and posters** includes custom covers and exact
+   catalog poster or fallback paths. The latter can still be listed when
+   a different image is currently on display.
+4. Before flagging a batch, expand **Check files and project use**. Check
+   each file’s location, stage, existing flag, projects and suggestions.
+   Review calls out custom covers and catalog poster paths separately.
+   Uncheck individual files or use **Uncheck project matches** to set
+   aside every linked or suggested image. **Uncheck album picks** leaves
+   Integrated images alone. **Check all images** restores the full batch.
+   Counts and project names update as you choose. If another project
+   match arrives before you apply a flag, check the new suggestion and
+   choose the flag again.
+5. Use **File decisions** to revisit archive and deletion candidates.
+   Flags are reversible reminders. They never move, archive or delete
+   files or remove album picks. **No recorded link** can mean incomplete
+   coverage. Check missing listings, project use and backups independently
+   before acting on a flag.
+6. **Export flagged list** downloads unencrypted JSON for all archive and
+   deletion candidates. It includes stages, tags, recorded project links
+   and separate suggestions where available. Open listings can supply
+   names, paths and folder labels. Earlier records may have only an ID
+   and saved decisions. Relist their sources for current evidence. Keep
+   this list private; it contains no photos or reader permissions.
+
+**Continue** on Home or **Back** from a linked project can restore the
+last Mac or Gather image and its filters if the same record is still
+available. Search terms, NAS listings and pending selections are excluded.
+Reopen a NAS location separately.
 
 ### Track progress
 
@@ -1043,8 +1356,10 @@ Use Gather to inspect videos, sidecars and possible pairs.
    files, and locking or reloading discards unsaved work.
 
 The [progress file](public/photo-progress.js) holds labels, reminders,
-record identifiers, decisions, review tags, copy identifiers and up to
-365 checkpoints. Limits are 20 MiB,
+record identifiers, stages, tags, flags, confirmed and dismissed project
+aliases, copy identifiers and up to 365 checkpoints. Version 3 reads
+versions 1 and 2. Suggestions and their evidence are computed again from
+open listings. Limits are 20 MiB,
 250,000 image records, 2,000 listed locations and 2,000 reminders. It omits
 file rows, media, credentials, checksums and access handles. Folder names
 from File Station appear only while connected. Their short labels in the
@@ -1059,21 +1374,20 @@ File Station previews and checksummed Gather entries. Older decisions can
 gain identifiers when you reopen their previews. Unknown matches, similar
 photos and preview-only sources stay visible. No separate archive scan runs.
 
-**Bulk tags.** Check images or **Select page**, then choose **Tag selected**.
-Enter comma-separated tags and choose **Add tags** or **Remove tags**.
-Search by tag in the grid. Each record can have 32 review tags of up to
-64 characters each. These tags appear in album exports and leave the
-source files and provider tags unchanged.
-
 ### File a curated album
 
-1. In **Curated album**, choose **Show album picks** to clear other
+For a single frame photo, select an unflagged Integrated image with
+a working preview. **[Prepare for Aura](home-assistant.md#share-one-reviewed-photo)**
+appears when this dashboard has Aura access. Inspect the new JPEG before
+sharing or downloading it. Downloaded copies remain after lock.
+
+1. In **File decisions**, choose **Show album picks** to clear other
    filters and see Integrated images in the open listings. Reviewed images
    stay where they are and are excluded. Leave inaccessible images in
    **Needs review**.
 2. Choose **Export album picks** for an unencrypted JSON handoff of only
    Integrated records across all locations, including earlier batches.
-   Open listings can supply filenames, paths or folder labels, size and
+   It includes review tags. Open listings can supply filenames, paths or folder labels, size and
    modification time where available. If a pick has only a review ID, relist
    the source and export again. A Gather inventory can describe a file that
    is disconnected. This export is separate from **Save progress** and
@@ -1504,15 +1818,21 @@ The request carries no dashboard credentials, interests or project data.
 
 ## Planning and reading
 
-Home links to five views. A project name opens the project; select the rest of the
+Home links to six views. A project name opens the project; select the rest of the
 row to edit its plan. **Refresh plans & tasks** reads current planning data
 and both enabled task sources. Reload to pick up area edits from another tab.
 
 - **Overview** (`/#overview`) puts highlighted tasks and research interests
-  above all projects. Until you add a plan, the progress column shows an
-  excerpt of the dated registry entry. Saving a plan records your review date.
-  Open plans also appear on Home. Each project page shows its plan separately
-  from operating evidence, the poster and gallery.
+  above all projects. Search projects, goals, next steps and registry text.
+  Filter by plan status or **Due or overdue**. **Priorities first** leads
+  with due dates and highlighted next tasks. You can also sort by name or
+  latest registry entry. A target month alone never counts as overdue.
+  Until you add a plan, the progress column shows the dated registry
+  entry. Saving a plan records your review date and leaves **Registry**
+  available below the row. Check Services separately for current health.
+  Open plans also appear on Home. A project's **Related work** links to
+  its notes, available tasks and active research areas.
+- **Quick notes** (`/#notes`) keeps [private notes and web links](#quick-notes).
 - Select an open task for the project's next step. Choose **Edit next step**
   or **Plan next step** in the task editor for a private action and follow-up
   date. If a task moves, closes or becomes unavailable, the plan keeps the
@@ -1546,8 +1866,8 @@ opens the existing task form with a title and, for an article, its public
 link. The draft starts in Personal and leaves out private annotations.
 Review the destination and content before choosing **Create task**.
 
-The [planning service](planning.mjs) stores plans, task steps and saved
-references in `planning.json` (mode `0600`) in the private workspace directory.
+The [planning service](planning.mjs) stores plans, task steps, quick notes
+and saved references in `planning.json` (mode `0600`) in the private workspace directory.
 It checks revisions across both origins. A plan uses a project alias; a task
 reference always includes its store and ID. The [reader](reading.mjs) fetches
 only fixed HTTPS endpoints. On the first visible Home visit in a signed-in
@@ -1559,6 +1879,26 @@ between manual checks or retries. Each feed supplies up to 30 dated
 entries. The combined list keeps the newest entry for each URL. A Hacker
 News list keeps the first ranked discussion for each URL. Interest
 matching, plans, saved items, tasks and calendar events stay outside Chat.
+
+### Quick notes
+
+Use **Quick capture** on Home or in the Orb. Enter a note of up to 2,000
+characters, a full HTTP or HTTPS link without credentials, or both. For a
+link alone, the host name becomes the note. Select an optional project.
+**Capture a note** on a project preselects it. Saving never fetches a link.
+
+Find text, URLs and project names in **Quick notes**. Filter by project
+and **Current**, **Archived** or **All notes**. Choose **Edit note** to
+change the text, move it into or out of the archive, or confirm permanent
+removal. With Personal task writing enabled, **Draft task** copies the
+note and link into a Personal task form. Check the contents and destination
+before creating the task. Closing the draft leaves the note intact.
+
+The two private dashboards share up to 500 notes including archived ones,
+within the 1,900,000-byte planning file limit. A concurrent save can
+require a refresh. Copy pending edits before reloading. Searches run in
+the tab. Note text stays out of dashboard search, URL fragments, Chat and
+provider requests.
 
 ### Sample preview
 
@@ -1765,7 +2105,9 @@ prevent either listener from starting:
 - `network-inventory.mjs` and `public/network-inventory.js`. The saved
   report is optional and stays outside the release.
 - `home-assistant.mjs` and its pinned `ws` dependency, `room-presence.mjs`,
-  `public/room-presence.js`, `hdhomerun.mjs`, `public/hdhomerun.js`, `airthings.mjs`,
+  `public/room-presence.js`, `device-json.mjs`, `hdhomerun.mjs`,
+  `public/hdhomerun.js`, `plex.mjs`, `public/plex.js`, `aura.mjs`,
+  `public/aura.js`, `public/aura-share.js`, `airthings.mjs`,
   `airthings/reader.mjs`, `projector.mjs`, `projector-tour.mjs`
   and `public/projector-commands.js`. Keep the `house`, `airthings` and
   `projector` JavaScript and CSS files in `public/`. Bluetooth setup and
@@ -1998,7 +2340,17 @@ cover shared subscriptions, changed permissions, timeouts and redaction.
 From the repository root, run `uv run --project workspace/presence --locked python -m unittest discover -s workspace/presence`
 to exercise the [simulated sensors](presence/test_reader.py).
 The [HDHomeRun tests](hdhomerun.test.mjs) simulate discovery, idle and
-active tuners, channel lists, address changes and interrupted checks.
+active tuners, favorites, channel checks, address changes and interruptions.
+The [Plex tests](plex.test.mjs) use disposable HTTPS certificates and a
+simulated Keychain. The [remote tests](projector/README.md#verification)
+cover power, app focus and key delivery. Run
+`uv run --no-project workspace/check-movie-night.py` for the
+[Movie Night blueprint](home-assistant-movie-night.yaml) with simulated
+player, light and final credits events.
+The [Aura Ink tests](aura.test.mjs) use fictional gateway entries to check
+name matches, duplicate records, permission changes and address privacy.
+Browser tests cover reviewed JPEGs, sharing and cancellation, expired
+source access and [Oasis](oasis.test.mjs) lighting restoration.
 The [network inventory tests](network-inventory.test.mjs) use disposable
 reports to check permissions, private fields, evidence dates and capacity.
 Browser tests exercise both dashboard addresses with fictional records.
@@ -2012,8 +2364,10 @@ for [grouping](clusters.test.mjs), [project links](bridges.test.mjs),
 [map persistence](universe-http.test.mjs) and [Trending](trending.test.mjs).
 The [knowledge graph tests](knowledge.test.mjs) cover access, duplicate
 titles, neighborhoods and drawing limits. [Reader tests](../tests/test_graph.py)
-exercise a disposable OKF bundle. The browser tests check offline navigation
-in Chromium and WebKit, and passkey access, refresh and cleanup in Chromium.
+exercise a disposable OKF bundle. [Archive tests](../tests/test_graph_archive.py)
+check scope, provenance, damaged inputs and stale citations. The browser
+tests check offline navigation in Chromium and WebKit, and passkey access,
+refresh and cleanup in Chromium.
 The [Finance tests](finance.test.mjs) check cents, splits, posting, refunds,
 changes in net worth, future entries, monthly limits, spending over equal
 date ranges, duplicate-sensitive matching and retirement targets at

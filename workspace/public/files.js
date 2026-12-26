@@ -1,4 +1,4 @@
-import { imageURL } from './photo-files.js'
+import { imageURL, stillImage } from './photo-files.js'
 import { fileXRay } from './xray.js'
 
 const $ = selector => document.querySelector(selector)
@@ -20,7 +20,7 @@ async function loadFont(blob, family, signal) {
   signal.addEventListener('abort', () => document.fonts.delete(face), { once: true })
 }
 
-export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss, locate }) {
+export function bindFiles({ data, projects, request, element, icon, show, input, row, signal, discuss, locate, reviewImage }) {
   const panel = $('#file-browser')
   const items = $('#file-items')
   const project = $('#file-project')
@@ -424,7 +424,8 @@ export function bindFiles({ data, projects, request, element, icon, show, input,
   }
 
   async function preview(item, detail, close) {
-    const xray = fileXRay({ item, detail, project: projects.get(item.alias), element, icon, size, locate })
+    const xray = fileXRay({ item, detail, project: projects.get(item.alias), element, icon, size, locate,
+      reviewImage: stillImage(item) ? reviewImage : undefined })
     const { content } = xray
     function unavailable(reason, hint) {
       xray.status(reason, 'Status')

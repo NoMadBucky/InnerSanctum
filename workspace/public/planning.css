@@ -59,6 +59,27 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .plan-row > .text-button { grid-column: 2; justify-self: start; color: var(--brass); margin: -.5rem 0 .3rem .65rem }
+.plan-row > details { grid-column: 2; margin: 0 .65rem .7rem; font-size: .88rem; color: var(--muted) }
+.plan-row > details summary { color: var(--brass); cursor: pointer; padding-block: .35rem; width: fit-content }
+.plan-row .overdue { color: #963e25; font-weight: 600 }
+#plan-source, #plan-notes .split p { color: var(--muted); font-size: .92rem }
+#plan-options, #note-options {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0;
+}
+#planner :is(#plan-options, #note-options) .search { min-width: 0; flex: 1 1 16rem }
+#planner :is(#plan-options, #note-options) select { flex: 0 1 auto; font-size: 1rem; min-height: 2.85rem }
+#plan-rows > p, #note-list > p { margin: 1rem 0 }
+#note-list { display: grid; gap: .85rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
+#note-list article { background: #fffdf7; border: 1px solid var(--line); border-radius: .85rem; padding: 1rem 1.25rem .4rem; min-width: 0 }
+#note-list article > div, #project-related { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center }
+#note-list article > div:first-child { font-size: .84rem; color: var(--muted) }
+#note-list p { margin: .7rem 0; white-space: pre-wrap }
+#note-list :is(a, button), #project-related button { color: var(--brass) }
+#note-list a { font-size: .9rem; text-decoration: underline; text-underline-offset: .2em }
+#project-related { margin: -.5rem 0 1.7rem; padding: .65rem 1rem; border-radius: .8rem; background: #e9ede3 }
+#project-related h2 { font-size: 1.4rem }
+#project-related button { white-space: normal; text-align: left; overflow-wrap: anywhere }
+#capture-status:not(:empty) { margin-top: .6rem; color: var(--brass); font-size: .95rem }
 #reading-controls, #calendar-controls:not(:empty) { margin-bottom: 1rem }
 #reading-controls select { flex: 1 1 10rem }
 #source-times { margin: .65rem 0; color: var(--muted); font-size: .87rem }
@@ -189,7 +210,10 @@
 #plan-form .actions { flex-wrap: wrap }
 @media (max-width: 850px) {
   #home-feeds { grid-template-columns: minmax(0, 1fr) }
-  .plan-columns, #reading-cards, #account-links { grid-template-columns: minmax(0, 1fr) }
+  .plan-columns, #reading-cards, #account-links, #note-list { grid-template-columns: minmax(0, 1fr) }
+  .plan-row > details { grid-column: 1; margin: 0 .25rem .5rem }
+  #planner :is(#plan-options, #note-options) .search { flex-basis: 100% }
+  #planner :is(#plan-options, #note-options) select { flex: 1 1 10.5rem }
   .plan-columns-title { display: none }
   .plan-row, .plan-details { grid-template-columns: minmax(0, 1fr) }
   .plan-row { padding: .5rem 0 }
@@ -204,7 +228,6 @@
 @media (max-width: 760px) {
   #plan-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #plan-nav a { padding: .48rem .05rem; font-size: .85rem }
-  #plan-nav a:last-child { grid-column: 1/-1 }
   .date-entry { grid-template-columns: auto 1fr; gap: .25rem }
   .date-entry > span:nth-child(2) { grid-column: 1/-1; grid-row: 2 }
   #reading-cards article, .plan-columns > div, #calendar-panel, #bluesky-panel, #inbox-panel, #headlines-panel { padding: 1rem }

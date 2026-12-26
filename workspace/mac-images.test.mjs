@@ -7,6 +7,9 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { createLibrary } from './library.mjs'
 import { macImages, thumbnailCache } from './mac-images.mjs'
+import { artworkExtensions, stillExtensions } from './public/photo-files.js'
+import { projectUsage, reviewProjects } from './public/review-projects.js'
+import { gatherImages, nasImages } from './public/review-sources.js'
 
 const request = { grant: 'sample-grant', view: 'images' }
 const design = 'GitHub/MatterKeep/Guide/design-site'
@@ -57,8 +60,12 @@ test('validates before revealing index state and cannot start a walk', async t =
 test('combines photo and Mac formats while keeping thumbnail eligibility, visibility and counts separate', async t => {
   const { home, write, library, scan, images } = fixture(t)
   const previewable = ['Frame.JpG', 'Scan.heic', 'Logo.ico', 'Layout.psd', 'Icon.icns', 'Roll.CR2', 'New.NEF', 'A.arw', 'Vector.SVG']
-  const listed = ['A.CR3', 'B.rAf', 'C.RW2', 'D.raw', 'E.jxl', 'F.jpe', 'G.hif', 'H.apng']
-  const excluded = ['Frame.jpg.XMP', 'B.raf.json', 'Roll.THM', 'D.aae', 'Film.MOV', 'Clip.MTS', 'Clip.mp4', 'Map.ai',
+  const listed = ['A.CR3', 'B.rAf', 'C.RW2', 'D.raw', 'E.jxl', 'F.jpe', 'G.hif', 'H.apng',
+    'Layer.PSB', 'Camera.3fr', 'Web.svgz', 'Frame.exr', 'HDR.JP2', 'Still.KRA', 'Texture.dds',
+    'Negative.GPR', 'Print.afphoto', 'Color.procreate', 'Scene.pxm', 'Map.ai', 'Proof.EPS', 'Vector.afdesign',
+    'Mark.cdr', 'Design.sketch', 'Art.fig', 'Screen.xd', 'Drawing.clip', 'Shapes.odg']
+  const excluded = ['Frame.jpg.XMP', 'B.raf.json', 'Roll.THM', 'D.aae', 'Film.MOV', 'Clip.MTS', 'Clip.mp4',
+    'Page.indd', 'Shape.stl', 'Scene.blend', 'Model.obj',
     'Sheet.pdf', 'Logo.jpg.txt', 'Note', '.hidden.jpg', 'OKF/Skip.jpg', 'My Library.photoslibrary/Skip.png']
   for (const name of [...previewable, ...listed, ...excluded]) write(`Pictures/${name}`)
   write('Pictures/Empty.png', '')
@@ -101,6 +108,63 @@ test('combines photo and Mac formats while keeping thumbnail eligibility, visibi
   assert.deepEqual(images({}, new Set()).items, page.items.filter(item => !item.alias))
   assert.equal(images({}, new Set()).roots[0].count, 0)
   assert.deepEqual(await library.list({ view: 'coverage' }), coverage)
+})
+
+test('every recognized image extension reaches project assets, Gather and NAS review without a preview read', async t => {
+  const { library, write, images } = fixture(t)
+  const names = [...stillExtensions].map((ext, i) => `Shoreline-study-${i}.${ext.toUpperCase()}`)
+  for (const name of names) write(`${design}/${name}`, 'Study')
+  const assets = kind => library.list({ view: 'assets', alias: 'design', kind })
+  assert.equal((await assets('design')).count, artworkExtensions.size)
+  assert.equal((await assets('image')).count, names.length - artworkExtensions.size)
+  const mac = { key: 'mac:GitHub', items: images().items }
+  const rows = [...names, 'Proof.jpg.txt', 'Trip.mov', 'Page.indd', 'Scene.blend', 'Note.xmp'].map((name, i) => ({
+    id: `example-${i}`, name, path: `Prints/${name}`, modified: 1, size: 5, bytes: 5,
+    reviewKey: i.toString(16).padStart(64, '0'),
+  }))
+  const [gather] = await gatherImages([{ id: 'gather', kind: 'folder', label: 'Prints', added: '2026-01-01T00:00:00Z', items: rows }])
+  const nas = nasImages({ reviewKey: 'f'.repeat(64), folder: 'Prints', rows })
+  const sources = [mac, gather, nas]
+  for (const source of sources) assert.deepEqual(new Set(source.items.map(item => item.name)), new Set(names))
+  const decision = () => undefined
+  const evidence = reviewProjects(sources, new Map([['design', { name: 'Design' }]]), decision)
+  const usage = projectUsage(sources, evidence, decision)
+  assert.equal(usage.total, names.length * 3)
+  assert.deepEqual(usage.rows.get('design'), { links: names.length, suggestions: names.length * 2, archive: 0, delete: 0 })
+  for (const source of [gather, nas]) {
+    assert.ok(source.items.every(item => !item.preview && evidence.get(item).suggestions[0].reason === 'Same filename and size'))
+  }
+})
+
+test('image pages project only current authorized links, including for listed-only project assets', async t => {
+  const { library, write, scan } = fixture(t)
+  write(`${design}/Layers.xcf`)
+  write(`${design}/Artwork.ai`)
+  await scan()
+  const { items: [record] } = await library.list({ view: 'assets', kind: 'image', alias: 'design' })
+  assert.equal(record.name, 'Layers.xcf')
+  assert.equal(record.type, '')
+  const { items: [art] } = await library.list({ view: 'assets', kind: 'design', alias: 'design' })
+  assert.equal(art.name, 'Artwork.ai')
+  assert.equal(art.type, '')
+  const permission = new Set(['design', 'gallery'])
+  const links = { revision: 6, files: [
+    { id: record.id, projects: ['gallery', 'barry'], related: ['barry'], cover: 'barry', note: 'private annotation' },
+    { id: art.id, projects: [], related: ['gallery', 'barry'] },
+    { projects: ['design'] }, { id: 'obsolete', projects: ['design'] },
+  ] }
+  const page = library.images(request, permission, links)
+  assert.equal(page.revision, 6)
+  assert.deepEqual(page.items.find(i => i.id === record.id).links, ['gallery'])
+  assert.deepEqual(page.items.find(i => i.id === art.id).relatedProjects, ['gallery'])
+  assert.ok(page.items.every(item => !item.cover))
+  assert.equal(page.items.length, 2)
+  assert.ok(page.items.every(item => item.alias === 'design' && !item.preview))
+  assert.doesNotMatch(JSON.stringify(page), /private annotation|obsolete|barry/)
+  assert.equal(library.images(request, permission, null).revision, null)
+  assert.ok(library.images(request, permission, null).items.every(item => !item.links))
+  assert.ok(library.images(request, new Set(['design']), links).items.every(item => !item.links))
+  assert.equal(library.images(request, new Set(['gallery']), links).total, 0)
 })
 
 test('review keys persist only for an unchanged occurrence and cannot resolve or authorize a preview', async t => {

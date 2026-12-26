@@ -45,7 +45,10 @@ test('the final extension determines the media kind and playback MIME type', () 
   for (const [name, kind, mime] of [
     ['a.JpG', 'photo', 'image/jpeg'], ['a.heic', 'photo', 'image/heic'],
     ['a.MOV', 'video', 'video/quicktime'], ['a.m4v', 'video', 'video/mp4'],
-    ['a.NEF', 'raw', ''], ['a.nef.XMP', 'sidecar', ''], ['a.jpg.txt', 'other', ''], ['a', 'other', ''],
+    ['a.NEF', 'raw', ''], ['b.gpr', 'raw', ''], ['a.nef.XMP', 'sidecar', ''], ['a.jpg.txt', 'other', ''], ['a', 'other', ''],
+    ['a.afphoto', 'still', ''], ['b.Procreate', 'still', ''], ['pic.psb', 'still', ''], ['a.svgz', 'still', ''],
+    ['Art.aI', 'still', ''], ['Illustration.afdesign', 'still', ''], ['Cover.EPS', 'still', ''],
+    ['Scene.blend', 'other', ''], ['Document.pdf', 'other', ''], ['Book.indd', 'other', ''],
   ]) {
     const item = describePhoto(new File([], name, { type: 'image/png' }))
     assert.deepEqual([item.kind, item.mime, item.video], [kind, mime, kind === 'video'], name)
@@ -85,7 +88,8 @@ test('byte checks include 32 MiB but skip larger, empty, unsupported, detached a
 })
 
 test('preparation lists empty files, unknown formats and companions without reading them', async t => {
-  for (const file of [new File([], 'empty.jpg'), sample('notes.txt'), sample('frame.xmp')]) {
+  for (const file of [new File([], 'empty.jpg'), sample('notes.txt'), sample('frame.xmp'), sample('art.svg'),
+    sample('master.PSB'), sample('Artwork.ai'), sample('Layout.fig'), sample('Illustration.eps')]) {
     const slice = t.mock.method(file, 'slice')
     const read = t.mock.method(file, 'arrayBuffer')
     const item = pickedPhoto(file)

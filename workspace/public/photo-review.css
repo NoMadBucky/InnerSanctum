@@ -1,12 +1,19 @@
 /* Keep the contact sheet and the two progress scales independent. */
 #workspace:has(#photo-review:not([hidden])) { max-width: 112rem; padding-inline: max(3vw, 1.25rem) }
 #workspace:has(#photo-review:not([hidden])) header .emblem { width: 6.4rem }
+@media (min-width: 761px) {
+  #workspace:has(#photo-review:not([hidden])) header { grid-template-rows: auto; padding-block: .5rem; row-gap: 0 }
+  #workspace:has(#photo-review:not([hidden])) header:has(#trail) #today { display: none }
+  #workspace:has(#photo-review:not([hidden])) #go-home { font-size: clamp(2rem, 3.25vw, 2.65rem) }
+  #workspace:has(#photo-review:not([hidden])) .session-actions { align-self: center; margin: 0 }
+  #workspace:has(#photo-review:not([hidden])) header:has(#trail) .session-actions { grid-row: 1 / 3 }
+}
 #photo-review {
   --pending: #b9c9c7; --reviewed: #efbd6a; --integrated: #66d8ac;
-  padding-block: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.42;
+  padding-block: 1rem 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.42;
   overflow-wrap: anywhere;
 }
-#photo-review h1 { font-size: clamp(2.65rem, 4.3vw, 4.3rem); outline: none }
+#photo-review h1 { font-size: clamp(2.4rem, 3.5vw, 3.45rem); outline: none }
 #photo-review h2 { font-size: 1.7rem; font-weight: 490 }
 #photo-review :is(button, a, summary, select) { min-height: 2.75rem; font-size: .9rem; border-radius: .6rem }
 #photo-review :is(button, a) { gap: .4rem; font-weight: 600 }
@@ -20,14 +27,14 @@
   display: flex; gap: .25rem .75rem; flex-wrap: wrap; align-items: center;
 }
 .pr-top, .pr-line { justify-content: space-between }
-.pr-top { margin-bottom: 1rem }
-#review-browse { display: none }
-.pr-top .pr-actions { gap: 0 1.25rem }
-#photo-review :is(.primary, .pr-actions button:first-child):hover { background: #255b4e; color: white }
+.pr-top { margin-bottom: .75rem }
+#review-browse { color: var(--brass) }
+.pr-top .pr-actions { gap: 0 clamp(.8rem,1.35vw,1.25rem) }
+#photo-review :is(.primary, #review-detail .pr-actions button:first-child):hover { background: #255b4e; color: white }
 .pr-overview {
-  display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 1.4rem;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1.4rem; align-items: center;
   color: #fffaf1; background: linear-gradient(119deg,#17473f,#0b292f);
-  border-radius: 1.3rem; padding: 1rem clamp(1rem, 2vw, 2rem) 1.15rem;
+  border-radius: 1.1rem; padding: .65rem clamp(1rem, 2vw, 2rem);
 }
 .pr-overview > div + div { padding-left: 1.5rem; border-left: 1px solid #e2f6ee30 }
 .pr-overview .pr-line { min-height: 2.75rem }
@@ -42,22 +49,26 @@
 .pr-bar span { flex-basis: 0 }
 #review-meter .pr-bar { height: .72rem; margin-block: .35rem .48rem }
 .pr-stages { gap: .2rem; margin: .2rem 0 .45rem -.55rem }
-.pr-stages button { padding-inline: .56rem }
-.pr-stages button:not([data-stage="-1"])::before { content: ''; border-radius: 50%; width: .62rem; height: .62rem }
+#photo-review .pr-stages button { padding-inline: .56rem; display: inline-block }
+.pr-stages button:not([data-stage="-1"])::before {
+  content: ''; display: inline-block; border-radius: 50%; width: .62rem; height: .62rem; margin-right: .4rem;
+}
 .pr-stages [data-stage="0"]::before, .pr-bar [data-stage="0"] { background: var(--pending) }
 .pr-stages [data-stage="1"]::before, .pr-bar [data-stage="1"] { background: var(--reviewed) }
 .pr-stages [data-stage="2"]::before, .pr-bar [data-stage="2"] { background: var(--integrated) }
-#review-history { max-height: 6.8rem; overflow: auto; scrollbar-width: thin; padding-right: .3rem }
+#review-history { max-height: 10rem; overflow: auto; scrollbar-width: thin; padding-right: .3rem; margin-bottom: .5rem }
 #review-history div {
-  display: grid; grid-template-columns: minmax(7rem, 1.4fr) minmax(3rem, 1fr) auto;
-  gap: .8rem; align-items: center; min-height: 2.2rem; font-size: .81rem;
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  gap: .3rem; align-items: center; margin-bottom: .6rem; font-size: .81rem;
 }
-#review-history time { color: #dde6df }
-.pr-notes { padding-block: .72rem 1.25rem }
-.pr-album { border: 1px solid var(--line); border-radius: 1rem; padding: .75rem 1rem; margin-bottom: 1rem }
-.pr-album ol { margin-block: .45rem; padding-inline-start: 1.5rem }
-.pr-album li + li { margin-top: .25rem }
-.pr-album small { margin-top: .35rem }
+#review-history .pr-bar { grid-row: 2; grid-column: 1/-1; background: #dcded8 }
+.pr-notes { padding-block: .65rem 1.1rem }
+.pr-album, .pr-history { border-top: 1px solid var(--line); padding-block: 1rem }
+.pr-album .pr-actions { gap: 0 .9rem }
+.pr-album h2:not(:first-child) { margin-top: 1.2rem }
+#photo-review .pr-album button:enabled, #photo-review #review-batch button:enabled { color: #225f4b }
+#photo-review #review-deletions:enabled, #photo-review [data-flag="delete"] { color: #973c2e }
+#photo-review #review-archives:enabled, #photo-review [data-flag="archive"] { color: #825017 }
 #photo-review #review-save-note, #review-notice { color: var(--brass) }
 #review-notice:not(:empty) { font-size: .91rem; margin-bottom: 1rem }
 .pr-layout { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,3fr) minmax(18rem,1.55fr); gap: 1.45rem; align-items: start }
@@ -72,6 +83,11 @@
 #review-places button:hover { background: #e9eee3 }
 #review-places :is(.pr-bar,small) { grid-column: 1/-1; font-weight: 450 }
 #review-places .pr-bar { background: #dcded8 }
+#photo-review #review-by-project {
+  width: 100%; justify-content: space-between; margin-bottom: .85rem; padding-inline: .75rem;
+  text-align: left; color: #225f4b; background: #e5ece2;
+}
+#photo-review #review-by-project:hover { background: #d6e6da }
 #review-sources > div, #review-plans { border-top: 1px solid var(--line); padding-block: .75rem; font-size: .9rem }
 #review-sources button, #review-plans button, #review-cancel { width: 100%; background: #e7ece2; margin-block: .24rem }
 #review-sources small { margin-top: .3rem }
@@ -79,20 +95,42 @@
 #review-planned div { display: flex; justify-content: space-between; align-items: center; gap: .5rem }
 #photo-review #review-planned button { width: auto; background: none; font-size: .8rem; color: var(--brass) }
 #review-name { margin-top: .36rem }
-.pr-filters { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .45rem }
-.pr-filters .search { width: 100% }
-#review-copies { margin-top: .6rem; font-size: .87rem }
-#review-copies input { vertical-align: middle }
+.pr-filters { display: grid; grid-template-columns: minmax(0,1.4fr) repeat(2,minmax(0,1fr)); gap: .45rem }
+.pr-search { display: flex; gap: .45rem }
+.pr-search .search { min-width: 0; width: 100% }
+.pr-filters select { width: 100%; text-overflow: ellipsis }
+#photo-review #review-suggestions { background: #f1e5cf; color: #70491d; padding: .25rem .5rem; font-size: .84rem }
+.pr-options { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: .87rem }
+#photo-review #review-by-tag { padding-inline: .45rem; font-size: .87rem; color: #225f4b; max-width: 100% }
+#photo-review #review-by-tag.active { background: #e1ebdf }
+.pr-options label { display: flex; gap: .45rem; align-items: center; min-height: 2.5rem; cursor: pointer }
+.pr-options input { flex: none }
 #review-tag-input { display: block; width: 100%; margin-block: .5rem }
+#review-body > small:empty { display: none }
+.pr-tags.pr-scroll { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42rem; min-height: 3.4rem; max-height: 32svh; padding: .3rem }
+#photo-review .pr-tags button { font-size: .84rem; padding: .45rem .7rem; background: #e5ece2; max-width: 100%; min-width: 0 }
+#photo-review .pr-tags button[aria-pressed=true] { color: white; background: var(--ink) }
+.pr-tag-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: .4rem }
+#photo-review .pr-tag-actions button { padding-inline: .3rem }
+.pr-tag-actions button:not(.primary, :last-child) { background: #e5ece2 }
+#review-body:has(.pr-tags) [role=status] { font-weight: 650 }
 .pr-filters select, #review-pages input { border: 1px solid #c3cec5; background: #fffdf7; padding: .65rem }
 .pr-scope, #review-pages { font-size: .9rem }
-.pr-scope { min-height: 2.8rem }
+.pr-scope { min-height: 2.8rem; scroll-margin-top: .75rem }
+#review-density { margin-left: auto; padding-inline: .4rem }
+#review-density svg { display: none }
+#review-density[aria-pressed=true] { background: #e0e9dc }
+#review-undo { color: var(--brass); text-decoration: underline; text-underline-offset: .2rem }
 #review-render { width: 100%; background: #e1ebdf; margin-bottom: .75rem; padding: .45rem }
 #review-pages { margin-bottom: .6rem }
 #review-pages input { width: 5rem; font-size: 1rem }
 #review-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 9.6rem),1fr)); gap: .88rem .65rem }
-#review-grid > div { position: relative; min-width: 0 }
+#review-grid.pr-large { grid-template-columns: repeat(auto-fill,minmax(min(100%, 16rem),1fr)) }
+#review-grid.pr-large .pr-image { aspect-ratio: 1.15 }
+#review-grid > div { position: relative; min-width: 0; border-radius: .65rem }
+#review-grid > div:has(:checked) { background: #d1e4d8 }
 #review-grid input { position: absolute; top: .65rem; left: .65rem; box-shadow: 0 1px 6px #0005; cursor: pointer }
+#photo-review #review-grid input { width: 1.5rem; height: 1.5rem }
 #photo-review #review-grid button {
   width: 100%; display: block; text-align: left; padding: .24rem .24rem .52rem; overflow: hidden;
 }
@@ -102,15 +140,28 @@
   color: #dcebe1; background: #173937; font-size: .79rem; text-align: center; font-weight: 450;
   grid-template: minmax(0,1fr) / minmax(0,1fr);
 }
-.pr-image img { width: 100%; height: 100%; object-fit: cover }
-#review-grid strong, #photo-review #review-grid small {
+.pr-image img { width: 100%; height: 100%; object-fit: contain }
+#review-grid strong, #photo-review #review-grid small, .pr-usage, .pr-marker {
   display: block; margin-inline: .31rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #review-grid strong { margin-top: .5rem }
 #photo-review #review-grid small { font-size: .8rem; font-weight: 500 }
+.pr-usage { font-size: .78rem; color: #475f58; margin-top: .15rem }
+.pr-marker { font-size: .76rem; font-weight: 730; margin-top: .26rem }
+.pr-marker::before, .pr-decision [data-flag]:not([data-flag=""])::before { content: '●'; font-size: .7em; margin-right: .4rem }
 #photo-review .pr-layout [data-stage="1"] { color: #85501a }
 #photo-review .pr-layout [data-stage="2"] { color: #226044; font-weight: 670 }
-#review-batch { margin-top: 1rem; border-block: 1px solid var(--line); font-size: .87rem; padding: .4rem 0 }
+#review-batch {
+  margin-bottom: .65rem; border-block: 1px solid var(--line); font-size: .87rem;
+  position: sticky; top: 0; z-index: 1; background: var(--paper);
+}
+#review-batch:has(#review-actions:not([hidden])) { padding: .1rem .6rem .45rem; background: #e5ece2; border-radius: .75rem }
+#photo-review #review-view-selected { gap: .25rem; text-decoration: underline; text-underline-offset: .2rem }
+#review-actions { gap: .35rem }
+#photo-review #review-actions button { background: var(--paper); font-size: .84rem; padding: .4rem .55rem }
+#photo-review #review-actions button:enabled:hover { background: var(--ink); color: white }
+#review-selection-note:not(:empty) { margin-block: .35rem }
+#review-grid button { scroll-margin-top: 11rem }
 #review-empty { color: var(--muted); margin-top: .5rem }
 #review-detail {
   position: sticky; top: 1rem; background: #fffdf7; border: 1px solid var(--line);
@@ -127,46 +178,205 @@
 .pr-open svg { position: absolute; bottom: .65rem; right: .65rem; width: 2rem; height: 2rem; padding: .35rem; color: white; background: #071d20a6; border-radius: 50% }
 #review-detail .pr-actions { margin-block: .4rem }
 #review-detail .pr-actions button:first-child { color: white; background: var(--ink); padding-inline: .75rem }
+.pr-decision, .pr-projects { margin-block: .6rem; border-top: 1px solid var(--line); font-size: .88rem }
+.pr-projects > div:not(.pr-line) { margin-bottom: .5rem }
+#photo-review .pr-projects a { min-height: 2rem; text-decoration: underline; text-underline-offset: .22rem }
+.pr-projects button, .pr-decision button { color: var(--brass) }
+.pr-proposal { padding: .55rem .75rem 0; border-radius: .65rem; background: #f7eedc }
+.pr-proposal button + button { margin-left: 1rem }
+.pr-projects summary { cursor: pointer; padding-top: .6rem }
+.pr-projects details div { display: flex; gap: .6rem; align-items: center; justify-content: space-between }
 #review-detail dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .6rem 1rem; font-size: .87rem; border-top: 1px solid var(--line); padding-top: 1rem }
 #review-detail dt { color: var(--muted) }
 #review-detail dd { margin: 0; user-select: text; unicode-bidi: plaintext }
 #review-dialog { width: min(94vw,34rem); overscroll-behavior: contain }
+#review-dialog:has(.pr-choices) { width: min(94vw,40rem) }
 #review-dialog.pr-zoom { width: min(96vw,92rem) }
-#review-dialog .dialog-top { position: sticky; top: 0; background: var(--paper); gap: 1rem }
+#review-dialog .dialog-top { position: sticky; top: 0; background: var(--paper); gap: 1rem; z-index: 1 }
 #review-body { padding: 1rem 1.35rem; display: grid; gap: .7rem; grid-template-columns: minmax(0,1fr) }
 #review-body img { width: 100%; height: 70svh; object-fit: contain; background: #0a2020 }
+#review-dialog.pr-viewing .dialog-top { padding: .45rem 1rem }
+#review-dialog.pr-viewing h2 { font-size: clamp(1.25rem,2vw,1.65rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#review-dialog.pr-viewing #review-body { padding: .55rem; gap: .45rem }
+.pr-viewer-media { position: relative; min-width: 0 }
+.pr-viewer-frame {
+  container-type: size; height: max(10rem, calc(90svh - 14.5rem)); border-radius: .55rem;
+  overflow: hidden; touch-action: pan-y pinch-zoom; background: #0a2020;
+}
+.pr-viewer-frame.enlarged { overflow: auto; touch-action: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.pr-viewer-frame:focus-visible { outline-offset: -3px }
+#review-body .pr-viewer-frame img, .pr-waiting { height: 100%; display: block }
+.pr-viewer-frame img[draggable=false] { cursor: zoom-in }
+/* Double the displayed picture while keeping any letterboxing inside the
+   frame. Even a panorama can be panned without scrolling into empty space. */
+#review-body .pr-viewer-frame.enlarged img {
+  width: clamp(100%, 200cqh * var(--ratio), 200%); height: clamp(100%, 200cqw / var(--ratio), 200%);
+  cursor: zoom-out;
+}
+#photo-review .pr-viewer-media button {
+  position: absolute; bottom: .6rem; right: .6rem; width: 2.75rem;
+  color: white; background: #071d20b8; font-size: 1.2rem; border: 1px solid #ffffff75;
+}
+#photo-review .pr-viewer-media button:hover { background: #173937 }
+.pr-waiting { display: grid; place-items: center; padding: 1rem; background: #173937; color: white; text-align: center }
+#review-dialog.pr-viewing small { padding-inline: .4rem }
+.pr-viewer-use { font-weight: 650; color: var(--ink) }
+.pr-viewer-tools { display: flex; align-items: center; justify-content: center; gap: .3rem .8rem; flex-wrap: wrap; font-size: .88rem }
+.pr-viewer-tools button { width: 2.8rem; background: #e5ece2 }
+.pr-viewer-tools button:first-child svg { transform: scaleX(-1) }
+.pr-viewer-tools strong { font-weight: 600; text-align: center }
+.pr-viewer-tools label { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: .85rem; border-radius: .6rem; background: #e5ece2; cursor: pointer }
+.pr-viewer-tools label:has(:checked) { background: #c2e3d2; font-weight: 650 }
+.pr-viewer-tools span:last-child { color: var(--muted); font-weight: 450 }
+#review-body:has(.pr-actions) > img { height: auto; max-height: 52svh; border-radius: .5rem }
+.pr-zoom #review-body .pr-actions button { background: #e5ece2; padding-inline: .85rem }
+.pr-zoom #review-body .pr-actions a { text-decoration: underline; text-underline-offset: .2rem }
+.pr-choices { max-height: 42svh; overflow: auto; padding: .3rem }
+.pr-scroll { min-height: min(4.5rem, 18svh); max-height: 52svh; overflow: auto; scrollbar-width: thin; padding: .2rem }
+.pr-scroll:has(details[open]), .pr-proposals { min-height: min(9rem, 22svh); border-bottom: 1px solid var(--line) }
+.pr-scroll .pr-choices { max-height: none; overflow: visible; padding: .35rem 0 0 }
+#photo-review .pr-group { width: 100%; padding-inline: .65rem; border: 1px solid #c3cec5; background: #fffdf7; font-size: 1rem }
+.pr-proposals > select { margin-bottom: .4rem }
+.pr-link-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem }
+#photo-review .pr-link-actions button { padding-inline: .4rem }
+.pr-link-actions button + button { background: #e5ece2 }
+.pr-revisit { display: grid; gap: .45rem }
+.pr-revisit button { background: #e5ece2; padding: .4rem }
+#review-dialog:has(.pr-scroll) .dialog-top { padding-block: .6rem }
+#review-dialog:has(.pr-scroll) h2 { font-size: clamp(1.25rem, 4vw, 1.6rem) }
+#review-dialog[open]:has(.pr-scroll), #review-body:has(.pr-scroll) { display: flex; flex-direction: column }
+#review-body:has(.pr-scroll) { min-height: 0; gap: .45rem; padding-block: .65rem }
+#review-body:has(.pr-scroll) > :not(.pr-scroll) { flex: none }
+.pr-flag-review > div:not(:empty) + details { margin-top: .4rem }
+@media (max-height: 519px) and (min-width: 591px) {
+  #review-dialog:has(.pr-scroll) { max-height: 96svh }
+  #review-dialog:has(.pr-scroll) .dialog-top { padding-block: .15rem }
+  #review-body:has(.pr-scroll) { padding-block: .3rem; gap: .25rem }
+  #review-body .pr-flags { grid-template-columns: repeat(4,minmax(0,1fr)) }
+}
+.pr-choices label, #review-reasons label, .pr-scroll > .pr-choice { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; padding: .45rem }
+.pr-choices label, #review-reasons label { cursor: pointer }
+.pr-choices input, #review-reasons input { flex: none }
+#review-reasons { padding: .3rem; border-radius: .6rem; font-size: .9rem; background: #e5ece2 }
+#photo-review [aria-controls="review-reasons"] { padding-inline: .55rem; background: #e5ece2 }
+.pr-choice span { min-width: 0 }
+#review-body .pr-choice img { width: 3.6rem; height: 3.6rem; border-radius: .35rem; flex: none }
+.pr-choices summary, .pr-files summary { cursor: pointer; padding-block: .6rem; font-weight: 650; border-top: 1px solid var(--line) }
+.pr-files .pr-choices { margin-top: .5rem; border-bottom: 1px solid var(--line) }
+.pr-files .pr-actions { margin-top: .4rem; gap: .35rem }
+#photo-review .pr-files button { padding-inline: .6rem; background: #e5ece2; font-size: .83rem }
+.pr-files label:has(input:not(:checked)) { color: var(--muted); background: #f1f1ea; border-radius: .6rem }
+.pr-choices summary small { font-weight: 450; color: var(--muted); margin: .2rem 0 0 1rem }
+.pr-choices label:hover, .pr-choices details > label:first-of-type { border-radius: .6rem; background: #e5ece2 }
+.pr-project-list { padding: .25rem }
+.pr-project-list > div { display: flex; align-items: center; gap: .45rem; border-top: 1px solid var(--line) }
+.pr-project-list button:first-child { display: block; flex: 1; min-width: 0; text-align: left; padding: .5rem }
+.pr-project-list button:first-child:hover { background: #e5ece2 }
+.pr-project-list small { font-weight: 450; margin-top: .2rem }
+#photo-review .pr-project-list button + button {
+  max-width: 42%; padding: .35rem .6rem; background: #f7eedc; color: #774117; font-size: .83rem;
+}
+.pr-project-shortcuts { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .25rem }
+/* Leave room for the first project even when all four shortcuts appear. */
+#photo-review .pr-project-shortcuts button {
+  flex: 1 1 45%; min-width: 0; background: #e5ece2; padding: .28rem .38rem;
+  font-size: .84rem; line-height: 1.3; text-wrap: balance;
+}
+.pr-flags { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem }
+#photo-review #review-body button[data-flag] { background: #e5ece2; padding: .35rem }
+#photo-review #review-body button[data-flag="archive"] { background: #f7eedc }
+#photo-review #review-body button[data-flag="delete"] { background: #fae9e4 }
+@media (min-width: 861px) and (max-height: 800px) {
+  #workspace:has(#photo-review:not([hidden])) header .emblem { width: 5rem }
+  #photo-review { padding-top: .5rem }
+  #photo-review h1 { font-size: 2.25rem }
+  .pr-top { gap: 0 .8rem; margin-bottom: .55rem }
+  .pr-top .pr-actions { gap: 0 .9rem }
+  #photo-review .pr-top :is(button, a) { font-size: .855rem }
+  .pr-overview { padding-block: .36rem }
+  .pr-notes { padding-block: .48rem .65rem }
+}
 @media (max-width: 1150px) {
   .pr-layout { grid-template-columns: minmax(11rem,1fr) minmax(0,2fr) minmax(16rem,1.38fr); gap: .95rem }
   .pr-filters { grid-template-columns: 1fr 1fr }
-  .pr-filters .search { grid-column: 1/-1 }
+  .pr-search { grid-column: 1/-1 }
+  #review-suggestions { grid-column: 1/-1 }
   #review-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #review-filters:has(#review-refine[aria-expanded=false]) select,
+  #review-filters:has(#review-refine[aria-expanded=false]) + .pr-options { display: none }
+  #review-refine { flex: none; align-self: center; background: #e3eadf; padding-inline: .9rem }
+  #photo-review #review-refine[aria-expanded=true] { background: var(--ink); color: white }
+}
+@media (min-width: 861px) and (max-width: 1150px), (max-width: 590px) {
+  #review-density { min-width: 2.75rem }
+  #review-density span { display: none }
+  #review-density svg { display: block }
+  #review-results { flex: 1 1 9rem; text-wrap: balance }
 }
 @media (max-width: 860px) {
-  #review-browse { display: inline-flex }
-  .pr-images { scroll-margin-top: .75rem }
+  #review-lists { width: 100%; justify-content: space-between; margin-bottom: .5rem; background: #e3eadf; padding-inline: .9rem }
+  #review-lists[aria-expanded=true] svg { transform: rotate(180deg) }
+  #review-tools { margin-bottom: .8rem }
+  #review-coverage { margin-bottom: .7rem }
+  #review-tools .primary { padding-inline: .8rem }
+  #photo-review #review-filters select { font-size: 1rem }
   .pr-layout, .pr-overview { grid-template-columns: minmax(0,1fr) }
-  .pr-overview { gap: .8rem }
-  .pr-overview > div + div { padding: .65rem 0 0; border: 0; border-top: 1px solid #e2f6ee30 }
+  .pr-overview { gap: .25rem; padding: .45rem .8rem .3rem }
+  .pr-overview .pr-line { min-height: 2rem }
+  .pr-stages { margin-block: 0; gap: 0 }
+  .pr-overview > div + div { padding: .25rem 0 0; border: 0; border-top: 1px solid #e2f6ee30 }
+  #review-meter .pr-bar { margin-block: .25rem; height: .5rem }
+  .pr-notes { padding-block: .4rem }
+  #review-batch { margin-bottom: .3rem }
+  #review-pages { margin: .4rem 0 0 }
   #review-places { max-height: 11rem; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,12.5rem),1fr)) }
   #review-sources > div { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap }
   #review-sources button { width: auto; padding-inline: .65rem }
   #review-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,8.2rem),1fr)); max-height: 48svh; overflow: auto; padding: .25rem; scroll-padding: .25rem }
   #review-detail { position: static; max-height: none; scroll-margin-top: .7rem }
+  #review-batch { position: static }
+  #review-grid button { scroll-margin-top: .5rem }
   #review-body img { height: 59svh }
 }
 @media (max-width: 590px) {
   #workspace:has(#photo-review:not([hidden])) { padding-inline: 4vw }
   #workspace:has(#photo-review:not([hidden])) header .emblem { width: clamp(3.6rem, 16vw, 4.5rem) }
   #workspace:has(#photo-review:not([hidden])) #go-home { font-size: min(6.1vw,2.05rem) }
-  #photo-review { padding-top: 1.2rem }
+  #photo-review { padding-top: .4rem }
+  .pr-top { margin-bottom: .4rem; gap: .25rem }
+  #photo-review h1 { font-size: clamp(1.9rem, 9vw, 2.45rem) }
+  #photo-review #review-browse { font-size: .83rem }
+  #photo-review #review-total { font-size: 1.38rem }
+  #photo-review .pr-scope { font-size: .82rem; gap: 0 .35rem }
+  #photo-review #review-clear { font-size: .82rem }
   .pr-top .pr-actions { gap: .2rem .7rem }
-  .pr-stages { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
-  .pr-stages button { justify-content: start; padding: .25rem .32rem }
-  #photo-review .pr-stages button { font-size: .79rem }
-  #review-history div { gap: .4rem; grid-template-columns: minmax(4rem,1.4fr) minmax(2rem,1fr) auto }
+  .pr-stages { display: grid; grid-template-columns: .63fr 1.32fr 1fr 1.1fr; margin-inline: -.4rem }
+  #photo-review .pr-stages button { padding: .14rem; font-size: .77rem; line-height: 1.25 }
+  .pr-stages span:first-child { display: block }
+  .pr-stages span:nth-child(2), .pr-stages button:not([data-stage="-1"])::before { display: none }
+  .pr-stages span:last-child { display: inline-block; font-size: .88rem; font-weight: 660; margin-top: .1rem }
+  .pr-stages button:not([data-stage="-1"]) span:last-child::before {
+    content: ''; display: inline-block; width: .48rem; height: .48rem; border-radius: 50%; margin-right: .3rem; vertical-align: .08em;
+    background: var(--dot);
+  }
+  .pr-stages [data-stage="0"] { --dot: var(--pending) }
+  .pr-stages [data-stage="1"] { --dot: var(--reviewed) }
+  .pr-stages [data-stage="2"] { --dot: var(--integrated) }
   #review-places { display: block }
   #review-detail > strong { float: none; display: block }
   #review-batch { gap: .12rem .65rem }
   #review-grid { gap: .55rem .28rem; grid-template-columns: repeat(2,minmax(0,1fr)) }
   #photo-review #review-grid small { font-size: .73rem }
+  #review-dialog .dialog-top { padding: .55rem .9rem }
+  #review-body { gap: .55rem; padding: .75rem .9rem }
+  #review-body .pr-choice { display: grid; grid-template-columns: auto 1fr; gap: .3rem .55rem; padding: .5rem .25rem }
+  #review-body label.pr-choice:has(img) { grid-template-columns: auto auto 1fr }
+  #review-body .pr-choice img { width: 2.8rem; height: 2.8rem }
+  .pr-choice span { display: contents }
+  .pr-choice span small { grid-column: 1/-1 }
+  .pr-viewer-tools { gap: .2rem .45rem; font-size: .82rem }
+  .pr-viewer-tools label { display: grid; grid-template-columns: auto 1fr; gap: 0 .4rem; line-height: 1.15; padding: .25rem .45rem }
+  .pr-viewer-tools input { grid-row: span 2 }
+  .pr-viewer-tools span:last-child { font-size: .72rem }
+  .pr-viewer-frame { height: max(10rem, calc(90svh - 16rem)) }
 }

@@ -1,0 +1,201 @@
+blueprint:
+  name: Inner Sanctum · Plex movie lighting
+  description: >-
+    Turn on the chosen helper before starting a movie on one Plex player.
+    For a player shown as unavailable between movies, turn the helper
+    off and back on before each movie.
+    This dims one already lit lamp, raises it on pause and restores its
+    original brightness at the end. A manual adjustment or turning off
+    the helper releases the lamp. Use a separate instance per lamp.
+  domain: automation
+  input:
+    player:
+      name: Plex player
+      description: Select the Plex Media Server entity for this screen.
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+              integration: plex
+    lamp:
+      name: Dimmable light
+      description: Choose an individual light that promptly reports brightness.
+      selector:
+        entity:
+          filter:
+            - domain: light
+    armed:
+      name: Movie Night enabled
+      description: Create a Toggle helper first. Leave it off for ordinary viewing.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+    viewing:
+      name: Playing brightness
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    intermission:
+      name: Pause brightness
+      description: Neither setting can raise the light above its initial level.
+      default: 35
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    final_credits:
+      name: Restore original brightness at final credits
+      description: Optional. Requires PlexEx with player and movie identifiers.
+      default: false
+      selector:
+        boolean: {}
+
+# A run owns one brightness snapshot in memory. Never restart on resume:
+# after a manual override the rest of that viewing session is hands-off.
+mode: single
+max_exceeded: silent
+trace:
+  stored_traces: 0
+triggers:
+  - trigger: state
+    entity_id: !input player
+    from: ["idle", "off", "on", "standby", "unavailable"]
+    to: "playing"
+variables:
+  player: !input player
+  lamp: !input lamp
+  armed: !input armed
+  viewing: !input viewing
+  intermission: !input intermission
+  final_credits: !input final_credits
+actions:
+  # Keep the checks inside the sequence: Run actions can bypass an
+  # automation's top-level conditions and has no Plex state trigger.
+  # A Plex session-only player can appear directly from unavailable.
+  # Require a fresh opt-in during that absence so a connection loss
+  # cannot re-arm a movie. Idle with media still present is ambiguous.
+  - condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.platform == 'state'
+         and is_state(armed, 'on') and is_state(player, 'playing')
+         and states[player].last_changed == trigger.to_state.last_changed
+         and states[armed].last_changed <= trigger.to_state.last_changed
+         and (trigger.from_state.state != 'unavailable' or states[armed].last_changed > trigger.from_state.last_changed)
+         and trigger.from_state.attributes.get('media_content_id') in [none, '']
+         and is_state_attr(player, 'media_content_type', 'movie')
+         and state_attr(player, 'media_content_id') | string is match('^[1-9][0-9]*$')
+         and trigger.to_state.attributes.get('media_content_type') == 'movie'
+         and trigger.to_state.attributes.get('media_content_id') | string == state_attr(player, 'media_content_id') | string
+         and is_state(lamp, 'on')
+         and states[lamp].last_updated <= trigger.to_state.last_changed
+         and state_attr(lamp, 'color_mode') in ['brightness', 'color_temp', 'hs', 'xy', 'rgb', 'rgbw', 'rgbww', 'white']
+         and state_attr(lamp, 'brightness') is integer
+         and 0 < state_attr(lamp, 'brightness') <= 255 }}
+  - variables:
+      movie: "{{ state_attr(player, 'media_content_id') }}"
+      original: "{{ state_attr(lamp, 'brightness') | int(0) }}"
+      previous_target: "{{ original }}"
+      lamp_mode: "{{ state_attr(lamp, 'color_mode') }}"
+      # Compare the light's own color, not conversions derived from it.
+      color_attribute: "{{ 'color_temp_kelvin' if lamp_mode == 'color_temp' else lamp_mode ~ '_color' }}"
+      appearance: "{{ [state_attr(lamp, 'effect'), state_attr(lamp, color_attribute)] }}"
+      lit_since: "{{ as_timestamp(states[lamp].last_changed) }}"
+      stamp: "{{ as_timestamp(states[lamp].last_updated) }}"
+      enabled_at: "{{ as_timestamp(states[armed].last_changed) }}"
+      credits: false
+      expired: false
+      ended: false
+  - repeat:
+      while:
+        # Any additional lamp update (including a color change or an
+        # off/on cycle) relinquishes control, even if brightness matches.
+        - condition: template
+          value_template: >-
+            {{ not ended and is_state(armed, 'on') and as_timestamp(states[armed].last_changed) == enabled_at
+               and is_state(lamp, 'on') and as_timestamp(states[lamp].last_updated) == stamp }}
+      sequence:
+        - variables:
+            playing_state: "{{ states(player) }}"
+            ended: >-
+              {{ expired or credits or playing_state not in ['playing', 'paused']
+                 or not is_state_attr(player, 'media_content_type', 'movie')
+                 or state_attr(player, 'media_content_id') | string != movie | string }}
+            percent: "{{ intermission if playing_state == 'paused' else viewing }}"
+            target_level: >-
+              {{ original if ended else [original, (percent * 255 / 100) | round(0) | int] | min }}
+        # Some dimmers round by one unit. An unrelated player update or
+        # marker must not resend a level that was already acknowledged.
+        - if:
+            - condition: template
+              value_template: >-
+                {{ previous_target != target_level and state_attr(lamp, 'brightness') != target_level }}
+          then:
+            - action: light.turn_on
+              target:
+                entity_id: !input lamp
+              data:
+                brightness: "{{ target_level }}"
+            # A matching level can also come from a manual change. Give up
+            # on a user update, a power cycle or a change in color or effect.
+            - wait_template: >-
+                {{ not is_state(lamp, 'on') or as_timestamp(states[lamp].last_updated) != stamp }}
+              timeout: "00:00:05"
+              continue_on_timeout: false
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ not is_state(lamp, 'on')
+                       or as_timestamp(states[lamp].last_changed) != lit_since
+                       or states[lamp].context.user_id is not none
+                       or not is_state_attr(lamp, 'color_mode', lamp_mode)
+                       or [state_attr(lamp, 'effect'), state_attr(lamp, color_attribute)] != appearance
+                       or state_attr(lamp, 'brightness') is not integer
+                       or not 0 < state_attr(lamp, 'brightness') <= 255
+                       or (state_attr(lamp, 'brightness') - target_level) | abs > 1 }}
+              then:
+                - stop: Light changed or did not report the requested brightness.
+            - variables:
+                stamp: "{{ as_timestamp(states[lamp].last_updated) }}"
+        - variables:
+            previous_target: "{{ target_level }}"
+        - if:
+            - condition: template
+              value_template: >-
+                {{ not ended and is_state(player, playing_state)
+                   and is_state(lamp, 'on') and as_timestamp(states[lamp].last_updated) == stamp
+                   and is_state_attr(player, 'media_content_type', 'movie')
+                   and state_attr(player, 'media_content_id') | string == movie | string
+                   and is_state(armed, 'on') and as_timestamp(states[armed].last_changed) == enabled_at }}
+          then:
+            - wait_for_trigger:
+                - trigger: state
+                  entity_id: !input player
+                  to: null
+                - trigger: state
+                  entity_id: !input player
+                  attribute: media_content_id
+                - trigger: state
+                  entity_id: !input player
+                  attribute: media_content_type
+                - trigger: state
+                  entity_id: !input lamp
+                - trigger: state
+                  entity_id: !input armed
+                  from: "on"
+                - trigger: event
+                  id: final
+                  event_type: plexex_final_credits_started
+                  event_data:
+                    player_id: !input player
+              timeout: "06:00:00"
+              continue_on_timeout: true
+            - variables:
+                expired: "{{ not wait.completed }}"
+                credits: >-
+                  {{ credits or (final_credits and wait.completed and wait.trigger.id == 'final'
+                     and wait.trigger.event.data.get('rating_key') | string == movie | string) }}

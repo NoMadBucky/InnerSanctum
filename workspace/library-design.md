@@ -247,8 +247,10 @@ between them without losing the page or zoom. Inspecting pauses playback.
   files are on the same mapped page, the map can draw their relationship.
   The file list alone establishes no version history, checksum, additional
   copy or use. Choose **[Locations and copies](#locations-and-copies)**
-  to follow this exact Mac occurrence. Pinned guides and NAS items have
-  their own viewers.
+  to follow this exact Mac occurrence. For recognized images, **Review this
+  image** opens the same file in [Photo review](README.md#photo-review),
+  including artwork without a browser preview. Pinned guides and NAS
+  items have their own viewers.
 
 ### Record a connection
 
@@ -266,6 +268,12 @@ mark a proof **Required by** a project and **Derived from** a drawing. Use
 without depending on it. Other file links include **Revision of**,
 **Companion to** and **References**. Type at least two characters to search
 and check the path before choosing a target.
+
+[Photo review](README.md#check-project-use-and-file-decisions) lists
+project covers and direct project links. A relationship between files
+can suggest the other file's project. Only direct connections within
+the current Mac index count. Confirming or dismissing suggestions in
+Review leaves the project map unchanged.
 
 Give each destination a reason. Each list accepts up to eight distinct
 targets. Saving dates the record; **Reset details** removes that record

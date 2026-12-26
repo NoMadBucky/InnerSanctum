@@ -142,14 +142,16 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
       ['Device', 'Gateway status', 'Connection', 'Last activity'], rows) : element('p', 'No devices match this filter.'))
   }
 
-  async function load() {
-    if (refresh.disabled) return
+  async function load(signal) {
+    if (refresh.disabled || signal?.aborted) return
     refresh.disabled = true
     dashboard?.checkingDevices?.(true)
     try {
-      const response = await request('/network-devices')
+      const response = await request('/network-devices', {}, signal)
       if (!response.ok) throw new Error()
-      snapshot = await response.json()
+      const result = await response.json()
+      if (signal?.aborted) return
+      snapshot = result
       dashboard?.devices(snapshot)
       const counts = Map.groupBy(snapshot.devices, device => device.status)
       const online = counts.get('on')?.length ?? 0
@@ -159,6 +161,7 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
       warning.textContent = ''
       render()
     } catch {
+      if (signal?.aborted) return
       dashboard?.devices(snapshot, true)
       if (!snapshot) summary.textContent = ''
       warning.textContent = snapshot
@@ -171,7 +174,7 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
     }
   }
 
-  refresh.onclick = load
+  refresh.onclick = () => load()
   if (dashboard) dashboard.refreshDevices = load
   search.oninput = filter.onchange = render
   load()

@@ -2,6 +2,29 @@
 
 ## 2026-12-26
 
+* **[Aura Ink](workspace/home-assistant.md#aura-ink) · published at 14:12 CST.**
+  Both private dashboards now show a read-only Wi-Fi panel in Home Hub
+  and link to Aura's photo uploader. The panel reuses Network Devices
+  and labels name matches as tentative. No hardware address was saved.
+  Passed 515 isolated dashboard tests, 42 tests on the release and 283
+  Python tests. Rehearsed the switch, rollback and reinstall with
+  disposable sign-ins on both origins. Both live addresses served all
+  100 expected assets and refused signed-out device reads. Chromium and
+  WebKit stayed locked. Pinned `local.innersanctum.workspace` to
+  `73c0e534c759` and retained `ff9ef3e85e1c` for rollback. Serve routes
+  were unchanged and Funnel stayed off.
+* **[Personal archive index](workspace/README.md#personal-archive-index) · published at 13:53 CST.**
+  Localhost and private Tailscale HTTPS now use the same read-only index
+  of Personal Notion, Evernote and Obsidian records from December 25.
+  The original mixed archive keeps its local-only seal. Both installed
+  readers returned identical graph data, matching the verified offline
+  copy. Search, navigation, revocation, lock and rollback passed with
+  disposable passkeys and remembered browsers on both origins. Fresh
+  Chromium and WebKit sessions at phone and desktop widths stayed locked
+  without requesting Personal data. Both live addresses served all 99
+  expected assets. Pinned `local.innersanctum.workspace` to `ff9ef3e85e1c`
+  and kept `9ee22a54ca74` for rollback. Passkey registrations and Serve
+  routes were preserved. Funnel stayed off.
 * **[Home Hub · Explore in 3D](docs/3d-home.md) · published at 01:45 CST.**
   The local and private HTTPS dashboards now show the exterior, main floor
   and dimensioned plan. Room selection leaves device controls alone. The

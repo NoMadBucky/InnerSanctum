@@ -59,7 +59,7 @@ function demo(examples) {
       <rect x="240" y="34" width="108" height="22" rx="5"/><circle cx="200" cy="281" r="20"/></g>
     <path d="M104 17h54 M245 17h90 M384 83v83 M90 323h87 M240 323h61" fill="none" stroke="#a8d8e5" stroke-width="9"/>
   </svg>`
-  let selected, checked
+  let selected, checked, gatewayChecked
   function request(path, input, signal) {
     if (path === '/indoor-air') {
       const { rows, stale, comparison } = examples[selected]
@@ -94,12 +94,18 @@ function demo(examples) {
   const presence = bindRoomPresence({ ...tools, model: { guide: { id: 'guide' }, plan: { id: 'plan' } } })
   const dashboard = {
     house: () => ({
-      gatewayFailed: false, checking: false,
+      gatewayFailed: selected === 'previous', checking: false,
       weather: { station: 'Sample station', checked, observed: { time: checked - 900_000, temperature: 49 } },
-      network: { checked, devices: Array(12).fill({ status: 'on' }) },
+      network: { checked: gatewayChecked, devices: Array(12).fill({ status: 'on' }),
+        aura: selected === 'gaps' ? { match: 'name', status: 'off' } : { match: 'bound', status: 'on', band: '5 GHz' } },
     }),
+    refreshDevices() {
+      gatewayChecked = Date.now()
+      dashboard.onHouseUpdate()
+    },
   }
-  const hub = bindHouse({ ...tools, air, presence, dashboard, data: { weather: true, networkDevices: true } })
+  const aura = bindAura({ ...tools, dashboard, demo: true })
+  const hub = bindHouse({ ...tools, air, presence, aura, dashboard, data: { weather: true, networkDevices: true } })
   const details = byId('about')
   for (const control of document.querySelectorAll('.house-context > *')) {
     control.onclick = event => {
@@ -116,7 +122,7 @@ function demo(examples) {
   function show(scenario) {
     hub.select('cabin')
     selected = scenario
-    checked = Math.floor(Date.now() / 300_000) * 300_000
+    gatewayChecked = checked = Math.floor(Date.now() / 300_000) * 300_000
     for (const btn of document.querySelectorAll('[data-example]')) btn.setAttribute('aria-pressed', String(btn.dataset.example === scenario))
     const [title, description] = descriptions[scenario]
     byId('scenario').textContent = title
@@ -129,7 +135,7 @@ function demo(examples) {
 
 const read = (file, encoding = 'utf8') => readFileSync(new URL(file, import.meta.url), encoding)
 const moduleBody = name => read(`public/${name}.js`).replace(/^import .*$/gm, '').replace(/^export /gm, '')
-const symbols = read('public/index.html').match(/<symbol id="(?:right|radar|close)" .*?<\/symbol>/g)
+const symbols = read('public/index.html').match(/<symbol id="(?:right|radar|close|photos|reload)" .*?<\/symbol>/g)
 const font = name => `node_modules/@fontsource-variable/${name}`
 const type = read('public/app.css').split('/* The entry */')[0]
   .replace('/serif.woff2', `data:font/woff2;base64,${read(font('newsreader') + '/files/newsreader-latin-standard-normal.woff2', 'base64')}`)
@@ -189,7 +195,7 @@ footer { margin-top: 2rem; border-top: 1px solid var(--line); padding: 1rem 0; c
       <button id="expand-place" hidden></button>
     </div></section>
   </div>
-  <footer>All readings and rooms are fictional. Select a measurement for its history or open Room presence to try the floor plan. This example works offline.</footer>
+  <footer>All readings and rooms are fictional. Select a measurement for its history, open Room presence for the floor plan or check Aura Ink’s Wi-Fi. This example works offline.</footer>
   <button id="house-air" hidden></button>
   <dialog id="place"><div class="place-detail"></div></dialog>
   <dialog id="about" aria-labelledby="about-title"><h2 id="about-title"></h2><p id="about-text"></p><button id="dismiss">Close</button></dialog>
@@ -200,6 +206,8 @@ const { bindIndoorAir, airChange, airValue } = (() => { ${moduleBody('airthings'
   return { bindIndoorAir, airChange, airValue } })()
 const bindRoomPresence = (() => { ${moduleBody('room-presence')}
   return bindRoomPresence })()
+const bindAura = (() => { ${moduleBody('aura')}
+  return bindAura })()
 const bindHouse = (() => { ${moduleBody('house')}
   return bindHouse })()
 ;(${demo})(${JSON.stringify(examples)})

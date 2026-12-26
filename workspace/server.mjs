@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { airthingsSource } from './airthings.mjs'
+import { auraFrame } from './aura.mjs'
 import { blueskyLinks, blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
 import { mailboxSource } from './mailbox.mjs'
@@ -15,7 +16,7 @@ import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { FinanceRateLimit, dashboardFinance } from './finance.mjs'
 import { googleHomeSource } from './google-home.mjs'
-import { hdHomeRunSource } from './hdhomerun.mjs'
+import { checkChannel, hdHomeRunSource } from './hdhomerun.mjs'
 import { homeAssistantSource } from './home-assistant.mjs'
 import { houseStudy } from './house-study.mjs'
 import { knowledgeSource } from './knowledge.mjs'
@@ -27,6 +28,7 @@ import { oasisSource } from './oasis.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
+import { plexSource } from './plex.mjs'
 import { preferences, privateFile, privateJSON, updatePreferences } from './preferences.mjs'
 import { reviewProgress, reviewRequestLimit } from './review-store.mjs'
 import { roomPresenceSource } from './room-presence.mjs'
@@ -39,7 +41,7 @@ import { weatherSource } from './weather.mjs'
 import { trendingSource } from './trending.mjs'
 import { spacesSource } from './spaces.mjs'
 import { synologySource } from './synology.mjs'
-import { locationLinks, universe } from './universe.mjs'
+import { locationLinks, mapRevision, reviewLinks, universe } from './universe.mjs'
 import { taskSource } from './tasks.mjs'
 import { TrustedBrowsers } from './trusted.mjs'
 
@@ -53,7 +55,10 @@ const assets = new Map([
   ['/app.js', ['text/javascript', read('public/app.js')]],
   ['/home.js', ['text/javascript', read('public/home.js')]],
   ['/home-devices.js', ['text/javascript', read('public/home-devices.js')]],
+  ['/aura.js', ['text/javascript', read('public/aura.js')]],
+  ['/aura-share.js', ['text/javascript', read('public/aura-share.js')]],
   ['/hdhomerun.js', ['text/javascript', read('public/hdhomerun.js')]],
+  ['/plex.js', ['text/javascript', read('public/plex.js')]],
   ['/room-presence.js', ['text/javascript', read('public/room-presence.js')]],
   ['/house.js', ['text/javascript', read('public/house.js')]],
   ['/house.css', ['text/css', read('public/house.css')]],
@@ -84,6 +89,10 @@ const assets = new Map([
   ['/photo-review.css', ['text/css', read('public/photo-review.css')]],
   ['/photo-progress.js', ['text/javascript', read('public/photo-progress.js')]],
   ['/review-sources.js', ['text/javascript', read('public/review-sources.js')]],
+  ['/review-projects.js', ['text/javascript', read('public/review-projects.js')]],
+  ['/review-picker.js', ['text/javascript', read('public/review-picker.js')]],
+  ['/review-viewer.js', ['text/javascript', read('public/review-viewer.js')]],
+  ['/review-tags.js', ['text/javascript', read('public/review-tags.js')]],
   ['/photo-files.js', ['text/javascript', read('public/photo-files.js')]],
   ['/photo-formats.js', ['text/javascript', read('public/photo-formats.js')]],
   ['/photo-inventory.js', ['text/javascript', read('public/photo-inventory.js')]],
@@ -125,6 +134,8 @@ const assets = new Map([
   ['/cloudflare.js', ['text/javascript', read('public/cloudflare.js')]],
   ['/desk.js', ['text/javascript', read('public/desk.js')]],
   ['/planning.js', ['text/javascript', read('public/planning.js')]],
+  ['/quick-notes.js', ['text/javascript', read('public/quick-notes.js')]],
+  ['/daybook.js', ['text/javascript', read('public/daybook.js')]],
   ['/feeds.js', ['text/javascript', read('public/feeds.js')]],
   ['/reading.js', ['text/javascript', read('public/reading.js')]],
   ['/trending.js', ['text/javascript', read('public/trending.js')]],
@@ -167,7 +178,7 @@ async function body(request, limit = 65_536) {
 const idle = 15 * 60_000
 const privateRoutes = new Set([
   '/network-inventory',
-  '/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun',
+  '/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/plex',
   '/room-presence', '/weather', '/genealogy', '/finance', '/knowledge',
   '/containers', '/network-devices', '/route-health', '/gramps', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress', '/tasks', '/universe',
@@ -235,7 +246,7 @@ function placeArtwork(directory) {
 }
 
 async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, study, chat, containers, networkInventory, projector, homatics, airthings, oasis, nest, googleHome, homeAssistant,
-  hdHomeRun, roomPresence, networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
+  hdHomeRun, plex, roomPresence, networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -272,7 +283,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     const session = grants.get(headers['x-workspace-grant'])
     if (!session || session.expires <= Date.now()) throw new Denied()
   }
-  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : ['/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/room-presence'].includes(url) ? 2048 : undefined)
+  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : ['/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/plex', '/room-presence'].includes(url) ? 2048 : undefined)
   response.setHeader('Content-Type', 'application/json')
   if (privateRoutes.has(url)) {
     const { grant, id } = input
@@ -298,7 +309,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     })
     if (['/containers', '/network-devices', '/route-health', '/gramps', '/genealogy', '/weather', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
        '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air',
-       '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/room-presence', '/finance', '/knowledge'].includes(url)) {
+       '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/plex', '/room-presence', '/finance', '/knowledge'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -351,7 +362,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
             check()
             return response.writeHead(200).end(JSON.stringify(sample))
           }
-          const reply = await remote(input, job)
+          const reply = await remote(input, job, (number, station) =>
+            checkChannel(hdHomeRun, job, keys.rpID !== 'localhost', number, station))
           check()
           return response.writeHead(reply.status).end(JSON.stringify(reply.result))
         }
@@ -415,6 +427,9 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         } else if (url === '/hdhomerun') {
           if (!['status', 'lineup'].includes(input.action) || Object.keys(input).length !== 2) return response.writeHead(400).end()
           result = await hdHomeRun?.(job, keys.rpID !== 'localhost', input.action)
+        } else if (url === '/plex') {
+          if (input.action !== 'schedule' || Object.keys(input).length !== 2) return response.writeHead(400).end()
+          result = await plex?.(job, keys.rpID !== 'localhost')
         } else if (url === '/knowledge') {
           if (input.action !== 'load' || Object.keys(input).length !== 2) return response.writeHead(400).end()
           result = await knowledge?.(job, keys.rpID !== 'localhost')
@@ -444,12 +459,13 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           result = await networkDevices?.[input.action]?.()
         } else if (url === '/network-devices' || url === '/route-health') {
           if (Object.keys(input).length !== 1) return response.writeHead(400).end()
-          result = await (url === '/network-devices' ? networkDevices : routeHealth)?.()
+          result = url === '/network-devices' ? await networkDevices?.(keys.rpID !== 'localhost') : await routeHealth?.()
         } else if (url === '/cloudflare') result = await cloudflare?.(input, job)
         else if (url === '/photos' || url === '/nas') result = await photos?.request(input, session, job, url === '/nas')
         else if (url === '/spaces') result = await spaces?.(input, session, job)
         else if (url === '/library' && input.view === 'images') {
-          result = library?.images?.(input, new Set(session.pages.keys()))
+          const aliases = new Set(session.pages.keys())
+          result = library?.images?.(input, aliases, reviewLinks(directory, aliases, library))
         } else if (url === '/library' && input.view === 'locations') {
           // A lookup can use only the current inventory. Never fall through
           // to list(), which can start a walk on a cold or expired index.
@@ -493,7 +509,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       return response.end(JSON.stringify(result))
     }
     if (url === '/photo-progress') {
-      const { status, result } = reviewProgress(directory, input)
+      const { status, result } = reviewProgress(directory, input, session.pages)
       return response.writeHead(status).end(JSON.stringify(result))
     }
     if (url === '/preferences') {
@@ -519,7 +535,9 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     // Let scheduled session checks retire stale results across tabs.
     // Neither check starts a scan, retains an inventory or contacts DSM.
     if (url === '/active' || url === '/check') {
+      if (input.aura === true && networkDevices?.aura?.(keys.rpID !== 'localhost')) response.setHeader('X-Aura-Available', '1')
       if (library?.checked) response.setHeader('X-Library-Checked', library.checked() ?? 0)
+      if (library?.checked && input.review === true) response.setHeader('X-Review-Links', mapRevision(directory) ?? 'unavailable')
       if (photos?.connection) response.setHeader('X-Photos-Connection', photos.connection(session) ?? '')
     }
     if (url !== '/preview') return response.writeHead(204).end()
@@ -580,12 +598,14 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     projector: projector ? { wake: projector.wake, tour: projector.tour, winter: projector.winter } : undefined,
     homatics: homatics ? { traffic: !!networkDevices?.lan?.wifi } : undefined,
     airthings: airthings ? true : undefined,
+    aura: networkDevices?.aura?.(keys.rpID !== 'localhost') || undefined,
     oasis: oasis?.available() ? true : undefined,
     nest: nest?.available() ? true : undefined,
     googleHome: googleHome?.devices(),
     homeAssistant: homeAssistant?.available(keys.rpID !== 'localhost') || undefined,
     roomPresence: roomPresence?.available(keys.rpID !== 'localhost') || undefined,
     hdHomeRun: hdHomeRun?.available(keys.rpID !== 'localhost') || undefined,
+    plex: plex?.available(keys.rpID !== 'localhost') || undefined,
     genealogy: !!genealogy, genealogyKeychain: !!genealogy?.supportsKeychain,
     verifiedTree: genealogy || gramps ? verifiedTree : undefined, weather: !!weather,
     bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
@@ -651,11 +671,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     study: houseStudy(join(directory, 'House Studies', 'Home 1.6', 'Artwork')),
     projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(), oasis: oasisSource(directory),
     nest: nestSource(directory), googleHome: googleHomeSource(directory), homeAssistant: homeAssistantSource(directory),
-    hdHomeRun: hdHomeRunSource(directory), roomPresence: roomPresenceSource(directory),
+    hdHomeRun: hdHomeRunSource(directory), plex: plexSource(directory), roomPresence: roomPresenceSource(directory),
     finance: dashboardFinance(directory, name), knowledge: knowledgeSource(directory),
     gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
-    networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource() : undefined,
+    networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource(undefined, auraFrame(directory)) : undefined,
     networkInventory: networkInventorySource(join(homedir(), 'Library/Application Support/Studio Readiness.noindex')),
     routeHealth: process.env.INNER_SANCTUM_GATUS === '1' ? routeHealthSource() : undefined,
     photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),

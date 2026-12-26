@@ -5,7 +5,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { universe } from './universe.mjs'
+import { locationLinks, reviewLinks, universe } from './universe.mjs'
 
 const project = { accent: 'amber', start: 'assets', purpose: 'Illustrations', relations: [] }
 const file = { role: 'proof', version: '2', note: '<b>Review</b>', featured: true, projects: [], relations: [] }
@@ -26,8 +26,34 @@ function fixture(t) {
     lookup: key => entries.find(entry => entry.key === key),
   }
   const apply = input => universe(directory, input, aliases, library)
-  return { directory, path: join(directory, 'universe.json'), aliases, apply, image, outside, other, entries }
+  return { directory, path: join(directory, 'universe.json'), aliases, apply, image, outside, other, entries, library }
 }
+
+test('Review projects only current covers and direct neighbors, with no private annotations or inferred chains', t => {
+  const { directory, aliases, apply, image, other, outside, entries, library } = fixture(t)
+  const projectCover = { ...project, cover: image.id }
+  assert.equal(apply({ action: 'project', alias: 'atlas', revision: 0, display: projectCover }).status, 200)
+  const connect = (a, b, revision, projects = []) => apply({ action: 'file', revision, id: a.id,
+    display: { ...file, projects, relations: [edge(b.id, 'derived')] } }).status
+  assert.equal(connect(image, outside, 1), 200)
+  assert.equal(connect(outside, other, 2), 200)
+  const review = () => reviewLinks(directory, aliases, library)
+  const usage = item => review().files.find(row => row.id === item.id)
+  assert.deepEqual(usage(image), { id: image.id, projects: [], cover: 'atlas' })
+  assert.deepEqual(usage(outside), { id: outside.id, projects: [], related: ['atlas', 'studio'] })
+  assert.deepEqual(usage(other), { id: other.id, projects: [] })
+  assert.equal(connect(outside, other, 3, [edge('studio')]), 200)
+  assert.deepEqual(usage(image), { id: image.id, projects: [], cover: 'atlas', related: ['studio'] })
+  assert.deepEqual(usage(outside), { id: outside.id, projects: ['studio'], related: ['atlas'] })
+  assert.doesNotMatch(JSON.stringify(review()), /Needed for print|<b>|derived|Proof\.pdf|[a-f0-9]{64}/)
+  assert.deepEqual(locationLinks(directory, aliases, library), { revision: 4, files: [{ id: outside.id, projects: ['studio'] }] })
+  aliases.delete('studio')
+  assert.doesNotMatch(JSON.stringify(review()), /studio|other-id/)
+  assert.deepEqual(usage(image), { id: image.id, projects: [], cover: 'atlas' })
+  aliases.add('studio')
+  entries[1] = { key: 'd'.repeat(64), item: { ...outside, id: 'replacement' } }
+  assert.deepEqual(review(), { revision: 4, files: [{ id: image.id, projects: [], cover: 'atlas' }] })
+})
 
 test('one private revision, explicit links, current IDs and no cascading resets', t => {
   const { apply, path, image, outside, entries } = fixture(t)

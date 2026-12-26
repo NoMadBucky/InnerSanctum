@@ -3,7 +3,7 @@
 Unlock [Inner Sanctum on the Mac](http://localhost:8765/) or the
 [private Tailscale dashboard](../README.md#optional-tailscale-session). Choose
 **Home Hub → Home → Projector remote** or **Homatics remote**. The Orb also
-finds **Projector**, **Homatics** and **Netflix**. Each remote appears on
+finds **Projector**, **Homatics**, **Plex** and **Netflix**. Each remote appears on
 both dashboards when the server starts with its own pairing and the Python
 environment installed. A remembered browser at either address can operate
 both remotes. Pairing credentials stay on the Mac.
@@ -34,6 +34,43 @@ after reconnecting. A reset, changed client, ambiguous address or gap over
 90 seconds requires a new baseline. The dashboard rechecks the receiver's
 Bonjour address and never substitutes a shared Ethernet port or household
 internet total. The separate Mac counter covers only control connections.
+
+## Plex and HDHomeRun
+
+On either dashboard, choose **Plex** or **HDHomeRun** on the remote.
+The projector groups these shortcuts under **Open an app**. Confirm the
+screen before changing apps. Android TV needs the corresponding package
+(`com.plexapp.android` or `com.silicondust.view`) and app-link support.
+Opening HDHomeRun may use a tuner. A reported app in front establishes
+neither playback nor a successful channel change.
+
+**Home Hub → Home → Plex & DVR** also offers **Movie Night**. The Mac
+checks the paired device's power state, sends a single Wake key if
+asleep and waits up to four seconds for power before opening Plex. Unknown
+power or an unreachable Android service stops the sequence. There is no
+power toggle or Wake-on-LAN fallback. Check the screen before retrying.
+The [lighting automation](../home-assistant.md#movie-night-lighting)
+requires separate setup on the Green.
+
+In the [tuner panel](../home-assistant.md#hdhomerun-flex-duo), check
+the selected screen and open Live TV first. A station shortcut requires
+a unique number with the same station name in the current lineup and
+at least one idle tuner with both states known. A change in either
+screen's pairing requires a dashboard restart before using that screen.
+The Mac checks power and the foreground app before each key. Even a
+brief reported change between keys stops the sequence. Loss of focus
+can leave a partial number; use the physical
+remote to clear it. **Channels and keypad** also has individual digits,
+a decimal point and Enter. Manual keys act on the focused app without
+checking a lineup. Avoid typing in an unexpected field.
+
+For an approved hardware trial, start at a known screen with the physical
+remote available. Cancel one prompt, then try one launch on that device.
+Verify the active app and profile. With spare tuner capacity, check a
+whole number and a subchannel from the actual lineup. Stop if input,
+power or focus changes unexpectedly. Restore the previous station,
+app, input and power state manually. Check the second screen separately.
+Retain the prior dashboard release and existing pairings for rollback.
 
 ## Using the remote
 
@@ -196,7 +233,7 @@ From the repository root, with disposable fixtures:
 ```sh
 uv run --locked --project workspace/projector python -m unittest discover -s workspace/projector
 node --test workspace/projector.test.mjs workspace/network-devices.test.mjs workspace/wireshark-summary.test.mjs
-node --test --test-name-pattern='Home (projector|Homatics|Hub)|the locked server|HTTPS hostname' workspace/workspace.test.mjs
+node --test --test-name-pattern='Home (projector|Homatics|Hub)|Living room|Plex|the locked server|HTTPS hostname' workspace/workspace.test.mjs
 ```
 
 Set `CHROMIUM` for the [workspace browser tests](../README.md#verify).

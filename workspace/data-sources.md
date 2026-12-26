@@ -13,12 +13,24 @@ sources:
   - resource: /workspace/public/photo-gather.js
   - resource: /workspace/public/photo-inventory.js
   - resource: /workspace/public/photo-files.js
+  - resource: /workspace/public/photo-review.js
+  - resource: /workspace/public/review-projects.js
+  - resource: /workspace/public/review-picker.js
+  - resource: /workspace/public/review-tags.js
+  - resource: /workspace/public/review-viewer.js
+  - resource: /workspace/review-store.mjs
+  - resource: /workspace/public/quick-notes.js
+  - resource: /workspace/public/daybook.js
   - resource: /workspace/public/xray.js
   - resource: /workspace/public/universe.js
   - resource: /workspace/server.mjs
   - resource: /workspace/house-study.mjs
   - resource: /workspace/weather.mjs
   - resource: /workspace/airthings.mjs
+  - resource: /workspace/aura.mjs
+  - resource: /workspace/public/aura-share.js
+  - resource: /workspace/plex.mjs
+  - resource: /workspace/home-assistant-movie-night.yaml
   - resource: /workspace/projector.mjs
   - resource: /workspace/gramps.mjs
   - resource: /workspace/library.mjs
@@ -257,8 +269,11 @@ neither a change history nor proof of a file's contents.
 | --- | --- | --- |
 | [Projects and Connections](README.md#explore-project-connections) | The [signed-in catalog](catalog.mjs) includes selected guides, registry entries, components and exact shared hosts and checkouts. [Operating links](connections.mjs) require a matching component, date and quoted evidence. | Fixed [posters and highlights](previews.mjs) have their own reader. Guide paths, common locations and owner links grant no additional file or service access. Recorded use does not establish a current requirement. |
 | [Plans and saved reading](README.md#planning-and-reading) | Progress note, state, goal, one current milestone, selected task, next step, dates, saved references and notes. | Private `planning.json` with revision checks. The [Progress view](library-design.md#progress-across-projects) can fall back to registry evidence. Follow-ups leave original task due dates unchanged. |
+| [Quick notes](README.md#quick-notes) | Private text, optional web link and project, archive state and edit time. Both private dashboards share the planning file and its revision. | Up to 500 notes including archived ones. Only Quick notes searches their contents. Opening a link is explicit. Drafting a Personal task requires write access and a separate save. |
+| [Today and Continue](README.md#find-your-way-around-home) | Loaded priorities, dates and calendar entries; up to six recent dashboard destinations or guides. | Today starts no provider request. Recent destinations and a resumable Mac or Gather image stay in the signed-in tab and clear on request, reload or lock. |
 | [Personal and BHO tasks](README.md#tasks-and-highlights) | Two separately authorized lists. Monthly archives stay read-only. The task adapters have no general knowledge or attachment browser. | Access defaults off. Per-store read or write setting, verified Personal adoption and registered Work identity. Guarded writes stay in the original store. Work changes require confirmation. |
 | [Personal knowledge graph](README.md#personal-graph-access) | Bundle-relative concept paths, types, titles, descriptions, tags and directed links. No bodies or attachments. The fictional example works independently. | Off by default. Opening Personal requires a signed-in tab, a private read permission for that listener and a matching adoption receipt. Leaving the graph clears the tab’s snapshot. |
+| [Personal archive index](README.md#personal-archive-index) | Dated Personal Notion, Evernote and Obsidian labels, IDs, aliases, tags, dates, collection membership and resolved relationships. No previews or attachment contents. | Both private dashboards use a separate permission pinned to the same sealed Personal index and source manifest. The mixed archive stays local. Only the offline graph opens local reader cards directly. Manage that file separately. |
 | [Conditions](README.md#conditions-traffic-and-services) | NWS observations at nearby stations and hourly Open-Meteo forecasts at two regional points. | The Mac sends fixed queries while Home is visible, with a shared in-memory cache. No browser location or indoor data goes to weather providers. Check times and previous-data labels. |
 | [Indoor air](airthings/README.md) | Optional Wave Plus readings of radon, CO₂, VOCs, humidity, pressure and temperature. | One owner-confirmed Bluetooth monitor. The Mac checks every five minutes while awake with the service running, including when locked. Seven days in a private local database, readable from either unlocked dashboard. No cloud account or sensor writes. |
 | [Homatics](projector/README.md#homatics-dongle-q) | Separate Android TV Remote pairing, Cast session and per-direction Wi-Fi usage. | Both unlocked dashboards use the Mac pairing. Traffic samples a single connected Wi-Fi client while open. Checks the receiver address and discards ambiguous intervals. Covers the whole dongle, including local traffic. No stored viewing or traffic history. |
@@ -267,8 +282,11 @@ neither a change history nor proof of a file's contents.
 | [Home Assistant Green](home-assistant.md) | Last successful connection check, Core version and connection hint. Links to the local controller after a successful check on the Mac, a likely home path or explicit confirmation. | No Home Assistant credentials or entity access. The Mac uses Tailscale path information transiently. The hint grants no access. |
 | [Room presence](home-assistant.md#room-presence) | Current presence, motion, movement score, direction and sensor signal age from two approved kits while the panel is open. | One read-only ESPHome connection per kit, shared across approved viewers. No history, identity, counting, radar controls or Home Assistant token. |
 | [3D home model](../docs/3d-home.md) | Private property label, house exterior, main-floor cutaway, room guide and plan. Cabin uses six separate renders. | Signed-in previews of reviewed local assets. Selecting a room sends no device commands. Original photographs, worksheets and editable models stay outside the preview set. SimLake has its own sign-in. |
-| [HDHomeRun FLEX DUO](home-assistant.md#hdhomerun-flex-duo) | Two tuner states and reception on open or refresh. Saved channel numbers and station names on request. | One confirmed unit on the Mac's LAN. Localhost or both private dashboards. No current channel, viewer address, scan, stream, recording changes or viewing history. |
-| [Oasis Side Table](oasis/README.md) | Playback, pattern queue and progress, drawing settings and LED controls. | One confirmed table on the Mac’s LAN. Opening the remote reads status. Controls require the private Mac binding to explicitly enable them. The dashboard stores no table history or Oasis credentials. |
+| [Plex and DVR](home-assistant.md#plex-and-dvr) | Optional counts and up to five scheduled starts on request. App shortcuts use existing pairings independently. | Private HTTPS to one verified server. Separate login Keychain item; the token may have broader rights. Schedule access is localhost or both private dashboards. No returned titles, viewers, stored history or recording writes. |
+| [Movie Night](home-assistant.md#movie-night-lighting) | The selected Android remote can wake and launch Plex. An optional Green automation follows one Plex player and one lamp while armed. | No Green credentials or player events pass through Inner Sanctum. Review Plex administrator access, Recorder scope and any PlexEx webhook separately. |
+| [HDHomeRun FLEX DUO](home-assistant.md#hdhomerun-flex-duo) | Two tuner states and reception on open or refresh. Saved numbers, station names and favorite flags on request. | One confirmed unit on the Mac's LAN. Localhost or both private dashboards. Confirmed station keys use a paired Android remote after a fresh check. No viewer address, scan, stream, recording changes or stored viewing history. |
+| [Aura Ink](home-assistant.md#aura-ink) | Gateway Wi-Fi status, check time, band and last activity when available. Optional one-photo [JPEG handoff](home-assistant.md#share-one-reviewed-photo) in Photo review. | A name match is tentative. A private MAC binding can restrict the panel and preparation to localhost. The browser checks access before preparing and sharing. No Aura credentials or automatic upload. Downloads, share targets and Aura keep their own copies. |
+| [Oasis Side Table](oasis/README.md) | Playback, pattern queue and progress, drawing settings and LED controls. Staged sets and one lighting restore per strip stay in the open panel. | One confirmed table on the Mac’s LAN. Opening the remote reads status. Controls require explicit permission on the Mac. The dashboard stores no table history or Oasis credentials. |
 | [Nest thermostat and Google Home](nest/README.md) | Thermostat readings and basic HVAC controls; volume and mute for individual speakers and displays. | One thermostat through Google Device Access and separately pinned local Cast devices. Both unlocked dashboards read on open and send only explicit controls enabled on the Mac. OAuth credentials stay in Keychain. |
 | [Home projector](projector/README.md) | Optional Android TV remote, Cast controls, current app, playback, connection usage and privacy flags. | Either unlocked dashboard or the [Mac loop script](projector/README.md#background-playback). A separate pairing binds one projector. Each loop serves one verified SimLake movie temporarily over LAN HTTP to that address. Transfer totals stay in memory. Gateway counters cover shared connections. |
 | [Docker Desktop](README.md#explore-project-connections) | Running and stopped container summaries on the local engine. A failed refresh can leave dated results. | Fixed local socket and limited listing command. No logs, environments, mounts or controls. The socket itself is privileged. |
@@ -284,8 +302,29 @@ neither a change history nor proof of a file's contents.
 | [Synology File Station](file-station.md) | One requested folder at a time, 48 entries per page. Totals can include excluded entries. No recursive NAS inventory. | [Mac DSM session](README.md#dsm-sign-in-on-the-mac) and File Station rights. Selecting an eligible file up to 32 MiB delivers its bytes to the browser. **Save a copy** persists a download. |
 | [Synology Photos](synology-photos.md) | Personal and Shared spaces, albums, metadata and still previews as permitted. Home can load recent items automatically. Counts cover the Photos index. | Same DSM session, separate Photos rights. Use DSM for originals and playback. A preview alone cannot establish access to native bytes. |
 | [Gather photos](README.md#gather-photos) | Up to 500 entries per tab across chosen files or folders, examples, restored records and NAS previews. The [Photos sample](README.md#try-the-photos-sample) uses bundled examples. | Selecting cloud or network files can cause a download. The tab can use local selections, examples and reopened lists in Locations. |
-| [Photo review](README.md#photo-review) | Still images in the existing Mac index, selected Gather files and inventories, requested Photos timelines and individual File Station folders. Counts keep separate occurrences. | The grid loads up to 12 previews. File Station reads require a preview request. [Mac thumbnails](global-photos.md#measuring-photo-review) have a five-minute RAM limit. Decisions, review tags and copy identifiers autosave in the host’s private state. Optional progress and album exports grant no access to files. |
+| [Photo review](README.md#photo-review) | Still images in the existing Mac index, selected Gather files and inventories, requested Photos timelines and individual File Station folders. Counts keep separate occurrences. | Up to 12 previews per page, 500 images per edit. File Station reads require a preview request. [Mac thumbnails](global-photos.md#measuring-photo-review) have a five-minute RAM limit. Flags leave files in place. |
 | [NAS previews in Gather](README.md#add-nas-previews) | Photos supplies up to 24 still previews per timeline page. File Station allows up to 12 selected stills per page, 24 Studio items per view including failures. | **Camera JPEG** uses bounded CR2 reads, including originals over 32 MiB. The Mac reads other eligible stills in full, up to 32 MiB. Leaving Gather clears NAS previews. They stay out of Locations, checksums, reconnection, saved inventories and Chat. |
+
+**[Project use in Photo review](README.md#check-project-use-and-file-decisions).**
+The Mac reader identifies project covers and returns permitted project
+aliases for a current file. It separates direct uses from the projects
+of files linked in File X-Ray. Both files must resolve in the same index.
+The related file's identity, notes and reasons stay out of that evidence.
+A changed index or project map can invalidate the listing. The
+[matching rules](public/review-projects.js)
+also use visible catalog artwork, open listings and Gather groupings in
+this tab. A disconnected inventory's saved checksum cannot establish a
+fresh match for a suggestion. No additional scan or provider query runs
+to find projects. A missing match leaves project use unresolved.
+
+**[Review progress](review-store.mjs)** saves stages, tags, flags, explicit
+project confirmations and dismissals, derived copy identifiers, location
+labels, reminders and checkpoints in `photo-review-progress.json` (mode
+`0600`). Both private dashboards check the same revision. Keep sensitive
+details out of free text. An optional progress download omits file paths,
+suggestions and access handles. **Export album picks** and **Export flagged
+list** can include names and paths. The flagged list can also include
+project evidence. All three downloads are unencrypted and remain after lock.
 
 **Save inventory** downloads an unencrypted [Gather list](public/photo-inventory.js)
 in JSON Lines format (`.jsonl`, up to 8 MiB). Keep it private. It can
@@ -295,7 +334,8 @@ permissions, project assignments or fresh check times. Saving it again
 dates a new export without rechecking the files.
 
 * **Check for matches** uses [Web Crypto](public/photo-files.js) on recognized
-  nonempty local photos, videos, RAW files and sidecars up to 32 MiB each.
+  nonempty local stills, including listed-only formats, videos, RAW files
+  and sidecars up to 32 MiB each.
   [Reconnection](README.md#save-and-reconnect-a-private-inventory) requires
   a case-sensitive relative path unique in both lists, the same size and
   a fresh full SHA-256 matching the saved value. Unmatched records stay
@@ -307,9 +347,10 @@ dates a new export without rechecking the files.
   its grouping and fresh checks. Downloads remain. See the [inventory and
   reconnection tests](gather-locations.test.mjs).
 * Locations can request the cached Mac index while showing Gather. A Mac
-  search sends its terms to the host. Gather names, paths, IDs, searches
-  and checksums stay out of dashboard requests, URLs, browser history
-  state, web storage and Chat. The matrix keeps overlapping selections separate.
+  search sends its terms to the host. Locations keeps Gather names, paths,
+  IDs, searches and checksums out of dashboard requests, URLs, browser
+  history state, web storage and Chat. Review can save the source label
+  and derived identifiers as described above. The matrix keeps overlapping selections separate.
   A saved path cannot locate a device or prove a deletion. Verify
   [NAS copies and restores](photo-inventory.md) independently.
 

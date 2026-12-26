@@ -11,8 +11,17 @@ from . import handover, readiness, writer
 from .schema import Refused, document, read_text
 
 
-MARKDOWN = MarkdownIt("commonmark").enable("table").use(footnote_plugin, inline=False, move_to_end=False)
 MAX_REFERENCES = 50_000
+
+
+def parser(archive):
+    md = MarkdownIt("commonmark").enable("table").use(footnote_plugin, inline=False, move_to_end=False)
+    if archive is not None:
+        # markdown-it normally drops file: links. Admit only recognized local
+        # reader addresses for this parse; no HTML is rendered or URI opened.
+        validate = md.validateLink
+        md.validateLink = lambda uri: validate(uri) or bool(archive.reference(uri))
+    return md
 
 
 def destination(value, path):
@@ -35,8 +44,8 @@ def destination(value, path):
     return target
 
 
-def references(fields, body):
-    for token in MARKDOWN.parse(body):
+def references(fields, body, markdown):
+    for token in markdown.parse(body):
         for child in token.children or ():
             if child.type == "link_open":
                 yield "Markdown", child.attrGet("href")
@@ -51,7 +60,7 @@ def label(value, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-def snapshot(root, successor=None):
+def snapshot(root, successor=None, *, archive=None):
     writer.check_authority(root, successor)
     readiness.require_idle(root)
     entries = readiness.inventory(root)
@@ -78,6 +87,8 @@ def snapshot(root, successor=None):
         raise Refused("The graph requires a bundle declaring OKF 0.3.")
 
     nodes, pairs = {}, {}
+    identities, citations = {}, set()
+    markdown = parser(archive)
     skipped = 0
     for path, (directory, _) in sorted(entries.items()):
         name = PurePosixPath(path).name
@@ -99,12 +110,18 @@ def snapshot(root, successor=None):
             "description": label(fields.get("description"), 500),
             "tags": [tag for item in tags[:24] if (tag := label(item, 80))] if isinstance(tags, list) else [],
         }
-        for via, value in references(fields, body):
+        if archive is not None:
+            # Check citations against the exact bytes read under this scan's
+            # lock. Neither canonical IDs nor revisions go to the browser.
+            identities[path] = (fields.get("id"), kind, writer.digest(raw))
+        for via, value in references(fields, body, markdown):
             target = destination(value, path)
             if target:
                 pairs.setdefault((path, target), set()).add(via)
-                if len(pairs) > MAX_REFERENCES:
-                    raise Refused("Graph exceeds the reference limit.")
+            elif archive is not None and (address := archive.reference(value)):
+                citations.add((nodes[path]["id"], address))
+            if len(pairs) + len(citations) > MAX_REFERENCES:
+                raise Refused("Graph exceeds the reference limit.")
 
     if readiness.inventory(root) != entries:
         raise Refused("Bundle changed while reading the graph.")
@@ -119,4 +136,9 @@ def snapshot(root, successor=None):
         elif target not in entries:
             node = nodes[source]
             node["missing"] = node.get("missing", 0) + 1
-    return {"nodes": list(nodes.values()), "links": links, "skipped": skipped}
+    result = {"nodes": list(nodes.values()), "links": links, "skipped": skipped}
+    if archive is not None:
+        archive.extend(result, identities, citations)
+        if len(result["links"]) > MAX_REFERENCES:
+            raise Refused("Graph exceeds the reference limit.")
+    return result

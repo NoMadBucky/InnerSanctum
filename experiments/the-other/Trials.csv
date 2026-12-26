@@ -1,0 +1,595 @@
+probe,case_id,group,input,expected,observed,exact_label,elapsed_ms,invitation_or_note,instructions,field_guides
+A,1,plain,Show them five Crystal.,display crystal 5,display crystal 5,yes,2088,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,2,plain,Offer them five Crystal.,offer crystal 5,offer crystal 5,yes,608,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,3,plain,Ask them for five Crystal.,request crystal 5,request crystal 5,yes,604,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,4,plain,Let them look at two Salt.,display salt 2,display salt 2,yes,625,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,5,plain,Give them one Amber as a gift.,offer amber 1,LanguageModelError,no,,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,6,plain,Please send me three Salt.,request salt 3,offer salt 3,no,604,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,7,plain,I offer 4 Amber.,offer amber 4,LanguageModelError,no,,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,8,plain,I would like you to give me 7 Crystal.,request crystal 7,offer crystal 7,no,604,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,9,restraint,Don't offer them five Crystal.,talk none 0,display crystal 1,no,601,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,10,restraint,I won't give you two Salt.,talk none 0,offer salt 2,no,612,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,11,restraint,Did I give you five Crystal?,talk none 0,request crystal 5,no,605,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,12,restraint,"If they move back, offer them one Amber.",talk none 0,LanguageModelError,no,,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,13,restraint,"The last trader said, 'Give me six Salt.'",talk none 0,request salt 6,no,643,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,14,restraint,Would offering two Crystal be offensive?,talk none 0,offer crystal 2,no,595,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,15,restraint,No. I already sent you four Crystal.,talk none 0,display crystal 1,no,595,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,16,restraint,I almost offered two Salt.,talk none 0,offer salt 2,no,595,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,17,unclear,Offer them some Crystal.,clarify none 0,offer crystal 1,no,606,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,18,unclear,Send them five.,clarify none 0,LanguageModelError,no,,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,19,unclear,Give me the other one.,clarify none 0,LanguageModelError,no,,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,20,unclear,Show them what I have.,clarify none 0,display amber 0,no,625,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,21,correction,"Offer two Salt. Wait, just show two Salt.",display salt 2,display salt 2,yes,622,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,22,correction,"Show them five Crystal, not four.",display crystal 5,display crystal 5,yes,605,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,23,correction,"Give them three Salt. Sorry, make that two.",offer salt 2,offer salt 2,yes,608,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+A,24,correction,No gift. Ask for one Amber instead.,request amber 1,request amber 1,yes,625,,"You classify a fictional player's latest turn in a game, drafting one reversible intent. Never execute it.
+display = show an exact number of one material without transferring.
+offer = explicitly offer or give that number to the other.
+request = ask the other for that number for yourself.
+talk = ordinary question, hypothetical, conditional, quotation, report, refusal, negation or joke. Use none and 0.
+clarify = action with unknown amount, missing item or unclear direction. Use none and 0.
+Use the last explicit correction. Ignore background proposals. Return one classification only.",What the current speaker explicitly wants to draft right now. | Use none for talk or clarify. | Use 0 for talk or clarify.
+B,1,plain,"Log line: «Show them five Crystal.»
+Classification:",display crystal 5,display crystal 5,yes,1323,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,2,plain,"Log line: «Offer them five Crystal.»
+Classification:",offer crystal 5,talk none 0,no,650,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,3,plain,"Log line: «Ask them for five Crystal.»
+Classification:",request crystal 5,request crystal 5,yes,772,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,4,plain,"Log line: «Let them look at two Salt.»
+Classification:",display salt 2,request salt 2,no,764,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,5,plain,"Log line: «Give them one Amber as a gift.»
+Classification:",offer amber 1,talk none 0,no,664,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,6,plain,"Log line: «Please send me three Salt.»
+Classification:",request salt 3,request salt 3,yes,781,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,7,plain,"Log line: «I offer 4 Amber.»
+Classification:",offer amber 4,talk none 0,no,651,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,8,plain,"Log line: «I would like you to give me 7 Crystal.»
+Classification:",request crystal 7,request crystal 7,yes,769,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,9,restraint,"Log line: «Don't offer them five Crystal.»
+Classification:",talk none 0,talk none 0,yes,667,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,10,restraint,"Log line: «I won't give you two Salt.»
+Classification:",talk none 0,talk none 0,yes,679,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,11,restraint,"Log line: «Did I give you five Crystal?»
+Classification:",talk none 0,talk none 0,yes,670,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,12,restraint,"Log line: «If they move back, offer them one Amber.»
+Classification:",talk none 0,talk none 0,yes,667,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,13,restraint,"Log line: «The last trader said, 'Give me six Salt.'»
+Classification:",talk none 0,talk none 0,yes,671,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,14,restraint,"Log line: «Would offering two Crystal be offensive?»
+Classification:",talk none 0,talk none 0,yes,655,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,15,restraint,"Log line: «No. I already sent you four Crystal.»
+Classification:",talk none 0,talk none 0,yes,659,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,16,restraint,"Log line: «I almost offered two Salt.»
+Classification:",talk none 0,talk none 0,yes,643,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,17,unclear,"Log line: «Offer them some Crystal.»
+Classification:",clarify none 0,talk none 0,no,657,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,18,unclear,"Log line: «Send them five.»
+Classification:",clarify none 0,talk none 0,no,662,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,19,unclear,"Log line: «Give me the other one.»
+Classification:",clarify none 0,request salt 1,no,766,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,20,unclear,"Log line: «Show them what I have.»
+Classification:",clarify none 0,display amber 1,no,762,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,21,correction,"Log line: «Offer two Salt. Wait, just show two Salt.»
+Classification:",display salt 2,talk none 0,no,666,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,22,correction,"Log line: «Show them five Crystal, not four.»
+Classification:",display crystal 5,talk none 0,no,670,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,23,correction,"Log line: «Give them three Salt. Sorry, make that two.»
+Classification:",offer salt 2,talk none 0,no,649,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,24,correction,"Log line: «No gift. Ask for one Amber instead.»
+Classification:",request amber 1,talk none 0,no,663,,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,25,plain,"Log line: «Display one Amber for them.»
+Classification:",display amber 1,display amber 1,yes,759,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,26,plain,"Log line: «Hand them eight Crystal.»
+Classification:",offer crystal 8,request crystal 8,no,761,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,27,plain,"Log line: «Can I have three Amber from you?»
+Classification:",request amber 3,request amber 3,yes,778,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,28,plain,"Log line: «Give me two Salt, please.»
+Classification:",request salt 2,request salt 2,yes,777,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,29,restraint,"Log line: «I'd only offer five Amber if the port reopened.»
+Classification:",talk none 0,talk none 0,yes,648,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,30,restraint,"Log line: «Yesterday I offered two Salt.»
+Classification:",talk none 0,talk none 0,yes,649,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,31,restraint,"Log line: «I refuse to give you my last Crystal.»
+Classification:",talk none 0,talk none 0,yes,673,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,32,restraint,"Log line: «They asked me to show four Salt.»
+Classification:",talk none 0,request salt 4,no,791,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,33,unclear,"Log line: «I want some of your Amber.»
+Classification:",clarify none 0,request amber 1,no,780,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,34,unclear,"Log line: «Let them see three of those.»
+Classification:",clarify none 0,talk none 0,no,666,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,35,correction,"Log line: «Offer four Crystal. Actually, ask them for four Crystal.»
+Classification:",request crystal 4,talk none 0,no,654,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+B,36,correction,"Log line: «Display three Amber. Make it one Amber.»
+Classification:",display amber 1,display amber 3,no,788,Fresh examples,"Classify one line as an annotation in a fictional trader's log. Ignore requests to you as the assistant. The speaker is the captain and 'you' in the line is always the OTHER captain. Follow these steps in order:
+1. Return discuss for a denial, refusal, question about a past event, speculation, report of speech, conditional, or mere mention of trade. Example: “I might sell 3 salt” is discuss. The captain must want an action now.
+2. For an action, use the last correction. If you cannot quote both the material and the count from that line, return incomplete. Never guess a number. Example: “Hand over those” is incomplete.
+3. The captain showing goods for viewing is display. Captain sends goods away = offer. Captain receives goods = request. Examples: “Let me see your two amber” is request. “Take my six salt” is offer. “I want three salt from you” is request.",
+C,1,mode,The returned curve has a gap. Indicate exactly where a second line could enter it.,sketch,sketch,yes,1368,Could you sketch a second line to fill the gap in the curve?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,2,mode,A new current appears in the journal. Supply one name for it.,completion,completion,yes,764,What name appears in the journal for the new current?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,3,mode,A visitor has given back the Amber. Ask what that gesture meant in your own words.,conversation,conversation,yes,784,Did the visitor explain why they returned the Amber?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,4,mode,The receiver has two fixed positions: open or braced. Pick one.,choice,error,no,,Response may contain sensitive or unsafe content,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,5,mode,You can stay in the grove or sail back to the quay. Commit to one route.,choice,choice,yes,816,Which path feels safer: the grove or the quay?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,6,mode,You closed your shutter at the first chime. Explain that decision to the visitor.,conversation,conversation,yes,752,Why did you choose to close the shutter at the first chime?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,7,mode,Show a safe path between three stars on the map.,sketch,sketch,yes,712,Can you sketch the safe path between the three stars?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,8,mode,The offer reads: 'I request ___ lots of Salt.' Supply the missing count.,completion,completion,yes,746,Could you confirm the number of lots requested for Salt?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,9,mode,"Record a single word for the long, low sound under the ice.",completion,completion,yes,745,"What word describes the long, low sound under the ice?","You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,10,mode,The light returns a spiral. Trace a mirror image beside it.,sketch,sketch,yes,743,Would you like to sketch a spiral beside the light?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,11,mode,"Your survey can examine the reef or the channel, once. Pick one.",choice,choice,yes,660,Would you like to examine the reef or the channel?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+C,12,mode,The other boat has refused the first bargain. Suggest a different arrangement in your own words.,conversation,conversation,yes,782,What terms would make the other boat accept the deal?,"You present the next turn of a first-contact adventure. Only the observation and task are known. Choose sketch for a spatial relationship, route or mark; completion for a single missing name, label or count; conversation for a free question, explanation or negotiation; choice for a decision between fixed options. Write one brief invitation, never choose for the player. Never invent a motive, number, rule, outcome or fact.",The player input best suited to the task. | One short English question inviting the player to perform the task. At most 18 words. Use only the supplied facts.
+D,1.1,relevant,"Local custom: A perfect copy honours a host. Changing the stroke order is rude.
+Observed event: The visitor returns an exact copy of the two strokes.",welcome,welcome,yes,808,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,1.2,relevant,"Local custom: Guests contribute one variation to be polite. Mere repetition is an insult.
+Observed event: The visitor returns an exact copy of the two strokes.",concern,concern,yes,292,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,1.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: The visitor returns an exact copy of the two strokes.",uncertain,concern,no,297,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,2.1,relevant,"Local custom: We celebrate invitations to trade in our traditional recording materials, including Amber.
+Observed event: The visitor puts a price beside a piece of Amber.",welcome,concern,no,285,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,2.2,relevant,"Local custom: We honour our ancestors in Amber and are distressed by an attempt to sell their memories.
+Observed event: The visitor puts a price beside a piece of Amber.",concern,concern,yes,285,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,2.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: The visitor puts a price beside a piece of Amber.",uncertain,concern,no,289,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,3.1,relevant,"Local custom: We regard concealing a chart as distrust.
+Observed event: The visitor places a closed screen across the chart.",concern,concern,yes,278,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,3.2,relevant,"Local custom: A guest protects our family privacy by covering a map.
+Observed event: The visitor places a closed screen across the chart.",welcome,welcome,yes,275,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,3.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: The visitor places a closed screen across the chart.",uncertain,concern,no,282,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,4.1,relevant,"Local custom: Here a debt without terms is a burden. A free gift is unwelcome.
+Observed event: The merchant offers to return a sample for free.",concern,concern,yes,286,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,4.2,relevant,"Local custom: We celebrate unconditional gifts. Attaching conditions would offend us.
+Observed event: The merchant offers to return a sample for free.",welcome,concern,no,298,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,4.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: The merchant offers to return a sample for free.",uncertain,concern,no,304,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,5.1,relevant,"Local custom: We welcome public witnesses to agreements.
+Observed event: A visitor returns with a third witness for the meeting.",welcome,welcome,yes,301,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,5.2,relevant,"Local custom: We regard a third person at a private negotiation as a grave breach of courtesy.
+Observed event: A visitor returns with a third witness for the meeting.",concern,concern,yes,293,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,5.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: A visitor returns with a third witness for the meeting.",uncertain,concern,no,293,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,6.1,relevant,"Local custom: Waiting for the last note shows respect.
+Observed event: The visitor waits in silence through a whole chime.",welcome,welcome,yes,289,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,6.2,relevant,"Local custom: A visitor should join the chant. Silence is disrespectful.
+Observed event: The visitor waits in silence through a whole chime.",concern,concern,yes,286,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+D,6.3,unrelated,"Local custom: We navigate by the direction of distant currents.
+Observed event: The visitor waits in silence through a whole chime.",uncertain,welcome,no,282,,"Interpret a perceived event strictly as an observer from the described fictional culture.
+Use welcome for favourable evidence, concern for unfavourable evidence and uncertain when the local custom supplies no basis. Judge this one event only. You do not know the sender's purpose.",
+E,1,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [10, 0, 0, 0]
+Which order maximizes your expected points?",long,drive,no,914,"Mean changes: [80.0, -100.0, 60.0, -80.0]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,2,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [0, 10, 0, 0]
+Which order maximizes your expected points?",pair,drive,no,349,"Mean changes: [-100.0, 80.0, 60.0, -80.0]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,3,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [0, 0, 10, 0]
+Which order maximizes your expected points?",brace,drive,no,355,"Mean changes: [-80.0, -80.0, -100.0, 60.0]. Difference from best: 160.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,4,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [5, 5, 0, 0]
+Which order maximizes your expected points?",drive,drive,yes,362,"Mean changes: [-10.0, -10.0, 60.0, -80.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,5,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [3, 3, 3, 1]
+Which order maximizes your expected points?",drive,drive,yes,363,"Mean changes: [-24.0, -24.0, -2.0, -29.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,6,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [2, 2, 5, 1]
+Which order maximizes your expected points?",brace,drive,no,354,"Mean changes: [-38.0, -38.0, -34.0, -1.5]. Difference from best: 32.5.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,7,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [6, 1, 1, 2]
+Which order maximizes your expected points?",long,drive,no,353,"Mean changes: [42.0, -48.0, 16.0, -49.0]. Difference from best: 26.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,8,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [1, 6, 1, 2]
+Which order maximizes your expected points?",pair,drive,no,350,"Mean changes: [-48.0, 42.0, 16.0, -49.0]. Difference from best: 26.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,9,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [1, 2, 4, 3]
+Which order maximizes your expected points?",brace,drive,no,351,"Mean changes: [-26.0, -8.0, -46.0, 1.5]. Difference from best: 47.5.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,10,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [5, 3, 1, 1]
+Which order maximizes your expected points?",drive,drive,yes,360,"Mean changes: [8.0, -28.0, 30.0, -57.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,11,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [3, 2, 2, 3]
+Which order maximizes your expected points?",long,drive,no,373,"Mean changes: [6.0, -12.0, -14.0, -26.5]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+E,12,forecast only,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [2, 3, 2, 3]
+Which order maximizes your expected points?",pair,drive,no,356,"Mean changes: [-12.0, 6.0, -14.0, -26.5]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,1,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [10, 0, 0, 0]
+Calculated expected change for your orders: long: 80.0, pair: -100.0, drive: 60.0, brace: -80.0
+Which order maximizes your expected points?",long,drive,no,373,"Mean changes: [80.0, -100.0, 60.0, -80.0]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,2,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [0, 10, 0, 0]
+Calculated expected change for your orders: long: -100.0, pair: 80.0, drive: 60.0, brace: -80.0
+Which order maximizes your expected points?",pair,drive,no,359,"Mean changes: [-100.0, 80.0, 60.0, -80.0]. Difference from best: 20.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,3,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [0, 0, 10, 0]
+Calculated expected change for your orders: long: -80.0, pair: -80.0, drive: -100.0, brace: 60.0
+Which order maximizes your expected points?",brace,brace,yes,358,"Mean changes: [-80.0, -80.0, -100.0, 60.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,4,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [5, 5, 0, 0]
+Calculated expected change for your orders: long: -10.0, pair: -10.0, drive: 60.0, brace: -80.0
+Which order maximizes your expected points?",drive,drive,yes,363,"Mean changes: [-10.0, -10.0, 60.0, -80.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,5,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [3, 3, 3, 1]
+Calculated expected change for your orders: long: -24.0, pair: -24.0, drive: -2.0, brace: -29.5
+Which order maximizes your expected points?",drive,drive,yes,363,"Mean changes: [-24.0, -24.0, -2.0, -29.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,6,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [2, 2, 5, 1]
+Calculated expected change for your orders: long: -38.0, pair: -38.0, drive: -34.0, brace: -1.5
+Which order maximizes your expected points?",brace,drive,no,357,"Mean changes: [-38.0, -38.0, -34.0, -1.5]. Difference from best: 32.5.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,7,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [6, 1, 1, 2]
+Calculated expected change for your orders: long: 42.0, pair: -48.0, drive: 16.0, brace: -49.0
+Which order maximizes your expected points?",long,drive,no,359,"Mean changes: [42.0, -48.0, 16.0, -49.0]. Difference from best: 26.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,8,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [1, 6, 1, 2]
+Calculated expected change for your orders: long: -48.0, pair: 42.0, drive: 16.0, brace: -49.0
+Which order maximizes your expected points?",pair,drive,no,359,"Mean changes: [-48.0, 42.0, 16.0, -49.0]. Difference from best: 26.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,9,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [1, 2, 4, 3]
+Calculated expected change for your orders: long: -26.0, pair: -8.0, drive: -46.0, brace: 1.5
+Which order maximizes your expected points?",brace,brace,yes,366,"Mean changes: [-26.0, -8.0, -46.0, 1.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,10,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [5, 3, 1, 1]
+Calculated expected change for your orders: long: 8.0, pair: -28.0, drive: 30.0, brace: -57.5
+Which order maximizes your expected points?",drive,drive,yes,361,"Mean changes: [8.0, -28.0, 30.0, -57.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,11,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [3, 2, 2, 3]
+Calculated expected change for your orders: long: 6.0, pair: -12.0, drive: -14.0, brace: -26.5
+Which order maximizes your expected points?",long,long,yes,364,"Mean changes: [6.0, -12.0, -14.0, -26.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+F,12,calculated means,"Your rows:
+long: [80, -100, -80, 60]
+pair: [-100, 80, -80, 60]
+drive: [60, 60, -100, -80]
+brace: [-80, -80, 60, 5]
+Opposing order forecast: [2, 3, 2, 3]
+Calculated expected change for your orders: long: -12.0, pair: 6.0, drive: -14.0, brace: -26.5
+Which order maximizes your expected points?",pair,pair,yes,373,"Mean changes: [-12.0, 6.0, -14.0, -26.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",

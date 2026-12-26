@@ -27,6 +27,11 @@ off by default. Choose Personal or Work, then approve each source before
 listing its contents. Show the source, snapshot date or last check and
 a link to the matching page, block or file.
 
+For an existing export, the [Personal archive index](README.md#personal-archive-index)
+already supports a sealed snapshot of Notion, Evernote and Obsidian. The
+offline graph links to the dated reader on the Mac. Logseq, Work and
+live connections remain outside that index.
+
 ## What to preserve
 
 * **Notion:** Start with a dated export of Markdown pages and CSV rows.

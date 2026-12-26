@@ -120,6 +120,56 @@ def send_remote(tv, action, value, *, homatics=False):
         raise Unavailable
 
 
+async def living_room(tv, command):
+    """Only fixed shortcuts on the already paired connection."""
+    if command.get("confirm") is not True or tv._transport.is_closing():
+        raise Unavailable
+    if command["action"] == "movieNight":
+        if "APP_LINK" not in device.features(tv) or tv.is_on is None:
+            raise Unavailable
+        if not tv.is_on:
+            send_remote(tv, "WAKEUP", None)
+            for _ in range(20):
+                await asyncio.sleep(0.2)
+                if tv.is_on:
+                    break
+            if not tv.is_on or tv._transport.is_closing():
+                raise Unavailable
+        send_remote(tv, "launch", "com.plexapp.android")
+        return
+    number = command.get("value")
+    if command["action"] != "channel" or not isinstance(number, str) or not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,4})?", number):
+        raise Unavailable
+    # Android can report the initial foreground app just after remote_start.
+    # Once focus is known, even a brief loss between two keys ends the entry.
+    app = "com.silicondust.view"
+    lost = False
+
+    def foreground(value):
+        nonlocal lost
+        if value != app:
+            lost = True
+
+    def power(value):
+        nonlocal lost
+        if value is not True:
+            lost = True
+
+    tv.add_current_app_updated_callback(foreground)
+    tv.add_is_on_updated_callback(power)
+    try:
+        if tv.is_on is True and tv.current_app == "":
+            await asyncio.sleep(0.2)
+        for key in [*number, "ENTER"]:
+            if lost or tv.current_app != app or tv.is_on is not True or tv._transport.is_closing():
+                raise Unavailable
+            send_remote(tv, "PERIOD" if key == "." else key, None)
+            await asyncio.sleep(0.12)
+    finally:
+        tv.remove_is_on_updated_callback(power)
+        tv.remove_current_app_updated_callback(foreground)
+
+
 def cast_info(cast):
     from pychromecast.controllers import media as commands
 
@@ -296,6 +346,11 @@ def cast_request(config, command, usage, sender=None):
 async def run(command, sender=None, store=device.STORE):
     config = device.load(store)
     action = command["action"]
+    # Dashboard requests carry the startup pairing over the private pipe.
+    # Standalone projector clients predate this check and read their own pin.
+    if "paired" in command or action in ("movieNight", "channel"):
+        if command.get("paired") != {key: config[key] for key in ("host", "peer", "receiver")}:
+            raise device.DeviceError("Remote pairing changed.")
     if store == device.HOMATICS and (action.startswith("TV_INPUT") or action in (
             "tour", "wakeLan", "BRIGHTNESS_DOWN", "BRIGHTNESS_UP", "TV_ZOOM_MODE", "3D_MODE")):
         raise Unavailable
@@ -312,7 +367,10 @@ async def run(command, sender=None, store=device.STORE):
     result = {"usage": usage, "address": config["host"]}
     try:
         await device.connect(tv, config)
-        if action in ("text", "launch") or action.upper() == action:
+        if action in ("movieNight", "channel"):
+            await living_room(tv, command)
+            await asyncio.sleep(0.12)
+        elif action in ("text", "launch") or action.upper() == action:
             if action == "text":
                 await asyncio.sleep(0.1)  # Accept the focused field's IME counters.
             send_remote(tv, action, command.get("value"), homatics=store == device.HOMATICS)
@@ -324,6 +382,10 @@ async def run(command, sender=None, store=device.STORE):
                 if action != "status":
                     raise
                 result.update(cast=None, privacy=None)
+        # The pinned library silently discards buffered keys on a closing
+        # socket. Don't report a successful send if we already lost it.
+        if action in ("movieNight", "channel", "launch") and tv._transport.is_closing():
+            raise Unavailable
         usage["remote"] = traffic(tv._transport.get_extra_info("socket"))
         result["remote"] = remote_info(tv)
         return result

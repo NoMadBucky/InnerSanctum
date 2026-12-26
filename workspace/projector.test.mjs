@@ -23,6 +23,7 @@ test('projector accepts explicit controls and requires the displayed Cast sessio
   }
   for (const cmd of [
     { action: 'text', value: 'hello' }, { action: 'launch', value: 'org.example.app', confirm: true },
+    { action: 'movieNight', confirm: true }, { action: 'channel', confirm: true, value: '5.1', station: 'News' },
     { action: 'load', value: 'https://media.example.org/a.mp4', type: 'video/mp4', session, confirm: true },
     { action: 'tour', session, confirm: true },
     { action: 'tour', session, confirm: true, value: 'winter' },
@@ -36,6 +37,13 @@ test('projector accepts explicit controls and requires the displayed Cast sessio
   ]) assert.ok(validCommand(cmd), cmd.action)
   for (const cmd of [
     { action: 'status', host: '192.0.2.10' }, { action: 'pair' }, { action: 'forget' },
+    { action: 'movieNight' }, { action: 'movieNight', value: 'org.example.app', confirm: true },
+    { action: 'movieNight', confirm: true, paired: {} },
+    { action: 'channel', value: '4.2', station: 'News' }, { action: 'channel', value: '4.2', confirm: true },
+    { action: 'channel', value: '4.2', station: 'News', confirm: true, host: '192.168.1.4' },
+    ...[null, 5, '', '   ', 'X'.repeat(65)].map(station => ({ action: 'channel', value: '5.1', station, confirm: true })),
+    ...[5.1, '', 'A', '4..2', '0.00000', '5.1\n', '１２', '1;ENTER', null]
+      .map(value => ({ action: 'channel', value, station: 'News', confirm: true })),
     { action: 'constructor' }, { action: 'CAMERA' }, { action: 'text', value: '\n' },
     { action: 'launch', value: 'file:///private', confirm: true }, { action: 'volume', value: 51, session },
     { action: 'volume', value: 101, session, confirm: true }, { action: 'POWER', confirm: 'true' },
@@ -53,6 +61,48 @@ test('projector accepts explicit controls and requires the displayed Cast sessio
       'https://tv.local/foo', 'http://example.org/foo', 'https://0x7f000001/', 'javascript:alert(1)']
       .map(value => ({ action: 'load', type: 'video/mp4', value, session, confirm: true })),
   ]) assert.equal(validCommand(cmd), false, cmd.action)
+})
+
+test('the paired remote serializes station checks with commands and stops on cancellation or lost approval', async () => {
+  const calls = []
+  const source = projectorSource(async command => { calls.push(command); return {} })
+  const job = new AbortController()
+  const command = { action: 'channel', confirm: true, value: '5.1', station: 'News' }
+  assert.equal((await source(command, job.signal)).status, 409)
+  assert.equal((await source(command, job.signal, () => false)).result.error, 'tuner')
+  assert.equal((await source({ ...command, value: 'err' }, job.signal, assert.fail)).status, 400)
+  const next = Promise.withResolvers()
+  const sending = source(command, job.signal, () => next.promise)
+  assert.equal((await source({ action: 'status' }, job.signal)).status, 409)
+  job.abort()
+  next.resolve(true)
+  await assert.rejects(sending, { name: 'AbortError' })
+  assert.deepEqual(calls, [])
+  assert.equal((await source(command, new AbortController().signal, (n, name) => n === '5.1' && name === 'News')).status, 200)
+  assert.deepEqual(calls, [{ action: 'channel', confirm: true, value: '5.1' }])
+})
+
+test('a changed Android pairing blocks Movie Night and in-flight station selections on either screen', async () => {
+  const signal = new AbortController().signal
+  const station = { action: 'channel', value: '7.1', station: 'Arts', confirm: true }
+  for (const target of [undefined, 'homatics']) {
+    let config = { target, host: '192.168.1.42', peer: 'a'.repeat(64), receiver: '11111111-aaaa-bbbb-cccc-222222222222' }
+    const readConfig = () => config
+    if (!target) {
+      for (const change of [{ target: 'homatics' }, { peer: '' }, { host: '127.0.0.1' }, { receiver: 'other' }]) {
+        assert.equal(projectorSource(assert.fail, () => ({ ...config, ...change })), undefined)
+      }
+    }
+    const source = target ? homaticsSource({ run: assert.fail, readConfig }) : projectorSource(assert.fail, readConfig)
+    const result = await source(station, signal, async () => {
+      config = { ...config, peer: 'b'.repeat(64) }
+      return true
+    })
+    assert.equal(result.result.error, 'identity')
+    assert.equal((await source({ action: 'movieNight', confirm: true }, signal)).result.error, 'identity')
+    config = null
+    assert.equal((await source(station, signal, assert.fail)).result.error, 'identity')
+  }
 })
 
 test('the movie listener serves only the approved file to its one client and counts byte ranges', async t => {
