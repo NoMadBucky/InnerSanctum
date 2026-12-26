@@ -167,8 +167,8 @@ sample weather. Append `--genealogy` to open the tree first.
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
 to the private Tailscale address. Home Hub starts here when Homatics,
-Wave Plus or Oasis is configured. Both dashboards use the Mac's pairings, gateway
-and saved readings. No pairing or Bluetooth permission is needed on a phone.
+Wave Plus, Oasis, Nest or Google Home is configured. Both dashboards share
+the Mac's device connections. No pairing or Bluetooth permission is needed on a phone.
 
 - Choose **Temperature**, **Humidity**, **CO₂** or **Radon · 24 h** to open
   that chart. [Indoor air](airthings/README.md) also shows VOCs, pressure
@@ -184,6 +184,9 @@ and saved readings. No pairing or Bluetooth permission is needed on a phone.
   for playback, the pattern queue, drawing speed and lighting. **Open
   Oasis Control** in the house details or the remote opens the official
   web app.
+- **Nest thermostat** shows temperature, humidity, HVAC state and available
+  controls. **Google Home** chooses an approved speaker or display and
+  adjusts its volume or mute. See the [Google device guide](nest/README.md).
 - **Outside** selects the house in Conditions. **Network** opens the
   gateway list. Both share the dashboard's existing checks.
 - **Devices & plans** lists the configured sources. **Other devices to

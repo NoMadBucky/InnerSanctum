@@ -6,7 +6,8 @@ import { privateJSON } from './preferences.mjs'
 
 const catalog = JSON.parse(readFileSync(new URL('./oasis/catalog.json', import.meta.url), 'utf8'))
 const queueLimit = 40
-const drawSpeeds = [100, 400]
+// The Side Table reports the wider speed scale used by the LAN protocol.
+const drawSpeeds = [200, 1000]
 const autoplay = [[0, 'Immediately'], [1, 'Off'], [2, '5 minutes'], [3, '10 minutes'],
   [4, '30 minutes'], [6, '1 hour'], [7, '6 hours'], [8, '12 hours'], [5, '24 hours']]
 const playback = {

@@ -12,7 +12,6 @@ import ssl
 import struct
 import sys
 import threading
-from uuid import UUID
 
 import device
 
@@ -252,9 +251,7 @@ def send_cast(cast, command):
 
 
 def cast_request(config, command, usage, sender=None):
-    import pychromecast
     from pychromecast.config import APP_MEDIA_RECEIVER
-    from pychromecast.models import CastInfo, HostServiceInfo
     from pychromecast.response_handler import WaitResponse
 
     host = config["host"]
@@ -262,8 +259,7 @@ def cast_request(config, command, usage, sender=None):
         raise Unavailable
     device.check_receiver(host, config["receiver"])
     options = read_privacy(config, usage) if command["action"] == "status" else None
-    target = CastInfo({HostServiceInfo(host, 8009)}, UUID(config["receiver"]), None, None, host, 8009, "cast", None)
-    cast = pychromecast.Chromecast(target, tries=1, timeout=3, retry_wait=0.2)
+    cast = device.cast_client(host, config["receiver"])
     try:
         cast.wait(timeout=3)
         if "urn:x-cast:com.google.cast.media" in cast.status.namespaces:

@@ -36,7 +36,7 @@ export function gatewayHints(devices) {
   })
 }
 
-export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis }) {
+export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome }) {
   const cover = document.getElementById('expand-place')
   const scene = document.getElementById('place')
   const detail = scene.querySelector('.place-detail')
@@ -97,15 +97,22 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(button)
     }
   }
-  if (oasis) {
-    const row = group('house-remotes')
-    const button = action('', oasis.open, 'levels')
-    const text = element('span')
-    text.append(element('strong', 'Oasis Side Table'), element('small', 'Sand patterns & lighting'))
-    button.className = 'pj-launch'
-    button.setAttribute('aria-label', 'Oasis Side Table')
-    button.append(text)
-    row.append(button)
+  if (oasis || nest || googleHome) {
+    const row = group('house-remotes house-extra-remotes')
+    for (const [source, name, hint, glyph] of [
+      [oasis, 'Oasis Side Table', 'Sand patterns & lighting', 'levels'],
+      [nest, 'Nest thermostat', 'Temperature & climate', 'thermostat'],
+      [googleHome, 'Google Home', 'Speaker & display volume', 'speaker'],
+    ]) {
+      if (!source) continue
+      const button = action('', source.open, glyph)
+      const text = element('span')
+      text.append(element('strong', name), element('small', hint))
+      button.className = 'pj-launch'
+      button.setAttribute('aria-label', name)
+      button.append(text)
+      row.append(button)
+    }
   }
   const outside = element('strong'), station = element('small')
   const count = element('strong'), lastCheck = element('small')
@@ -146,6 +153,8 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   if (homatics) connected.append(entry('Homatics Dongle Q', 'Paired · Streaming', 'Android TV Remote and Google Cast · Status on open.'))
   if (projector) connected.append(entry('Projector', 'Paired · Display', 'Android TV Remote and Google Cast · Status on open.'))
   if (oasis) connected.append(entry('Oasis Side Table', 'Local · Sand art', 'Status on open. Controls use the table confirmed on the Mac.'))
+  if (nest) connected.append(entry('Nest thermostat', 'Google Device Access', 'Reads the approved thermostat on open.'))
+  if (googleHome) connected.append(entry('Google Home', 'Local · Google Cast', 'Volume and mute for confirmed speakers and displays.'))
   if (data.networkDevices) connected.append(entry('Gateway', 'Local · Read only', 'Device list on sign-in. Traffic sampling starts on request.'))
   if (data.weather) connected.append(entry('Outdoor weather', 'Regional · Read only', 'Nearby NWS station and Open-Meteo forecast.'))
   sources.append(element('h3', 'Data sources'), connected)

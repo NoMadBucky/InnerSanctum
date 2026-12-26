@@ -14,8 +14,10 @@ import { createChat, projectPage } from './chat.mjs'
 import { cloudflareSource } from './cloudflare.mjs'
 import { containerSource } from './containers.mjs'
 import { FinanceRateLimit, dashboardFinance } from './finance.mjs'
+import { googleHomeSource } from './google-home.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
+import { nestSource } from './nest.mjs'
 import { networkDeviceSource } from './network-devices.mjs'
 import { oasisSource } from './oasis.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
@@ -42,6 +44,7 @@ const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
   ['/home.js', ['text/javascript', read('public/home.js')]],
+  ['/home-devices.js', ['text/javascript', read('public/home-devices.js')]],
   ['/house.js', ['text/javascript', read('public/house.js')]],
   ['/house.css', ['text/css', read('public/house.css')]],
   ['/airthings.js', ['text/javascript', read('public/airthings.js')]],
@@ -142,7 +145,7 @@ async function body(request, limit = 65_536) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/projector', '/homatics', '/indoor-air', '/oasis',
+  '/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home',
   '/weather', '/genealogy', '/finance', '/knowledge',
   '/containers', '/network-devices', '/route-health', '/gramps', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress', '/tasks', '/universe',
@@ -209,7 +212,7 @@ function placeArtwork(directory) {
   return { images, house, views }
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector, homatics, airthings, oasis,
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector, homatics, airthings, oasis, nest, googleHome,
   networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
@@ -247,7 +250,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     const session = grants.get(headers['x-workspace-grant'])
     if (!session || session.expires <= Date.now()) throw new Denied()
   }
-  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : url === '/oasis' ? 2048 : undefined)
+  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : ['/oasis', '/nest', '/google-home'].includes(url) ? 2048 : undefined)
   response.setHeader('Content-Type', 'application/json')
   if (privateRoutes.has(url)) {
     const { grant, id } = input
@@ -266,7 +269,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       },
     })
     if (['/containers', '/network-devices', '/route-health', '/gramps', '/genealogy', '/weather', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
-       '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air', '/oasis', '/finance', '/knowledge'].includes(url)) {
+       '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air',
+       '/oasis', '/nest', '/google-home', '/finance', '/knowledge'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -283,9 +287,10 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           check()
           return response.writeHead(200).end(JSON.stringify(history))
         }
-        if (url === '/oasis') {
-          if (!oasis) return response.writeHead(404).end()
-          const reply = await oasis(input, job)
+        if (url === '/oasis' || url === '/nest' || url === '/google-home') {
+          const source = url === '/oasis' ? oasis : url === '/nest' ? nest : googleHome
+          if (!source) return response.writeHead(404).end()
+          const reply = await source(input, job)
           check()
           return response.writeHead(reply.status).end(JSON.stringify(reply.result))
         }
@@ -513,6 +518,8 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     homatics: homatics ? { traffic: !!networkDevices?.lan?.wifi } : undefined,
     airthings: airthings ? true : undefined,
     oasis: oasis?.available() ? true : undefined,
+    nest: nest?.available() ? true : undefined,
+    googleHome: googleHome?.devices(),
     genealogy: !!genealogy, genealogyKeychain: !!genealogy?.supportsKeychain,
     verifiedTree: genealogy || gramps ? verifiedTree : undefined, weather: !!weather,
     bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
@@ -576,6 +583,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
     projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(), oasis: oasisSource(directory),
+    nest: nestSource(directory), googleHome: googleHomeSource(directory),
     finance: dashboardFinance(directory, name), knowledge: knowledgeSource(directory),
     gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),

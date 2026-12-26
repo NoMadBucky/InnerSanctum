@@ -65,6 +65,15 @@ def check_homatics(host, receiver):
         conn.close()
 
 
+def cast_client(host, receiver):
+    from pychromecast import Chromecast
+    from pychromecast.models import CastInfo, HostServiceInfo
+
+    target = CastInfo({HostServiceInfo(host, 8009)}, UUID(receiver), None, None,
+                      host, 8009, "cast", None)
+    return Chromecast(target, tries=1, timeout=3, retry_wait=0.2)
+
+
 def load(store=STORE):
     directory = store.lstat()
     if not stat.S_ISDIR(directory.st_mode) or directory.st_uid != os.getuid() or directory.st_mode & 0o077:

@@ -22,9 +22,11 @@ import { buildConnections } from './connections.mjs'
 import { containerSource } from './containers.mjs'
 import { FinanceRateLimit, financeSource } from './finance.mjs'
 import { genealogySource, grampsStatus } from './gramps.mjs'
+import { googleHomeSource } from './google-home.mjs'
 import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
+import { nestCredential, nestSource } from './nest.mjs'
 import { oasisSource } from './oasis.mjs'
 import { planning } from './planning.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
@@ -78,7 +80,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
-    await fetch(origin + '/house.js'), await fetch(origin + '/house.css'),
+    await fetch(origin + '/house.js'), await fetch(origin + '/house.css'), await fetch(origin + '/home-devices.js'),
     await fetch(origin + '/oasis.js'), await fetch(origin + '/oasis.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
     await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
@@ -126,6 +128,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/trending', '/trending.mjs', '/canon-ranges.mjs', '/canon-ranges.test.mjs', '/canon-stream.mjs', '/canon-fixture.mjs',
     '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
     '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem', '/oasis', '/oasis.mjs', '/oasis.json', '/oasis/catalog.json',
+    '/nest', '/nest.mjs', '/nest.json', '/nest/setup.mjs', '/google-home', '/google-home.mjs', '/google-home.json', '/projector/google-home.py',
     '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
     '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
     '/projector', '/projector.mjs', '/projector-tour.mjs', '/projector/loop.mjs', '/projector/controller.py', '/projector/device.py', '/device.json', '/key.pem',
@@ -157,7 +160,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
-  for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
+  for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
     '/genealogy', '/gramps', '/weather', '/finance', '/knowledge',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
@@ -277,7 +280,7 @@ test('the catalog keeps distinct projects in a shared checkout and lists only ap
     'workspace/library-design.md', 'workspace/data-sources.md',
     'workspace/graph-research.md', 'workspace/finance.md',
     'workspace/knowledge-sources.md', 'workspace/mailbox.md', 'workspace/logic-pro.md',
-    'workspace/local-llm.md', 'workspace/home-assistant.md',
+    'workspace/local-llm.md', 'workspace/home-assistant.md', 'workspace/oasis/README.md', 'workspace/nest/README.md',
     'docs/3d-home.md', 'docs/home-design.md', 'docs/subkey-storage.md',
     '../MuskyTheory/docs/pilot.md', 'experiments/barrys-bijou/README.md', 'experiments/lounge/README.md',
   ])
@@ -1599,6 +1602,70 @@ test('Home Hub: Oasis opens one confirmed table and controls the queue and light
   await click('Lock')
   assert.equal((await post(origin, '/oasis', { grant, action: 'status' })).status, 403)
   assert.doesNotMatch(await page.content(), /Pattern #630001|192\.168\.1\.73|02:00:00:00:00:19/)
+})
+
+test('Home Hub: Nest reads and sets the confirmed target and Google Home selects a local speaker', browserOptions, async t => {
+  const project = 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb', device = 'house-fixture'
+  const trait = 'sdm.devices.traits.'
+  const nestCalls = [], castCalls = []
+  let heat = 20, volume = 19
+  const nest = nestSource(null, { readConfig: () => ({ project, device, control: true }),
+    key: { read: async () => nestCredential({ project, client: '1234-example.apps.googleusercontent.com',
+      secret: 'fixture-secret', refresh: 'fixture-refresh' }) },
+    get: async (url, init) => {
+      nestCalls.push(url)
+      if (url.endsWith('/token')) return Response.json({ access_token: 'fixture-access', expires_in: 3500 })
+      if (url.endsWith(':executeCommand')) {
+        const { command, params } = JSON.parse(init.body)
+        assert.equal(command, 'sdm.devices.commands.ThermostatTemperatureSetpoint.SetHeat')
+        heat = params.heatCelsius
+        return Response.json({})
+      }
+      return Response.json({ name: `enterprises/${project}/devices/${device}`, type: 'sdm.devices.types.THERMOSTAT', traits: {
+        [trait + 'Connectivity']: { status: 'ONLINE' }, [trait + 'Settings']: { temperatureScale: 'FAHRENHEIT' },
+        [trait + 'Temperature']: { ambientTemperatureCelsius: 20 }, [trait + 'Humidity']: { ambientHumidityPercent: 35 },
+        [trait + 'ThermostatMode']: { mode: 'HEAT', availableModes: ['HEAT', 'OFF'] },
+        [trait + 'ThermostatTemperatureSetpoint']: { heatCelsius: heat },
+      } })
+    },
+  })
+  const googleHome = googleHomeSource(null, { readConfig: () => [
+    { id: 'speaker', label: 'Parlor speaker', host: '192.168.1.28', control: true, instance: 'Google-Home-Fixture',
+      receiver: '11111111-aaaa-bbbb-cccc-222222222228' },
+    { id: 'display', label: 'Entry display', host: '192.168.1.29', control: false, instance: 'Google-Nest-Hub-Fixture',
+      receiver: '11111111-aaaa-bbbb-cccc-222222222229' },
+  ], run: async ({ action, host, value }) => {
+    castCalls.push([host, action])
+    if (action === 'volume') volume = value
+    return { volume, muted: false, adjustable: true }
+  } })
+  const { page, click, origin, grant, snapshot } = await homePage(t, { nest, googleHome })
+  assert.doesNotMatch(JSON.stringify(snapshot), /house-fixture|192\.168\.1\.2[89]|fixture-secret|11111111-aaaa/)
+  assert.deepEqual([nestCalls, castCalls], [[], []])
+  await page.setViewportSize({ width: 320, height: 720 })
+  await click('Nest thermostat')
+  const climate = page.getByRole('dialog', { name: 'Nest thermostat' })
+  await climate.getByText('68 °F', { exact: true }).waitFor()
+  assert.ok(await climate.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await climate.getByLabel('Heating target (°F)').fill('70')
+  await climate.getByRole('button', { name: 'Apply target temperature' }).click()
+  await climate.getByText(/Command sent/).waitFor()
+  assert.equal(heat, 21.11)
+  await click('Close Nest thermostat')
+
+  await click('Google Home')
+  const sound = page.getByRole('dialog', { name: 'Google Home' })
+  await sound.getByLabel('Volume (%)').fill('25')
+  await click('Apply volume')
+  await sound.getByText(/Command sent/).waitFor()
+  await sound.getByLabel('Device').selectOption('display')
+  await sound.getByText(/Read only/).waitFor()
+  assert.ok(await sound.getByRole('button', { name: 'Apply volume' }).isDisabled())
+  assert.deepEqual(castCalls, [['192.168.1.28', 'status'], ['192.168.1.28', 'volume'], ['192.168.1.29', 'status']])
+  await click('Close Google Home')
+  await click('Lock')
+  for (const path of ['/nest', '/google-home']) assert.equal((await post(origin, path, { grant, action: 'status' })).status, 403)
+  assert.doesNotMatch(await page.content(), /Parlor speaker|68 °F/)
 })
 
 test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, reduced motion and lock',

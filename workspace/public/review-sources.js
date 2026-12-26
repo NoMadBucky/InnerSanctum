@@ -147,6 +147,21 @@ export async function nasBatch({ read, offset, space, folder, first, prior }, si
   return { source, next, cursor }
 }
 
+function waitForRetry(delay, signal) {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    }, delay)
+    function stop() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', stop, { once: true })
+  })
+}
+
 // Only the current reader can supply a capability. In particular, neither
 // a review key nor a path from a progress file is a preview request.
 export async function readImage(item, large, { request, nas }, signal) {
@@ -154,7 +169,16 @@ export async function readImage(item, large, { request, nas }, signal) {
   if (!item.preview) return {}
   if (item.local) return { blob: large ? await item.open?.(signal) : item.thumb }
   if (!item.nas) {
-    const response = await request('/library/preview', { id: item.id, thumbnail: !large, ...(!large && { review: true }) }, signal)
+    const fields = { id: item.id, thumbnail: !large, ...(!large && { review: true }) }
+    let response = await request('/library/preview', fields, signal)
+    // The Mac shares preview slots across pages and tabs. A busy response
+    // can arrive while the previous page's reads are still finishing.
+    for (const delay of [200, 400, 800]) {
+      if (response.status !== 503) break
+      await waitForRetry(delay, signal)
+      signal.throwIfAborted()
+      response = await request('/library/preview', fields, signal)
+    }
     const type = response.headers.get('Content-Type')
     const svg = item.format === 'SVG' && type === 'image/svg+xml'
     if (!response.ok || (!svg && !/^image\/(?:png|jpeg|webp|gif|bmp|avif|x-icon)$/.test(type))) return {}

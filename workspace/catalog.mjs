@@ -34,6 +34,7 @@ const documents = [
   ['workspace/local-llm.md', 'Local LLM integration for Inner Sanctum'],
   ['workspace/home-assistant.md', 'Home Assistant'],
   ['workspace/oasis/README.md', 'Oasis Side Table setup'],
+  ['workspace/nest/README.md', 'Nest thermostat and Google Home setup'],
   ['docs/3d-home.md', '3D home model'],
   ['docs/home-design.md', 'Designing Home'],
   ['docs/subkey-storage.md', 'Subkey storage review'],

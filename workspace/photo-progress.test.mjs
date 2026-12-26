@@ -186,6 +186,42 @@ test('Mac pages are staged together and cannot mix across an expired, replaced o
   await assert.rejects(macImages(request, controller.signal, () => controller.abort()), { name: 'AbortError' })
 })
 
+test('Mac review retries busy previews using only the current file ID', async () => {
+  const photo = { ...item(1), format: 'JPG', preview: true }
+  let attempts = 0
+  const request = async (route, fields, job) => {
+    assert.equal(route, '/library/preview')
+    assert.deepEqual(fields, { id: photo.id, thumbnail: true, review: true })
+    assert.equal(job, signal)
+    if (++attempts <= 2) return new Response(null, { status: 503 })
+    return new Response(new Blob(['sample preview'], { type: 'image/png' }))
+  }
+  const result = await readImage(photo, false, { request }, signal)
+  assert.equal(await result.blob?.text(), 'sample preview')
+  assert.equal(attempts, 3)
+})
+
+test('Mac review drops busy retries when the page changes and does not retry missing previews', async () => {
+  const photo = { ...item(1), format: 'JPG', preview: true }
+  const page = new AbortController()
+  let attempts = 0
+  const pending = readImage(photo, false, { request: async () => {
+    attempts++
+    return new Response(null, { status: 503 })
+  } }, page.signal)
+  await new Promise(resolve => setImmediate(resolve))
+  page.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.equal(attempts, 1)
+
+  const missing = await readImage(photo, false, { request: async () => {
+    attempts++
+    return new Response(null, { status: 404 })
+  } }, signal)
+  assert.deepEqual(missing, {})
+  assert.equal(attempts, 2)
+})
+
 test('Large Mac progress files round-trip independently of searchable metadata and preview handles', () => {
   const book = reviewBook()
   const items = Array.from({ length: 100_003 }, (_, i) => ({ reviewKey: key(i) }))

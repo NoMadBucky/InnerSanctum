@@ -2,6 +2,15 @@
 
 ## 2026-12-25
 
+* **[Home Hub](workspace/README.md#home-hub) · device controls published.**
+  Enabled the confirmed Oasis Side Table and three Google Home speakers
+  and displays. Checked a small brightness change on the table and a
+  one-point volume change on each Cast receiver, then verified that all
+  previous settings were restored. Both dashboard addresses and the
+  loopback backend served the new assets, preserved enrollment and denied
+  signed-out device requests. Retained the previous release and read-only
+  bindings for rollback. [Nest authorization](workspace/nest/README.md#nest-thermostat)
+  is deferred.
 * **[Studio dashboard](workspace/README.md#persistent-access-on-the-host-mac)
   · private release at 17:46 CST.** Pinned `local.innersanctum.workspace`
   to build `987d07787c082c24`. Kept the original launch settings and a

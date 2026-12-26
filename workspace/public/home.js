@@ -2,6 +2,7 @@ import { bindRemote } from './projector.js'
 import { bindIndoorAir } from './airthings.js'
 import { bindHouse } from './house.js'
 import { bindOasis, oasisControlLink } from './oasis.js'
+import { bindHomeDevice } from './home-devices.js'
 
 const $ = selector => document.querySelector(selector)
 
@@ -52,16 +53,19 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   }
   placeContainers()
   phone.addEventListener('change', placeContainers, { signal })
-  let selected = data.airthings || data.homatics || data.oasis ? 'house' : 'cabin'
+  let selected = data.airthings || data.homatics || data.oasis || data.nest || data.googleHome?.length ? 'house' : 'cabin'
   const projector = data.projector && bindRemote({ element, icon, request, signal, gateway: data.networkDevices,
     wake: data.projector.wake, tour: data.projector.tour, winter: data.projector.winter })
   const homatics = data.homatics && bindRemote({ element, icon, request, signal, homatics: true, gateway: data.homatics.traffic })
   const air = data.airthings && bindIndoorAir({ element, icon, request, signal })
   const oasis = data.oasis && bindOasis({ element, icon, request, signal })
+  const nest = data.nest && bindHomeDevice({ element, icon, request, signal })
+  const googleHome = data.googleHome?.length && bindHomeDevice({ element, icon, request, signal, speakers: data.googleHome })
   const controlLink = oasisControlLink(element, icon)
   controlLink.hidden = true
   scene.querySelector('.place-detail').append(controlLink)
-  const house = (projector || homatics || air || oasis) && bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis })
+  const house = (projector || homatics || air || oasis || nest || googleHome) &&
+    bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome })
   let level = 'outer'
   let projection = 'angle'
   const header = $('#workspace header')
@@ -136,7 +140,11 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     if (projector) projector.select(selected)
     if (homatics) homatics.select(selected)
     house?.select(selected)
-    if (selected !== 'house') oasis?.close()
+    if (selected !== 'house') {
+      oasis?.close()
+      nest?.close()
+      if (googleHome) googleHome.close()
+    }
     const devices = house && selected === 'house'
     const views = place.views
     for (const button of document.querySelectorAll('[data-place]')) {
@@ -214,6 +222,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     if (homatics) homatics.close()
     if (air) air.close()
     oasis?.close()
+    nest?.close()
+    if (googleHome) googleHome.close()
     scene.close()
     compass.close()
     sections.close()
@@ -444,6 +454,10 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     ...(oasis ? [{ name: 'Home · Oasis Side Table', goal: 'Sand table patterns queue playback LED lighting',
       run: () => { choose('house'); drawPlace(); oasis.open() } }] : []),
     { name: 'Oasis Control', goal: 'Open the official Oasis app for schedules and custom sand designs', run: () => controlLink.click() },
+    ...(nest ? [{ name: 'Home · Nest thermostat', goal: 'Temperature climate heating AC humidity',
+      run: () => { choose('house'); drawPlace(); nest.open() } }] : []),
+    ...(googleHome ? [{ name: 'Home · Google Home', goal: 'Nest Hub Google Cast speaker volume mute',
+      run: () => { choose('house'); drawPlace(); googleHome.open() } }] : []),
     ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, also: ['genealogy'], goal: 'Gramps Web verified family tree research',
       run: () => go('#genealogy') }] : []),
     ...(data.weather ? [{ name: 'Conditions', goal: 'Weather observations and hourly forecast', run: () => go('#conditions') }] : []),

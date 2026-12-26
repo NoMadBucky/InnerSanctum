@@ -59,6 +59,8 @@ would need its own approved identities and connections.
 | [Living room projector](projector/README.md) | `/projector` uses its own Android TV Remote pairing and Cast receiver. Keep input, picture, Ethernet wake and SimLake here. | [Android TV Remote](https://www.home-assistant.io/integrations/androidtv_remote/) for power, app and keys; [Google Cast](https://www.home-assistant.io/integrations/cast/) for available media state. Validate each feature individually. |
 | [Homatics Dongle Q](projector/README.md#homatics-dongle-q) | `/homatics` uses a second pairing and receiver. Status can identify a foreground app. Open **Homatics Wi-Fi** for separate upload and download intervals. | Use separate Remote and Cast entities for the dongle. Netflix can appear as the active app even when playback commands and titles are unavailable. Keep the physical remote. |
 | [Oasis Side Table](oasis/README.md) | `/oasis` uses the owner-confirmed table’s LAN address for playback, queue, drawing, and lighting. The remote is available once the Mac binding is configured. | [Oasis Control](https://github.com/natekspencer/ha-oasis-control) supports HTTP, Bluetooth, and optional cloud access. Inner Sanctum’s direct connection does not require Home Assistant. |
+| [Nest thermostat](nest/README.md#nest-thermostat) | `/nest` uses Google Device Access for the confirmed thermostat. It shows current climate and, if enabled, the device’s supported temperature, mode, Eco and fan controls. | [Google Nest](https://www.home-assistant.io/integrations/nest/) can use the approved Device Access project instead. |
+| [Google Home speakers and displays](nest/README.md#google-home-speakers-and-displays) | `/google-home` reads or sets volume and mute over Cast for separately confirmed devices. | [Google Cast](https://www.home-assistant.io/integrations/cast/) supports speakers and displays. Review groups separately. |
 | [Gateway](network-devices.mjs) | `/network-devices` reads the device list and optional WAN/LAN counters. Homatics traffic uses one connected Wi-Fi client. A shared Ethernet port cannot identify one device. | Preserve the gateway reader until equivalent per-client measurements are verified. [UPnP/IGD](https://www.home-assistant.io/integrations/upnp/) provides gateway statistics; these do not establish per-client support. |
 | [Outdoor conditions](README.md#conditions-traffic-and-services) | `/weather` supplies regional station observations and forecasts. A station and an indoor monitor measure different environments. | Reuse Conditions unless a property-specific sensor adds coverage. Keep indoor data local. |
 
@@ -85,11 +87,10 @@ use the equipment's own interface.
 
 ## What to check next
 
-**First choice: one Google Home speaker.** Cast advertisements also
-identified a second speaker, a Nest Hub display and two groups. Confirm
-the room and receiver in Google Home, then compare availability and
-volume with the app. A group can include the same speakers. Keep groups
-separate and leave announcements, content, microphones and playback alone.
+**Google Home:** the earlier Cast review saw two speakers, a Nest Hub
+display and two groups. The [local volume panel](nest/README.md)
+requires a confirmed binding for each speaker or display. Compare the
+receiver in Google Home before changing volume.
 
 **Second choice: HDHomeRun.** A gateway name suggests a network tuner.
 The following paths come from documentation. They have yet to be verified

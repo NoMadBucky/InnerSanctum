@@ -58,6 +58,7 @@ test('Oasis reads the reported queue and LED strips and maps typed controls to l
   assert.equal(result.state.index, 1)
   assert.deepEqual(result.state.queue, [63, 24, 63])
   assert.equal(result.state.lights.length, 2)
+  assert.deepEqual(result.catalog.drawSpeeds, [200, 1000])
   assert.ok(result.catalog.patterns.some(([id, title]) => id === 24 && title === 'Penguin'))
   assert.doesNotMatch(JSON.stringify(result), /192\.168\.1\.73|02:00:00:00:00:19|example/)
   const { version } = result.state
@@ -75,6 +76,7 @@ test('Oasis reads the reported queue and LED strips and maps typed controls to l
     [{ action: 'remove', index: 0, version, confirm: true }, [['CMDSTOP', ''], ['WRIJOBLIST', '24,63']]],
     [{ action: 'replace', patterns: [], version, confirm: true }, [['CMDSTOP', ''], ['WRIJOBLIST', '']]],
     [{ action: 'speed', value: 275 }, [['WRIOASISSPEED', '275']]],
+    [{ action: 'speed', value: 900 }, [['WRIOASISSPEED', '900']]],
     [{ action: 'autoplay', value: 7 }, [['WRIWAITAFTER', '7']]],
     [{ action: 'autoClean', value: true }, [['WRIAUTOCLEAN', '1']]],
     [{ action: 'repeat', value: false }, [['WRIREPEATJOB', '0']]],
@@ -104,7 +106,7 @@ test('Oasis refuses raw commands, stale queues, unsupported lights and an unexpe
     { action: 'replace', version, patterns: [] },
     { action: 'append', patterns: Array(41).fill(1) },
     { action: 'append', patterns: ['24&CMDPLAY='] },
-    { action: 'speed', value: 401 },
+    { action: 'speed', value: 1001 },
     { action: 'lights', zone: 1, changes: { color: '#ffffff;CMDPLAY' } },
     { action: 'lights', zone: 2, changes: { brightness: 1, raw: 'WRILED2' } },
   ]) assert.equal((await source(input, signal)).status, 400, JSON.stringify(input))
