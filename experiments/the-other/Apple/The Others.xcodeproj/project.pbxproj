@@ -1,0 +1,153 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		D00000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					D00000000000000000000010 = { CreatedOnToolsVersion = 27.2; };
+					D00000000000000000000020 = { CreatedOnToolsVersion = 27.2; TestTargetID = D00000000000000000000010; };
+				};
+			};
+			buildConfigurationList = D00000000000000000000006;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = D00000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D00000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (D00000000000000000000010, D00000000000000000000020);
+		};
+		D00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (D00000000000000000000011, D00000000000000000000021, D00000000000000000000004, D00000000000000000000003);
+			sourceTree = "<group>";
+		};
+		D00000000000000000000003 = {
+			isa = PBXGroup;
+			children = (D00000000000000000000012, D00000000000000000000022);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Playtest.xcconfig; sourceTree = "<group>"; };
+		D00000000000000000000006 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D00000000000000000000007, D00000000000000000000008);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D00000000000000000000007 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D00000000000000000000004;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D00000000000000000000008 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D00000000000000000000004;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D00000000000000000000010 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D00000000000000000000016;
+			buildPhases = (D00000000000000000000013, D00000000000000000000014, D00000000000000000000015);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (D00000000000000000000011);
+			name = "The Others";
+			productName = "The Others";
+			productReference = D00000000000000000000012;
+			productType = "com.apple.product-type.application";
+		};
+		D00000000000000000000011 = {isa = PBXFileSystemSynchronizedRootGroup; path = TheOthers; sourceTree = "<group>"; };
+		D00000000000000000000012 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "The Others.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000013 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000014 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000015 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000016 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D00000000000000000000017, D00000000000000000000018);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D00000000000000000000017 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OTHERS_APP_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = TheOthers;
+			};
+			name = Debug;
+		};
+		D00000000000000000000018 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OTHERS_APP_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = TheOthers;
+			};
+			name = Release;
+		};
+		D00000000000000000000020 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D00000000000000000000026;
+			buildPhases = (D00000000000000000000023);
+			buildRules = ();
+			dependencies = (D00000000000000000000024);
+			fileSystemSynchronizedGroups = (D00000000000000000000021);
+			name = TheOthersUITests;
+			productName = TheOthersUITests;
+			productReference = D00000000000000000000022;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D00000000000000000000021 = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		D00000000000000000000022 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = TheOthersUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000023 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000024 = {isa = PBXTargetDependency; target = D00000000000000000000010; targetProxy = D00000000000000000000025; };
+		D00000000000000000000025 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000010;
+			remoteInfo = "The Others";
+		};
+		D00000000000000000000026 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D00000000000000000000027, D00000000000000000000028);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D00000000000000000000027 = {
+			isa = XCBuildConfiguration;
+			buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = "$(OTHERS_APP_ID).uitests"; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = "The Others"; };
+			name = Debug;
+		};
+		D00000000000000000000028 = {
+			isa = XCBuildConfiguration;
+			buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = "$(OTHERS_APP_ID).uitests"; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = "The Others"; };
+			name = Release;
+		};
+	};
+	rootObject = D00000000000000000000001;
+}

@@ -1,0 +1,23 @@
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+IPHONEOS_DEPLOYMENT_TARGET = 26.4
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SWIFT_VERSION = 6.0
+CLANG_ENABLE_MODULES = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+CODE_SIGN_STYLE = Automatic
+OTHERS_APP_ID = org.innersanctum.theothers.playtest
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = The Others
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_FILE = Launch.plist
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private test note or dictate a signal draft. You decide what to keep or send.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Transcribe a draft or test note on this device so you can edit it first.
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+#include? "Signing.local.xcconfig"

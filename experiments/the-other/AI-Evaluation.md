@@ -167,6 +167,25 @@ evidence about the stranger. No invented fact, loyalty roll or intentionally
 misleading advice is permissible. Test whether real people find alternative
 explanations useful even when the right answer remains uncertain.
 
+### Can a Guide pick a useful experiment?
+
+A [second probe](simulation/GuideExamples.swift) offered three reversible
+tests for each of twelve observations. A fresh English session saw the
+same examples twice, with the choices rotated. The model chose the
+reference experiment in [20 of 24 calls](simulation/GuideExamples.csv),
+10 of 12 in each order. Eight cases were correct in both orders. The
+errors involved the public loom, Salt, Amber and the split echo. Changing
+the position of an answer affected four decisions even though the facts
+stayed the same.
+
+That is a small selection test with authored distractors. It does not
+establish that free-form advice is reliable. In the local test app Swift
+supplies the observation, two tentative readings and legal experiments.
+The model can choose which to lead with. The player can compare both.
+In a separate smoke test a request to *see the other reading* was
+interpreted as *show my reading*. That would disclose a clue. Keep the
+editable review and require a separate **Send signal** action.
+
 ## A repeatable evaluation
 
 ### Run the small fixtures first

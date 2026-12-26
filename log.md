@@ -2,6 +2,22 @@
 
 ## 2026-12-26
 
+* **[Home Hub](workspace/home-assistant.md#plex-and-dvr) and [Photo review](workspace/README.md#photo-review) · published at 16:42 CST.**
+  Both private dashboards now include **Plex & DVR → Check schedule**.
+  The Mac uses a dedicated login Keychain item and verifies the owned
+  server over HTTPS. Both readers agreed with the Plex Web calendar on
+  the upcoming count and next five starts. The Recording Priority panel
+  in Plex Web loaded on recheck. No recordings or priorities changed.
+  Release `b8d5aaf6136a` includes the full workspace, refreshed guides,
+  batch photo decisions and Home shortcuts. Retained `a8371e1fc2ef` for
+  rollback. Both builds support version 3 progress and private quick notes.
+  Passed 599 checkout tests, 283 Python tests, 230 packaged dashboard
+  tests, 21 Android tests and the Home Assistant simulations. Rehearsed
+  update, rollback and reinstall with disposable sign-ins on both origins.
+  Each live address and the loopback backend served all 108 assets and
+  denied all 45 signed-out private actions. Chromium and WebKit stayed
+  locked at phone and desktop sizes. Passkeys, remembered browsers, photo
+  progress, plans and Serve routes were preserved. Funnel stayed off.
 * **[Photo review](workspace/README.md#photo-review) and [Home](docs/home-design.md) · published at 16:24 CST.**
   Both private dashboards now offer batch tags and status changes,
   suggested project links, reversible archive and deletion flags, Home

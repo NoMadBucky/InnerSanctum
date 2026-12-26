@@ -345,7 +345,16 @@ struct Voyage: Codable, Equatable, Sendable {
     mutating func respond(to sign: Sign, draft response: Reaction, drawing: Data? = nil, caption: String? = nil) {
         guard phase == .contact, signs.contains(sign) else { return }
         let sent = caption ?? transmission(sign)
-        add(.you, sent, .mark, drawing: drawing)
+        let deliveredCue: Cue = switch sign {
+        case .report, .ask: .trace
+        case .long, .pair, .passage: .duet
+        case .warn, .erase, .amber: .caution
+        case .cover, .question: .protected
+        case .sorry: .repaired
+        case .test: .silent
+        case .greet: .mark
+        }
+        add(.you, sent, deliveredCue, drawing: drawing)
         encounter.signs += 1
         encounter.mode = response.next
         encounter.aiCalls += 1
@@ -412,9 +421,7 @@ struct Voyage: Codable, Equatable, Sendable {
         }
         if encounter.finalReply { closeNegotiation() }
         signal = .greet
-        self.drawing = Data()
-        draft = ""
-        blank = ""
+        if drawing != nil { self.drawing = Data() }
     }
 
     mutating func warnAboutOffence(_ text: String) {

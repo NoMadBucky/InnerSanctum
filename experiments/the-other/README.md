@@ -3,6 +3,11 @@
 **An adventure in first contact, trade and trust for iPhone and iPad.**  
 Game design, playtest and build proposal · 26 December 2026 · Draft 2
 
+**Playable now:** [Local iPhone and iPad test](Apple/README.md) ·
+[Xcode project](Apple/The%20Others.xcodeproj). The three-contact pilot
+starts partway through a voyage. Play as the Fleet or the Shoal against
+an AI counterpart. Each device keeps its own save and feedback notebook.
+
 > Across a dark sea, someone returns the mark you drew. They get the
 > crooked line exactly right. This time, though, they leave a gap.
 > How much of your ship would you stake on knowing what that means?
