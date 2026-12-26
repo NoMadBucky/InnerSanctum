@@ -23,6 +23,8 @@ import { containerSource } from './containers.mjs'
 import { FinanceRateLimit, financeSource } from './finance.mjs'
 import { genealogySource, grampsStatus } from './gramps.mjs'
 import { googleHomeSource } from './google-home.mjs'
+import { hdHomeRunSource } from './hdhomerun.mjs'
+import { homeAssistantSource } from './home-assistant.mjs'
 import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
@@ -80,7 +82,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
-    await fetch(origin + '/house.js'), await fetch(origin + '/house.css'), await fetch(origin + '/home-devices.js'),
+    await fetch(origin + '/house.js'), await fetch(origin + '/house.css'), await fetch(origin + '/home-devices.js'), await fetch(origin + '/hdhomerun.js'),
     await fetch(origin + '/oasis.js'), await fetch(origin + '/oasis.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
     await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
@@ -107,7 +109,9 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/feeds.js'), await fetch(origin + '/photos.js'), await fetch(origin + '/photos.css'),
     await fetch(origin + '/spaces.js')]) {
     assert.equal(response.status, 200)
-    assert.doesNotMatch(await response.text(),
+    const text = await response.text()
+    assert.doesNotMatch(text, /homeassistant\.local|home-assistant\.json|hdhomerun\.json|hdhr-[\da-f]{8}|DeviceAuth|TargetIP|\/lineup\.json/i)
+    assert.doesNotMatch(text,
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com|house\.json|place:(?:yard|water)|\.webp\?place|sunbeams|gibbon-river|Tetons/i)
   }
   for (const [path, type] of [['/sanctum.webp', 'image/webp'], ['/sanctum.mp4', 'video/mp4'], ['/touch.png', 'image/png'],
@@ -129,6 +133,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
     '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem', '/oasis', '/oasis.mjs', '/oasis.json', '/oasis/catalog.json',
     '/nest', '/nest.mjs', '/nest.json', '/nest/setup.mjs', '/google-home', '/google-home.mjs', '/google-home.json', '/projector/google-home.py',
+    '/home-assistant', '/home-assistant.mjs', '/home-assistant.json',
+    '/hdhomerun', '/hdhomerun.mjs', '/hdhomerun.json', '/discover.json', '/status.json', '/lineup.json',
     '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
     '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
     '/projector', '/projector.mjs', '/projector-tour.mjs', '/projector/loop.mjs', '/projector/controller.py', '/projector/device.py', '/device.json', '/key.pem',
@@ -160,8 +166,8 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
-  for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
-    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge',
+  for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
+    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge', '/hdhomerun',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
@@ -1117,6 +1123,10 @@ test('Home projector: explicit open, scoped commands, accessible controls and pr
   assert.equal((await post(origin, '/projector', { grant, action: 'POWER' })).status, 400)
   assert.equal((await post(origin, '/homatics', { grant, action: 'status' })).status, 404)
   assert.equal((await post(origin, '/indoor-air', { grant })).status, 404)
+  assert.equal((await post(origin, '/home-assistant', { grant, action: 'status' })).status, 404)
+  assert.equal(await page.locator('#home-assistant').count(), 0)
+  assert.equal((await post(origin, '/hdhomerun', { grant, action: 'lineup' })).status, 404)
+  assert.equal(await page.locator('#hdhomerun').count(), 0)
   assert.equal((await post(origin, '/projector', { grant, action: 'status' }, 'https://example.org')).status, 403)
   await page.locator('#hub [data-place=house]').click()
   assert.deepEqual(calls, [])
@@ -1534,6 +1544,212 @@ test('Home Hub: missing sources, stale readings, late replies, visibility and lo
   await page.clock.fastForward(125000)
   assert.equal(reads, 4)
   assert.doesNotMatch(await page.content(), /595 ppm/)
+})
+
+test('Home Hub: Home Assistant shows the last check, opens only local links and clears stale results', browserOptions, async t => {
+  const address = 'http://homeassistant.local:8123/'
+  const loading = Promise.withResolvers(), finish = Promise.withResolvers()
+  let checks = 0
+  const homeAssistant = async (signal, remote) => {
+    assert.equal(remote, false)
+    assert.ok(signal instanceof AbortSignal)
+    const n = ++checks
+    if (n === 2) throw new Error('Private controller diagnostic')
+    if (n === 6) return
+    if (n === 3) {
+      loading.resolve()
+      await finish.promise
+    }
+    return { checked: Date.now(), version: `2026.7.${n}`, address }
+  }
+  homeAssistant.available = remote => !remote
+  const { page, origin, grant, snapshot, click } = await homePage(t, { homeAssistant })
+  assert.equal(snapshot.homeAssistant, true)
+  assert.doesNotMatch(JSON.stringify(snapshot), /homeassistant\.local|2026\.7\.1\b/)
+  const card = page.locator('#home-assistant')
+  const refresh = card.getByRole('button', { name: 'Refresh Home Assistant' })
+  const status = card.getByRole('status', { includeHidden: true })
+  await card.getByText(/Reached .* · Core 2026\.7\.1/).waitFor()
+  assert.equal(await page.locator('#hub [data-place=house]').getAttribute('aria-pressed'), 'true')
+  const links = await card.locator('a').evaluateAll(nodes => nodes.map(a => [a.textContent, a.href, a.target, a.rel]))
+  assert.deepEqual(links, [
+    ['Overview', `${address}lovelace/0`, '_blank', 'noopener noreferrer'],
+    ['Automations', `${address}config/automation/dashboard`, '_blank', 'noopener noreferrer'],
+    ['ESPHome', `${address}config/integrations/integration/esphome`, '_blank', 'noopener noreferrer'],
+  ])
+  for (const width of [1366, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 810 })
+    assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  const route = '/home-assistant'
+  for (const fields of [{}, { action: 'run' }, { action: 'status', host: 'example.org' },
+    { action: 'status', homeWifi: true },
+    { action: 'status', entity: 'sensor.example' }, { action: 'status', token: 'example' }]) {
+    assert.equal((await post(origin, route, { grant, ...fields })).status, 400)
+  }
+  const input = { grant, action: 'status' }
+  assert.equal((await post(origin, route, input, 'https://example.org')).status, 403)
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('Home Assistant')
+  await page.locator('#jump').press('Enter')
+  await page.locator('#place #home-assistant').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'home-assistant')
+  assert.match(await page.locator('#house-sources').innerText(), /Core version/)
+  assert.equal(checks, 1)
+  await refresh.click()
+  await card.getByText(/Couldn’t verify/).waitFor()
+  assert.doesNotMatch(await page.content(), /Private controller diagnostic|2026\.7\.1\b|homeassistant\.local/)
+  await refresh.click()
+  await loading.promise
+  assert.ok(await refresh.isDisabled())
+  await page.locator('#place [data-place=cabin]').click()
+  finish.resolve()
+  assert.ok(await card.isHidden())
+  assert.equal(await status.textContent(), '')
+  await click('Close place')
+  await page.locator('#hub [data-place=house]').click()
+  await card.getByText(/Core 2026\.7\.4/).waitFor()
+  await visibility(page, true)
+  assert.doesNotMatch(await page.content(), /2026\.7\.[34]\b|homeassistant\.local/)
+  await visibility(page, false)
+  await card.getByText(/Core 2026\.7\.5/).waitFor()
+  await refresh.click()
+  await card.getByText(/Connection changed/).waitFor()
+  assert.equal(await card.locator('a').count(), 0)
+  assert.doesNotMatch(await card.innerText(), /Core/)
+  const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+  await click('Lock')
+  assert.equal((await locked).status(), 204)
+  assert.equal(await card.count(), 0)
+  assert.doesNotMatch(await page.content(), /2026\.7\.5\b|homeassistant\.local/)
+  assert.equal((await post(origin, route, input)).status, 403)
+  assert.equal(checks, 6)
+})
+
+test('Home Hub: locking aborts an in-flight Home Assistant check', browserOptions, async t => {
+  const started = Promise.withResolvers(), aborted = Promise.withResolvers()
+  const homeAssistant = signal => new Promise(resolve => {
+    signal.addEventListener('abort', () => { aborted.resolve(); resolve() }, { once: true })
+    started.resolve()
+  })
+  homeAssistant.available = () => true
+  const { page, click } = await homePage(t, { homeAssistant })
+  await started.promise
+  await click('Lock')
+  await aborted.promise
+  await page.locator('#gate').waitFor()
+  assert.equal(await page.locator('#home-assistant').count(), 0)
+})
+
+test('Home Hub: HDHomeRun checks on open, keeps saved channels separate and drops failed or hidden results', browserOptions, async t => {
+  const calls = []
+  const hdHomeRun = (signal, remote, action) => {
+    assert.ok(signal instanceof AbortSignal)
+    assert.equal(remote, false)
+    calls.push(action)
+    const checked = Date.now()
+    if (calls.length === 2 || calls.length === 4) throw new Error('Private tuner diagnostic')
+    if (calls.length === 6) return
+    if (action === 'lineup') return { checked, channels: [{ number: '8.1', name: 'SAMPLE8' }] }
+    return { checked, model: 'FLEX DUO', tuners: [{ state: 'idle' }, { state: 'unknown' }] }
+  }
+  hdHomeRun.available = remote => !remote
+  const networkDevices = () => ({ checked: Date.now(), devices: [
+    { name: 'HDHR-1033CAFE', status: 'on' }, { name: 'Google-Home-Mini', status: 'on' },
+  ] })
+  const { page, click, origin, grant, snapshot } = await homePage(t, { hdHomeRun, networkDevices })
+  const card = page.locator('#hdhomerun')
+  const board = page.locator('#house-board')
+  const open = board.getByRole('button', { name: 'HDHomeRun' })
+  assert.equal(snapshot.hdHomeRun, true)
+  assert.ok(!/SAMPLE8|1033CAFE/.test(JSON.stringify(snapshot)))
+  await board.getByText('2 online').waitFor()
+  assert.ok(await open.isVisible())
+  for (const fields of [{}, { action: 'tune' }, { action: 'scan' }, { action: 'reboot' }, { action: 'watch' },
+    { action: 'status', host: 'example.org' }, { action: 'lineup', number: '3.1' }, { action: 'lineup', url: '/other' }]) {
+    assert.equal((await post(origin, '/hdhomerun', { grant, ...fields })).status, 400)
+  }
+  assert.equal((await post(origin, '/hdhomerun', { grant, action: 'status' }, 'https://example.org')).status, 403)
+  assert.equal((await post(origin, '/hdhomerun', { grant, action: 'status', note: 'x'.repeat(2048) })).status, 403)
+  await page.locator('#expand-place').click()
+  const sources = page.locator('#house-sources')
+  await sources.getByText(/Tuner availability/).waitFor()
+  assert.equal(await sources.getByText('HDHomeRun', { exact: true }).count(), 1)
+  assert.ok(await sources.getByText('Google Home', { exact: true }).isVisible())
+  assert.deepEqual(calls, [])
+  await open.click()
+  await card.getByText('Availability uncertain').waitFor()
+  assert.deepEqual(calls, ['status'])
+  await click('Show channels')
+  await card.getByText(/Couldn’t read saved channels/).waitFor()
+  await click('Show channels')
+  await card.getByText('1 saved channel').waitFor()
+  await card.getByText('SAMPLE8').waitFor()
+  await click('Refresh tuners')
+  await card.getByText(/Couldn’t verify the tuner/).waitFor()
+  assert.doesNotMatch(await page.content(), /SAMPLE8|Private tuner diagnostic/)
+  assert.doesNotMatch(await card.innerText(), /unknown|FLEX DUO|Show channels/i)
+  await click('Refresh tuners')
+  await card.getByText('Availability uncertain').waitFor()
+  await click('Show channels')
+  await card.getByText(/Connection changed/).waitFor()
+  assert.doesNotMatch(await card.innerText(), /FLEX DUO|Show channels/)
+  await click('Close HDHomeRun')
+  await page.locator('#place [data-place=cabin]').click()
+  assert.ok(await open.isHidden())
+  await click('Close place')
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('HomeRun')
+  await page.locator('#jump').press('Enter')
+  await card.getByText('Unknown', { exact: true }).waitFor()
+  await click('Show channels')
+  await card.getByText('SAMPLE8').waitFor()
+  await visibility(page, true)
+  assert.equal(await card.innerHTML(), '')
+  assert.ok(await card.isHidden())
+  await visibility(page, false)
+  assert.deepEqual(calls, ['status', 'lineup', 'lineup', 'status', 'status', 'lineup', 'status', 'lineup'])
+})
+
+test('Home Hub: hiding channels, closing HDHomeRun and locking abort pending reads without late results', browserOptions, async t => {
+  const jobs = []
+  const starts = Array.from({ length: 3 }, () => Promise.withResolvers())
+  const hdHomeRun = (signal, remote, action) => {
+    if (action === 'status' && jobs.length < 2) return { checked: Date.now(), model: 'FLEX DUO', tuners: [{ state: 'idle' }, { state: 'idle' }] }
+    const aborted = Promise.withResolvers()
+    starts[jobs.length].resolve()
+    jobs.push(aborted.promise)
+    return new Promise(resolve => signal.addEventListener('abort', () => {
+      aborted.resolve()
+      resolve({ checked: Date.now(), channels: [{ number: '8.1', name: 'LATE8' }] })
+    }, { once: true }))
+  }
+  hdHomeRun.available = () => true
+  const { page, click, origin } = await homePage(t, { hdHomeRun })
+  const card = page.locator('#hdhomerun')
+  await click('HDHomeRun')
+  await card.getByText('2 of 2 tuners idle').waitFor()
+  for (const label of ['Hide channels', 'Close HDHomeRun']) {
+    const started = starts[jobs.length].promise
+    await click('Show channels')
+    await started
+    await card.getByText('Reading saved channels…').waitFor()
+    await click(label)
+    await jobs.at(-1)
+    assert.doesNotMatch(await page.content(), /LATE8/)
+  }
+  assert.equal(await card.innerHTML(), '')
+  await click('HDHomeRun')
+  await starts[2].promise
+  await card.getByText('Checking tuners…').waitFor()
+  const locking = page.waitForResponse(res => res.url() === origin + '/lock')
+  await page.evaluate(() => document.querySelector('#relock').click())
+  await locking
+  assert.equal(jobs.length, 3)
+  await Promise.all(jobs)
+  assert.equal(await card.count(), 0)
+  assert.doesNotMatch(await page.content(), /LATE8/)
 })
 
 test('Home Hub: Oasis opens one confirmed table and controls the queue and lighting', browserOptions, async t => {
@@ -2402,9 +2618,10 @@ test('Home: Orb opens Media assets and searchable briefs without creating projec
     ['Graphiti Gephi', 'graph-research', 'Research'], ['Sure budget', 'finance', 'Manual setup'],
     ['Sure manual CSV', 'finance', 'Manual setup'],
     ['Airspace Colibri', 'atproto-spaces', 'Research'],
-    ['logic pro', 'logic-pro'], ['network TV', 'home-assistant'],
-    ['Aura frame', 'home-assistant'], ['Oasis side table', 'home-assistant'],
-    ['HDHomeRun', 'home-assistant'], ['Cast speakers', 'home-assistant'],
+    ['logic pro', 'logic-pro'], ['network TV', 'home-assistant', 'Optional'],
+    ['Aura frame', 'home-assistant', 'Optional'], ['Oasis side table', 'home-assistant', 'Optional'],
+    ['HDHomeRun', 'home-assistant', 'Optional'], ['Cast speakers', 'home-assistant', 'Optional'],
+    ['Green ESPHome', 'home-assistant', 'Optional'],
   ]) {
     await search.fill(query)
     assert.equal(await matches.count(), 1, query)
@@ -9865,6 +10082,181 @@ test('Gramps on private HTTPS: check the Mac service and open the tree without a
   assert.ok(await page.getByLabel('Gramps username').isVisible())
   assert.equal(await page.locator('.tree-focus').count(), 0)
   assert.doesNotMatch(await page.content(), /June Reed|fixture-only/)
+})
+
+test('HDHomeRun local access excludes the private HTTPS dashboard and both reader actions', browserOptions, async t => {
+  const hdHomeRun = hdHomeRunSource(null, {
+    readConfig: () => ({ host: '192.168.0.48', deviceId: '10AB00CD', access: 'local' }), connect: assert.fail,
+  })
+  const { page, server, snapshot, grant } = await enrolledPage(t, { tailnet, hdHomeRun })
+  assert.equal(snapshot.hdHomeRun, undefined)
+  assert.equal(await page.locator('#hdhomerun').count(), 0)
+  for (const action of ['status', 'lineup']) {
+    assert.equal((await forward(server, new URL(remote).host, '/hdhomerun', JSON.stringify({ grant, action }), remote)).status, 404)
+  }
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
+test('HDHomeRun shares reception and locally filtered channels on both dashboards, with independent grants', browserOptions, async t => {
+  const checked = Date.now()
+  const calls = []
+  const hdHomeRun = (signal, remote, action) => {
+    calls.push([remote, action])
+    if (action === 'status') return { checked, model: 'FLEX DUO', tuners: [
+      { state: 'active', strength: 96, quality: 0, symbol: null }, { state: 'idle' },
+    ] }
+    return { checked, channels: [
+      { number: '3.1', name: 'SAMPLE3' }, { number: '11.2', name: 'City & Arts' },
+      { number: '22.1', name: '<img src=x>' }, { number: '12345.1234', name: 'W'.repeat(64) },
+    ] }
+  }
+  hdHomeRun.available = () => true
+  const local = await enrolledPage(t, { hdHomeRun })
+  const proxy = await enrolledPage(t, { hdHomeRun, tailnet })
+  const send = (grant, action, origin = remote) => forward(proxy.server, new URL(remote).host, '/hdhomerun', JSON.stringify({ grant, action }), origin)
+  for (const action of ['status', 'lineup']) {
+    assert.equal((await send(local.grant, action)).status, 403)
+    assert.equal((await send(proxy.grant, action, local.origin)).status, 403)
+    assert.equal((await post(local.origin, '/hdhomerun', { grant: proxy.grant, action })).status, 403)
+  }
+  assert.deepEqual(calls, [])
+  const views = []
+  for (const { page, click, snapshot, origin } of [local, proxy]) {
+    assert.equal(snapshot.hdHomeRun, true)
+    assert.ok(!/SAMPLE3|City & Arts/.test(JSON.stringify(snapshot)))
+    const card = page.locator('#hdhomerun')
+    const result = page.waitForResponse(res => res.url() === origin + '/hdhomerun')
+    await click('HDHomeRun')
+    assert.equal((await result).headers()['cache-control'], 'no-store')
+    await card.getByText('1 of 2 tuners idle').waitFor()
+    assert.match(await card.innerText(), /In use/)
+    for (const value of ['96%', '0%', '—']) assert.ok(await card.getByText(value, { exact: true }).isVisible())
+    const lineup = page.waitForResponse(res => res.url() === origin + '/hdhomerun')
+    await click('Show channels')
+    assert.equal((await lineup).headers()['cache-control'], 'no-store')
+    await card.getByText('4 saved channels').waitFor()
+    assert.equal(await card.locator('img, a, video, audio').count(), 0)
+    assert.equal(await card.getByRole('listitem').count(), 4)
+    views.push(await card.innerText())
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 680 })
+      for (const el of [card, card.getByRole('list'), page.locator('#house-board')]) {
+        assert.ok(await el.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `Width ${width}`)
+      }
+    }
+    const search = card.getByRole('searchbox')
+    await search.fill('aRTs')
+    assert.equal(await card.getByRole('listitem').count(), 1)
+    assert.ok(await card.getByText('11.2').isVisible())
+    await search.fill('3.1')
+    assert.ok(await card.getByText('SAMPLE3').isVisible())
+    await search.fill('No such channel')
+    assert.ok(await card.getByText('No matching channels.').isVisible())
+    await search.fill('')
+    await click('Hide channels')
+    assert.doesNotMatch(await page.content(), /SAMPLE3|City &amp; Arts/)
+    await click('Close HDHomeRun')
+    assert.equal(await card.innerHTML(), '')
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    await locked
+    assert.equal(await card.count(), 0)
+  }
+  assert.equal(views[0], views[1])
+  assert.equal((await send(proxy.grant, 'lineup')).status, 403)
+  assert.equal((await post(local.origin, '/hdhomerun', { grant: local.grant, action: 'status' })).status, 403)
+  assert.deepEqual(calls, [[false, 'status'], [false, 'lineup'], [true, 'status'], [true, 'lineup']])
+  await proxy.page.unrouteAll({ behavior: 'wait' })
+})
+
+test('Home Assistant with local access stays off the private HTTPS dashboard and its status route', browserOptions, async t => {
+  const homeAssistant = homeAssistantSource(null, {
+    readConfig: () => ({ host: '192.168.0.47', access: 'local' }), connect: assert.fail,
+  })
+  const { page, server, snapshot, grant } = await enrolledPage(t, { tailnet, homeAssistant })
+  assert.equal(snapshot.homeAssistant, undefined)
+  assert.equal(await page.locator('#home-assistant').count(), 0)
+  for (const fields of [{}, { homeWifi: true }]) {
+    const status = await forward(server, new URL(remote).host, '/home-assistant', JSON.stringify({ grant, action: 'status', ...fields }), remote)
+    assert.equal(status.status, 404)
+  }
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
+test('Home Assistant on private HTTPS checks status anywhere and reveals links only on home Wi-Fi confirmation', browserOptions, async t => {
+  const address = 'http://homeassistant.local:8123/'
+  const checks = []
+  const homeAssistant = (signal, remote, homeWifi) => {
+    assert.equal(remote, true)
+    checks.push(homeWifi)
+    if (checks.length === 8) throw new Error('Controller restarting')
+    return { version: '2026.5.2', checked: Date.now(), address: homeWifi ? address : undefined }
+  }
+  homeAssistant.available = isRemote => isRemote
+  const { page, server, snapshot, grant, click } = await enrolledPage(t, { tailnet, homeAssistant })
+  assert.equal(snapshot.homeAssistant, true)
+  const card = page.locator('#home-assistant')
+  const confirm = card.getByRole('button', { name: 'I’m on home Wi-Fi · Show links' })
+  const links = card.getByRole('link')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await card.getByText(/Core 2026\.5\.2/).waitFor()
+  await confirm.waitFor()
+  assert.match(await confirm.ariaSnapshot(), /home Wi-Fi/)
+  assert.match(await card.innerText(), /HTTP links could open the wrong device/)
+  assert.equal(await links.count(), 0)
+  assert.doesNotMatch(await page.content(), /homeassistant\.local/)
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  const send = (origin, fields) => forward(server, new URL(remote).host, '/home-assistant', JSON.stringify({ grant, action: 'status', ...fields }), origin)
+  assert.equal((await send('http://localhost:8765', { homeWifi: true })).status, 403)
+  for (const fields of [{ homeWifi: false }, { homeWifi: 'true' }, { homeWifi: 1 },
+    { homeWifi: true, host: 'example.org' }, { homeWifi: true, action: 'run' }]) {
+    assert.equal((await send(remote, fields)).status, 400)
+  }
+  const result = await send(remote)
+  assert.equal(result.status, 200)
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.deepEqual(Object.keys(JSON.parse(result.body)).sort(), ['checked', 'version'])
+  await page.clock.install()
+  await confirm.click()
+  await links.first().waitFor()
+  assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => [a.textContent, a.href, a.target, a.rel])), [
+    ['Overview', `${address}lovelace/0`, '_blank', 'noopener noreferrer'],
+    ['Automations', `${address}config/automation/dashboard`, '_blank', 'noopener noreferrer'],
+    ['ESPHome', `${address}config/integrations/integration/esphome`, '_blank', 'noopener noreferrer'],
+  ])
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  assert.deepEqual(checks, [false, false, true])
+  await page.clock.fastForward(121000)
+  await confirm.waitFor()
+  assert.equal(await links.count(), 0)
+  await confirm.click()
+  await links.first().waitFor()
+  await click('Refresh Home Assistant')
+  await confirm.waitFor()
+  assert.equal(await links.count(), 0)
+  await confirm.click()
+  await links.first().waitFor()
+  await visibility(page, true)
+  assert.doesNotMatch(await page.content(), /homeassistant\.local|2026\.5\.2\b/)
+  await visibility(page, false)
+  await confirm.waitFor()
+  assert.deepEqual(checks, [false, false, true, true, false, true, false])
+  await confirm.click()
+  await card.getByText(/refresh after it restarts/).waitFor()
+  assert.equal(await links.count(), 0)
+  assert.doesNotMatch(await page.content(), /homeassistant\.local|2026\.5\.2\b|Controller restarting/)
+  await click('Refresh Home Assistant')
+  await confirm.waitFor()
+  assert.equal(await links.count(), 0)
+  await confirm.click()
+  await links.first().waitFor()
+  const locked = page.waitForResponse(res => res.url() === remote + '/lock')
+  await click('Lock')
+  await locked
+  assert.equal((await send(remote, { homeWifi: true })).status, 403)
+  assert.doesNotMatch(await page.content(), /homeassistant\.local|2026\.5\.2\b/)
+  assert.deepEqual(checks.slice(7), [true, false, true])
+  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('Home Hub on private HTTPS shares both remotes, traffic and indoor history with independent grants', browserOptions, async t => {

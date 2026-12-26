@@ -167,8 +167,9 @@ sample weather. Append `--genealogy` to open the tree first.
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
 to the private Tailscale address. Home Hub starts here when Homatics,
-Wave Plus, Oasis, Nest or Google Home is configured. Both dashboards share
-the Mac's device connections. No pairing or Bluetooth permission is needed on a phone.
+Wave Plus, Oasis, Nest, Google Home, HDHomeRun or Home Assistant is enabled for
+that dashboard. Both dashboards use the Mac's device connections.
+No pairing or Bluetooth permission is needed on a phone.
 
 - Choose **Temperature**, **Humidity**, **CO₂** or **Radon · 24 h** to open
   that chart. [Indoor air](airthings/README.md) also shows VOCs, pressure
@@ -187,12 +188,22 @@ the Mac's device connections. No pairing or Bluetooth permission is needed on a 
 - **Nest thermostat** shows temperature, humidity, HVAC state and available
   controls. **Google Home** chooses an approved speaker or display and
   adjusts its volume or mute. See the [Google device guide](nest/README.md).
+- **[HDHomeRun](home-assistant.md#hdhomerun-flex-duo)** checks both FLEX
+  DUO tuners and shows reception while in use. **Show channels** loads
+  the saved lineup. Filter by number or station name. Both dashboards
+  use the Mac's read-only connection, with no tuning or streaming.
+- **[Home Assistant Green](home-assistant.md#check-the-green-from-home-hub)**
+  shows when the controller answered and its Core version. **Refresh**
+  checks again. **Overview**, **Automations** and **ESPHome** open under
+  Home Assistant's own sign-in. On [private HTTPS](home-assistant.md#configure-or-disconnect),
+  status works away from home. Choose **I’m on home Wi-Fi · Show links**
+  only on the trusted home network. The links use plain HTTP.
 - **Outside** selects the house in Conditions. **Network** opens the
   gateway list. Both share the dashboard's existing checks.
 - **Devices & plans** lists the configured sources. **Other devices to
   check** groups possible matches by name from the last gateway list.
   **Refresh device list** reads the gateway again. See the
-  [Home Assistant plan](home-assistant.md) for evidence and access limits.
+  [Home Assistant guide](home-assistant.md) for evidence and access limits.
   The Orb also finds **Indoor air**, **Homatics Wi-Fi** and both remotes.
 
 Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
@@ -1630,7 +1641,9 @@ prevent either listener from starting:
 
 - `mailbox.mjs` and the banner files in `public/`: `lake.js`,
   `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
-- `airthings.mjs`, `airthings/reader.mjs`, `projector.mjs`, `projector-tour.mjs`
+- `home-assistant.mjs` and its pinned `ws` dependency, `hdhomerun.mjs`,
+  `public/hdhomerun.js`, `airthings.mjs`,
+  `airthings/reader.mjs`, `projector.mjs`, `projector-tour.mjs`
   and `public/projector-commands.js`. Keep the `house`, `airthings` and
   `projector` JavaScript and CSS files in `public/`. Bluetooth setup and
   remote pairing are optional.
@@ -1843,6 +1856,10 @@ from the repository root for the Personal writer tests and the
 Run `npm --prefix workspace/spaces test` under the newer Node for the
 SDK and OAuth tests. These use simulated providers and a loopback callback.
 
+The [Home Assistant tests](home-assistant.test.mjs) use a loopback server
+and simulated name resolution to check the greeting, access limits and cancellation.
+The [HDHomeRun tests](hdhomerun.test.mjs) simulate discovery, idle and
+active tuners, channel lists, address changes and interrupted checks.
 The [workspace tests](workspace.test.mjs) check the animated lake, keyboard
 and section navigation, Inbox cancellation and privacy, Following and
 Discover, headline paging, Hacker News order and on-demand Trending.

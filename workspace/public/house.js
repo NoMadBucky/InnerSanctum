@@ -36,7 +36,91 @@ export function gatewayHints(devices) {
   })
 }
 
-export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome }) {
+function assistantCard(card, element, icon, request) {
+  card.id = 'home-assistant'
+  card.tabIndex = -1
+  card.role = 'group'
+  card.setAttribute('aria-label', 'Home Assistant Green')
+  const heading = element('div'), status = element('small'), links = element('div')
+  const remote = location.protocol === 'https:'
+  let expiry
+  const refresh = element('button', 'Refresh')
+  refresh.type = 'button'
+  refresh.setAttribute('aria-label', 'Refresh Home Assistant')
+  refresh.prepend(icon('reload'))
+  heading.className = 'house-heading'
+  heading.append(element('strong', 'Home Assistant Green'), refresh)
+  status.role = 'status'
+  links.className = 'assistant-links'
+  card.append(heading, status, links)
+
+  function clear() {
+    clearTimeout(expiry)
+    refresh.onclick = null
+    refresh.disabled = false
+    status.textContent = ''
+    status.classList.remove('previous')
+    links.replaceChildren()
+  }
+  function offerLinks(job) {
+    const confirm = element('button', 'I’m on home Wi-Fi · Show links')
+    confirm.type = 'button'
+    const warning = element('small', 'On other networks, these HTTP links could open the wrong device.')
+    warning.id = 'assistant-wifi-warning'
+    confirm.setAttribute('aria-describedby', warning.id)
+    confirm.onclick = () => check(job, true)
+    links.replaceChildren(warning, confirm)
+  }
+  async function check(job, homeWifi = false) {
+    if (job.aborted || refresh.disabled) return
+    clear()
+    refresh.disabled = true
+    status.textContent = 'Checking the Green…'
+    try {
+      const fields = { action: 'status' }
+      if (homeWifi) fields.homeWifi = true
+      const response = await request('/home-assistant', fields, job)
+      if (response.status === 404) {
+        if (!job.aborted) status.textContent = 'Connection changed. Reopen Inner Sanctum.'
+        return
+      }
+      if (!response.ok) throw new Error()
+      const { checked, version, address } = await response.json()
+      if (job.aborted) return
+      status.textContent = `Reached ${dated(checked)} · Core ${version}`
+      if (remote && !homeWifi) return offerLinks(job)
+      if (!address) throw new Error()
+      for (const [label, path] of [
+        ['Overview', '/lovelace/0'], ['Automations', '/config/automation/dashboard'],
+        ['ESPHome', '/config/integrations/integration/esphome'],
+      ]) {
+        const link = element('a', label)
+        link.href = new URL(path, address)
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.setAttribute('aria-description', 'Opens Home Assistant in a new tab on the home network.')
+        link.append(icon('out'))
+        links.append(link)
+      }
+      if (remote) {
+        links.firstElementChild.focus({ preventScroll: true })
+        expiry = setTimeout(() => offerLinks(job), 120_000)
+      }
+    } catch {
+      if (job.aborted) return
+      status.classList.add('previous')
+      status.textContent = 'Couldn’t verify the Green. If it’s updating, refresh after it restarts.'
+    } finally {
+      if (!job.aborted) {
+        refresh.disabled = false
+        refresh.onclick = () => check(job)
+      }
+    }
+  }
+  return { check, clear }
+}
+
+export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun }) {
   const cover = document.getElementById('expand-place')
   const scene = document.getElementById('place')
   const detail = scene.querySelector('.place-detail')
@@ -97,12 +181,13 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(button)
     }
   }
-  if (oasis || nest || googleHome) {
+  if (oasis || nest || googleHome || hdHomeRun) {
     const row = group('house-remotes house-extra-remotes')
     for (const [source, name, hint, glyph] of [
       [oasis, 'Oasis Side Table', 'Sand patterns & lighting', 'levels'],
       [nest, 'Nest thermostat', 'Temperature & climate', 'thermostat'],
       [googleHome, 'Google Home', 'Speaker & display volume', 'speaker'],
+      [hdHomeRun, 'HDHomeRun', 'Tuners & channels', 'antenna'],
     ]) {
       if (!source) continue
       const button = action('', source.open, glyph)
@@ -114,6 +199,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(button)
     }
   }
+  const assistant = data.homeAssistant ? assistantCard(group('house-assistant'), element, icon, request) : null
   const outside = element('strong'), station = element('small')
   const count = element('strong'), lastCheck = element('small')
   if (data.weather || data.networkDevices) {
@@ -155,6 +241,8 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   if (oasis) connected.append(entry('Oasis Side Table', 'Local · Sand art', 'Status on open. Controls use the table confirmed on the Mac.'))
   if (nest) connected.append(entry('Nest thermostat', 'Google Device Access', 'Reads the approved thermostat on open.'))
   if (googleHome) connected.append(entry('Google Home', 'Local · Google Cast', 'Volume and mute for confirmed speakers and displays.'))
+  if (hdHomeRun) connected.append(entry('HDHomeRun', 'Local · Read only', 'Tuner availability and reception on open. Saved channels on request.'))
+  if (assistant) connected.append(entry('Home Assistant Green', 'Local · Read only', 'The Mac checks reachability and Core version. Devices and automations stay in Home Assistant.'))
   if (data.networkDevices) connected.append(entry('Gateway', 'Local · Read only', 'Device list on sign-in. Traffic sampling starts on request.'))
   if (data.weather) connected.append(entry('Outdoor weather', 'Regional · Read only', 'Nearby NWS station and Open-Meteo forecast.'))
   sources.append(element('h3', 'Data sources'), connected)
@@ -181,7 +269,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       gatewayFailed ? 'Gateway unavailable' : 'Checking gateway…'
     if (sources.hidden || !refresh) return
     refresh.disabled = checking
-    const hints = network ? gatewayHints(network.devices) : []
+    const hints = network ? gatewayHints(network.devices).filter(item => !hdHomeRun || item.name !== 'HDHomeRun') : []
     const status = checking ? 'Checking gateway…' : gatewayFailed && network ? `Refresh failed · ${lastCheck.textContent}` : lastCheck.textContent
     evidence.textContent = network ? `${status} · Possible matches based on device names. Confirm each model before connecting.` : status
     list.replaceChildren(...hints.map(item => entry(item.name + (item.count > 1 ? ` × ${item.count}` : ''), item.path, item.note)))
@@ -224,11 +312,13 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       active = undefined
       clearTimeout(timer)
       display(null, 'Checking Wave Plus…')
+      assistant?.clear()
       for (const field of [outside, station, count, lastCheck]) field.textContent = ''
       return
     }
     if (!active) {
       active = new AbortController()
+      assistant?.check(active.signal)
       if (air) {
         display(null, 'Checking Wave Plus…')
         load(active.signal)

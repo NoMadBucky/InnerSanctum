@@ -3,6 +3,7 @@ import { bindIndoorAir } from './airthings.js'
 import { bindHouse } from './house.js'
 import { bindOasis, oasisControlLink } from './oasis.js'
 import { bindHomeDevice } from './home-devices.js'
+import { bindHDHomeRun } from './hdhomerun.js'
 
 const $ = selector => document.querySelector(selector)
 
@@ -53,7 +54,6 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   }
   placeContainers()
   phone.addEventListener('change', placeContainers, { signal })
-  let selected = data.airthings || data.homatics || data.oasis || data.nest || data.googleHome?.length ? 'house' : 'cabin'
   const projector = data.projector && bindRemote({ element, icon, request, signal, gateway: data.networkDevices,
     wake: data.projector.wake, tour: data.projector.tour, winter: data.projector.winter })
   const homatics = data.homatics && bindRemote({ element, icon, request, signal, homatics: true, gateway: data.homatics.traffic })
@@ -61,11 +61,14 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   const oasis = data.oasis && bindOasis({ element, icon, request, signal })
   const nest = data.nest && bindHomeDevice({ element, icon, request, signal })
   const googleHome = data.googleHome?.length && bindHomeDevice({ element, icon, request, signal, speakers: data.googleHome })
+  const hdHomeRun = data.hdHomeRun && bindHDHomeRun({ element, icon, request, signal })
   const controlLink = oasisControlLink(element, icon)
   controlLink.hidden = true
   scene.querySelector('.place-detail').append(controlLink)
-  const house = (projector || homatics || air || oasis || nest || googleHome) &&
-    bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome })
+  const preferHouse = homatics || air || oasis || nest || googleHome || data.homeAssistant || hdHomeRun
+  let selected = preferHouse ? 'house' : 'cabin'
+  const house = (projector || preferHouse) &&
+    bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun })
   let level = 'outer'
   let projection = 'angle'
   const header = $('#workspace header')
@@ -144,6 +147,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
       oasis?.close()
       nest?.close()
       if (googleHome) googleHome.close()
+      hdHomeRun?.close()
     }
     const devices = house && selected === 'house'
     const views = place.views
@@ -224,6 +228,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     oasis?.close()
     nest?.close()
     if (googleHome) googleHome.close()
+    hdHomeRun?.close()
     scene.close()
     compass.close()
     sections.close()
@@ -442,6 +447,12 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     } },
     ...(house ? [{ name: 'Home · Devices & plans', goal: 'House overview data sources smart devices endpoints',
       run: () => openPlace('house') }] : []),
+    ...(data.homeAssistant ? [{ name: 'Home · Home Assistant', also: ['home assistant green', 'homeassistant'],
+      goal: 'Core version status automations ESPHome mmWave',
+      run: () => { openPlace('house'); $('#home-assistant').focus() } }] : []),
+    ...(hdHomeRun ? [{ name: 'Home · HDHomeRun', also: ['homerun', 'home run', 'hdhr', 'tv tuner', 'flex duo'],
+      goal: 'Broadcast TV tuners reception signal quality antenna saved channels lineup stations',
+      run: () => { choose('house'); drawPlace(); hdHomeRun.open() } }] : []),
     ...(projector ? [{ name: 'Home · Projector remote',
       goal: `TV Cast privacy data usage${data.projector.tour ? ' SimLake drone lake tour' : ''}${data.projector.winter ? ' SimLake winter holiday Christmas snowmobile' : ''}`,
       run: () => { choose('house'); drawPlace(); projector.open() } }] : []),

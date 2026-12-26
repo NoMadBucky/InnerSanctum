@@ -181,7 +181,7 @@ available sections shown, even with remembered sign-in.
 Open [the house on the Mac](http://localhost:8765/#house) or `/#house` on
 the private Tailscale dashboard. Both use the same device connections on the
 Mac. With Wave Plus or Homatics configured, the house comes first. The header uses
-the private property label. Three rows answer the everyday questions:
+the private property label. Home Hub answers these everyday questions:
 
 1. **How is the air?** Four readings fit across a wide card or into two
    columns on a phone. Select a reading to see its history. Show the last
@@ -196,9 +196,18 @@ the private property label. Three rows answer the everyday questions:
 3. **What's happening outside and on the network?** Show an observation
    and a count, each with its own source and timestamp. Open Conditions
    or Network Devices for details. Reuse those panels' existing requests.
+4. **When did the Green last respond?** Show the check time, Core version
+   and refresh action on both dashboards. Open Overview, Automations or
+   ESPHome on the home network. On Tailscale, ask for home Wi-Fi
+   confirmation before showing the links. Keep Home Assistant's sign-in
+   and entity data separate.
+5. **Is a TV tuner free?** Open [HDHomeRun](../workspace/home-assistant.md#hdhomerun-flex-duo)
+   to check each tuner and see reception while in use. Read the saved
+   lineup only on request. Filter by number or station in the tab. Keep
+   current channels, viewer addresses and playback out of this panel.
 
 **Devices & plans** keeps the same controls above the source list and
-[integration plan](../workspace/home-assistant.md). Show tentative
+[integration guide](../workspace/home-assistant.md). Show tentative
 network matches separately with a count and a way to confirm each model.
 Keep identifiers and raw names out of the summary. The gateway list
 cannot authorize a control or assign a room.

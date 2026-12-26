@@ -127,8 +127,8 @@ export function catalog() {
       goal: 'Find music sessions, preview audio mixes and check for missing media assets.' },
     { path: 'workspace/local-llm.md', status: 'Future', interest: 'Local LLM',
       goal: 'Verify local Chat with synthetic text, then check sources, speed and proposed actions.' },
-    { path: 'workspace/home-assistant.md', status: 'Future', place: true,
-      goal: 'Review house readings, TV controls and network sources. Check Google Cast speakers, HDHomeRun, the Aura frame and a possible Oasis side table.' },
+    { path: 'workspace/home-assistant.md', status: 'Optional', place: true,
+      goal: 'Check the Green, Automations and ESPHome. Find HDHomeRun tuners and saved channels. Review TV controls, network sources, Google Cast speakers, the Aura frame and Oasis side table.' },
     { path: 'docs/3d-home.md', status: 'On hold', place: true, goal: 'A separate model for each place' },
   ]
   return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items), places, briefs }

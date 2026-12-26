@@ -19,7 +19,8 @@ async function fixture(t) {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html>
       <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/xray.css">${template}` })
-    if (!['/app.css', '/xray.css', '/files.js', '/xray.js'].includes(pathname)) return route.abort()
+    if (!['/app.css', '/xray.css', '/files.js', '/xray.js',
+      '/photo-files.js', '/photo-metadata.js', '/photo-inventory.js'].includes(pathname)) return route.abort()
     return route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: source(pathname) })
   })
   await page.goto('https://fixture.invalid/#explore=paper')

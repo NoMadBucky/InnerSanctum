@@ -31,6 +31,36 @@
 .home-device-actions button { background: #f6f4ec; font-weight: 620; font-size: .85rem }
 .home-device-actions button:hover:not(:disabled) { background: #e4ebe0 }
 .home-device-actions :disabled { opacity: .6 }
+#hdhomerun { font-variant-numeric: tabular-nums }
+#hdhomerun .dialog-top { position: sticky; top: 0; z-index: 1; background: var(--paper) }
+#hdhomerun .dialog-top button { width: 2.75rem; height: 2.75rem }
+#hdhomerun .home-device-actions { align-items: center }
+#hdhomerun .home-device-actions button { padding-inline: .85rem; gap: .4rem }
+#hdhomerun small { color: var(--muted) }
+.tuner-summary { justify-content: space-between }
+.tuner-summary [role=status] { display: grid; flex: 1 1 12rem; gap: .15rem }
+.tuner-summary strong { font-size: 1.15rem }
+.tuner-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .6rem }
+.tuner-pair:empty { display: none }
+.tuner-pair > div {
+  display: grid; grid-template-columns: 1fr auto; align-content: start; gap: .3rem .6rem;
+  padding: .8rem 1rem; background: #e6eee6; border-radius: .75rem;
+}
+.tuner-pair > div > :nth-child(even) { text-align: right; font-weight: 620 }
+.tuner-pair span { color: #306050 }
+#tuner-lineup { display: grid; gap: .6rem }
+#tuner-lineup:empty { display: none }
+#tuner-lineup input { min-width: 0; font-size: 1rem }
+#tuner-lineup ul {
+  list-style: none; padding: 0; display: grid; gap: 0 1rem; align-content: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  max-height: min(21rem, 35svh); overflow-y: auto; overscroll-behavior: contain;
+}
+#tuner-lineup li {
+  display: grid; grid-template-columns: 4.5rem 1fr; gap: .8rem; padding: .5rem .25rem;
+  border-top: 1px solid var(--line); align-items: baseline;
+}
+#tuner-lineup strong { color: var(--brass); text-align: right }
 .house-readings { padding: .15rem 0 .65rem; border-bottom: 1px solid var(--house-line) }
 .house-readings button { display: grid; justify-content: start; align-content: center; gap: .22rem; line-height: 1.25 }
 .house-readings strong { font-size: clamp(1rem, 3.55cqw, 1.28rem); font-weight: 610 }
@@ -44,6 +74,14 @@
 .pj-launch svg { flex: none; width: 1.35rem; height: 1.35rem }
 .pj-launch span { display: grid; gap: .18rem }
 #house-board .pj-launch small { color: #385555; font-size: .76rem }
+.house-assistant:not(:first-child) { margin-top: .7rem; border-top: 1px solid var(--house-line) }
+.house-assistant > small { display: block; margin-top: -.2rem }
+.assistant-links { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem }
+.assistant-links small { margin-top: .3rem }
+.assistant-links button { color: var(--house-accent); font-size: .86rem; font-weight: 600 }
+.assistant-links a { display: inline-flex; align-items: center; gap: .25rem; color: var(--house-accent); font-size: .86rem; font-weight: 600 }
+.assistant-links svg { width: 1em; height: 1em }
+.house-assistant:has(.assistant-links > *) + .house-context { margin-top: 0 }
 .house-context { margin-top: .8rem; border-block: 1px solid var(--house-line); padding-block: .55rem }
 .house-context > :is(a, button) {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: start; gap: 0 .45rem;
@@ -66,6 +104,9 @@
 #house-sources span { color: var(--brass); font-size: .8rem; font-weight: 620 }
 #house-sources small { display: block; width: 100%; font-size: .85rem; line-height: 1.45; color: var(--muted) }
 #house-sources button { justify-self: start; min-height: 2.75rem }
+@container (max-width: 44rem) {
+  .house-extra-remotes:where(:has(> :nth-child(4))) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
 @container (max-width: 26rem) {
   .house-readings { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem }
   .house-extra-remotes { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)) }
@@ -76,6 +117,9 @@
 }
 @container (max-width: 18rem) {
   .house-remotes, .house-context { grid-auto-flow: row }
+  .assistant-links { column-gap: .55rem }
+  .assistant-links a { gap: .15rem; font-size: .8rem }
+  .assistant-links svg { width: .8em; height: .8em }
   .pj-launch svg { display: block }
   .house-heading { padding-block: .3rem }
 }

@@ -15,7 +15,8 @@
     "3d-force-graph": "1.81.9",
     "ical.js": "2.2.1",
     "parse5": "8.1.1",
-    "saxes": "6.0.0"
+    "saxes": "6.0.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "playwright-core": "1.66.1"
