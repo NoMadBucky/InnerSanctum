@@ -2,6 +2,35 @@
 
 ## 2026-12-26
 
+* **[Photo review](workspace/README.md#photo-review) and [Home](docs/home-design.md) · published at 16:24 CST.**
+  Both private dashboards now offer batch tags and status changes,
+  suggested project links, reversible archive and deletion flags, Home
+  shortcuts and private quick notes. Pinned `local.innersanctum.workspace`
+  to `a8371e1fc2ef` and retained `b37b62cd9094` for rollback.
+  Passed 201 release tests. Rehearsed update, rollback and reinstall with
+  disposable sign-ins and both progress formats. The previous build leaves
+  version 3 progress intact but cannot display it. The existing version 2
+  file was verified in memory and left unchanged.
+  Localhost, private HTTPS and the loopback backend each served all 108
+  assets and denied 21 signed-out requests. Fresh Chromium and WebKit
+  sessions stayed locked. Passkeys, remembered browsers, source settings
+  and Serve routes were preserved. Funnel stayed off.
+* **[Home Hub · Living room](workspace/home-assistant.md#plex-and-dvr) · published at 16:15 CST.**
+  Localhost and private Tailscale HTTPS now offer Plex & DVR, Movie Night
+  screen controls, HDHomeRun favorites and channel shortcuts, Oasis presets
+  and a one-photo JPEG handoff to Aura. Verified the paired screens, tuner,
+  Green and table with status reads. Verified the existing Plex DVR and its
+  direct HTTPS identity. The schedule reader and Green lighting automation
+  remained off at release. No playback, recording, lighting or delivery
+  changes were made.
+  Pinned `local.innersanctum.workspace` to `b37b62cd9094` and retained
+  `73c0e534c759` for rollback. Passed 132 dashboard and 21 Android tests
+  on the release, the Home Assistant simulation and 283 Python tests.
+  Rehearsed update, rollback and reinstall with disposable remembered
+  browsers and version 2 photo progress. Both addresses served all 102
+  assets and denied signed-out device requests. Passkey registrations,
+  remembered browsers, saved progress and Serve routes were unchanged.
+  Funnel stayed off.
 * **[Aura Ink](workspace/home-assistant.md#aura-ink) · published at 14:12 CST.**
   Both private dashboards now show a read-only Wi-Fi panel in Home Hub
   and link to Aura's photo uploader. The panel reuses Network Devices

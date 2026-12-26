@@ -228,7 +228,7 @@ calendar commitments. Re-estimate after the two device experiments.
 
 **Planning range:** 9–14 engineering person-weeks to a first playable,
 13–20 through the linked pilot and 23–36 through private beta preparation.
-The 12-people universe is a design target. Completing every culture and
+The proposed universe contains twelve civilizations. Completing every culture and
 its exceptions needs a separate content estimate. Online service work is additional. Budget
 separately for original production art, editorial work, device coverage,
 localization, hosting, player support and moderation. There is no per-turn

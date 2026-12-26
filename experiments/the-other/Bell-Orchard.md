@@ -1,8 +1,9 @@
 # The Bell Orchard
 
-The first test encounter for *The Sea Writes Back*. For a blind paper test
-use the [printable kit](Bell-Orchard-Kit.pdf). Each player gets the public
-pages and their own card. Keep the key and worked ending out of sight.
+The first encounter in *The Sea Writes Back*, a voyage in **The Others**.
+For a blind paper test the host uses the [printable kit](Bell-Orchard-Kit.pdf).
+Give each player just their own [Fleet](Bell-Orchard-Fleet.pdf) or
+[Shoal](Bell-Orchard-Shoal.pdf) handout. Keep the key and worked ending hidden.
 
 ## Public brief · the last sounding
 
