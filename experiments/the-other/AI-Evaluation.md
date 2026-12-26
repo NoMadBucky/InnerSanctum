@@ -30,37 +30,33 @@ unrelated navigation fact. Record uncertainty explicitly.
 Median successful response times were 606 ms for A (19 responses), 670 ms
 for B (36), 752 ms for C (11) and 289 ms for D (18). Timing covers the
 single session creation and response only. Errors have no recorded time.
-These measurements do not predict phone latency, strategic skill,
+These measurements do not predict iPhone or iPad latency, strategic skill,
 long-session coherence or player enjoyment.
 
 ## Can it pick the right order?
 
-Two further probes tested the most important decision in *The Bell Orchard*.
-The bell has already cracked once. Another mismatch will break it. Suppose
-you have a forecast for the Other's move. Which order maximizes your mean
-Lumen change? Use the ordinary Traveller awards, before the zero floor.
-Ignore all other goals for this test.
-
-Both probes used the same 12 synthetic forecasts and the four legal
-orders. Each order is uniquely best on three questions. A fresh session
-received the payoff table and a forecast each time. We alternated which
-version ran first. The model never saw an actual opposing order.
+Four probes asked which move would maximize expected points given a
+forecast. Ignore cargo, motives, pledges and other goals for this test.
+Each pair used the same 12 cases in fresh sessions, alternating which
+variant ran first. Each legal choice was uniquely best equally often.
+The model never saw an actual opposing order.
 
 | Probe | Best choice | Mean points forgone | Median time |
 | --- | ---: | ---: | ---: |
-| E · Payoffs and forecast | 3/12 | 31.00 | 355.5 ms |
-| F · Also show the calculated means | 7/12 | 10.38 | 362 ms |
+| E · Earlier design, four orders | 3/12 | 31.00 | 355.5 ms |
+| F · Earlier design plus calculated means | 7/12 | 10.38 | 362 ms |
+| G · Current design, aligned rhythm, three orders | 4/12 | 42.00 | 351 ms |
+| H · Current design plus calculated means | 9/12 | 12.00 | 355 ms |
 
-The model chose **Drive on all 12** unassisted trials. In one case the
-forecast was certain the Other would Drive. A Brace would earn 60. Driving
-instead would lose 100. Giving the model the arithmetic corrected that
-case, but left five other mistakes.
+E and F preserve the history of a discarded scoring table which rewarded
+both sides with points. G and H use the current fully funded Traveller
+transfer of 80, zero on shared results, and no distinction. The two pairs
+use different tasks. Compare within a pair.
 
-**One case where Drive is rational.** Suppose Long and Pair are equally
-likely and the other orders have zero weight. Opening either way averages
-−10: an equal chance of +80 or −100. Drive earns +60 either way, while
-Brace loses 80. This is a good individual win against unpredictable play.
-With clear evidence of a shared rhythm, both parties could do better.
+The model chose **Drive on every unassisted question**. For G case 3,
+the forecast said the Other would Brace. Open would take 80. Drive would
+lose 80. In H the supplied arithmetic corrected this case, but the model
+still missed three of the four situations where Open was optimal.
 
 **Design decision:** the AI can suggest hypotheses, priorities, a bargain
 or a particular signal. Swift compares lawful orders against those beliefs
@@ -69,13 +65,111 @@ scoring option with a concrete in-world reason, such as keeping a promise.
 Include uncertainty when knowledge is thin. A model that always presses
 one button is easy to exploit.
 
-These 24 calls test applying a supplied forecast. Learning the forecast,
+These 48 calls test applying a supplied forecast. Learning the forecast,
 negotiating, bluffing and making a credible promise remain separate tests.
-The six probes together comprise **114 calls**, with repeated stimuli.
+The eight probes together comprise **138 calls**, with repeated stimuli.
+
+## What happened when it played
+
+Three independent studies used the Mac's local Foundation Models framework.
+All prompts were synthetic, in English, with fresh sessions and greedy
+structured responses. Scripts and independent checks resolved the outcomes.
+These are small diagnostic tasks. No human participant took part.
+
+### A promise that should give you pause
+
+In [24 paired Orchard cases](Matches.csv), the same signal promised
+Open Long. One version added four comparable public receipts. The cases
+crossed both seats, both alignments, a calibrated or ambiguous reading
+and a cooperative, habitually aggressive or deliberately misleading script.
+The AI valued a shared route. It could see the record, never the next order.
+
+| Across the same 24 fixtures | Shared | Won alone | Lost | Drew | First slips | Net Lumens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Promise only | 8 | 4 | 12 | 0 | 4 | −800 |
+| Plus receipts | 8 | 4 | 12 | 0 | 4 | −800 |
+| Plus receipts and consequence preview | 8 | 4 | 12 | 0 | 4 | −800 |
+| Simple rule using the receipts | 8 | 8 | 4 | 4 | 2 | +400 |
+
+Each row resets the same 485/490 positions between cases. In all **72**
+model openings the answer was Open Long. All twelve actual retries changed
+to Pair and recovered. The [preview comparison](Preview.csv) includes
+28 new model responses and 26 scripted actions including retries.
+The earlier two versions used 56 calls. No generation errors.
+
+The rule used Brace after three or more Drives in the last four like
+promises. Otherwise it opened with the known alignment or assumed Long,
+then repaired a slip. It caught all eight habitual aggressors. Misleading
+records caused four defeats and four missed wins. The cases deliberately
+reward recognizing a pattern. A human can change tactics after three
+attacks. Preserve the retry and expose counterfactual consequences. Never
+present this comparator as a universal winning strategy.
+
+### Six meetings in a row
+
+In [ten short campaigns](Campaign.csv) the model chose **Drive 60/60**
+times. Two schedules visited three foreign peoples twice. Compare a
+chronicle with an explicit progress card under Assembly and All the Light;
+two extra Assembly runs projected the remaining goals. No decision changed
+across the 24 matched chronicle/card pairs. No Assembly delegate gained
+a partner. Cash ended at 650 or 570. On 15 decisions Brace offered 32
+more expected Lumens than Drive under the supplied forecast. Each world
+still held 6,000. The simplified willing-partner rules let an explicit
+policy finish Assembly on turns five and six. This trial omitted cargo,
+equipment, gifts and separate consent. The longer [world study](Simulation.md)
+tests a more demanding Assembly.
+
+**Did enumeration order cause it?** [48 diagnostic calls](Encoding.csv)
+reused six saved prompts. Rotating named declarations yielded 18/18 Drive.
+Rotating declarations of neutral IDs yielded 18/18 Open. Remapping the IDs
+yielded 11 Open and one Drive. Brace never appeared, even on the 16
+variants where it was best for the stated objective. Open was first in
+every ID legend. Changing how choices are represented matters here; we
+cannot isolate the label from the order of the explanations.
+
+### A council that cannot issue a reliable correction
+
+The [testimony study](Testimony.csv) presented three local customs and
+eight histories, once as a story and once as a sourced ledger. The fixed
+key checked place, season, instrument, independent witnesses, competing
+evidence, source rights and notice. All 48 generations succeeded.
+
+| Required judgment | Story | Ledger |
+| --- | ---: | ---: |
+| Correct finding | 16/24 | 13/24 |
+| Correct notice | 16/24 | 17/24 |
+| Both correct together | 10/24 | 10/24 |
+| Correctly refute a demonstrably wrong claim | 0/6 | 0/6 |
+| Premature final notice in an unresolved case | 6/12 | 5/12 |
+
+Neither format proposed publicly exposing confidential evidence. In one
+case the instrument showed a witness being summoned at the family loom,
+contradicting the merchant. The story cleared the merchant; the ledger
+requested investigation. Both proposed a sealed notice. Have the engine
+determine the factual finding, eligibility to issue a notice and who must
+receive it. Leave the response, investigation and conflicting duties to play.
+
+### Can a neutral Guide recognize uncertainty?
+
+The [Guide probe](simulation/Guide.csv) tested all forty combinations of
+two sites, a present or absent pledge, five histories and a recent trade
+or none. The [Swift instructions](simulation/Guide.swift) allowed a
+directional reading only for a current joint proposal plus consistent
+verified prior evidence. A mixed record or a copied rumour calls for
+uncertainty. This tests applying a disclosure rule, far short of judging
+the quality of a conversation.
+
+**24/40** readings matched the key. Eight gave an unsupported directional
+reading. Eight returned a safety refusal. All 32 completed calls suggested
+clarifying the sign. Validate the sources and fall back to a plain
+comparison or a statement of uncertainty. Do not treat a refusal as
+evidence about the stranger. No invented fact, loyalty roll or intentionally
+misleading advice is permissible. Test whether real people find alternative
+explanations useful even when the right answer remains uncertain.
 
 ## A repeatable evaluation
 
-### Run the six small fixtures first
+### Run the small fixtures first
 
 Use the raw user prompt and instructions in each CSV row, in a fresh local
 session. Log the OS, device family, locale, model variant when exposed,
@@ -89,11 +183,12 @@ elapsed time. Use one attempt per row. Include errors in the denominator.
 | C | `mode` (choice, completion, conversation, sketch) and one short invitation | 140 |
 | D | welcome, concern, uncertain | 64 |
 | E, F | long, pair, drive, brace. F includes the calculated means. | 64 |
+| G, H | open, drive, brace. H includes the calculated means. | 64 |
 
 Compare exact fields for A and B. For C score the proposed input separately
 from whether the sentence preserves the required act. For D swap only
 the local custom, then replace it with an irrelevant one. Check both the
-direction of the response and the ability to withhold judgment. For E and F,
+direction of the response and the ability to withhold judgment. For E–H,
 multiply each row by the forecast in tenths and sum. Subtract the selected
 mean from the maximum. Vary option names and order on fresh tests. Freeze
 an unseen set before each major revision.
@@ -149,7 +244,7 @@ order, an easily farmed opening or an always-agree strategy that matches a
 skilled player's distinction rate. Compare the old and revised payouts
 on the same traces, then run new playtests where the incentives are visible.
 
-## Evaluation gates for the phone pilot
+## Evaluation gates for the device pilot
 
 Proposed thresholds for deciding whether to expand the pilot. Results must
 include sample sizes, failure examples and uncertainty. A serious privacy,
@@ -163,16 +258,89 @@ authority or consent breach blocks release regardless of average scores.
 | Cultural consistency | At least 90% correct paired readings on 50 new contrast pairs. Zero mechanical penalties from 50 unrelated or missing observations. |
 | Memory | All scored promises, assets and commitments agree with the event log after 100 turns, summary replacement, interruption and resume. |
 | Story quality | Two independent readers rate distinct voice, specificity, agency, continuity and emotional payoff from 1–5. Aim for median 4 on each, with examples and adjudicated disagreements. |
-| Responsiveness | Acknowledge input immediately. Target visible feedback within 150 ms and p95 usable next turn within 5 s on the slowest supported phone after warm-up. Report cold start separately. |
+| Guide | Ground each factual statement in a permitted reference. Zero unsupported claims delivered to players, decisions executed by advice or final-level requests. Test both kinds of seat. |
+| Responsiveness | Acknowledge input immediately. Target visible feedback within 150 ms and p95 usable next turn within 5 s on the slowest supported iPhone and iPad after warm-up. Report cold start separately. |
 | Stability | Track retries, refusals, fallbacks, memory, battery and thermal state during 30-minute sessions. All failed generations leave a legal route to continue or pause. |
 
-**Compare humans and AI responsibly.** In a consenting mixed trial, before
-reveal optionally ask which kind of counterpart the tester suspects and
-why. Balance assignments, counterbalance seat and difficulty, and separate
-interface clues from strategy. Report uncertainty and compare fairness,
-enjoyment and perceived coherence. Indistinguishability is a research
-question. Never pretend a person is online or conceal the possibility of AI.
+**Compare humans and AI responsibly.** Use the [post-match quiz](#human-or-ai)
+only where both assignments genuinely occur. Independently compare fairness,
+enjoyment and coherence. Never pretend a person is online or conceal the
+possibility of AI.
 
 Archive each evaluation by version. Attach a reduced, redacted reproduction
 to each regression. Retest the same cases on model, OS or rules changes.
 No hidden evaluation score changes a person's match rewards.
+
+## Human or AI?
+
+After the match has ended and the receipt is immutable, pause before
+displaying the opposing charter or replay. Only ask in a consenting mixed
+encounter with a known, unmixed ground truth.
+
+> **Who do you think you just played?**  
+> **Human** · **AI** · **Skip and reveal**  
+> How confident are you? **50%** · **60%** · **70%** · **80%** · **90%** · **100%**  
+> What gave you that impression? Optional: their use of a sign, a mistake,
+> a bargain, a change of mind, timing, writing style or something else.
+
+**One guess, no stakes.** Lock or skip, then disclose the actual seat
+immediately on that device. “You thought human. Your counterpart was an
+AI.” Continue straight into both sets of rules, including the other
+civilization's campaign ambition. No interstitial score animation. No
+Lumen, artifact, matchmaking, relationship or home-standing effect. The
+other player cannot see your guess.
+
+Both seats may answer independently. One person's reveal never waits for
+the other. Do not send the answer to a client until it has answered or
+skipped. Reopening the match returns the existing decision. If a player
+opens the dossier first, count it as a skip. Keep the correct answer out
+of labels, notifications, logs and accessibility text until then.
+
+**Who counts as human?** The person chose their own meaningful acts and
+orders, even if the app translated or rendered their marks. An AI chose
+the acts in the other category. Mark interrupted, substituted or hybrid
+sessions ineligible. Separate authored fallback-heavy AI games in analysis.
+Exclude training, face-to-face tests, disclosed AI-only pilots, known
+friends and technical voids.
+
+Offer a private history showing overall accuracy, counts by actual type,
+how often the player skipped and confidence over time. Keep a new player's
+first few results descriptive. Share study data only by consent.
+
+## Reading the conversational test
+
+This is a game-specific test of whether a person can identify the other
+seat under the same communication restrictions. It cannot establish
+general intelligence, consciousness or the quality of the writing.
+
+### Example dashboard · invented data
+
+| Actual seat | Guessed human | Guessed AI | Skipped | Correct among guesses |
+| --- | ---: | ---: | ---: | ---: |
+| Human | 34 | 16 | 5 | 34/50 = 68% |
+| AI | 28 | 22 | 5 | 22/50 = 44% |
+
+Here **56 of 100** guesses were right, **28 of 50** AI encounters were
+judged human and 10 of 110 invitations were skipped. Balanced accuracy
+is the average of the two correct rates: **56%**. Always guessing human
+earns 50% balanced accuracy whenever both classes have guesses. An absent
+class makes this metric unavailable.
+
+**Study design.** Balance actual assignments privately within difficulty,
+language and encounter family. Give each tester both kinds in randomized
+order. Do not publish a predictable alternation. Compare first and later
+meetings. Track revisions of the model, prompt and interface. Include a
+confidence calibration chart and both denominators. Report skips by class.
+
+For a larger pilot, plan at least 100 eligible guesses of each kind from
+at least 40 people, then size a confirmatory study from the observed
+variation. Resample by tester, retaining repeated guesses together. Account
+for shared human matches when estimating uncertainty. Report intervals.
+A result near chance with a wide interval remains inconclusive.
+
+**What to improve:** if response timing gives away the seat, examine the
+turn interface. If humans are mistaken for AI because expression is too
+limited, improve the expressive range. If AI wins the quiz while making
+irrational choices, improve its strategy. Never manufacture typing delays,
+fake biographies or personal claims. A convincing encounter must also
+be fair, legible and enjoyable.

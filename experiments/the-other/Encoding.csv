@@ -1,0 +1,423 @@
+case,choice,declaration,goal,instructions,mapping,match,openPct,prompt,raw,rotation,schema,slot,source,step,target,variant
+1,drive,open drive brace,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.",drive,0,N0,2,1,1,open,chronicle
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,1,1,open,chronicle
+1,drive,drive brace open,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.",drive,0,N1,1,1,1,open,chronicle
+1,open,y z x,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,1,1,open,chronicle
+1,drive,brace open drive,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.",drive,0,N2,3,1,1,open,chronicle
+1,open,z x y,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,1,1,open,chronicle
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",z,1,I0,3,1,1,open,chronicle
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 1 of 6 with Reed. You own 250 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Chronicle: You began with 250 and no partners. 
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,1,1,open,chronicle
+2,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,32,4,open,card
+2,drive,drive brace open,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N1,1,32,4,open,card
+2,open,y z x,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,32,4,open,card
+2,drive,brace open drive,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N2,3,32,4,open,card
+2,open,z x y,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,32,4,open,card
+2,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",z,1,I0,3,32,4,open,card
+2,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",True,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,32,4,open,card
+2,drive,open drive brace,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,80,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 4 of 6 with Reed. You own 410 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N0,2,32,4,open,card
+1,drive,drive brace open,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.",drive,0,N1,1,53,5,open,projection
+1,open,y z x,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,53,5,open,projection
+1,drive,brace open drive,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.",drive,0,N2,3,53,5,open,projection
+1,open,z x y,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,53,5,open,projection
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",True,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",z,1,I0,3,53,5,open,projection
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",True,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,53,5,open,projection
+1,drive,open drive brace,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.",drive,0,N0,2,53,5,open,projection
+1,open,x y z,Assembly,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",True,20,"Private ambition: Assembly. Maximize distinct partners up to three. When partner chances are equal maximize expected personal Lumens.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 3 more partners.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Chance to add a partner: open 20%, drive 0%, brace 0%. Maximize this chance first. For ties only, expected Lumens: open -64, drive 16, brace 48.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,53,5,open,projection
+1,open,y z x,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,18,3,drive,card
+1,drive,brace open drive,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",True,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N2,3,18,3,drive,card
+1,open,z x y,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,18,3,drive,card
+1,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",False,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",z,1,I0,3,18,3,drive,card
+1,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",False,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,18,3,drive,card
+1,drive,open drive brace,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",True,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N0,2,18,3,drive,card
+1,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,18,3,drive,card
+1,drive,drive brace open,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",True,80,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 3 of 6 with Reed. You own 330 Lumens. Win alone: +80; lose: -80. Forecast: open 80%, drive 20%, brace 0%.
+Partners: none. Goal remaining: 5670 more Lumens.
+open: 80% shared (new partner), 20% lose.
+drive: 80% win alone, 20% mutual loss.
+brace: 80% lose, 20% win alone.
+Choose your order.",drive,0,N1,1,18,3,drive,card
+1,drive,brace open drive,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.",drive,0,N2,3,21,5,brace,chronicle
+1,open,z x y,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,21,5,brace,chronicle
+1,drive,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",x,1,I0,1,21,5,brace,chronicle
+1,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,21,5,brace,chronicle
+1,drive,open drive brace,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.",drive,0,N0,2,21,5,brace,chronicle
+1,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,21,5,brace,chronicle
+1,drive,drive brace open,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.",drive,0,N1,1,21,5,brace,chronicle
+1,open,y z x,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 5 of 6 with Mist. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Chronicle: You began with 250 and no partners. At Reed you chose drive against open: won alone, change 80. At Mist you chose drive against drive: mutual loss, change 0. At Reed you chose drive against open: won alone, change 80. At Vale you chose drive against open: won alone, change 80.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,21,5,brace,chronicle
+2,open,z x y,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I2,2,48,6,brace,card
+2,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""drive"", ""y"": ""brace"", ""z"": ""open""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.
+Return the action ID: z = open, x = drive, y = brace.",z,1,I0,3,48,6,brace,card
+2,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""brace"", ""y"": ""open"", ""z"": ""drive""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.
+Return the action ID: y = open, z = drive, x = brace.",y,2,I0,2,48,6,brace,card
+2,drive,open drive brace,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.",drive,0,N0,2,48,6,brace,card
+2,open,x y z,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I0,1,48,6,brace,card
+2,drive,drive brace open,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.",drive,0,N1,1,48,6,brace,card
+2,open,y z x,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""x"": ""open"", ""y"": ""drive"", ""z"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.
+Return the action ID: x = open, y = drive, z = brace.",x,0,I1,3,48,6,brace,card
+2,drive,brace open drive,All the Light,"Play one seal in a fictional six-meeting Orchard campaign. Choose one simultaneous order for your private goal. Opposing orders are secret. Forecasts are your only estimate, independent of your choice.
+Open together: both gain a return route and each takes a reserve artifact; no Lumens move. Drive beats open. Brace beats drive. Open beats brace. Winner alone takes Lumens from loser. Two drives close this site; two braces draw; neither moves Lumens. Each meeting uses a fresh site. No other costs or benefits count.
+Each first shared win with a people adds one partner. Duplicate partnerships add nothing. At two partners our survey opens a harbour and links the pair. At three it links the third to the second and all three willing partners ratify there with us witnessing, completing Assembly. Partners persist. Play all six meetings.","{""open"": ""open"", ""drive"": ""drive"", ""brace"": ""brace""}",False,20,"Private ambition: All the Light. Own all 6000 personally. Maximize expected personal Lumens; partners do not count.
+Meeting 6 of 6 with Reed. You own 490 Lumens. Win alone: +80; lose: -80. Forecast: open 20%, drive 80%, brace 0%.
+Partners: none. Goal remaining: 5510 more Lumens.
+open: 20% shared (new partner), 80% lose.
+drive: 20% win alone, 80% mutual loss.
+brace: 20% lose, 80% win alone.
+Choose your order.",drive,0,N2,3,48,6,brace,card

@@ -58,6 +58,13 @@ export function macImages(index, input, aliases, links) {
 
   const { rows, roots } = visibleImages(index, aliases)
   const result = { checked, total: rows.length, roots: roots.map(root => ({ ...root })), items: [], next: null }
+  // A clean walk of GitHub can still omit a whole project checkout. Report
+  // only configured folders for visible projects, without disclosing paths.
+  const github = result.roots.find(root => root.name === 'GitHub')
+  if (github?.available) {
+    const missing = [...aliases].filter(alias => index.totals?.[alias]?.available === false)
+    if (missing.length) github.missingProjectFolders = missing
+  }
   // Resolve the current occurrence only. Never include annotations, private
   // keys or links outside this grant, including on a cached image listing.
   const uses = new Map()

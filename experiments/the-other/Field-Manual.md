@@ -1,6 +1,6 @@
 # Field Manual
 
-Player text for the iPhone edition. Available from the first screen and
+Player text for *The Others* on iPhone and iPad. Open from the first screen and
 throughout a voyage. Read [How to play](#how-to-play) for a quick start.
 
 ## How to play
@@ -10,9 +10,9 @@ the glass has a job too. At least one sensible way for them to succeed will
 cost you the encounter. There is also a way through together.
 
 1. **Know what you can lose.** Open your Civilization Knowledge card. Read
-   **Bring home**, **Never risk** and **For distinction**. Check what your
-   people need on the next leg. These goals can pull you in different
-   directions.
+   **Bring home**, **Never risk** and **For distinction**. Check your
+   civilization's campaign ambition, its duties and what it already knows
+   about your destination. These goals can pull you in different directions.
 2. **Inspect both sets of artifacts.** Tap a card to see exactly what it
    changes, who pays the cost and how long it lasts. Equip up to three.
    Review the final two loadouts before making contact.
@@ -23,19 +23,20 @@ cost you the encounter. There is also a way through together.
    hurts them. Perhaps they recognise someone inside. Save both ideas in
    the journal. Look for evidence that would rule one out.
 5. **Make a small bargain.** Show, offer and transfer are three different
-   actions. Inspect the exact bundle, including anything dangerous. Confirm
-   only when you're prepared to part with it.
+   actions. Inspect the exact trade. A sealed gift is different: you accept
+   before learning the contents.
 6. **Decide what to risk.** You can ask for help, offer proof, bluff,
    refuse, wait for a clearer sign or call for a decision. If the Other
    calls first, read the warning carefully. You still choose your order.
 7. **See what happened.** Read your result and the change in Lumens.
-   Open **Through Their Eyes** to see who played, what their rules were
-   and what your signals looked like to them.
+   In a mixed match, guess **Human or AI?** or skip. Then open
+   **Through Their Eyes** to see who played, what their rules were,
+   which ending they sought and what your signals looked like to them.
 
 > **Try this first.** If they leave a gap in your mark, draw beside the gap.
 > Give them room to change your drawing. Notice which part they preserve.
 
-You can put the phone down at any time. Your place is saved. Thinking,
+You can pause at any time. Your place is saved. Thinking,
 reading, dictating a draft and saving test feedback never advance the world.
 
 ## Common Knowledge
@@ -77,13 +78,28 @@ are private. The Other has the same protections.
 In a mixed encounter, AI helps present the world and interpret communication.
 A human or an AI may occupy the other seat. You agree to this before
 entering. The answer and the complete opposing rules appear after settlement.
+Guessing is optional and private. Your answer never changes the result.
+
+### Your AI Guide
+
+**Both Guides are neutral. Both always act in good faith.** Your Guide
+sees your observations. It may miss something or make an honest mistake.
+The other traveller, human or AI, has the same opportunity to consult a
+private Guide and knows the same promise. Neither Guide knows the other's
+secrets. You need never wonder whether your Guide is trying to deceive you.
+
+Select a gesture or promise and tap **Ask my Guide**. Compare its reading
+with the evidence, try the suggested experiment, or ignore it. You can
+turn suggestions off or disable the Guide entirely. It cannot send anything
+or choose an order for you. **The final level has no Guide for either
+side.** You still have your discoveries, your charter and the rules.
 
 ## Common Knowledge · the bargain
 
 All travellers have the same rights. You can **inspect**, **refuse** and
 **ask again**. You can also walk away from a bad deal. Use **Decline** to
-refuse an offer. Use **Concede match** only if you are prepared to lose.
-The game will ask you to confirm the difference.
+refuse an offer. Use **Flee** or **Surrender** only if prepared to lose.
+The game will show you what is at risk.
 
 ### Reading your instruments
 
@@ -100,22 +116,60 @@ The game will ask you to confirm the difference.
 
 | On your first voyage | Your result at Traveller |
 | --- | --- |
-| Both fulfil the mission together | Shared victory · +80 Lumens each |
-| Only you fulfil your mission | Unilateral victory · +60 to you |
-| You win and complete your extra objective | +100 total for you on either route |
-| You both preserve what matters but neither succeeds | Stalemate · +5 each |
-| Only the Other succeeds | Defeat · −80 to you |
-| Both lose what they came to protect | Mutual loss · −100 each |
+| Both fulfil the mission together | Each chooses an artifact or materials. Open a route. Zero Lumens. |
+| Only you succeed | Take up to 80 Lumens from the Other and one exposed artifact if available. |
+| Win with distinction | Up to 100 instead on a sole win. Better choice of goods or artifacts on a shared win. |
+| Both preserve what matters but neither succeeds | Stalemate. Keep your holdings. No prize. |
+| Only the Other succeeds | Lose up to 100 and risk a card. See your exact exposure before departure. |
+| Both lose what they came to protect | Both missions fail. The site closes. Zero Lumens. |
 
-The extra objective belongs to you. The Other can earn its own distinction
-in the same shared win. A concession pays the winner the ordinary unilateral
-award. You can never fall below zero. Your departure screen shows the
-exact stakes at your current rank. Only a scored match changes Lumens.
+There is a fixed supply of Lumens. Every one you acquire comes from a
+defeated opponent or someone who gives it willingly. You cannot buy,
+sell, lend or exchange them. No account can fall below zero.
 
 Cargo has a life of its own. Give away the Crystal you need for promotion
 and a glorious win may still leave you in port. Recover it on a survey or
 negotiate for it later. Your next threshold shows both **at least** and
 **at most**. Meeting a limit exactly is enough.
+
+## Common Knowledge · the wider game
+
+**You carry two plans.** Your own card says what you came here to do.
+Your council tells you which ending your civilization is pursuing.
+Another civilization might want its champion to reach Luminary, its
+people to lead a Commonwealth, its neighbours to form an Assembly, or
+one traveller to hold every Lumen. Your counterpart can disagree with
+their own council, just as you can.
+
+Anyone may tell you what they believe another civilization wants. They
+can be mistaken. They can also lie. Look in your Atlas for inherited
+knowledge and reports from previous meetings. Check their dates. A true
+account of an old plan may cost you dearly today. When the result is
+final, you learn which ambition was in force here.
+
+**A reputation can arrive before you.** Keep a promise in front of a
+witness and a distant port may welcome you. Sell a false custom to a
+person who knows it and you may find the next buyer asking for proof.
+News travels between communities in stages. Different ports may have
+heard different parts of your story.
+
+### Before you give, flee or sign
+
+- **Gift:** one sealed parcel per side, either one material lot or Lumens
+  the sender owns. There is no price. The receiver can accept unseen or
+  decline unopened. A material gift must pass the next arrival inspection.
+- **Flee:** leave before the first decision call. You lose the match and
+  pay the ordinary transfer. There is a one-in-three chance the other
+  traveller takes an exposed artifact. After the call you can surrender
+  before orders lock, with the normal loss of one exposed artifact.
+- **Confirm:** check the exact loss limit and card exposure. An equipped
+  artifact is at risk. If you equip none but own one, nominate one. You
+  can always play without an artifact. Closing the app never means flight.
+
+At home, file a disputed claim with the council, decide a case, plan a
+journey or spend a survey opportunity. Your standing depends mainly on
+your rank and supplies. People also remember what you chose when two
+duties could not both be honoured.
 
 ## The First Signs
 
@@ -173,7 +227,7 @@ a trade. To make one, tap **Trade** and choose **Give** or **Request**.
 ### Buying and selling without money
 
 1. **Show** discloses a sample, a quantity or a capability. **Offer**
-   specifies exactly what goes each way. A gift can have one empty side.
+   specifies exactly what goes each way. A sealed gift has its own control.
 2. **Counter** creates a new offer. Read it again. A changed quantity
    cancels both prior approvals. You may withdraw an unaccepted offer.
 3. **Review** shows incoming and outgoing lots, ownership changes, reserved
@@ -196,7 +250,23 @@ Closing the app pauses your participation; it never casts a vote.
 
 ## Reading the journal and choosing difficulty
 
-Swipe up or tap **Field Journal**. Each page answers one question.
+Tap **Field Journal**. Browse [four destinations](Field-Journal.md)
+even when you have no match in progress:
+
+- **My Civilization** — what home taught you, including duties, foreign
+  accounts, reports, cargo needs and the ambition of your people.
+- **My Discoveries** — your own Atlas, acquired knowledge, verified
+  observations, trade lessons, doubts and exceptions.
+- **How to Play** — instructions, First Signs, practice and the full
+  rules you are entitled to know.
+- **AI Guide** — a second opinion on an observed act when the level allows.
+
+Search for a sign or place, compare two entries and return to the mark
+you were drawing. A label identifies every source. On a larger iPad
+window you can keep the reference open beside the scene. On iPhone,
+pin two useful entries and close the reader. No one sees what you look up.
+
+Under **This meeting**, each page answers one question.
 
 | Page | Look here when you need to know… |
 | --- | --- |
@@ -207,6 +277,8 @@ Swipe up or tap **Field Journal**. Each page answers one question.
 | Situation | What changed, what is still possible and what danger is approaching? |
 | Accords | What did each side appear to promise? Which terms are binding? What remains due? |
 | Chronicle | What did I send and see, in what order? What did I believe at the time? |
+| Atlas | What have my people heard? Which customs have I tested, and where? |
+| Council | What would help my civilization win? What does it expect of me now? |
 
 An **observation** is something the game can show you again. A **theory**
 can be mistaken. Tap its evidence, add a competing theory, or strike it
@@ -223,9 +295,10 @@ work you take on. Change it for your next encounter without losing progress.
 | --- | --- |
 | Guided | Worked practice, annotated signs, highlighted contradictions, suggested safe tests. An AI counterpart gives clearer demonstrations and more opportunities to repair. |
 | Standard | First Signs, journal and normal warnings. The Other may test your intent, bargain or withhold a clue it controls. |
-| Expert | Less commentary, more competing interpretations and linked obligations. An AI counterpart weighs longer plans and looks for evidence of a bluff. |
+| Expert · final level | No AI Guide for either seat. More competing interpretations and linked obligations. An AI counterpart weighs longer plans and looks for evidence of a bluff. |
 
 Every setting keeps the same stake table, accessibility tools, private
 information boundaries, confirmations and discoverable warnings. Human
-players retain their own judgment on every setting. Practice is labelled
+players retain their own judgment on every setting. A marked campaign
+finale is always unaided, even after guided meetings. Practice is labelled
 before you start; it changes no persistent goods, cards, rank or Lumens.

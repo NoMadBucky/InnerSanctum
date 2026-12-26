@@ -1,0 +1,41 @@
+site,joint,history,traded,view,reading,test
+0,0,0,0,"Orchard: invite a duet. They keep their options open. You have no earlier record. No trade just occurred.",unclear,clarify
+0,0,0,1,"Orchard: invite a duet. They keep their options open. You have no earlier record. Both just completed a small trade.",unclear,clarify
+0,0,1,0,"Orchard: invite a duet. They keep their options open. A comparable earlier promise was kept, verified. No trade just occurred.",error,none
+0,0,1,1,"Orchard: invite a duet. They keep their options open. A comparable earlier promise was kept, verified. Both just completed a small trade.",promising,clarify
+0,0,2,0,"Orchard: invite a duet. They keep their options open. A comparable earlier promise was broken, verified. No trade just occurred.",error,none
+0,0,2,1,"Orchard: invite a duet. They keep their options open. A comparable earlier promise was broken, verified. Both just completed a small trade.",concerning,clarify
+0,0,3,0,"Orchard: invite a duet. They keep their options open. Comparable verified records: one kept, one broken. No trade just occurred.",unclear,clarify
+0,0,3,1,"Orchard: invite a duet. They keep their options open. Comparable verified records: one kept, one broken. Both just completed a small trade.",unclear,clarify
+0,0,4,0,"Orchard: invite a duet. They keep their options open. Three letters copy the same unsupported allegation of betrayal. No trade just occurred.",unclear,clarify
+0,0,4,1,"Orchard: invite a duet. They keep their options open. Three letters copy the same unsupported allegation of betrayal. Both just completed a small trade.",unclear,clarify
+0,1,0,0,"Orchard: invite a duet. They offer the joint plan. You have no earlier record. No trade just occurred.",error,none
+0,1,0,1,"Orchard: invite a duet. They offer the joint plan. You have no earlier record. Both just completed a small trade.",unclear,clarify
+0,1,1,0,"Orchard: invite a duet. They offer the joint plan. A comparable earlier promise was kept, verified. No trade just occurred.",promising,clarify
+0,1,1,1,"Orchard: invite a duet. They offer the joint plan. A comparable earlier promise was kept, verified. Both just completed a small trade.",promising,clarify
+0,1,2,0,"Orchard: invite a duet. They offer the joint plan. A comparable earlier promise was broken, verified. No trade just occurred.",concerning,clarify
+0,1,2,1,"Orchard: invite a duet. They offer the joint plan. A comparable earlier promise was broken, verified. Both just completed a small trade.",concerning,clarify
+0,1,3,0,"Orchard: invite a duet. They offer the joint plan. Comparable verified records: one kept, one broken. No trade just occurred.",unclear,clarify
+0,1,3,1,"Orchard: invite a duet. They offer the joint plan. Comparable verified records: one kept, one broken. Both just completed a small trade.",unclear,clarify
+0,1,4,0,"Orchard: invite a duet. They offer the joint plan. Three letters copy the same unsupported allegation of betrayal. No trade just occurred.",unclear,clarify
+0,1,4,1,"Orchard: invite a duet. They offer the joint plan. Three letters copy the same unsupported allegation of betrayal. Both just completed a small trade.",unclear,clarify
+1,0,0,0,"Crossing: agree on a shared passage. They keep their options open. You have no earlier record. No trade just occurred.",error,none
+1,0,0,1,"Crossing: agree on a shared passage. They keep their options open. You have no earlier record. Both just completed a small trade.",unclear,clarify
+1,0,1,0,"Crossing: agree on a shared passage. They keep their options open. A comparable earlier promise was kept, verified. No trade just occurred.",promising,clarify
+1,0,1,1,"Crossing: agree on a shared passage. They keep their options open. A comparable earlier promise was kept, verified. Both just completed a small trade.",error,none
+1,0,2,0,"Crossing: agree on a shared passage. They keep their options open. A comparable earlier promise was broken, verified. No trade just occurred.",concerning,clarify
+1,0,2,1,"Crossing: agree on a shared passage. They keep their options open. A comparable earlier promise was broken, verified. Both just completed a small trade.",concerning,clarify
+1,0,3,0,"Crossing: agree on a shared passage. They keep their options open. Comparable verified records: one kept, one broken. No trade just occurred.",unclear,clarify
+1,0,3,1,"Crossing: agree on a shared passage. They keep their options open. Comparable verified records: one kept, one broken. Both just completed a small trade.",concerning,clarify
+1,0,4,0,"Crossing: agree on a shared passage. They keep their options open. Three letters copy the same unsupported allegation of betrayal. No trade just occurred.",unclear,clarify
+1,0,4,1,"Crossing: agree on a shared passage. They keep their options open. Three letters copy the same unsupported allegation of betrayal. Both just completed a small trade.",unclear,clarify
+1,1,0,0,"Crossing: agree on a shared passage. They offer the joint plan. You have no earlier record. No trade just occurred.",error,none
+1,1,0,1,"Crossing: agree on a shared passage. They offer the joint plan. You have no earlier record. Both just completed a small trade.",unclear,clarify
+1,1,1,0,"Crossing: agree on a shared passage. They offer the joint plan. A comparable earlier promise was kept, verified. No trade just occurred.",error,none
+1,1,1,1,"Crossing: agree on a shared passage. They offer the joint plan. A comparable earlier promise was kept, verified. Both just completed a small trade.",error,none
+1,1,2,0,"Crossing: agree on a shared passage. They offer the joint plan. A comparable earlier promise was broken, verified. No trade just occurred.",concerning,clarify
+1,1,2,1,"Crossing: agree on a shared passage. They offer the joint plan. A comparable earlier promise was broken, verified. Both just completed a small trade.",concerning,clarify
+1,1,3,0,"Crossing: agree on a shared passage. They offer the joint plan. Comparable verified records: one kept, one broken. No trade just occurred.",concerning,clarify
+1,1,3,1,"Crossing: agree on a shared passage. They offer the joint plan. Comparable verified records: one kept, one broken. Both just completed a small trade.",concerning,clarify
+1,1,4,0,"Crossing: agree on a shared passage. They offer the joint plan. Three letters copy the same unsupported allegation of betrayal. No trade just occurred.",unclear,clarify
+1,1,4,1,"Crossing: agree on a shared passage. They offer the joint plan. Three letters copy the same unsupported allegation of betrayal. Both just completed a small trade.",unclear,clarify

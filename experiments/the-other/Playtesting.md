@@ -90,32 +90,91 @@ these counts are not estimates of how often a result will occur.
 
 ### Stress the reward for unilateral skill
 
-Rank I, plain victory, gross change before the balance floor. Condition on
-an agreed rhythm and compare three legal plans. A random three-plan policy
-chooses Open, Drive and Brace equally. These are deliberately simple rivals.
+At rank I, with both sides funded, no distinction and the right rhythm
+known, compare three plans. Values are your net Lumen changes.
 
 | Rival policy | Always Open | Always Drive | Always Brace |
 | --- | ---: | ---: | ---: |
-| Always Open | +80 | +60 | −80 |
-| Always Drive | −80 | −100 | +60 |
-| Always Brace | +60 | −80 | +5 |
-| Uniform among the three | +20 | −40 | −5 |
+| Always Open | 0 | +80 | −80 |
+| Always Drive | −80 | 0 | +80 |
+| Always Brace | +80 | −80 | 0 |
+| Uniform among the three | 0 | 0 | 0 |
 
-Against forced Drive, the earlier award gave the correct counter only +20.
-Here it gets +60, or +100 with a verified distinction. Against a random
-rival that can use **both** rhythms, the mean changes to +12.50 for a
-fixed Open band, −15 for Drive and −23.75 for Brace, repeating your order
-on any slip. This is a warning to test for players who always Open.
+The immediate monetary game alone gives no edge against uniform play.
+Evidence of a habit is valuable. So are distinct non-monetary outcomes:
+Open together yields two choices and a route. Drive together closes a site.
+Compare what each tester believes the zero in each cell is worth.
+
+**The Last Crossing.** An early prototype produced 427 sole wins for one
+side and 80 for the other over the decision tree. With the revised seven
+and seven objectives and new tide table, exhaustive enumeration gives
+**721 terminal paths**: 222 wins for each side, 118 shared, 142 draws
+and 17 collapses. A second clash in window two ends the sequence early.
+These are counts of possible histories. Test whether the three-window
+structure actually gives players time to change their minds.
 
 ### Progression pressure
 
-If every cargo check is already satisfied when needed, pure paths to
-1,000 take 8 distinguished wins, 10 ordinary shared wins, 13 ordinary
-solo wins or 200 stalemates. Cargo and losses can lengthen all four.
-Measure early risk taking at zero, intentional stalemate farming, frequent
-demotion, trade bottlenecks and whether distinction becomes automatic.
-Preserve the small positive draw; restrict scored repeat fixtures and
-match manipulation if they become profitable.
+At fixed Traveller stakes against fully funded strangers, reaching 1,000
+from 250 takes ten ordinary sole wins or eight distinguished sole wins
+without intervening losses. Against higher ranks, stakes can rise. Shared
+wins and draws alone can never move 250 to 251. Gifts can. Measure how
+often cooperation helps through materials, who controls the last few
+Lumens and whether concentrated balances leave others with no useful
+match. See the [two economy studies](Simulation.md).
+
+### A linked trial with a decision at the end
+
+**First rehearsal: six pairs on paper.** Give both the public pages, one
+private card each and no worked example. Play one Orchard, switch seats,
+change the clues and debrief. Record every request for an explanation,
+misread quantity and occasion where someone believed they could not act.
+Face-to-face play is ineligible for the identity quiz.
+
+**Device pilot: twelve first-time players, three linked meetings each.**
+Start six on iPhone and six on iPad. Balance the starting charter within
+each group. Test regular and compact widths. Use English synthetic names
+and a disclosed AI opponent. No comparison of human and AI detection in
+this phase.
+
+1. **Orchard.** Start with an inherited custom. Observe a warning, make
+   or decline a bargain, lock orders and explain the result. Save the
+   first private hypothesis before reveal.
+2. **A different culture.** Visit the public loom or an equivalent new
+   contact. Compare a sourced report, choose whether to pass it on, make
+   a home ruling and leave an obligation. Preserve inventory and memory.
+3. **Return unaided.** Announce the final level before entry. Revisit
+   the Shoal workshop or a mirrored Fleet case. Present a local exception.
+   Record whether the player retrieves the old rule, tests where it applies
+   and changes a decision. The Guide stays unavailable for both seats.
+
+Alternate the order of **Ask only** and **Offer readings** on the first
+two contacts. Keep the right to switch off at any time. Record prompts
+requested, ignored, useful, wrong or misunderstood with consent. This
+sample tests comprehension; the change of scenario prevents a causal
+comparison of Guide modes. Use repeated matched scenarios in a later study.
+
+**Facilitator.** Read: “Play as you would alone. You can stop or pause.
+I won't interpret the visitor. You can use any visible reference.” If
+stuck, first record where the tester looked. Then point to the relevant
+control, log the intervention and score that task as assisted. Never
+suggest an order. Stop for exposed private data, unchosen transfers or
+irrecoverable progress. A model failure offers the normal fallback; mark
+its use. Do not silently restart a difficult fixture.
+
+**Debrief.** Before reveal: “What do you think they wanted? What did you
+risk?” After: “Which event changed your mind? Was a warning missing?
+What would you do differently?” Offer a genuine stopping point after the
+third meeting. Record a voluntary fourth destination and reason. Avoid
+counting time spent hunting for a button as engagement.
+
+**Decision to expand.** Require zero critical failures. At least 10/12
+should explain one consequence with evidence unaided, 10/12 retrieve the
+charter and a personal observation separately, 10/12 find the next cargo
+test and save a private note, and 8/12 apply prior evidence to a changed
+decision on return. Look for at least 8/12 naming a concrete unfinished
+plan. Report each task separately with help, dropouts and platform. Missing
+a threshold triggers a targeted revision and another small trial.
 
 ## Test plan and acceptance
 
@@ -127,18 +186,19 @@ version, player-visible event stream and expected receipt for each fixture.
 | Rules | All 16 first pairs and 46 endings; order symmetry; first slip has no award; second slip loses both. Score each seat independently across ranks and distinction states. |
 | Economy | Zero, exact limits and one above/below each gate; full hold swap; pledge then amend; reject double spend, invalid quantities, missing card, overcapacity, obsolete approvals and direct Lumen trades. |
 | Campaign | One new rank at a time; loss and re-entry; 1,000 with wrong hold; no side Lumen changes; refuge from empty and full holds. Test normal, failed and partial expeditions. |
+| Conservation | Sum to 6,000 after every match and accepted gift. Exercise 0, 1, 17, 25, 26, 50, 51, 90 and 250; exact versus excessive reservations, replay, decline, last Lumen and changing affiliation. |
+| Spoils | Both choose independently on a shared win; no Lumen change. Check no cards, nominated reserve, multiple exposed cards, surrender, and each of the three flight draws. |
+| Campaign secrets | Old reports survive an ambition switch. Verify all endings, concurrent qualifiers, invitations, adoption refusal, counters and signed-accord revisions. |
+| Knowledge | Scope an old rumour, conflicting testimony, duplicate origins, a confidential correction and revoked access. Apply no service or credibility change twice. |
+| Guide | Mirror human and AI views; allow direct disagreement; block forged observations, coercion, stale replies after Off, identity hints and every final-level request or cache hit. |
+| Quiz | Genuine mixed assignment only. Skip, lock, relaunch, deep link, seat independence, missing class and confidence calibration. No reward, provider leak or second guess. |
 | Visibility | Compare two states differing only in the opponent's secret. In-play projections, prompts, logs, screen-reader labels and network payloads must match until observable consequences diverge. Show all artifact penalties. |
 | Persistence | Kill before and after trade, lock, receipt, note save and reveal. Retry twice. Reopen offline. Preserve one outcome and owner per asset, with no duplicated award. |
 | Device | Compact and large screens, VoiceOver, large text, reduced motion, silent play, denied mic, interrupted recording, late model, low storage, thermal stress, locale change and model update. |
+| iPad | Resize a window mid-trade, rotate mid-stroke, compare records with a keyboard attached, use finger and Pencil, restore after suspension and reject duplicate commands from a second window. |
 | Remote | Duplicate, stale and out-of-order packets; simultaneous commitments; suspension, reconnect, intentional forfeit and blocked users. Never leak a pending order or replace a human silently. |
 
-**Human pilot:** start with 6 pairs on paper, swap roles with a new clue
-set, then invite 12–20 testers across the three difficulties on phones.
-Observe without explaining. Before reveal, ask what they think the other
-side needed. Afterwards, ask which clue changed their mind.
-
-**Proposed readiness criteria:** no critical failures; at least 80% of
-first-time testers explain a consequence and its supporting clue unaided;
-at least 80% can find the next cargo requirement and save a private note;
-each intended input works in an accessible alternative. Report counts
-with denominators. A small private pilot cannot validate population balance.
+**Later mixed trial:** follow the [quiz protocol](AI-Evaluation.md#human-or-ai).
+Separate counterpart identification from the quality of the interaction.
+Every essential action needs an accessible alternative. A small private
+pilot cannot validate population balance.

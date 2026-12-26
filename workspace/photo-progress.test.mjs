@@ -133,6 +133,35 @@ test('Photo review shows all recorded projects separately from suggestions, incl
   assert.deepEqual(inspect().get(later).suggestions, [])
 })
 
+test('a Gather source name can suggest a batch of unnamed photos without assigning projects or overriding stronger evidence', async () => {
+  const projects = new Map([
+    ['journal', { name: 'Field Journal' }], ['design', { name: 'Design' }],
+    ['first', { name: 'Lake House' }], ['second', { name: 'Lake House' }],
+  ])
+  const selection = {
+    id: 'test', kind: 'files', label: 'Lake House design · Field-Journal 2026', added: '2026-01-01T00:00:00Z',
+    items: ['IMG_0001.CR3', 'IMG_0002.heic', 'FieldJournal-proof.PSD'].map((name, id) => ({ id, name, path: name, size: 42 })),
+  }
+  const [source] = await gatherImages([selection])
+  const [first, second, proof] = source.items
+  const decisions = new Map()
+  const match = () => reviewProjects([source], projects, item => decisions.get(item))
+  let evidence = match()
+  const proposed = [{ alias: 'journal', reason: 'Project name in Gather source' }]
+  for (const image of [first, second]) {
+    assert.deepEqual(evidence.get(image).links, [])
+    assert.deepEqual(evidence.get(image).suggestions, proposed)
+  }
+  assert.deepEqual(evidence.get(proof).suggestions, [{ alias: 'journal', reason: 'Project name in path' }])
+  decisions.set(first, { dismissed: ['journal'] })
+  source.groups = ['journal']
+  evidence = match()
+  assert.deepEqual(evidence.get(first).suggestions, [])
+  assert.deepEqual(evidence.get(second).suggestions, [{ alias: 'journal', reason: 'Grouped in Locations' }])
+  const [other] = await gatherImages([{ ...selection, label: 'Journaling designs' }])
+  assert.deepEqual(reviewProjects([other], projects, () => {}).get(other.items[0]).suggestions, [])
+})
+
 test('Project suggestions connect a distinctive source image to another format only for an unambiguous project', () => {
   const projects = new Map([
     ['studio', { name: 'Lake Studio', assets: [{ path: 'assets/Evening-light.webp', type: 'image/webp' }] }],

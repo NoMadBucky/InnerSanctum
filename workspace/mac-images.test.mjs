@@ -110,6 +110,23 @@ test('combines photo and Mac formats while keeping thumbnail eligibility, visibi
   assert.deepEqual(await library.list({ view: 'coverage' }), coverage)
 })
 
+test('a readable GitHub root can lack visible project folders, including one part of a shared checkout', async t => {
+  const { write, scan, images } = fixture(t)
+  write(`${design}/Artwork.png`)
+  write('GitHub/MatterKeep-Litigation/Demo/Proof.psd')
+  const aliases = new Set(['design', 'litigation', 'landing', 'unconfigured'])
+  const github = () => images({}, aliases).roots.find(root => root.name === 'GitHub')
+  await scan()
+  assert.deepEqual(github(), { name: 'GitHub', available: true, errors: 0, count: 2, missingProjectFolders: ['litigation', 'landing'] })
+  github().missingProjectFolders.push('private')
+  assert.deepEqual(github().missingProjectFolders, ['litigation', 'landing'])
+  aliases.delete('landing')
+  assert.deepEqual(github().missingProjectFolders, ['litigation'])
+  write('GitHub/MatterKeep-Litigation/website/Guide.md')
+  await scan()
+  assert.equal(github().missingProjectFolders, undefined)
+})
+
 test('every recognized image extension reaches project assets, Gather and NAS review without a preview read', async t => {
   const { library, write, images } = fixture(t)
   const names = [...stillExtensions].map((ext, i) => `Shoreline-study-${i}.${ext.toUpperCase()}`)

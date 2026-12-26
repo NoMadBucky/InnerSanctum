@@ -21,6 +21,7 @@ export async function gatherImages(selections, examples = false) {
     const key = `${examples ? 'example' : 'gather'}:${await localKey(id, kind)}`
     sources.push({
       key, label: `${examples ? 'Example' : 'Gather'} · ${label}`, complete: true, groups, selectionId,
+      gatherName: examples ? undefined : label,
       checked: Date.parse(observedAt || added),
       items: await Promise.all(images.map(async item => ({
         ...item, local: true, format: describePhoto(item).format, preview: !!item.thumb,
@@ -51,6 +52,7 @@ export async function macImages(request, signal, progress) {
       roots = page.roots
       sources = new Map(roots.map(root => [root.name, {
         key: `mac:${root.name}`, label: `Mac · ${root.name}`, checked, revision,
+        ...(root.missingProjectFolders && { missingProjectFolders: root.missingProjectFolders }),
         complete: root.available && !root.errors, items: [],
       }]))
     }

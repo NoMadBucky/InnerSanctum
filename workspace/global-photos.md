@@ -171,12 +171,14 @@ record. These identifiers are for organization. Preserve independent
 across pages. For a longer list, choose **Select a group**. Use **View …
 selected** to inspect the batch and uncheck individual images before
 editing. Swipe through the [previews](public/review-viewer.js) or tap
-to zoom. A working preview is required to mark an image Reviewed or
-Integrated. Recognized but unsupported formats can still receive tags,
-project links and a Keep, Archive or Deletion candidate flag. Undo the
-last edit within the same listing. Counts for review, integration
-and file decisions are independent. Flagging an album pick leaves it in
-the album and excludes it from [Aura Ink sharing](home-assistant.md#share-one-reviewed-photo).
+to zoom. A working preview is required to advance to Reviewed or
+Integrated. **Reset status** can return earlier picks to Reviewed or
+return a batch to Needs review. Recognized but unsupported formats can
+still receive tags, project links and a Keep, Archive or Deletion
+candidate flag. Undo the last edit within the same listing.
+Counts for review, integration and file decisions are independent.
+Flagging an album pick leaves it in the album and excludes it from
+[Aura Ink sharing](home-assistant.md#share-one-reviewed-photo).
 
 **Share one photo with a frame.** In **Aura Ink → Review album picks**,
 choose an unflagged Integrated photo with an available preview. Inspect
@@ -196,13 +198,16 @@ To revisit a batch, select the images and open **Saved project choices**.
 Reset individual confirmations or dismissals, or check an entire project.
 **Images by project** groups matches across all stages in open listings.
 Use the flag counts there to check archive and deletion candidates for
-one project or across projects. Shared files appear under every matching
-project. A filename match can be coincidental. A matching copy can serve
-a different purpose. Suggestions never create further links on their
-own. Coverage ends at the current catalog and authorized
-listings; a project may also reference an image from elsewhere. Check the
-flagged list, missing sources and verified backups before doing any work
-on originals. Review performs no file moves or deletions.
+one project or across projects. Before flagging a batch, you can uncheck
+project matches, album picks and images marked Keep. Shared files appear
+under every matching project. A filename match can be coincidental.
+A matching copy can serve a different purpose. Suggestions never create
+further links on their own. Coverage ends at the current catalog and
+authorized listings. A project may also reference an image from elsewhere.
+Check **Locations** for missing project folders, even when the GitHub
+folder was readable. Check the flagged list, missing sources and verified
+backups before doing any work on originals. Review performs no file moves
+or deletions.
 
 The [Mac reader](mac-images.mjs) pages at most 1,000 image records or
 512 KiB per request. It keeps a shared RAM budget of **48 Mac thumbnails,

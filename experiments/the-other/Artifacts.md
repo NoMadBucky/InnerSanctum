@@ -102,15 +102,18 @@ commit together. The defeated crew keeps a powerless imprint.
 
 ## Keeping the spoils from deciding every match
 
-Giving the victor an artifact creates a genuine reason to break an
-agreement. At Traveller, a normal shared victory earns only 20 Lumens
-more than a solo victory. A sought-after Lens might be worth the risk.
-When both routes earn distinction, a unilateral win has an immediate
-material advantage. That tension belongs in the playtest.
+Giving a sole victor an artifact creates a genuine reason to break an
+agreement. At Traveller the temptation is up to 100 Lumens and an exposed
+card. A sought-after Lens might be worth the risk. But a shared victory
+allows both parties to choose their own reward, preserve their equipment
+and establish a route. Test when each incentive wins out.
 
 ### Give cooperation something only cooperation can do
 
-A shared win creates a two-way route. Both parties may ask for an audience
+A shared win gives each side a generated artifact or up to four material
+lots. With distinction compare two cards or take up to six lots. This is
+a guaranteed choice, separate from random discoveries. It also creates a
+two-way route. Both parties may ask for an audience
 there, exchange a documented practice with permission, or take on a joint
 project. A unilateral victor leaves with the spoils and may later repair
 relations. A standing friendship needs repeated evidence on either path.

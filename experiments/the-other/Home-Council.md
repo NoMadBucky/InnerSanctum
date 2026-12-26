@@ -9,7 +9,7 @@ assumptions, friends, rival schools of thought and a memory of your work.
 
 ## Your standing at home
 
-**Lumens** record match results. **Rank** measures your progress through
+**Lumens** record your share of a finite supply. **Rank** measures progress through
 the voyage. **Home standing** measures how well you are serving your
 people now. It can rise or fall without changing either of the others.
 Foreign communities form their own opinions.
@@ -28,14 +28,16 @@ for calculation and show a plain-language breakdown.
 the next unearned rank. It stays fixed through the return and associated
 expedition. A promotion earns credit for the supplies just delivered.
 Post the next request on the following departure; assess it at the next
-arrival. A new charter uses its entry test for the adoption inspection.
+arrival. Continuing Luminaries use their rank V provisions. A new charter
+uses its entry test for the adoption inspection.
 Stamp every assessment with the request it used.
 
 **Example:** before the Orchard trade, the Fleet has enough Amber, four of
 six Salt and five excess Crystal. Its provisioning is 26 − 20 = 6. At
 Emissary with 10 service its standing is **28**. The trade meets every
-limit; promotion to Envoy brings the total to 24 + 32 + 10 = **66**.
-No Lumens were awarded by the council.
+limit; shared victory leaves it at Emissary with **54**. On the alternate
+unilateral win, promotion brings the total to 24 + 32 + 10 = **66**.
+The council awards no Lumens.
 
 ## What your people ask of you
 
@@ -136,7 +138,7 @@ choice in a different way.
 Use one principal decision between scored encounters, drawn from recent
 relationships, shortages, promises and reports. Offer a standing civic
 case when no recent incident fits. Preserve unfinished choices while the
-player reads or saves. No expiration while away from the phone.
+player reads or saves. No expiration while away.
 
 ## Report a suspected lie
 

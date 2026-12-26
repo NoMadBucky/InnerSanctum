@@ -23,7 +23,7 @@ can never establish someone's overall ability.
 | I · Traveller | 80 | 100 | 0 |
 | II · Emissary | 100 | 125 | 0 |
 | III · Envoy | 120 | 150 | 0 |
-| IV · Ambassador | 160 | 200 | 0 |
+| IV · Ambassador or V · continuing Luminary | 160 | 200 | 0 |
 
 These are **maximum transfers**. A single amount leaves the defeated
 traveller and enters the winner's account. Apply the [balance protection
@@ -61,7 +61,8 @@ keeps its rules to the end.
 | IV · Ambassador | 750 | 10 Aether, 12 Silk | 2 Mercury, 5 Amber |
 | V · Luminary | 1,000 | 15 Crystal, 12 Amber, 10 Aether | 0 Mercury, 0 Spores |
 
-**At the dock.** After settlement or an expedition, check all conditions
+**At the dock.** After settlement, any farewell gift and arrival inspection,
+or after an expedition, check all conditions
 together. Use cleared owned cargo for minima. Count all carried lots,
 including quarantined gifts, against maxima. Limits are inclusive.
 Loans, pledges and projections cannot meet minima. You must resolve
@@ -95,7 +96,8 @@ original people. Keep the option at the dock, between encounters.
 ### The proposed conditions
 
 1. Have a documented invitation, no pending match or delivery and the
-   active rank of Envoy or Ambassador. The invitation can be earned
+   active rank of Envoy or higher. A continuing Luminary uses the destination's
+   rank V test. The invitation can be earned
    through courtesies, kept obligations and repairs even without a shared win.
 2. Meet the **destination civilization's material test at your current
    rank**. The dock shows a comparison before you begin preparing. These

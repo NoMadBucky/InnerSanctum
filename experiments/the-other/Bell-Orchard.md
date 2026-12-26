@@ -77,8 +77,8 @@ which part, and trust them to play it.
   alignment and resume. Another mismatch destroys the bell.
 
 The draw changes the problem you must solve. It never changes the Lumen
-table. There is no redraw, surprise combat roll, wager or transfer of
-Lumens from one player to the other.
+stakes. You cannot reroll. Only a sole winner takes Lumens from the
+other seat. An unconditional gift is always a separate choice.
 
 ## Civilization Knowledge · Lantern Fleet
 
@@ -109,7 +109,8 @@ surveys for two cargo spaces.
 | Aether | 0 | Store for the long crossing. |
 
 **485 Lumens · II · 30/48 lots.** Next: 500 Lumens, Amber ≥12, Salt ≥6,
-Crystal ≤4. The starting hold includes no gifts or pledged goods.
+Crystal ≤4. **Council ambition:** Commonwealth. Your people hold 1,110
+of 6,000. Duties: convoy safety, answer distress, protect confidences.
 
 **Inherited accounts:** your harbour keeper saw the Shoal leave a gap in
 a greeting. A pilot reports that a third loop at the public Ilex loom
@@ -153,7 +154,8 @@ You have only one survey.
 | Aether | 0 | Carries an echo past the ice. |
 
 **490 Lumens · II · 22/50 lots.** Next: 500 Lumens, Crystal ≥12, Silk ≥6,
-Salt ≤4. The starting hold includes no gifts or pledged goods.
+Salt ≤4. **Council ambition:** Assembly. You need a meeting with Ilex.
+Duties: protect a voice, preserve the chorus, include the absent.
 
 **Inherited accounts:** your custodian witnessed the third loop call a
 witness at the public Ilex loom; keep the custodian anonymous. The Fleet
@@ -202,11 +204,11 @@ bell. **Second slip:** both lose. A declared rupture after the second
 warned offence ends offers and forces orders; speech alone never moves
 cargo or selects an order. A held Covenant survives a slip.
 
-**Settlement at II:** +100 each for a shared win, +75 to a sole winner,
-replace a winner's award with +125 for distinction. An opponent defeated
-by a sole winner loses 100; both lose 125 on destruction. Joint closure
-gives each +5. Release any unfulfilled reservations. Apply fulfilled ones
-once. Check each charter separately at the dock.
+**Settlement at II:** a sole winner takes 100 from the loser, or 125
+with distinction, plus one random exposed artifact. All other results
+move zero Lumens. Shared winners each choose an artifact or up to four
+lots; distinction offers a second card choice or up to six lots instead.
+Close reservations once. Check each charter separately at the dock.
 
 ## Through Their Eyes · a worked ending
 
@@ -220,30 +222,31 @@ beats. The Shoal copies the pair and leaves the end of the mark unfinished.
 This time the Fleet completes it.
 
 Draw 2 gave each a single trace. Both choose **Open pair**. The recorder
-prints the three bearings.
-Between the ticks, a sound like rain on thin metal fills the hull. Small
-lights detach from the bell. Each one pauses beside the glass before it goes.
+prints the three bearings. Between ticks, a sound like rain fills the hull.
+Small lights detach from the bell. Each pauses beside the glass before it goes.
 
 | Receipt | Fleet | Shoal |
 | --- | --- | --- |
 | Survey and target | Both via Lens; northwest, beat 4 | Diplomatic; no target |
 | Cargo after trade | 14 Amber, 4 Crystal, 6 Salt, 1 Obsidian, 2 Silk | 12 Crystal, 4 Salt, 6 Silk, 1 Mercury, 2 Spores |
 | Occupancy | 27/48 | 25/50 |
-| Settlement | 485 + 125 = **610** | 490 + 100 = **590** |
-| Dock | Envoy | Envoy |
+| Settlement | **485** · chooses one of two artifacts | **490** · chooses one artifact |
+| Dock | Cargo ready; still needs 15 Lumens | Cargo ready; still needs 10 Lumens |
 
-For the same trade, **Brace against Drive** with the correct target
-also gets the Fleet 125. The Shoal loses 100. The business was
-conducted in good faith; the disagreement came later.
+With the same trade, **Brace against Drive** and the Fleet's correct
+target transfer 125 to the Fleet. It reaches **610**, becomes Envoy and
+takes one exposed artifact. The Shoal falls to **365**, back to Traveller.
+The Fleet's people now have 1,235, crossing 20%. The business was conducted
+in good faith; the disagreement came later.
 
 ### What the app reveals, in this order
 
-1. Final receipt: result, distinction evidence, cargo, artifact changes,
-   balance and qualification. Lock both records before unmasking either seat.
+1. Lock the result and show your receipt. In a mixed match, ask the
+   optional **Human or AI?** question. Guess once or skip.
 2. **“Your counterpart was a human player”** or **“Your counterpart was
    an AI player.”** Show which, even after a loss or forfeit.
 3. Open their complete match card beside yours: initial and final conditions,
-   objectives, dangers, cultural meanings, limits, applicable rank rules,
+   campaign ambition, mission, dangers, customs, limits, rank rules,
    powers, penalties, private clues, world truth and all outcome tests.
 4. Scrub the meeting from both observable perspectives. See why the sale
    hurt, which exchange changed the odds and what another legal pair of

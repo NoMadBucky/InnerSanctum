@@ -143,7 +143,9 @@ Add **Foreign customs** to Civilization Knowledge. Start with one witnessed
 account, one attributed report and one uncertain rumour. Include the source,
 place, age, permission to repeat it and a way to check it. The description
 of the source is accurate. The account itself can be incomplete or out of
-date. No starting entry reveals a private objective or the common solution.
+date. No starting entry reveals a delegate's private match mission or the
+common solution. A council may already have dated intelligence about a
+foreign civilization's campaign ambition.
 
 ### Lantern Fleet · before your first visit
 
@@ -345,9 +347,9 @@ the greeting themselves.
 
 The constellation draws a line between **their** stars. The optional
 **Assembly** ending requires two independently operating links among
-three other civilizations and a place where all three can meet. It changes
-the final scene and the history of the voyage. The existing Luminary
-requirements still determine completion.
+three other civilizations and a place where all three can meet. Each must
+return to ratify the same accord after the links open. Witness the three
+signatures for an independent diplomatic victory at any rank.
 
 ## The uncharted peoples
 

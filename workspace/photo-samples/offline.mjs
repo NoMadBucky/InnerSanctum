@@ -167,8 +167,8 @@ ${review ? `<p>Try these 14 public photos with example dates and cameras. Each c
 <ol>
 <li>Choose <b>Review suggestions</b>, then <b>Check by evidence</b>. Uncheck <b>Project name in path</b>. Confirm the two Wildlife links. Use <b>Images by project</b> under Locations to see both copies of the bluebird.</li>
 <li>Choose <b>Clear filters</b>. Open a thumbnail’s larger preview. Check <b>Select</b> on a few images as you move through them. Close the preview and choose <b>View … selected</b> to inspect just that batch. Uncheck any you want to leave out.</li>
-<li>Close the preview and choose <b>Tag selected</b>. Try <b>Reselect last batch</b> to mark the same images Reviewed or Integrated. Integrated images become album picks. Use <b>Review tags</b> to find them again.</li>
-<li>Reselect the batch and try <b>Flag selected</b>. Expand <b>Check files and project use</b>. Uncheck individual photos, project matches or album picks. Flag the rest for archive or deletion, then try <b>Undo</b>. Originals stay in place.</li>
+<li>Close the preview and choose <b>Tag selected</b>. Try <b>Reselect last batch</b> to mark the same images Reviewed or Integrated. Integrated images become album picks. To correct a batch, reselect it and choose <b>Reset status</b>. Use <b>Review tags</b> to find it again.</li>
+<li>Reselect the batch and try <b>Flag selected</b>. Expand <b>Check files and project use</b>. Uncheck individual photos, project matches, album picks or images marked Keep. Flag the rest for archive or deletion, then try <b>Undo</b>. Originals stay in place.</li>
 <li>Filter by <b>Confirmed in Review</b> and select both bluebird images. Open <b>Saved project choices</b>. Check one Wildlife confirmation and choose <b>Reset checked choices</b>. Clear the filters to see that suggestion again.</li>
 </ol>
 <p>On phones, expand <b>Filters</b> or <b>Locations, lists &amp; progress</b> for more controls. Save a practice progress file and reopen it here to resume. This example stays offline and separate from your dashboard.</p>` :

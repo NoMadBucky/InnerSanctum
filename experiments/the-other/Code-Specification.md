@@ -5,8 +5,8 @@ module boundaries. No implementation or server is required to read this plan.
 
 ## Authority and module boundaries
 
-Use a native SwiftUI iPhone target and a local Swift package. The same
-rules library can run in a command-line simulator, on the phone and behind
+Use one SwiftUI target for iPhone and iPad and a local Swift package. The same
+rules library can run in a command-line simulator, on the device and behind
 an authoritative multiplayer service. Keep the rules independent of SwiftUI,
 Foundation Models, network I/O and wall-clock time.
 
@@ -14,10 +14,12 @@ Foundation Models, network I/O and wall-clock time.
 | --- | --- | --- |
 | `EncounterCore` | Legal moves, projections, commitments, trade, resolution, score and advancement | Only through a validated transition |
 | `EncounterContent` | Versioned scenario families, checking generated instances, clue and art catalogs | Supplies frozen starting definitions |
-| `OtherMind` | Intent suggestions, character hypotheses, orders, scene and input proposals | Submits legal candidates through a seat |
+| `OtherMind` | Character hypotheses, priority suggestions, signal and scene proposals | An AI seat's policy submits legal candidates |
+| `PrivateGuide` | Evidence-bound interpretations and voluntary reversible tests | Read only, separate session per seat; inaccessible on the final level |
+| `WorldLedger` | Seal ownership, reservations, affiliations, accepted transfers, civic cases, reports, ambition versions and endings | One authority for each persistent universe |
 | `VoyageStore` | Event journal, snapshots, assets, settlement receipts, migration | Persists accepted transitions |
 | `EncounterSession` | One writer, serial command processing, local or remote transport | Commits through the core |
-| `OtherPhone` | Scene, manual, gesture editor, microphone, equipment, reveal, VoiceOver | Presents projections and collects consent |
+| `OthersUI` | Adaptive scene, journal, gesture editor, microphone, equipment, quiz, reveal, VoiceOver | Presents projections and collects consent |
 | `TestNotebook` | Notes, redaction, export, test instrumentation | Read-only view of permitted context |
 
 ```swift
@@ -43,13 +45,18 @@ settled match. Compile the real rules in isolation before building the UI.
 
 | Versioned record | Required fields and constraints |
 | --- | --- |
-| `Journey` | ID, charter version, Lumens ≥0, earned and active ranks, visited ranks, lots, artifact IDs, sites, obligations, survey credit, active match ID |
+| `World` | World ID, total immutable supply, monotonic revision, seals, affiliations, chart permissions, first-contact reservations, ambition history and dated endings |
+| `Seal` | Unique owner within world, current civilization, nonnegative integer Lumens, held exposure, gift reservations, pending match, adoption used |
+| `Journey` | ID, seal reference, charter version, earned and active ranks, visited ranks, lots, artifact IDs, sites, obligations, survey credit, active match ID |
 | `Charter` | Sensory transformations, meanings and exceptions, public signs, private valuation by quantity, storage and offence rules, starting hold, promotion predicates |
 | `Scenario` | ID, family and rules version, seed, immutable facts, relevant public laws, two private briefs, triggers, ordered risks, evidence, goal tests, distinction tests, allowed effects |
-| `MatchState` | Revision, phase, difficulty, locked stakes per seat, objective facts, both private states, public inventory of cards, charges, current offers, sealed orders, pressure, pending receipt |
+| `MatchState` | Revision, phase, difficulty, public final-level flag, locked stakes and ambition versions per seat, objective facts, private states, manifests, charges, offers, sealed orders, pressure, pending receipt |
 | `SeatView` | Own brief and observations, legal actions, shared marks and offers, both artifact manifests, own commitments, known risks and local journal references |
 | `Belief` | Subject, proposition, for/against evidence IDs, confidence band, last revision, alternative interpretation |
-| `Receipt` | Unique match ID, rule version, immutable result, evidence, score before/delta/after, cargo changes, earned rank, applied revision, reveal reference |
+| `Receipt` | Unique match ID, rule version, immutable result, evidence, both sides of a transfer, ownership changes, reward entitlements, provisional eligibility, applied revision, reveal reference |
+| `KnowledgeEntry` | Reader, origin chain, claim, source, scope, dates observed/received, rights, evidence and contradictions, superseded version, jurisdiction, visibility |
+| `GuideReading` | Observer, event and evidence revisions, question, cited references, tentative meanings, optional lawful test, local disposition, expiry |
+| `DockReceipt` | Match ID, accepted reward, farewell transfers, actual arrival inspection, eligible cargo, charter and rank change, home assessment and expedition credit |
 
 Each material lot has one owner, an integer quantity, provenance, seal
 status, location and optional reservation. Each artifact has a unique
@@ -77,7 +84,9 @@ struct Command: Codable, Sendable {
 enum Action: Codable, Sendable {
     case signal(Signal), survey(SurveyID), use(ArtifactID, Target)
     case propose(Offer), accept(OfferID, UInt), cancel(OfferID)
-    case callDecision, lock(Order), concede
+    case sealGift(ParcelID), acceptUnseen(ParcelID), decline(ParcelID)
+    case callDecision, lock(Order), flee, surrender
+    case chooseReward(RewardID), finishFarewell
 }
 ```
 
@@ -95,9 +104,13 @@ enum Action: Codable, Sendable {
 4. **Resolve → negotiate or settle.** Apply the published interaction table
    once, advance any pressure and issue warnings. A nonterminal slip returns
    to negotiation. A final result settles reservations, goods, effects,
-   awards, rank eligibility and history in one durable transaction.
-5. **Settle → reveal → dock.** The same receipt must be readable after a
-   crash. Never replay generation to recover a committed decision.
+   funded transfer, card movement, reward rights and history in one durable
+   transaction. Never leave the loser waiting on a winner's reward choice.
+5. **Settle → quiz or skip → reveal → farewell → dock.** Each seat claims
+   its own reserved reward by ID once, with its own linked receipt. The
+   departure preview shows potential qualification. Defer the official
+   cargo and promotion check until the dock. Reload each committed step
+   after a crash. Never replay generation to recover a decision.
 
 Use a serialized Swift actor around a transactional SQLite store. Store
 events, revision and receipt in one write; enforce unique command IDs and
@@ -124,31 +137,140 @@ both bundles or neither. If a condition fails, unlock both bundles. At
 settlement, apply the approved condition to the immutable outcome before
 checking rank. Keep equipped powers frozen to the end of that match.
 
+**At departure** lock both opening balances and active ranks. Use the
+lower rank, capped at IV for continuing play. For each seat and each
+ordinary or distinguished stake `S`, freeze
+`limit = min(B, S, max(25, B / 2))` with nonnegative integer division.
+Reserve the greater loss per seat. These amounts remain owned and cannot
+be gifted. Show gain and loss limits, loadout, draw probabilities and
+exposed IDs. Two empty balances mean labelled practice.
+
 ```text
-result = rules.resolve(facts, lockedOrders, publicEffects)
-if continuing(result): save events; return
-for each seat:
-    rank = lockedRank[seat]
-    won = result.winners.contains(seat)
-    distinction = won && objective[seat].met(events)
-    column = distinction ? distinguished : personalColumn(result, seat)
-    newBalance = max(0, checkedAdd(oldBalance, stakes[rank, column]))
-    closeTransfersAndRecordReceiptOnce()
-    activeRank = highestEarnedRankAtOrBelow(newBalance)
+in one world transaction keyed by matchID:
+    if receipt exists: return it
+    result = resolve(frozenFacts, lockedOrders, publicEffects)
+    if continuing(result): append events; preserve holds; return
+    settleConditionalSwapsOnce(result)
+    cancelPendingOffersAndUnopenedParcels()
+    if result has one winner:
+        extra = playedToDecision && winner.objective.met(events)
+        amount = frozenLimit[loser, extra]
+        debitAndCredit(loser, winner, amount)
+        if not earlyFlight or committedFlightDraw == 0:
+            moveOneExposedCardIfAny(loser, winner, frozenPrizeDraw)
+    if result is shared:
+        for each winner: reserveIndependentChoice(winner, objective.met(events))
+        openBothReturnRoutes()
+    releaseMatchHolds()
+    checkUniqueOwnersAndNonnegativeBalances()
+    require(sumOfAllBalances == foundingSupply)
+    appendWorldEventsAndImmutableReceipt()
 ```
 
-The loop describes one transaction covering both seats. Transfer each
-bundle once. `personalColumn` distinguishes shared win, sole win, stalemate,
-defeat and mutual loss. Practice takes a separate nonpersistent path. A
-deliberate confirmed concession after contact is a unilateral loss and an
-ordinary solo victory for the other seat; no distinction for a concession.
+Practice uses separate copies. A confirmed flight after both can act and
+before the first call uses one uniform draw in `0...2`. Zero drops a
+card. Surrender after the call and before either lock always drops one
+if available. Neither earns distinction. Use uniform selection among
+the frozen eligible IDs on a separate random stream. A slip preserves
+the call history, alignment, targets and reservations.
 Before contact, cancellation is unscored. A technical abort restores the
 last safe state or suspends adjudication; it never awards a stalemate.
+
+**Sealed gift:** reserve one owned free lot or a positive integer of free
+Lumens exactly once per giving seat. The other side receives only an
+opaque reference, common warning and uniform one-space eligibility. No
+content-dependent size, error, preview, log or accessible label. Commit
+acceptance and ownership atomically, then expose contents to the recipient.
+Decline or expiry releases the lock without publishing it, even in replay.
+Carry gifted cargo sealed through arrival. At farewell a previously unused
+attempt may include released Lumens. Write a separate receipt. Reject a
+price or condition. Process each monetary change and its consequences once.
 
 **At port:** check the next unearned rank, its Lumen floor, every inclusive
 minimum and maximum, and a completed encounter at the preceding rank.
 Run the same check after clearing cargo on an expedition. Enforce separate
-ownership for vault records, pledged goods and eligible cargo.
+ownership for vault records, pledged goods and eligible cargo. Recompute
+active rank from earned history and current balance. Count a gift against
+maxima through inspection. Count only cleared lots toward minima.
+
+## The campaign authority
+
+1. **Ownership.** One ledger per world. Create the founding entries once.
+   Fold member balances by affiliation; never add sums back to individual
+   assets. A vault copy, restored device or held stake cannot create a
+   second owner. No concurrent competitive encounters for one seal.
+2. **Ambitions.** Store objective ID, effective revision and version per
+   civilization. Lock at contact. A member sees its own; a foreign seat
+   sees only explicitly delivered claims and previously revealed versions.
+   Require no pending encounters for a change. Publish a new dated version
+   only after the council's legal vote. Never invalidate a historical reveal.
+3. **Victory.** Recheck personal concentration on every committed monetary
+   transfer, personal rank at qualification, and Assembly on the third
+   distinct current signature on one agreement with two functioning links
+   and an open port. Count Commonwealth on qualifying foreign settlements
+   in authority order. Reset on any intervening drop below the published
+   share or route requirement, including gifts and changed affiliations.
+   Treat thresholds as integer cross-products. Record all same-transaction
+   qualifiers together. Continue play only in the same conserved world.
+4. **Adoption.** Require an invitation, Trusted evidence, an unused adoption,
+   Envoy or higher, at least 500, no unresolved deliveries or matches and
+   the target charter's test for the current rank. In one transaction move
+   the affiliation, recompute both sums, install current senses and rights
+   and freeze the old archive at exit. Keep the owner and property intact.
+5. **Evidence.** Store a witnessed incident once. Queue permitted copies
+   with original ID, scope, rights, recipient, route and due step. Advance
+   existing deliveries before new incidents. Apply a correction by replacing
+   its contribution and forwarding it through the original distribution
+   graph. Duplicate arrivals never count as witnesses. Derive a finding,
+   allowed notices and service adjustment deterministically.
+6. **Knowledge.** Project charter, home reports, personal records and
+   manual separately for the [journal](Field-Journal.md). Key indexes by
+   world, seal, time and authorization revision. Invalidate suggestions,
+   search counts, cached previews and voice labels on any rights change.
+   A training solution has no route into an unresolved encounter.
+
+## AI Guide and private quiz
+
+```swift
+struct GuideView: Sendable {
+    let seat: Seat
+    let revision: UInt64
+    let observation: EventID
+    let evidence: [VisibleEvidence]
+    let tests: [MoveID]
+}
+protocol Guide: Sendable {
+    func interpret(_ view: GuideView) async throws -> ReadingDraft
+}
+```
+
+Evaluate `!finalLevel && difficulty != .expert && preference != .off`
+before building the view, consulting a cache, invoking a model, accepting
+its result or displaying a reading. Discard a stale response. Use the
+same projected interface for humans and bots. Each knows the Guide is
+neutral, sincere and limited to visible evidence. Exclude opponent type,
+unseen powers, private motives, pending gifts, orders, drafts, feedback
+and internal solutions. The Guide has no command handle. Check references
+and tests; frame interpretations as hypotheses. Optional use remains local.
+
+**AI seat policy.** Forecast candidate opposing acts from observations,
+uncertainty and that seat's local priors. Score each legal order against
+possible replies using the published transition rules, its own valuation
+of routes, gifts, risk, obligations and cargo, and its private ambition.
+Keep unknown facts as alternatives. The model may propose priorities,
+arguments, offers and tests. The policy can seek or reject advice. Never
+add a secret optimal counter from the true opposing order. An authored
+fallback uses the same evidence. Log only synthetic debug data by default.
+
+**Quiz.** Store the true controller in a separate sealed assignment.
+Use one record per match and answering seat: eligibility, reason for
+exclusion, guess or skip, optional confidence, optional cue, lock revision,
+revealed kind and study consent. In eligible sessions authorize the dossier
+only after atomically locking the guess or skip. A dossier deep link locks
+a skip. A duplicated answer returns the first record. An ineligible
+session goes directly to reveal. The answer, provider and notes stay out
+of every in-play projection, including the Guide. This feature cannot
+change economic or social events.
 
 ## Generating a fair encounter
 

@@ -310,10 +310,12 @@ The Mac reader identifies project covers and returns permitted project
 aliases for a current file. It separates direct uses from the projects
 of files linked in File X-Ray. Both files must resolve in the same index.
 The related file's identity, notes and reasons stay out of that evidence.
-A changed index or project map can invalidate the listing. The
-[matching rules](public/review-projects.js)
-also use visible catalog artwork, open listings and Gather groupings in
-this tab. A disconnected inventory's saved checksum cannot establish a
+A changed index or project map can invalidate the listing. **Locations**
+identifies missing folders for visible projects in the Mac index.
+The [matching rules](public/review-projects.js) also use visible catalog
+artwork, open listings, Gather source names and groupings in this tab.
+A name from an inventory can suggest a project. It cannot confirm one.
+A disconnected inventory's saved checksum cannot establish a
 fresh match for a suggestion. No additional scan or provider query runs
 to find projects. A missing match leaves project use unresolved.
 

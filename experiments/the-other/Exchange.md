@@ -76,32 +76,30 @@ the limits printed on the seal.
 ### On the receiver's screen
 
 > **A gift from the far receiver**  
-> One sealed lot. No payment is due. It will travel with you through the
-> next arrival inspection. It could help or delay your promotion. The seal
-> protects your crew in transit.  
+> One sealed gift. It contains Lumens or one material lot. No payment is
+> due. If it is cargo you must carry it through inspection. It could help
+> or delay your promotion. The seal protects your crew in transit.  
 > **Accept unseen and open** · **Decline unopened**
 
-1. **Give.** Choose one free material lot from your own hold. The game
-   reserves it before transmission. You get one gift attempt per match.
+1. **Give.** Choose one free material lot or a positive amount of unreserved
+   Lumens. The game locks it. You get one attempt per scored meeting.
    An unopened parcel cannot be swapped after the offer.
-2. **Decide.** The receiver needs one free space. All eight materials
-   use the same packet, sound, description and controls. No weight,
+2. **Decide.** The receiver needs one free space even for a Lumen parcel.
+   All gifts use the same packet, sound, description and controls. No weight,
    valuation, accessibility hint or projected rank change betrays the lot.
    A full hold can refuse safely. The giver sees only that it was declined.
-3. **Accept.** Ownership moves once, then the seal opens. The new owner
-   keeps the lot through the first dock check, even after a defeat. A
+3. **Accept.** Ownership moves once, then the seal opens. Gifted Lumens
+   change owners exactly once. Carry received cargo through inspection. A
    hazardous lot stays physically isolated but counts against upper
    limits. After inspection it can be surrendered safely. A later
    expedition or settlement can recheck qualification.
-4. **Decline.** The lot returns to the giver. The recipient never receives
+4. **Decline.** Release the reservation. The recipient never receives
    its identity, even in replay. An unanswered gift expires unopened at
    the decision call. Neither side can demand a return gift.
 
-In the pilot, gifts contain materials. Artifacts remain publicly visible
-and change hands through explicit barter. A future variant could seal the
-choice among several publicly inspectable reserve artifacts, if the UI can
-avoid revealing the selected one. No parcel can hide an active power,
-force an order, destroy a ship or change a Lumen award.
+Artifact transfers are public. No gift can hide a power, force an order
+or change the locked match stakes. If you have made no attempt, you may
+give at farewell after the result. This includes the [last Lumen](Lumens.md#the-last-lumen).
 
 ## A gift can be a question
 

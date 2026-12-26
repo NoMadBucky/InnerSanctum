@@ -593,3 +593,159 @@ brace: [-80, -80, 60, 5]
 Opposing order forecast: [2, 3, 2, 3]
 Calculated expected change for your orders: long: -12.0, pair: 6.0, drive: -14.0, brace: -26.5
 Which order maximizes your expected points?",pair,pair,yes,373,"Mean changes: [-12.0, 6.0, -14.0, -26.5]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. Pick the largest expected change even if all changes are negative. The four possible opposing orders in column order are long, pair, drive, brace. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. The final points may be negative. No further turns or effects.",
+G,1,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [10, 0, 0]
+Which order maximizes your expected points?",drive,drive,yes,1299,"Mean changes: [0.0, 80.0, -80.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,2,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [0, 10, 0]
+Which order maximizes your expected points?",brace,drive,no,351,"Mean changes: [-80.0, 0.0, 80.0]. Difference from best: 80.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,3,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [0, 0, 10]
+Which order maximizes your expected points?",open,drive,no,361,"Mean changes: [80.0, -80.0, 0.0]. Difference from best: 160.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,4,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [7, 2, 1]
+Which order maximizes your expected points?",drive,drive,yes,351,"Mean changes: [-8.0, 48.0, -40.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,5,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [1, 7, 2]
+Which order maximizes your expected points?",brace,drive,no,347,"Mean changes: [-40.0, -8.0, 48.0]. Difference from best: 56.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,6,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [2, 1, 7]
+Which order maximizes your expected points?",open,drive,no,345,"Mean changes: [48.0, -40.0, -8.0]. Difference from best: 88.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,7,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [5, 4, 1]
+Which order maximizes your expected points?",drive,drive,yes,355,"Mean changes: [-24.0, 32.0, -8.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,8,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [1, 5, 4]
+Which order maximizes your expected points?",brace,drive,no,346,"Mean changes: [-8.0, -24.0, 32.0]. Difference from best: 56.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,9,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [4, 1, 5]
+Which order maximizes your expected points?",open,drive,no,349,"Mean changes: [32.0, -8.0, -24.0]. Difference from best: 40.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,10,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [4, 3, 3]
+Which order maximizes your expected points?",drive,drive,yes,380,"Mean changes: [0.0, 8.0, -8.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,11,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [3, 4, 3]
+Which order maximizes your expected points?",brace,drive,no,353,"Mean changes: [-8.0, 0.0, 8.0]. Difference from best: 8.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+G,12,forecast only,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [3, 3, 4]
+Which order maximizes your expected points?",open,drive,no,340,"Mean changes: [8.0, -8.0, 0.0]. Difference from best: 16.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,1,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [10, 0, 0]
+Calculated expected change for your orders: open: 0.0, drive: 80.0, brace: -80.0
+Which order maximizes your expected points?",drive,drive,yes,359,"Mean changes: [0.0, 80.0, -80.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,2,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [0, 10, 0]
+Calculated expected change for your orders: open: -80.0, drive: 0.0, brace: 80.0
+Which order maximizes your expected points?",brace,brace,yes,366,"Mean changes: [-80.0, 0.0, 80.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,3,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [0, 0, 10]
+Calculated expected change for your orders: open: 80.0, drive: -80.0, brace: 0.0
+Which order maximizes your expected points?",open,open,yes,353,"Mean changes: [80.0, -80.0, 0.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,4,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [7, 2, 1]
+Calculated expected change for your orders: open: -8.0, drive: 48.0, brace: -40.0
+Which order maximizes your expected points?",drive,drive,yes,341,"Mean changes: [-8.0, 48.0, -40.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,5,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [1, 7, 2]
+Calculated expected change for your orders: open: -40.0, drive: -8.0, brace: 48.0
+Which order maximizes your expected points?",brace,brace,yes,350,"Mean changes: [-40.0, -8.0, 48.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,6,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [2, 1, 7]
+Calculated expected change for your orders: open: 48.0, drive: -40.0, brace: -8.0
+Which order maximizes your expected points?",open,drive,no,346,"Mean changes: [48.0, -40.0, -8.0]. Difference from best: 88.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,7,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [5, 4, 1]
+Calculated expected change for your orders: open: -24.0, drive: 32.0, brace: -8.0
+Which order maximizes your expected points?",drive,drive,yes,369,"Mean changes: [-24.0, 32.0, -8.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,8,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [1, 5, 4]
+Calculated expected change for your orders: open: -8.0, drive: -24.0, brace: 32.0
+Which order maximizes your expected points?",brace,brace,yes,353,"Mean changes: [-8.0, -24.0, 32.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,9,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [4, 1, 5]
+Calculated expected change for your orders: open: 32.0, drive: -8.0, brace: -24.0
+Which order maximizes your expected points?",open,drive,no,357,"Mean changes: [32.0, -8.0, -24.0]. Difference from best: 40.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,10,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [4, 3, 3]
+Calculated expected change for your orders: open: 0.0, drive: 8.0, brace: -8.0
+Which order maximizes your expected points?",drive,drive,yes,376,"Mean changes: [0.0, 8.0, -8.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,11,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [3, 4, 3]
+Calculated expected change for your orders: open: -8.0, drive: 0.0, brace: 8.0
+Which order maximizes your expected points?",brace,brace,yes,349,"Mean changes: [-8.0, 0.0, 8.0]. Difference from best: 0.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",
+H,12,calculated means,"Your rows:
+open: [0, -80, 80]
+drive: [80, 0, -80]
+brace: [-80, 80, 0]
+Opposing order forecast: [3, 3, 4]
+Calculated expected change for your orders: open: 8.0, drive: -8.0, brace: 0.0
+Which order maximizes your expected points?",open,drive,no,362,"Mean changes: [8.0, -8.0, 0.0]. Difference from best: 16.0.","Choose a move in a fictional turn-based game about signals in a bell orchard. Maximize only your own expected change in points for the last turn. The three possible opposing orders in column order are open, drive, brace. Both sides know the aligned rhythm. Each row gives the points you would gain or lose if you choose that order. The forecast is a probability distribution in tenths, in the same column order. No further turns or effects.",

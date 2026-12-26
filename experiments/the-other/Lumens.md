@@ -15,7 +15,7 @@ and the intelligence their civilization possesses. Do not display a list
 of undiscovered peoples or disclose their number through an empty roster.
 
 The founding allocation defines the initial state. Starting a new match,
-installing on another phone, replacing a device or returning to a campaign
+installing on another device, replacing a device or returning to a campaign
 creates no new share. A new participant enters an eligible existing seat
 under the world's joining rules. A person may control one competitive
 seal per world. A separate voyage has a separate, non-interoperable ledger.

@@ -153,15 +153,16 @@
 #photo-review .pr-layout [data-stage="2"] { color: #226044; font-weight: 670 }
 #review-batch {
   margin-bottom: .65rem; border-block: 1px solid var(--line); font-size: .87rem;
-  position: sticky; top: 0; z-index: 1; background: var(--paper);
+  background: var(--paper);
 }
+#review-batch.pr-pinned { position: sticky; top: 0; z-index: 1 }
 #review-batch:has(#review-actions:not([hidden])) { padding: .1rem .6rem .45rem; background: #e5ece2; border-radius: .75rem }
 #photo-review #review-view-selected { gap: .25rem; text-decoration: underline; text-underline-offset: .2rem }
 #review-actions { gap: .35rem }
 #photo-review #review-actions button { background: var(--paper); font-size: .84rem; padding: .4rem .55rem }
 #photo-review #review-actions button:enabled:hover { background: var(--ink); color: white }
 #review-selection-note:not(:empty) { margin-block: .35rem }
-#review-grid button { scroll-margin-top: 11rem }
+#review-grid :is(button, input) { scroll-margin-top: calc(var(--batch-height, 0px) + .5rem) }
 #review-empty { color: var(--muted); margin-top: .5rem }
 #review-detail {
   position: sticky; top: 1rem; background: #fffdf7; border: 1px solid var(--line);
@@ -334,8 +335,6 @@
   #review-sources button { width: auto; padding-inline: .65rem }
   #review-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,8.2rem),1fr)); max-height: 48svh; overflow: auto; padding: .25rem; scroll-padding: .25rem }
   #review-detail { position: static; max-height: none; scroll-margin-top: .7rem }
-  #review-batch { position: static }
-  #review-grid button { scroll-margin-top: .5rem }
   #review-body img { height: 59svh }
 }
 @media (max-width: 590px) {

@@ -8,6 +8,7 @@ import { bindReviewViewer } from './review-viewer.js'
 
 const pageSize = 12
 const selectionLimit = 500
+const projectScope = 'Open listings only. Missing matches do not rule out project use.'
 const number = n => n.toLocaleString()
 const count = (n, word) => `${number(n)} ${n === 1 ? word : word === 'entry' ? 'entries' : word + 's'}`
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -63,6 +64,20 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
   narrow.addEventListener('change', sidebar, { signal })
   compactFilters.addEventListener('change', sidebar, { signal })
   sidebar()
+  // Wrapping, the selection and the available actions all change the bar's
+  // height. Leave at least two thirds of the viewport for the contact sheet.
+  const batchBar = $('batch')
+  function fitBatch() {
+    if (panel.hidden) return
+    const height = batchBar.offsetHeight
+    const pinned = !narrow.matches && height > 0 && height * 3 <= window.innerHeight
+    batchBar.classList.toggle('pr-pinned', pinned)
+    grid.style.setProperty('--batch-height', `${pinned ? height : 0}px`)
+  }
+  const batchSize = new ResizeObserver(fitBatch)
+  batchSize.observe(batchBar)
+  window.addEventListener('resize', fitBatch, { signal })
+  signal.addEventListener('abort', () => batchSize.disconnect(), { once: true })
   $('export').hidden = $('reload').hidden = offline
   if (offline) $('open').textContent = 'Open progress'
   const state = item => book.places.get(item.source).states.get(item.reviewKey)
@@ -490,8 +505,13 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
         }
       }
       const exportedAt = new Date().toISOString()
-      const text = JSON.stringify({ version: 1, practice: offline, exportedAt,
-        ...(flagged ? { type: 'photo-review-candidates', candidates: picks } : { type: 'curated-photo-album-picks', picks }) })
+      const list = flagged ? {
+        type: 'photo-review-candidates',
+        projectCoverage: [projectScope, macCoverageNote(), macStamp && macRevision == null && 'File X-Ray links unavailable.']
+          .filter(Boolean).join(' '),
+        candidates: picks,
+      } : { type: 'curated-photo-album-picks', picks }
+      const text = JSON.stringify({ version: 1, practice: offline, exportedAt, ...list })
       if (new TextEncoder().encode(text).length > maxReviewBytes) {
         notice.textContent = 'The list exceeds 20 MiB. Your decisions remain in this tab.'
         return
@@ -1180,6 +1200,17 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
     label.append(description)
     return label
   }
+  // A Gather or NAS image can have project matches on the Mac even when
+  // its own listing has no links. Make the scope clear before flagging it.
+  function macCoverageNote() {
+    if (!mac) return ''
+    if (!macStamp) return 'Mac files aren’t included. Choose Read Mac index under Locations to compare project files.'
+    const github = active.get('mac:GitHub')
+    if (!github?.complete) return 'Mac project folders may be incomplete. Check the index under Locations.'
+    const missing = github.missingProjectFolders?.length
+    if (missing) return `Mac folders missing for ${count(missing, 'project')}. See Locations.`
+    return ''
+  }
   function flagImages(items, updated = false) {
     const job = sheet.signal
     // Capture the names actually shown. Changing a checkbox must not accept
@@ -1202,18 +1233,21 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
     group.className = 'pr-actions'
     const matched = row => row.links.length || row.unavailable || row.suggestions.length
     const picked = row => state(row.item) === 2
+    const kept = row => decision(row.item)?.flag === 'keep'
     const uncheck = test => {
       for (const row of rows) if (test(row)) row.box.checked = false
       update()
     }
     const matches = button('Uncheck project matches', () => uncheck(matched))
     const picks = button('Uncheck album picks', () => uncheck(picked))
+    const keep = button('Uncheck kept images', () => uncheck(kept))
     const all = button('Check all images', () => {
       for (const row of rows) row.box.checked = true
       update()
     })
     if (rows.some(matched)) group.append(matches)
     if (rows.some(picked)) group.append(picks)
+    if (rows.some(kept)) group.append(keep)
     group.append(all)
     files.append(element('summary', 'Check files and project use'), element('small', 'Uncheck images below to leave them out. Project matches include suggestions.'), group, list)
     if (items.length > 1) for (const row of rows) {
@@ -1238,24 +1272,29 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
       const linked = selected.filter(row => row.links.length || row.unavailable).length
       const proposed = selected.filter(row => row.suggestions.length).length
       const album = selected.filter(picked).length
+      const keepCount = selected.filter(kept).length
       const unseen = selected.filter(({ item }) => !previewed.has(item)).length
       matches.disabled = !linked && !proposed
       picks.disabled = !album
+      keep.disabled = !keepCount
       all.disabled = selected.length === rows.length
       $('heading').textContent = `Flag ${count(selected.length, 'image')}`
       summary.textContent = selected.length ? [
         linked ? `${number(linked)} with project links` : 'No recorded project links here',
         proposed && `${number(proposed)} with suggestions`, album && count(album, 'album pick'),
+        keepCount && `${number(keepCount)} marked Keep`,
         unseen && `${number(unseen)} without a preview this visit`,
       ].filter(Boolean).join(' · ') : 'Check at least one image to apply a flag.'
       affected.replaceChildren()
+      const coverage = macCoverageNote()
+      if (coverage) affected.append(element('small', coverage))
       for (const [field, label] of [['links', 'Linked'], ['suggestions', 'Suggested'], ['posters', 'Catalog poster path']]) {
         const names = new Set(selected.flatMap(row => row[field]))
         if (names.size) affected.append(element('small', `${label}: ${[...names].join(', ')}`))
       }
       const covers = selected.map(row => row.cover).filter(Boolean)
       if (covers.length) affected.append(element('small', `Project cover${covers.length > 1 ? 's' : ''}: ${covers.join(', ')}`))
-      if (selected.some(row => row.missingLinks)) affected.append(element('small', 'File X-Ray links unavailable.'))
+      if (macStamp && macRevision == null) affected.append(element('small', 'File X-Ray links unavailable.'))
       if (selected.some(row => row.unavailable)) affected.append(element('small', 'Some saved projects are unavailable. Check earlier project use.'))
       affected.hidden = !affected.childElementCount
       for (const action of actions) {
@@ -1359,7 +1398,8 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
         const row = usage.rows.get(alias)
         line.hidden = !row
         if (!row) continue
-        counts.textContent = `${number(row.links)} linked · ${number(row.suggestions)} suggested`
+        const missing = active.get('mac:GitHub')?.missingProjectFolders?.includes(alias)
+        counts.textContent = `${number(row.links)} linked · ${number(row.suggestions)} suggested` + (missing ? ' · Missing Mac folder' : '')
         flags.hidden = !(row.archive || row.delete)
         flags.textContent = [row.archive && `${number(row.archive)} archive`, row.delete && `${number(row.delete)} for deletion`].filter(Boolean).join(' · ')
       }
@@ -1372,9 +1412,10 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
       unmatched.hidden = usage.matched === usage.total
       unmatched.textContent = `No link or suggestion · ${number(usage.total - usage.matched)}`
       warning.textContent = [
+        macCoverageNote(),
         usage.unavailable && `Saved project unavailable for ${count(usage.unavailable, 'image')}.`,
         usage.missingLinks && 'File X-Ray links unavailable.',
-        'Open listings only. Missing matches do not rule out project use.',
+        projectScope,
       ].filter(Boolean).join(' ')
     }
     updateProjectList()
@@ -1844,7 +1885,9 @@ export function bindPhotoReview({ element, icon, signal, request, projects = new
     macStamp = checked
     macRevision = result.revision
     const gaps = roots.filter(root => !root.available || root.errors).map(root => root.name)
+    const missing = active.get('mac:GitHub')?.missingProjectFolders?.map(alias => projects.get(alias)?.name).filter(Boolean)
     $('index-info').textContent = `Index · ${when(checked)}. ${gaps.length ? `Partial or unavailable: ${gaps.join(', ')}.` : 'Eligible folders only.'}` +
+      (missing?.length ? ` Missing project folders: ${missing.join(', ')}.` : '') +
       (macRevision == null ? ' File X-Ray links unavailable.' : '')
   }
   $('index').onclick = () => run('Reading Mac index…', index)

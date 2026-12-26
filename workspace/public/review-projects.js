@@ -129,7 +129,15 @@ export function reviewProjects(sources, projects, decision) {
       if (saved?.dismissed) record(item).dismissed = saved.dismissed.filter(alias => projects.has(alias))
     }
   }
+  const phrases = []
+  for (const [phrase, aliases] of titles) {
+    if (aliases.size === 1) phrases.push([` ${phrase} `, aliases.values().next().value])
+  }
   for (const source of sources.values()) {
+    // A named selection can identify a whole camera roll of IMG_#### files.
+    // A label, including one loaded from an inventory, is only a suggestion.
+    const label = source.gatherName && ` ${words(source.gatherName)} `
+    const named = label ? phrases.filter(([phrase]) => label.includes(phrase)) : []
     for (const item of source.items) {
       matched(item)
       if (source.key.startsWith('mac:')) {
@@ -144,9 +152,8 @@ export function reviewProjects(sources, projects, decision) {
         suggest(item, rendition.alias, 'Same artwork name in another format')
       }
       const path = ` ${words([source.path || source.folder, item.path || item.name].filter(Boolean).join(' '))} `
-      for (const [phrase, aliases] of titles) {
-        if (aliases.size === 1 && path.includes(` ${phrase} `)) suggest(item, aliases.values().next().value, 'Project name in path')
-      }
+      for (const [phrase, alias] of phrases) if (path.includes(phrase)) suggest(item, alias, 'Project name in path')
+      for (const [, alias] of named) suggest(item, alias, 'Project name in Gather source')
     }
   }
   return { get: item => records.get(item) ?? empty, matched }

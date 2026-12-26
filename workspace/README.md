@@ -1149,8 +1149,10 @@ offline example excludes frame sharing.
   [existing Mac index](#files-and-media-assets-on-this-mac). **Read Mac
   index** also adds it to a selection. This metadata request cannot start
   or prolong a scan. If the index is unavailable, **Open Files** can build
-  one. Check the date and any unreadable roots. Hidden files, application
-  libraries and the other Mac exclusions still apply.
+  one. Check the date, unreadable roots and **Missing project folders**.
+  A project with several folders appears in that list if even one is
+  missing. Hidden files, application libraries and the other Mac
+  exclusions still apply.
 - **Gather:** Add local files, exported folders or saved inventories in
   Gather, then choose **Photo review**. A saved record can show dates,
   camera and lens even when its drive is disconnected. Reconnect files in
@@ -1274,7 +1276,10 @@ suggestions. Check the underlying evidence before making a decision.
    a drawing in File X-Ray, Review suggests that project for the drawing.
    It follows only direct file relationships. Other clues include a Gather
    grouping, matching checksums and sizes, a distinctive artwork filename,
-   a matching filename and size, or a project name in a path.
+   a matching filename and size, or a project name in a path or Gather
+   source name. For a camera roll with generic filenames, include a
+   distinctive project name in **Source name** when adding the files
+   to Gather.
    A layered original and a published image can also match by a
    distinctive name shared across formats when it points to one project.
    Check a whole project or individual links. When the reasons vary, use
@@ -1304,10 +1309,13 @@ suggestions. Check the underlying evidence before making a decision.
    Review calls out custom covers and catalog poster paths separately.
    Uncheck individual files or use **Uncheck project matches** to set
    aside every linked or suggested image. **Uncheck album picks** leaves
-   Integrated images alone. **Check all images** restores the full batch.
+   Integrated images alone. **Uncheck kept images** leaves earlier Keep
+   flags intact. **Check all images** restores the full batch.
    Counts and project names update as you choose. If another project
    match arrives before you apply a flag, check the new suggestion and
-   choose the flag again.
+   choose the flag again. If Mac files aren't included, choose **Read Mac
+   index** under **Locations** to compare open Gather or NAS images with
+   the indexed project files. The new listing clears the selection.
 5. Use **File decisions** to revisit archive and deletion candidates.
    Flags are reversible reminders. They never move, archive or delete
    files or remove album picks. **No recorded link** can mean incomplete
@@ -1315,10 +1323,12 @@ suggestions. Check the underlying evidence before making a decision.
    before acting on a flag.
 6. **Export flagged list** downloads unencrypted JSON for all archive and
    deletion candidates. It includes stages, tags, recorded project links
-   and separate suggestions where available. Open listings can supply
-   names, paths and folder labels. Earlier records may have only an ID
-   and saved decisions. Relist their sources for current evidence. Keep
-   this list private; it contains no photos or reader permissions.
+   and separate suggestions where available. It also records the scope
+   of the project check and warns about missing folders. Open listings
+   can supply names, paths and folder labels. Earlier records may have
+   only an ID and saved decisions. Relist their sources for current
+   evidence. Keep this list private; it contains no photos or reader
+   permissions.
 
 **Continue** on Home or **Back** from a linked project can restore the
 last Mac or Gather image and its filters if the same record is still
@@ -1473,6 +1483,9 @@ Use disposable exports for testing. **Choose files** or drop individual
 files. Where supported, **Choose folder** includes subfolders. Review the
 count, size and skipped entries, name the source (up to 80 characters)
 and choose **Add to view**. Use **Add source** to combine selections.
+For example, naming a selection **Family Nest proofs** can suggest
+Family Nest for every image in [Photo review](#photo-review). Check the
+suggestions before confirming them.
 
 The limit is **500 items per tab** across files, examples, saved records
 and NAS previews. A batch must fit before the picker skips hidden paths,

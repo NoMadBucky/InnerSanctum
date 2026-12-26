@@ -1,8 +1,9 @@
 # Build plan
 
-The proposed product is a standalone native iPhone game. The first release
-can run privately with on-device AI. Design two seats now; add remote seats
-after the rules, fiction and post-match reveal earn the trip online.
+Build *The Others* as one universal SwiftUI app for **iPhone and iPad**.
+Both platforms get the full game in the first playable. Design two seats
+now. Start with a local AI opponent and add invited remote players after
+the core negotiation, consequences and reveal work.
 
 ## What to build first
 
@@ -13,6 +14,8 @@ and an open-ended chat would leave the hardest questions unanswered.
 | Deliverable | Evidence that it works |
 | --- | --- |
 | First launch | Players understand possible counterpart types, choose guidance and find their private conditions without coaching. |
+| Field Journal | Browse My Civilization, My Discoveries, How to Play and AI Guide at leisure or mid-drawing. Resume the same draft after resizing. |
+| Equal Guide access | Both seats can ask, consider, ignore or disable private good-faith advice. No invocation on the final level. |
 | One two-sided encounter | Play either seat. Teach a sign, make a trade, risk a personal objective and reach each result legally. |
 | Complete interaction set | The scene can call for a choice, completion, free speech/text or drawing. Every operation works without a microphone. |
 | Persistent consequence | Kill and relaunch after a trade, seal and settlement. No lost agreements, duplicated lots or second score. |
@@ -21,11 +24,11 @@ and an open-ended chat would leave the hardest questions unanswered.
 
 ### Second family: The Last Crossing
 
-Two vessels need a passage kept open for different reasons. A navigation
-light saves incoming ships and attracts a migrating shoal into danger.
+Seven vessels and seven migrating groups compete for the same channel.
+A navigation light saves incoming ships and attracts the shoal into danger.
 The Other can close the passage. You can intensify the beacon. A successful
-joint plan must move both groups safely, preserve an agreed timing window
-and demonstrate that each party can stop the crossing. Let the model
+joint plan must move both groups safely within [three tide windows](Strategy.md#head-to-head-strategy--the-longer-encounter).
+Let the model
 suggest escort, shielding, relocation or staggered passage using the same
 physical operations. Require independent evidence that both groups crossed.
 
@@ -37,29 +40,83 @@ table, revise the underlying mechanics before making more worlds.
 model failover, generated executable code or global chat. Paper and private
 device testing come first.
 
-## Native iPhone and model runtime
+## Universal interface and model runtime
 
-Target iOS 26.4 or later for the first evaluation, English first, with a
+Target iOS and iPadOS 26.4 or later for evaluation, English first, with a
 supported Apple Intelligence device for generated encounters. Verify model
 availability, locale and installed speech assets at run time. Revisit the
 deployment floor after physical-device tests. A simulator is useful for
 layout and replay; it cannot establish real inference performance.
+
+**Development check, 26 December 2026.** This Mac has Xcode 27.2, Swift
+6.4.2, iOS device and simulator SDKs 27.2, six available iPhone and five
+iPad simulator configurations and an Apple Development signing identity.
+The [opponent](simulation/Adviser.swift) and [Guide](simulation/Guide.swift)
+research programs type-checked in Swift 6 for arm64 iOS 26.4 and its
+simulator. The model ran on the Mac. No physical target was connected.
+A signing identity alone establishes neither a provisioned app nor
+distribution access. Confirm a selected team, bundle ID and registered
+devices before installation.
 
 | Function | Proposed implementation |
 | --- | --- |
 | Interface | SwiftUI, Observation, navigation by stable IDs; scene canvas with original layered art and selectable still frames |
 | Local generation | `SystemLanguageModel.default`, short `LanguageModelSession` calls, `@Generable` output, `@Guide` constraints, strict post-validation |
 | Speech | `SpeechAnalyzer` and supported local `SpeechTranscriber`, deliberate microphone press, editable transcript, explicit send |
-| Drawing | PencilKit finger input or accessible shape controls; quantize relative geometry, order, timing and references, preserve the original locally |
+| Drawing | PencilKit finger and optional Pencil input, plus accessible shape controls; normalize relative geometry, order, timing and references, preserve the original locally |
 | Sound | AVFoundation and Core Haptics for authored cues, captions and tactile equivalents; pause on interruptions |
 | State | Transactional local store, protected media files, stable schema versions; opt-in diagnostic exports separate from the voyage |
+
+### One rules package, adaptive presentation
+
+Set `TARGETED_DEVICE_FAMILY = 1,2`. Use a shared scene model for the
+match and each unsent draft. `NavigationSplitView` presents the journal
+sidebar, source list and detail when there is room. Collapse to a
+`NavigationStack` or a resizable sheet at compact widths. Preserve
+selection by ID and synchronize comparison at a specific event revision.
+Use the actual window and text size, including resizable iPad windows.
+See [the four destinations and layout matrix](Field-Journal.md).
+
+Keep the compact composer above the keyboard with a reachable review
+button. Give a wide canvas a maximum reading width and an adjacent evidence
+panel. Normalize strokes to the drawing bounds and reproject on resize.
+Ignore Pencil pressure, hover and device-specific timing in the rules.
+Support keyboard navigation and pointer selection without requiring either.
+Prevent two windows from submitting commands against separate copies of
+one match. Obscure private content in the app switcher.
+
+Test portrait and landscape, keyboard present and absent, a small phone,
+an iPad mini, a large iPad and a narrow resizable iPad window. Shrink and
+expand during a stroke, offer, recording, Guide request, sealed choice and
+reveal. Check VoiceOver traversal order, large text reflow, a 44-point
+minimum target, safe-area placement, equivalent evidence and single
+delivery. Measure model latency, battery and memory on each physical
+device family. Verify the manual and practice on unsupported hardware.
+
+### Separate on-device roles
 
 Give each model role its own projected input. Read the runtime context
 size, count the schema, instructions and recent evidence, and reserve output
 space. Keep the canonical ledger outside the context window. Restore a
 short summary with evidence IDs; reload exact promises and quantities.
-Separate model calls for the Other and the storyteller. Combine scene
-framing and input selection when both use the same public context.
+Keep separate calls for the acting opponent, each private Guide and
+the scene director. Combine scene framing and input selection only when
+both use the same projection. Use a bounded local queue so a request for
+help cannot invalidate or starve the next legal action. Drop a late reply
+whose seat, level, screen revision or permission has changed.
+
+**Opponent:** ask for hypotheses, priorities, questions and expressive
+signals. Apply the same evidence and honest Guide promise available to a
+person. Compare legal orders in Swift against the seat's estimates and
+obligations. The [model trials](AI-Evaluation.md) found repeated identical
+orders even when the model saw conflicting incentives.
+
+**Guide:** use only the requesting seat's permitted observations, grounded
+alternatives and reversible tests. Validate citations, claims, reachability
+and uncertainty before rendering. Check eligibility at the service boundary
+as well as the interface. Off and Final mean zero requests and no displayed
+advice. Preserve manual reference and ordinary accessibility. See the
+[Guide contract](Guide.md).
 
 On timeout, invalid output, refusal, disabled AI or unavailable assets,
 preserve the last committed state. Offer one bounded retry, an authored
@@ -141,13 +198,15 @@ requires a real pool containing both kinds of seat.
    only. Keep raw voice, unrestricted chat, private notes and original
    drawings local. A matching system must tolerate inference from play;
    no promise of perfect concealment.
-5. **After settlement.** Authorize both seats' full match-rule reveal at
-   once. Previously unavailable endpoints return no partial data. Never
-   identify the person. Offer report, block and support. A technical void
-   has no competitive result or opponent dossier.
+5. **After settlement.** Offer each eligible seat the private optional
+   [Human or AI?](AI-Evaluation.md#human-or-ai) quiz. Authorize its
+   identity answer and full match-rule reveal immediately on answering
+   or skipping. Neither waits for the other. Never disclose account identity.
+   Offer report, block and support. A technical void has no competitive
+   result or opponent dossier.
 
-Use pause, explicit concession or mutually agreed cancellation for pilot
-abandonment. Before wider release, define adjudication, support and server
+Use pause or a confirmed flight or surrender for pilot abandonment.
+Cancel without stakes only before contact. Before wider release, define adjudication, support and server
 retention. Any mixed-provider or online launch needs its own privacy,
 safety and platform review.
 
@@ -159,15 +218,18 @@ calendar commitments. Re-estimate after the two device experiments.
 
 | Stage | Effort | Deliverable and exit test |
 | --- | ---: | --- |
-| 0 · Paper and feasibility | 1–2 | Blind sessions in both seats. Profile the target phone. Retire any clue that requires an author's explanation. |
-| 1 · Rules and simulator | 2–3 | Pure Swift core, two charters, Orchard resolver, deterministic bots, receipt and replay. Exhaust the legal endings. |
-| 2 · First playable | 3–5 | One iPhone journey, four input modes, art and sound sample, journal, public equipment, save/resume, notes and full reveal. Complete it in airplane mode after assets are installed. |
-| 3 · Campaign pilot | 4–6 | Eight goods, six artifacts, five ranks, projects, three difficulties, a second encounter family, generated variations and regression suite. Reach Luminary from a fresh start. |
-| 4 · Private beta preparation | 2–4 | Device matrix, accessibility, language quality, failure recovery, tuning, moderation plan and consent review. Resolve all release blockers. |
-| 5 · Multiplayer research | 5–8+ | Authoritative rooms, reconnect, isolated ledgers, private testing and mixed-seat fairness trial. Proceed only after the local design works. |
+| 0 · Paper and devices | 1–2 | Blind sessions in both seats. Profile one compatible iPhone and one iPad. Retire any clue that requires an author's explanation. |
+| 1 · Rules and replay | 3–4 | Pure Swift core, two charters, Orchard, finite ledger, artifact exposure, sealed gifts, deterministic bots and replay. Exhaust the legal endings. |
+| 2 · First playable | 5–8 | One adaptive journey, four inputs, four journal destinations, local AI opponent, private Guides, sample art and sound, save/resume, notes and reveal. Finish offline on both platforms. |
+| 3 · Linked pilot | 4–6 | Three related contacts, a changed custom, Crossing, civic decision, Charter and Atlas updates, unaided final and mixed physical-device testing. |
+| 4 · Campaign systems | 7–11 | Four authored local peoples, distant leads, one discovery, eight goods, six artifact families, adoption, reputation delivery, multiple endings and generation checks. |
+| 5 · Private beta preparation | 3–5 | Accessibility, power and performance, language quality, recovery, tuning, moderation plan and consent review. Resolve release blockers. |
+| 6 · Multiplayer research | 6–10+ | Authoritative rooms, reconnect, isolated ledgers, invited testing, private quiz and mixed-seat fairness trial. Proceed after the local design works. |
 
-**Planning range:** 6–10 person-weeks through the first playable, 12–20
-through private beta preparation. Online service work is additional. Budget
+**Planning range:** 9–14 engineering person-weeks to a first playable,
+13–20 through the linked pilot and 23–36 through private beta preparation.
+The 12-people universe is a design target. Completing every culture and
+its exceptions needs a separate content estimate. Online service work is additional. Budget
 separately for original production art, editorial work, device coverage,
 localization, hosting, player support and moderation. There is no per-turn
 remote inference service in the proposed offline design.
@@ -197,7 +259,7 @@ remote inference service in the proposed offline design.
    records, player-authored route journals, ports that acquire traditions
    and a restoration ending shaped by places the player actually changed.
 4. **Broader access.** Test additional languages and sign systems with
-   native speakers, then iPad and Mac layouts. Keep one rules package.
+   native speakers, then evaluate a Mac layout. Keep one rules package.
    Test local saves and migration before considering private sync.
 5. **Social play.** Try asynchronous invited games, voluntary post-game
    commentary and curated challenges. Defer open matchmaking and user
@@ -212,6 +274,9 @@ remote inference service in the proposed offline design.
 - [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer),
   [SpeechTranscriber](https://developer.apple.com/documentation/speech/speechtranscriber)
   and [PencilKit](https://developer.apple.com/documentation/pencilkit).
+- [NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview)
+  and [Apple's layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout)
+  for window changes, resizing and compact presentations.
 - [Apple's generative AI interface guidance](https://developer.apple.com/design/human-interface-guidelines/generative-ai),
   [model safety](https://developer.apple.com/documentation/foundationmodels/improving-the-safety-of-generative-model-output)
   and [acceptable use](https://developer.apple.com/apple-intelligence/acceptable-use-requirements-for-the-foundation-models-framework/).

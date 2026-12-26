@@ -164,6 +164,7 @@ export function bindPhotoGather({ element, icon, viewer, signal, synology, reque
       `${numberOf(items.length, 'file')} · ${bytes(sum(items))}.`,
       skipped && `${skipped} skipped (hidden, protected or unsupported paths).`,
       'Read capture details and make previews on this device. Nothing will be uploaded or changed.',
+      reviewImage && items.some(filters.photo) && 'Photo review can suggest links if you include a distinctive project name below.',
     ].filter(Boolean).join(' '), 'Add to view', () => {
       const name = input.value.trim() || fallback
       if (!photoLabel(name)) {
