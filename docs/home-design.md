@@ -9,6 +9,7 @@ sources:
   - resource: /workspace/public/home.js
   - resource: /workspace/public/finance.js
   - resource: /workspace/public/house.js
+  - resource: /workspace/public/house-model.js
   - resource: /workspace/public/airthings.js
   - resource: /workspace/public/projector.js
   - resource: /workspace/public/lake.js
@@ -33,7 +34,7 @@ sources:
     resource: https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion
   - id: carousel
     resource: https://www.w3.org/WAI/ARIA/apg/patterns/carousel/
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-25" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-26" }
 ---
 
 # Designing Home
@@ -180,8 +181,9 @@ available sections shown, even with remembered sign-in.
 
 Open [the house on the Mac](http://localhost:8765/#house) or `/#house` on
 the private Tailscale dashboard. Both use the same device connections on the
-Mac. With Wave Plus or Homatics configured, the house comes first. The header uses
-the private property label. Home Hub answers these everyday questions:
+Mac. The house comes first when the house study, Wave Plus or Homatics is
+available. The header uses the private property label. Home Hub answers
+these everyday questions:
 
 1. **How is the air?** Four readings fit across a wide card or into two
    columns on a phone. Select a reading to see its history. Show the last
@@ -204,7 +206,11 @@ the private property label. Home Hub answers these everyday questions:
 5. **Is a TV tuner free?** Open [HDHomeRun](../workspace/home-assistant.md#hdhomerun-flex-duo)
    to check each tuner and see reception while in use. Read the saved
    lineup only on request. Filter by number or station in the tab. Keep
-   current channels, viewer addresses and playback out of this panel.
+    current channels, viewer addresses and playback out of this panel.
+6. **How do the rooms connect?** With the reviewed study installed,
+   **Explore in 3D** opens the exterior. Use **Main floor** to see the
+   cutaway, then **Plan → Dimensions** for approximate lengths. The
+   room list also works with stills. Selecting a room sends no commands.
 
 **Devices & plans** keeps the same controls above the source list and
 [integration guide](../workspace/home-assistant.md). Show tentative
@@ -212,10 +218,10 @@ network matches separately with a count and a way to confirm each model.
 Keep identifiers and raw names out of the summary. The gateway list
 cannot authorize a control or assign a room.
 
-**Cabin → Explore** opens the [architectural study](3d-home.md). Switching
-properties clears house readings and closes the remotes. Cabin smart devices
-are deferred. Without a local device integration the house retains its
-private label and plans. No floor plan is needed to use the house controls.
+**Cabin → Explore** opens the [separate cabin study](3d-home.md#explore-the-cabin).
+Switching properties clears house readings, removes the 3D view and closes
+the remotes. Cabin smart devices are deferred. The [house study](3d-home.md)
+and device controls each work without the other.
 
 ## Reading the day
 

@@ -16,6 +16,7 @@ sources:
   - resource: /workspace/public/xray.js
   - resource: /workspace/public/universe.js
   - resource: /workspace/server.mjs
+  - resource: /workspace/house-study.mjs
   - resource: /workspace/weather.mjs
   - resource: /workspace/airthings.mjs
   - resource: /workspace/projector.mjs
@@ -37,7 +38,7 @@ sources:
   - resource: /workspace/archive-catalog.md
   - resource: /workspace/global-photos.md
   - resource: /docs/knowledge.md
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-24" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-26" }
 ---
 
 # Data sources and access
@@ -261,7 +262,8 @@ neither a change history nor proof of a file's contents.
 | [Indoor air](airthings/README.md) | Optional Wave Plus readings of radon, CO₂, VOCs, humidity, pressure and temperature. | One owner-confirmed Bluetooth monitor. The Mac checks every five minutes while awake with the service running, including when locked. Seven days in a private local database, readable from either unlocked dashboard. No cloud account or sensor writes. |
 | [Homatics](projector/README.md#homatics-dongle-q) | Separate Android TV Remote pairing, Cast session and per-direction Wi-Fi usage. | Both unlocked dashboards use the Mac pairing. Traffic samples a single connected Wi-Fi client while open. Checks the receiver address and discards ambiguous intervals. Covers the whole dongle, including local traffic. No stored viewing or traffic history. |
 | [Genealogy](gramps/README.md) | Visible people, life dates, family links and generation counts from Verified Wisconsin only. Research leads stay outside the tree. | Selecting Genealogy uses a saved Mac Keychain sign-in automatically on either unlocked dashboard, including remembered browsers. Saving is optional. The Mac matches the private starting preference after authentication. Close, lock, reload or 15 minutes clears the read-only copy. |
-| [Home Hub](README.md#home-hub) | House overview with latest indoor readings, separate remotes and shared weather and gateway checks. Devices & plans groups possible matches from online names. Cabin has a separate study with six reviewed renders. | The overview uses configured local sources. Hints expose generic device families and counts and cannot select command destinations. Private house labels and pinned artwork require sign-in. SimLake has its own sign-in. |
+| [Home Hub](README.md#home-hub) | House overview with latest indoor readings, separate remotes and shared weather and gateway checks. Devices & plans groups possible matches from online names. | The overview uses configured local sources. Hints expose generic device families and counts and cannot select command destinations. |
+| [3D home model](../docs/3d-home.md) | Private property label, house exterior, main-floor cutaway, room guide and plan. Cabin uses six separate renders. | Signed-in previews of reviewed local assets. Selecting a room sends no device commands. Original photographs, worksheets and editable models stay outside the preview set. SimLake has its own sign-in. |
 | [HDHomeRun FLEX DUO](home-assistant.md#hdhomerun-flex-duo) | Two tuner states and reception on open or refresh. Saved channel numbers and station names on request. | One confirmed unit on the Mac's LAN. Localhost or both private dashboards. No current channel, viewer address, scan, stream, recording changes or viewing history. |
 | [Oasis Side Table](oasis/README.md) | Playback, pattern queue and progress, drawing settings and LED controls. | One confirmed table on the Mac’s LAN. Opening the remote reads status. Controls require the private Mac binding to explicitly enable them. The dashboard stores no table history or Oasis credentials. |
 | [Nest thermostat and Google Home](nest/README.md) | Thermostat readings and basic HVAC controls; volume and mute for individual speakers and displays. | One thermostat through Google Device Access and separately pinned local Cast devices. Both unlocked dashboards read on open and send only explicit controls enabled on the Mac. OAuth credentials stay in Keychain. |

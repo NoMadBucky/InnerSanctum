@@ -166,11 +166,17 @@ sample weather. Append `--genealogy` to open the tree first.
 ### Home Hub
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
-to the private Tailscale address. Home Hub starts here when Homatics,
-Wave Plus, Oasis, Nest, Google Home, HDHomeRun or Home Assistant is enabled for
-that dashboard. Both dashboards use the Mac's device connections.
+to the private Tailscale address. Home Hub starts here when the house study,
+Homatics, Wave Plus, Oasis, Nest, Google Home, HDHomeRun or Home Assistant is
+available for that dashboard. Both dashboards use the Mac's device connections.
 No pairing or Bluetooth permission is needed on a phone.
 
+- **[Explore in 3D](../docs/3d-home.md)** opens the exterior. Switch to
+  **Main floor** and choose a room by number or name. **Full walls** raises
+  the cut walls. **Plan → Dimensions** shows approximate lengths. Expand
+  **Measurements** to read the list. Use **Reset** to return to the full
+  view. Still views and the room guide work without WebGL. Room selection
+  never operates a device.
 - Choose **Temperature**, **Humidity**, **CO₂** or **Radon · 24 h** to open
   that chart. [Indoor air](airthings/README.md) also shows VOCs, pressure
   and long-term radon. The time is the last successful Bluetooth read.
@@ -210,20 +216,23 @@ Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
 Switch between **Angled** and **Top down**. Choose an upper or lower level
 and adjust **Exterior opacity** to see how the footprint fits the shell.
 The sections are illustrative. **Open SimLake** requires its own sign-in.
-**Home** returns to the house. With no local sources it shows **Model
-pending** and links to plans. The [projector remote](projector/README.md) has
+**Home** returns to the house. With neither a study nor local devices it
+shows **Model pending** and links to plans. The [projector remote](projector/README.md) has
 playback, app, volume and input controls, plus Cast details, data usage
 and privacy checks. **Cast** can loop either
 [private SimLake movie](projector/README.md#simlake-video) when available.
 The [background player](projector/README.md#background-playback) runs
 independently of the dashboard.
 
-The Mac keeps six reviewed WebPs and an optional `house.json` with `name`
+The Mac keeps six cabin WebPs and an optional `house.json` with `name`
 and `city` in `~/Library/Application Support/Inner Sanctum Artwork/`.
-Keep this directory owner-only (`0700`) and the files private (`0600`).
-The server checks both projections and all three levels at startup.
-Missing, unsafe or changed images leave the study pending. The owner
-can still read the plans. Labels and previews require a signed-in tab.
+The house viewer reads seven [reviewed files](house-study.mjs) from
+`~/Library/Application Support/Inner Sanctum/House Studies/Home 1.6/Artwork/`.
+Keep directories owner-only (`0700`) and files private (`0600`). Each
+study is checked independently at server startup. Missing, unsafe or
+changed files hide that study. Labels and previews require a signed-in
+tab. The viewer requires a release with this code; installing a study
+does not update a running dashboard.
 
 ## Project map
 
@@ -1647,6 +1656,9 @@ prevent either listener from starting:
   and `public/projector-commands.js`. Keep the `house`, `airthings` and
   `projector` JavaScript and CSS files in `public/`. Bluetooth setup and
   remote pairing are optional.
+- `house-study.mjs`, `public/house-model.js`, `public/house-model.css`,
+  `public/house-scene.js` and the pinned `three` dependency. The private
+  models and guide are optional.
 - `finance.mjs`, `public/finance.js`, `public/finance-review.js`,
   `public/finance-plan.js` and `public/finance.css`. The server never
   needs the disposable `sure/` project.

@@ -3,13 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import {
-  existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
+  chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright-core'
 import { start } from './server.mjs'
 import { blueskySource } from './bluesky.mjs'
@@ -25,6 +26,7 @@ import { genealogySource, grampsStatus } from './gramps.mjs'
 import { googleHomeSource } from './google-home.mjs'
 import { hdHomeRunSource } from './hdhomerun.mjs'
 import { homeAssistantSource } from './home-assistant.mjs'
+import { houseStudy } from './house-study.mjs'
 import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
@@ -99,6 +101,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/sources.js'), await fetch(origin + '/cloudflare.js'), await fetch(origin + '/tasks.js'),
     await fetch(origin + '/planning.css'), await fetch(origin + '/planning.js'), await fetch(origin + '/reading.js'),
     await fetch(origin + '/home.css'), await fetch(origin + '/home.js'), await fetch(origin + '/lake.js'), await fetch(origin + '/nas.js'),
+    await fetch(origin + '/house-model.css'), await fetch(origin + '/house-model.js'), await fetch(origin + '/house-scene.js'),
     await fetch(origin + '/projector.js'), await fetch(origin + '/projector.css'), await fetch(origin + '/projector-commands.js'),
     await fetch(origin + '/photo-sample.css'), await fetch(origin + '/photo-sample.js'),
     await fetch(origin + '/photo-gather.css'), await fetch(origin + '/photo-gather.js'),
@@ -141,6 +144,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/containers', '/containers.mjs', '/library.mjs', '/library.py', '/render.swift', '/library', '/library/preview',
     '/task-access.json', '/task-highlights.json', '/tasks.mjs', '/work_tasks.py', '/tasks',
     '/house.json', '/angle-outer.webp', '/plan-lower.webp', '/home-assistant.md', '/media-archive.md',
+    '/house-study.mjs', '/guide.json', '/inner.glb.gz', '/outer.glb.gz', '/three/package.json', '/three/examples/jsm/',
     '/global-photos.md', '/photo-inventory.md', '/lightroom.md', '/studio-preview.mjs', '/studio-preview.swift', '/Gather-photos.html',
     '/immich/README.md', '/immich/stack.yaml', '/immich/settings.json', '/immich/check_storage.py',
     '/immich/trial-state.mjs', '/immich/trial-state.test.mjs',
@@ -4011,6 +4015,10 @@ test('Home: unreviewed renders stay unavailable and the private house label disa
     writeFileSync(join(artworkDirectory, `${projection}-${level}.webp`), samplePNG, { mode: 0o600 })
   }
   const { page, origin, grant, click, restart } = await homePage(t, { artworkDirectory })
+  await page.locator('#hub [data-place=house]').click()
+  assert.ok(await page.locator('#open-house-model').isHidden())
+  assert.equal((await post(origin, '/preview', { grant, id: 'place:home-guide' })).status, 404)
+  await page.locator('#hub [data-place=cabin]').click()
   assert.doesNotMatch(await (await fetch(origin)).text(), /Test House|Paper Town/)
   assert.equal((await post(origin, '/preview', { grant, id: 'place:angle-outer' })).status, 404)
   await page.getByRole('button', { name: /^View plans for/ }).click()
@@ -4029,6 +4037,283 @@ test('Home: unreviewed renders stay unavailable and the private house label disa
   await page.locator('#hub [data-place=house]').click()
   assert.equal(await page.locator('.place-name').textContent(), 'Home')
   assert.doesNotMatch(await page.content(), /Test House|Paper Town/)
+})
+
+// Exercise the actual loader with a synthetic triangle and two fictional
+// rooms. No owner models, room identifiers or private pixels in the fixture.
+function modelFixture(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'sanctum-model-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  function glb(names) {
+    const bytes = Buffer.from(new Float32Array([-2, 0, -2, 0, 0, 2, 2, 0, -2]).buffer)
+    const json = JSON.stringify({
+      asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: names.map((_, i) => i) }],
+      nodes: names.map((name, i) => ({ name, mesh: 0, translation: [0, i * .2, 0] })),
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-2, 0, -2], max: [2, 0, 2] }],
+      bufferViews: [{ buffer: 0, byteLength: bytes.length }], buffers: [{ byteLength: bytes.length }],
+    })
+    const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4))
+    return Buffer.concat([
+      Buffer.from(new Uint32Array([0x46546c67, 2, 28 + header.length + bytes.length, header.length, 0x4e4f534a]).buffer),
+      header, Buffer.from(new Uint32Array([bytes.length, 0x004e4942]).buffer), bytes,
+    ])
+  }
+  const transform = { origin: [.5, .5], x: [.25, 0], z: [0, .25] }
+  const guide = Buffer.from(JSON.stringify({
+    elevation: 0, exterior: { summary: 'Triangle study', note: 'Paper town' },
+    floor: { summary: 'Two triangles', note: 'Geometric example' }, stills: { floor: transform, plan: transform },
+    dimensions: [{ name: 'Sample clearance', start: [-2, 0], end: [2, 0], display: 'Test length', derived: true }],
+    rooms: ['Map room', 'Hidden <em>studio</em>'].map((name, i) => ({
+      name, summary: 'Private guide', note: 'Synthetic example', center: [2 * i - 1, 0],
+      outline: [[-2, -2], [0, -2], [0, 2], [-2, 2]].map(([x, z]) => [x + 2 * i, z]),
+    })),
+  }))
+  const webp = Buffer.from('UklGRh4AAABXRUJQVlA4TBEAAAAvF8AEAAfQ1opWsf+BiOh/AAA=', 'base64')
+  const inner = glb(['both', 'cut', 'tall']), outer = glb(['outer'])
+  const files = {
+    'cover.webp': webp, 'floor.webp': webp, 'plan.webp': webp, 'exterior.webp': webp,
+    'guide.json': guide, 'inner.glb.gz': gzipSync(inner), 'outer.glb.gz': gzipSync(outer),
+  }
+  const pins = {}
+  for (const [name, bytes] of Object.entries(files)) {
+    writeFileSync(join(directory, name), bytes, { mode: 0o600 })
+    pins[name] = createHash('sha256').update(bytes).digest('hex')
+  }
+  return { directory, pins, inner, outer, guide, study: houseStudy(directory, pins) }
+}
+
+test('Home Hub: the complete house revision must match its pins and use private, bounded files', t => {
+  const { directory, pins, study, guide } = modelFixture(t)
+  const file = join(directory, 'guide.json')
+  assert.equal(study.assets.size, 7)
+  assert.equal(houseStudy(directory), undefined)
+  writeFileSync(file, 'changed')
+  assert.equal(houseStudy(directory, pins), undefined)
+  assert.deepEqual(study.assets.get(study.model.guide.id).content, guide)
+  writeFileSync(file, guide)
+  chmodSync(file, 0o644)
+  assert.equal(houseStudy(directory, pins), undefined)
+  chmodSync(file, 0o600)
+  linkSync(file, join(directory, 'copy'))
+  assert.equal(houseStudy(directory, pins), undefined)
+  rmSync(file)
+  assert.equal(houseStudy(directory, pins), undefined)
+  symlinkSync(join(directory, 'copy'), file)
+  assert.equal(houseStudy(directory, pins), undefined)
+  rmSync(file)
+  const large = Buffer.alloc(64_001)
+  writeFileSync(file, large, { mode: 0o600 })
+  pins['guide.json'] = createHash('sha256').update(large).digest('hex')
+  assert.equal(houseStudy(directory, pins), undefined)
+})
+
+async function modelPage(t, options = {}, prepare) {
+  const testModel = modelFixture(t)
+  const requests = [], violations = []
+  const setup = await enrolledPage(t, { study: testModel.study, ...options }, async (page, origin) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    page.on('console', msg => { if (/content security policy/i.test(msg.text())) violations.push(msg.text()) })
+    await page.route(/^https?:/, route => {
+      const req = route.request(), url = new URL(req.url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === '/preview') {
+        const { id } = req.postDataJSON()
+        if (!id?.startsWith('place:')) return route.fulfill({ contentType: 'image/png', body: samplePNG })
+        requests.push(id)
+      } else if (/^\/(?:three\/|house-scene\.js)/.test(url.pathname)) requests.push(url.pathname)
+      return route.continue()
+    })
+    await prepare?.(page)
+  })
+  t.after(() => assert.deepEqual(violations, []))
+  await setup.page.locator('#open-house-model img[src]').waitFor()
+  assert.deepEqual(requests, ['place:home-cover'])
+  assert.doesNotMatch(JSON.stringify(setup.snapshot), /Private guide|Map room|Sample clearance|Triangle study/)
+  return { ...setup, ...testModel, requests }
+}
+
+test('Home Hub: authenticated house previews, stills, keyboard room guide and responsive plans', browserOptions, async t => {
+  const { page, origin, grant, click, snapshot, inner, outer, guide, requests } = await modelPage(t, {}, page =>
+    page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind === 'webgl2' ? null : original.call(this, kind, ...args)
+      }
+      window.revoked = []
+      const revoke = URL.revokeObjectURL
+      URL.revokeObjectURL = url => { window.revoked.push(url); revoke(url) }
+    }))
+  assert.equal(snapshot.places.cabin.model, undefined)
+  for (const [key, asset] of Object.entries(snapshot.places.house.model)) {
+    const { id, type } = asset
+    assert.deepEqual(Object.keys(asset), ['id', 'type'])
+    assert.equal((await post(origin, '/preview', { id })).status, 403)
+    assert.equal((await post(origin, '/preview', { id, grant }, 'https://example.org')).status, 403)
+    assert.equal((await fetch(origin + '/' + id)).status, 404)
+    const res = await post(origin, '/preview', { id, grant })
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+    assert.equal(res.headers.get('content-type'), type)
+    assert.equal(res.headers.get('content-encoding'), type === 'model/gltf-binary' ? 'gzip' : null)
+    const bytes = Buffer.from(await res.arrayBuffer())
+    if (['inner', 'outer', 'guide'].includes(key)) assert.deepEqual(bytes, { inner, outer, guide }[key])
+  }
+  for (const id of ['place:home-../guide.json', 'place:home-floor.webp', 'place:home-notes']) {
+    assert.equal((await post(origin, '/preview', { grant, id })).status, 404)
+  }
+  const still = page.locator('.model-still')
+  await page.locator('#open-house-model').click()
+  await still.waitFor()
+  const first = await still.getAttribute('src')
+  await page.locator('.model-rooms button').last().press('Enter')
+  await still.waitFor()
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Hidden <em>studio</em>')
+  assert.equal(await page.locator('#house-model em').count(), 0)
+  assert.ok(await page.evaluate(url => window.revoked.includes(url), first))
+  await click('Plan')
+  await still.waitFor()
+  assert.equal(await page.locator('.model-rooms [aria-pressed=true]').count(), 1)
+  await page.getByLabel('Dimensions', { exact: true }).check()
+  assert.equal(await page.locator('.model-dimensions .derived').innerText(), 'Test length')
+  await page.locator('.model-readings summary').press('Enter')
+  assert.match(await page.locator('.model-readings').innerText(), /Sample clearance/)
+  for (const width of [1360, 940, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    assert.ok(await page.locator('#place, #hub, .model-guide, .model-views').evaluateAll(nodes =>
+      nodes.every(e => e.scrollWidth <= e.clientWidth + 1)), `House study at ${width}`)
+  }
+  assert.deepEqual(requests, ['place:home-cover', 'place:home-guide', 'place:home-exterior', 'place:home-floor', 'place:home-plan'])
+  const last = await still.getAttribute('src')
+  await page.locator('#place [data-place=cabin]').click()
+  assert.equal(await page.locator('#house-model').innerHTML(), '')
+  assert.ok(await page.evaluate(url => window.revoked.includes(url), last))
+  assert.ok(await page.locator('#switch-house-model').isHidden())
+  await page.locator('#place [data-place=house]').click()
+  await page.locator('#switch-house-model').click()
+  await still.waitFor()
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Exterior')
+  await page.evaluate(() => document.getElementById('relock').click())
+  await page.locator('#workspace').waitFor({ state: 'detached' })
+  assert.doesNotMatch(await page.content(), /Map room|Private guide|Triangle study/)
+  assert.equal((await post(origin, '/preview', { grant, id: 'place:home-inner' })).status, 403)
+})
+
+test('Home Hub: on-demand 3D, room and camera controls, device independence and context loss', browserOptions, async t => {
+  const { page, click, requests } = await modelPage(t, { projector: projectorSource(assert.fail) })
+  if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return t.skip('WebGL 2 unavailable')
+  const canvas = page.locator('#house-model canvas')
+  await page.locator('#open-house-model').click()
+  await canvas.waitFor()
+  assert.ok(requests.includes('/three/three.module.js'))
+  assert.equal(requests.at(-1), 'place:home-outer')
+  await click('Rotate right')
+  await click('Zoom in')
+  await click('Pan mode')
+  await click('Pan left')
+  await click('Reset')
+  assert.equal(await page.locator('.model-views [aria-pressed=true]').textContent(), 'Exterior')
+  await click('Main floor')
+  await canvas.waitFor()
+  await page.getByLabel('Full walls').check()
+  await page.locator('.model-pins button').first().click()
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Map room')
+  await click('Plan')
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Map room')
+  await canvas.press('Home')
+  const badges = page.locator('.model-pins button')
+  const before = await badges.last().boundingBox()
+  await canvas.press('ArrowLeft')
+  await page.waitForFunction(x => document.querySelector('.model-pins button:last-child').getBoundingClientRect().x !== x, before.x)
+  await canvas.press('+')
+  await click('Reset')
+  await page.getByLabel('Room numbers').uncheck()
+  const rect = await canvas.boundingBox()
+  await canvas.click({ position: { x: rect.width * .57, y: rect.height / 2 } })
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Hidden <em>studio</em>')
+  await click('All rooms')
+  assert.equal(requests.filter(id => id === 'place:home-inner').length, 1)
+  await page.setViewportSize({ width: 320, height: 680 })
+  await click('Main floor')
+  assert.ok(await page.locator('.model-navigation').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await canvas.evaluate(el => el.dispatchEvent(new Event('webglcontextlost')))
+  await page.locator('.model-still').waitFor()
+  assert.ok(await canvas.isHidden())
+  assert.equal(requests.at(-1), 'place:home-floor')
+  await page.locator('#switch-house-model').click()
+  assert.equal(await page.locator('#house-model').innerHTML(), '')
+  await page.locator('#house-board').getByRole('button', { name: /Projector remote/ }).waitFor()
+  await page.locator('#switch-house-model').click()
+  await canvas.waitFor()
+  const handle = await canvas.elementHandle()
+  await page.keyboard.press('Escape')
+  await page.locator('#place').waitFor({ state: 'hidden' })
+  assert.ok(await handle.evaluate(el => el.getContext('webgl2').isContextLost()))
+  assert.equal(await page.locator('#house-model').innerHTML(), '')
+})
+
+test('Home Hub: property changes, close and lock abort a pending study and ignore a late guide', browserOptions, async t => {
+  const { page } = await modelPage(t, {}, page => page.addInitScript(() => {
+    const original = window.fetch
+    window.fetch = async (url, init) => {
+      const reply = await original(url, init)
+      if (url !== '/preview' || JSON.parse(init.body).id !== 'place:home-guide') return reply
+      const copy = new Response(await reply.arrayBuffer())
+      await new Promise(resolve => { window.held = { signal: init.signal, resolve } })
+      return copy
+    }
+  }))
+  for (const action of ['switch', 'close', 'lock']) {
+    await page.locator('#open-house-model').click()
+    await page.waitForFunction(() => window.held !== undefined)
+    if (action === 'switch') await page.locator('#place [data-place=cabin]').click()
+    if (action === 'close') await page.keyboard.press('Escape')
+    if (action === 'lock') await page.evaluate(() => document.getElementById('relock').click())
+    assert.ok(await page.evaluate(() => {
+      const { resolve, signal } = window.held
+      delete window.held
+      resolve()
+      return signal.aborted
+    }))
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+    assert.equal(await page.locator('.model-rooms, #house-model canvas').count(), 0)
+    if (action === 'switch') {
+      await page.keyboard.press('Escape')
+      await page.locator('#hub [data-place=house]').click()
+    }
+  }
+})
+
+test('Home Hub: the Orb opens the same study on private HTTPS with a separate grant', browserOptions, async t => {
+  const { study, inner } = modelFixture(t)
+  const local = await enrolledPage(t, { study })
+  const { page, server, grant, snapshot } = await enrolledPage(t, { study, tailnet })
+  assert.deepEqual(snapshot.places.house.model, local.snapshot.places.house.model)
+  const id = study.model.inner.id
+  const preview = (token, origin = remote) =>
+    forward(server, new URL(remote).host, '/preview', JSON.stringify({ id, grant: token }), origin)
+  assert.equal((await preview(local.grant)).status, 403)
+  assert.equal((await preview(grant, local.origin)).status, 403)
+  assert.equal((await post(local.origin, '/preview', { grant, id })).status, 403)
+  const file = await preview(grant)
+  assert.equal(file.status, 200)
+  assert.equal(file.headers['content-encoding'], 'gzip')
+  assert.deepEqual(gunzipSync(file.body), inner)
+  await page.locator('#open-house-model').waitFor()
+  await page.keyboard.press('Control+k')
+  await page.locator('#jump').fill('Explore in 3D')
+  await page.locator('#jump').press('Enter')
+  await page.locator('#house-model .model-rooms button').first().click()
+  await page.locator('.model-loading').waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.model-selection strong').textContent(), 'Map room')
+  await page.keyboard.press('Escape')
+  await page.locator('#place').waitFor({ state: 'hidden' })
+  const locked = page.waitForResponse(res => res.url() === remote + '/lock')
+  await page.locator('#relock').click()
+  await locked
+  assert.equal((await preview(grant)).status, 403)
+  assert.equal((await post(local.origin, '/preview', { id, grant: local.grant })).status, 200)
+  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('Home: cutaways blend the matching exterior and clear both layers when switching places', browserOptions, async t => {

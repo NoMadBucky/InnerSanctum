@@ -1,0 +1,164 @@
+#open-house-model {
+  margin: .95rem 0 .45rem; padding: .36rem .9rem .36rem .25rem; min-height: 5.25rem;
+  width: 100%; justify-content: start; text-align: left; gap: clamp(.45rem, 1.3vw, 1rem);
+  border: 1px solid #d4e5de3d; border-radius: .85rem; background: #c2ded811;
+}
+#open-house-model img {
+  width: min(6.7rem, 30%); height: 4.95rem; object-fit: contain;
+  filter: drop-shadow(0 .32rem .38rem #08181765);
+}
+#open-house-model img:not([src]) { visibility: hidden }
+#open-house-model > span { flex: 1; font-size: 1.04rem; line-height: 1.3 }
+#open-house-model small { display: block; color: #c9dcd8; font-weight: 440; font-size: .78rem; margin-top: .25rem }
+#open-house-model:hover { border-color: #e6c89399; background: #e6c89317; color: #ffdf9b }
+#hub:has(#open-house-model:not([hidden])) {
+  grid-template-rows: auto auto auto auto; grid-template-columns: minmax(0, 1fr);
+}
+#hub:has(#open-house-model:not([hidden])) #expand-place { min-height: 2.8rem }
+#hub:not(:has(#house-board:not([hidden]))) #open-house-model {
+  flex-direction: column; align-items: center; text-align: center; padding: .6rem; gap: .4rem;
+}
+#hub:not(:has(#house-board:not([hidden]))) #open-house-model img { width: 100%; height: clamp(9rem, 14vw, 13rem) }
+#hub:not(:has(#house-board:not([hidden]))) #open-house-model > svg { display: none }
+#place .model-switch { margin-inline: auto 0 }
+#place .model-switch button {
+  width: auto; height: auto; min-height: 2.65rem; padding-inline: .95rem; font-size: .875rem;
+  border-radius: 2rem; border: 1px solid #cbd2c6;
+}
+#place:has(#house-model:not([hidden])) { width: min(78rem, 96vw); max-height: 94svh }
+#place:has(#house-model:not([hidden])) .dialog-top { z-index: 3 }
+.model-study {
+  display: grid; grid-template-columns: minmax(0, 1fr) 21rem; background: var(--paper);
+  border-radius: 0 0 1rem 1rem; overflow: hidden;
+}
+.model-main {
+  display: flex; flex-direction: column; align-items: center; min-width: 0;
+  color: #fffdf4; background: radial-gradient(ellipse at 50% 45%, #405f64 0%, #213f46 56%, #142c33);
+  padding: 1rem .75rem .85rem; position: relative; isolation: isolate;
+}
+.model-main::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background-position: center;
+  background-image: linear-gradient(#cfebe511 1px, transparent 1px), linear-gradient(90deg, #cfebe511 1px, transparent 1px);
+  background-size: 2rem 2rem; mask-image: radial-gradient(ellipse, black 25%, transparent 82%);
+}
+.model-main :focus-visible { outline-color: #ffdb8c; outline-offset: 2px }
+.model-views, .model-navigation {
+  display: flex; align-items: center; max-width: 100%; padding: .2rem; border-radius: 2rem;
+  background: #0e222ba8; border: 1px solid #d5e6df52; color: #f9f5e9; gap: .08rem;
+}
+.model-main button { border-radius: 2rem; min-height: 2.65rem; font-size: .87rem; line-height: 1.2 }
+.model-views button { padding-inline: 1.1rem; gap: .4rem }
+.model-main button:hover { background: #ffffff1f }
+#house-model :is(.model-views, .model-navigation) [aria-pressed=true] { background: #fff8e7; color: #193c39 }
+.model-navigation button { min-width: 2.65rem; font-size: 1.04rem }
+.model-navigation [data-camera=left] svg { transform: rotate(180deg) }
+.model-navigation [data-camera=up] svg { transform: rotate(-90deg) }
+.model-navigation [data-camera=down] svg { transform: rotate(90deg) }
+.model-navigation [data-camera=reset] { padding-inline: .75rem .95rem; font-size: .84rem; gap: .4rem }
+.model-navigation :is([data-camera=out], [data-camera=reset]) { position: relative; margin-left: .38rem }
+.model-navigation :is([data-camera=out], [data-camera=reset])::before {
+  content: ''; position: absolute; left: -.24rem; height: 1.25rem; border-left: 1px solid #d3e0dd55;
+}
+.model-stage {
+  position: relative; isolation: isolate; width: 100%; flex: 1;
+  min-height: clamp(20rem, 58svh, 46rem); overflow: hidden; display: grid; place-items: center;
+}
+.model-stage :is(canvas, .model-pins, .model-dimensions) { position: absolute; inset: 0; width: 100%; height: 100% }
+.model-stage canvas { cursor: grab; touch-action: none }
+.model-stage canvas:active { cursor: grabbing }
+.model-stage canvas:focus-visible { outline-offset: -4px; border-radius: .65rem }
+.model-still { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain }
+.model-loading { max-width: 20rem; padding: 1rem; text-align: center; font-size: .92rem }
+.model-pins { pointer-events: none }
+.model-dimensions { pointer-events: none; container-type: inline-size }
+.model-dimensions div {
+  position: absolute; transform: translate(-50%, -50%); height: .76em; display: grid; place-items: center;
+  font-size: clamp(.59rem, 1.75cqw, .85rem); font-weight: 660; line-height: 1.28; color: var(--ink);
+  border-inline: 1.5px solid currentColor; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
+}
+.model-dimensions .vertical { transform: translate(-50%, -50%) rotate(-90deg) }
+.model-dimensions span {
+  position: absolute; padding: .035em .3em; background: #133731; border: 1px solid #f9f2dfb3;
+  color: #fffdf5; border-radius: .33em; white-space: nowrap; box-shadow: 0 .1rem .25rem #18251f4a;
+}
+.model-dimensions .derived span { background: #ffdb8c; color: #27302a }
+.model-pins button {
+  pointer-events: auto; position: absolute; transform: translate(-50%, -50%); min-height: 1.94rem; width: 1.94rem;
+  color: #fcfaec; background: #153838ef; border: 1.5px solid #fff7e6; box-shadow: 0 .12rem .32rem #12272273;
+  font-size: .795rem; font-weight: 670; font-variant-numeric: tabular-nums;
+}
+#house-model .model-pins :is(button:hover, [aria-pressed=true]) { color: #152f2c; background: #ffdb8c; z-index: 1 }
+#model-help { font-size: .8rem; text-align: center; color: #d7e4df; margin-top: .65rem; line-height: 1.4 }
+.model-guide { padding: 1.6rem 1.25rem 1.3rem; overflow-wrap: anywhere; min-width: 0 }
+#model-title { font-size: clamp(1.7rem, 2.4vw, 2.2rem); padding-bottom: 1.05rem; border-bottom: 1px solid var(--line) }
+.model-selection { display: grid; gap: .29rem; margin-top: 1rem; line-height: 1.44; font-size: .89rem }
+.model-selection strong { font-size: 1.11rem; font-weight: 650 }
+.model-selection span { color: var(--brass); font-size: .92rem; font-weight: 610 }
+.model-selection p, .model-disclaimer { color: var(--muted) }
+.model-options, .model-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .1rem .5rem }
+.model-options { margin-top: .6rem; font-size: .84rem }
+.model-options label { display: flex; gap: .4rem; align-items: center; min-height: 2.6rem; cursor: pointer }
+.model-options input { accent-color: var(--ink); width: 1.08rem; height: 1.08rem; margin: 0 }
+.model-options :has(input:disabled) { cursor: default; color: var(--muted) }
+.model-readings { font-size: .84rem; margin-top: .25rem }
+.model-readings summary { cursor: pointer; font-weight: 630; padding-block: .55rem }
+.model-readings dl { display: grid; grid-template-columns: 1fr auto; gap: .36rem; margin: .4rem 0 1rem }
+.model-readings dt { color: var(--muted) }
+.model-readings dd { font-variant-numeric: tabular-nums; margin: 0; text-align: right; font-weight: 620 }
+.model-directory { margin-top: .85rem; padding-top: .55rem; border-top: 1px solid var(--line) }
+.model-heading { min-height: 2.55rem; margin-bottom: .27rem }
+.model-heading strong { font-size: .77rem; text-transform: uppercase; letter-spacing: .1em }
+.model-all { color: var(--brass); text-decoration: underline; text-underline-offset: .19rem; font-size: .835rem; min-height: 2.5rem }
+.model-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem }
+.model-rooms button {
+  justify-content: start; text-align: left; gap: .4rem; line-height: 1.26; font-size: .815rem; min-height: 2.75rem;
+  border: 1px solid var(--line); border-radius: .62rem; padding: .37rem .47rem;
+}
+.model-rooms button:hover { border-color: #879d91 }
+.model-rooms span {
+  flex: none; display: grid; place-items: center; border-radius: 50%; width: 1.4rem; height: 1.4rem;
+  background: #e4e9de; color: var(--ink); font-size: .74rem; font-weight: 650;
+}
+#house-model .model-rooms [aria-pressed=true] { background: var(--ink); color: white }
+.model-rooms [aria-pressed=true] span { background: #ffdb8c }
+.model-disclaimer { font-size: .8rem; margin-top: 1rem; line-height: 1.44 }
+@media (min-width: 881px) {
+  .model-guide { max-height: max(29rem, 94svh - 4.65rem); overflow-y: auto; overscroll-behavior: contain }
+  .model-stage { min-height: clamp(17rem, 94svh - 16rem, 46rem) }
+}
+@media (max-width: 880px) {
+  .model-study { grid-template-columns: minmax(0, 1fr) }
+  .model-stage { min-height: clamp(15.5rem, 43svh, 30rem) }
+  .model-guide { padding: 1.1rem 1.2rem }
+  #model-title { font-size: 1.65rem; border: 0; padding: 0 }
+  .model-selection { margin-top: .75rem }
+  .model-rooms { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .model-options { justify-content: start; gap: 1.35rem }
+}
+@media (max-width: 540px) {
+  #place:has(.model-switch:not([hidden])) .dialog-top { padding: .5rem .65rem; gap: .3rem }
+  #place .model-switch button { padding-inline: .59rem; font-size: .79rem }
+  #place:has(.model-switch:not([hidden])) .place-picker button { padding-inline: .62rem; font-size: .815rem }
+  .model-main { padding: .7rem .4rem }
+  .model-views button { font-size: .8rem; padding-inline: .72rem; gap: .3rem }
+  .model-navigation button { min-width: clamp(1.92rem, 8.9vw, 2.5rem) }
+  .model-navigation [data-camera=reset] { padding-inline: .54rem; gap: .2rem }
+  .model-pins button { min-height: 1.63rem; width: 1.63rem; font-size: .74rem }
+  .model-guide { padding: 1rem }
+  .model-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #model-help { max-width: 21rem; margin: .55rem .7rem 0; font-size: .76rem }
+}
+@media (max-width: 410px) {
+  .model-navigation [data-camera=reset] svg { display: none }
+}
+@media (max-width: 380px) {
+  #place:has(.model-switch:not([hidden])) .dialog-top { padding-inline: .32rem; gap: .16rem }
+  #place:has(.model-switch:not([hidden])) .dialog-top .place-picker button { padding-inline: .4rem }
+  #place .model-switch button { padding-inline: .38rem; font-size: .76rem }
+  .model-navigation [data-camera=reset] svg, .model-views svg { display: none }
+  .model-navigation button { min-width: 1.82rem; font-size: .93rem }
+  .model-navigation [data-camera=reset] { padding-inline: .29rem; font-size: .75rem }
+  .model-navigation :is([data-camera=out], [data-camera=reset]) { margin-left: .15rem }
+  .model-navigation :is([data-camera=out], [data-camera=reset])::before { left: -.1rem }
+  .model-rooms button { font-size: .78rem; padding-inline: .29rem; gap: .25rem }
+}

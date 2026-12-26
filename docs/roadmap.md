@@ -1,6 +1,6 @@
 # InnerSanctum roadmap
 
-**Proposed.** The workspace priorities below were updated December 25,
+**Proposed.** The workspace priorities below were updated December 26,
 2026. The OKF prototype plan dates from November 25. Scheduling and
 approval for live operations are separate decisions.
 
@@ -84,7 +84,7 @@ the exact target, action, verification and rollback.
 | [Graph research](../workspace/graph-research.md) | Can a corrected link keep its earlier evidence and effective date without sending private data off the Mac? |
 | [Family contributions and sharing](../workspace/media-archive.md#remote-family-access) | Can family members submit originals directly to private NAS storage and browse selected albums securely from elsewhere? |
 | [Local LLM](../workspace/local-llm.md) | Can Unsloth answer accurately from just the sources the owner chose? |
-| [Home Hub](../workspace/home-assistant.md) | Which room readings, network administration and TV controls work locally at each property? Can Home Hub show local status for the Aura frame and Oasis side table while keeping photos private? [Room modeling](3d-home.md) is on hold. |
+| [Home Hub](../workspace/home-assistant.md) | The [house viewer](3d-home.md) in source supports the exterior, main floor and a dimensioned plan. Verify estimated areas before adding floors. Which room readings can be shown with a source and time, independently of device controls? |
 
 The [guide directory](../workspace/index.md) records the proposals.
 New connections, vault or drive scans, exports and device control each

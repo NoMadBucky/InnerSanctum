@@ -129,7 +129,8 @@ export function catalog() {
       goal: 'Verify local Chat with synthetic text, then check sources, speed and proposed actions.' },
     { path: 'workspace/home-assistant.md', status: 'Optional', place: true,
       goal: 'Check the Green, Automations and ESPHome. Find HDHomeRun tuners and saved channels. Review TV controls, network sources, Google Cast speakers, the Aura frame and Oasis side table.' },
-    { path: 'docs/3d-home.md', status: 'On hold', place: true, goal: 'A separate model for each place' },
+    { path: 'docs/3d-home.md', status: 'Guide', place: true,
+      goal: 'Explore the house exterior, main floor and plan. Read the room guide or switch to the separate cabin study.' },
   ]
   return { projects: items, moves: [...projectMoves], files, registryPath, connections: buildConnections(items), places, briefs }
 }

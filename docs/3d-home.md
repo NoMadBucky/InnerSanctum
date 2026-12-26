@@ -1,81 +1,94 @@
 ---
 type: Reference
 title: 3D home model
-description: An isolated architectural study of the cabin, a separate house and options for future room navigation.
-tags: [home-hub, 3d, home, cabin, planning, accessibility]
+description: Exploring the private house exterior and main floor, reading the plan and switching to the separate cabin study.
+tags: [home-hub, 3d, home, cabin, accessibility]
 sources:
   - resource: Owner's design brief and SimLake reference guidance, 2026-12-23
   - resource: SimLake v19 common visitor exterior, verified against the distribution manifest on 2026-12-23
   - resource: /workspace/server.mjs
+  - resource: /workspace/house-study.mjs
   - resource: /workspace/public/home.js
+  - resource: /workspace/public/house-model.js
+  - resource: /workspace/public/house-scene.js
+  - resource: /workspace/workspace.test.mjs
   - resource: /workspace/home-assistant.md
-  - id: picture-elements
-    resource: https://www.home-assistant.io/dashboards/picture-elements/
   - id: dragging
     resource: https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html
-generated: { by: openai/gpt-6.3-astra, at: "2026-12-23" }
+generated: { by: openai/gpt-6.3-astra, at: "2026-12-26" }
 ---
 
 # 3D home model
 
-**Room modeling is on hold.** The [Home redesign](home-design.md) includes
-a private study of the existing cabin. The house is a separate property
-with no model yet. The [house overview](home-design.md#home-hub) works
-independently of the architectural viewer.
+Choose **Home Hub → Home → Explore in 3D** or look for **Home · Explore
+in 3D** in the Orb. This feature requires a dashboard release that includes
+the viewer and a complete, reviewed study on the Mac. Updating the source
+or installing artwork alone leaves the running release unchanged.
 
-## Initial redesign · source only
+## Explore the house
 
-1. **Cabin** shows one angled exterior. The building was isolated offline
-   from the SimLake v19 common visitor model, retaining its silhouette,
-   roof, windows, walkout, deck and steps. The administrator edition,
-   private collections, surrounding terrain and seasonal scenery are
-   excluded. **Open SimLake** takes members to its own sign-in.
-2. **Explore** offers **Angled** and **Top down** projections of the
-   exterior, upper level and lower level. The two levels are illustrative
-   sections. The source has solid wall volumes and no verified room
-   boundaries. Use **Exterior opacity** to overlay the aligned shell,
-   initially at 18%. The views cannot supply construction measurements.
-3. **Home** shows the separate private label. Changing properties resets
-   the view and clears the previous building and member shortcut. Use
-   **Devices & plans** on the paired Mac or **View plans** elsewhere.
+- **Exterior** opens at the street. Turn the house to see the sides and
+  back. The dashboard presents the house on a small base. The editable
+  study also includes the broader site.
+- **Main floor** cuts the walls low so you can see how the rooms connect.
+  Choose a number, a floor area or a name in **Rooms**. In 3D the camera
+  centers on the room and highlights its floor. Choose **Full walls** to
+  check an opening or **All rooms** to see the whole floor again.
+- **Plan** looks down with the street at the bottom. It keeps the selected
+  room. **Dimensions** replaces the numbers with measurement lines. Gold
+  marks a calculated opening. Expand **Measurements** for the same values
+  with a description of each span, including the calculated one.
 
-The [server](../workspace/server.mjs) checks all six 1920 × 1440
-transparent WebPs against reviewed digests. If any is missing or changed,
-the complete study stays unavailable. Keep the metadata-free renders,
-source model and house label outside Git. Only signed-in requests can
-retrieve the renders. [Storage and access](../workspace/README.md#home-hub)
-describe what is on the Mac. Locking the workspace revokes preview URLs.
+Only the main floor has owner measurements. They are approximate. The
+study reconciles them with photographs and an earlier exterior estimate.
+Wall thicknesses, heights, secondary openings and fittings still need
+checking. A hatch marks an unresolved area. The plan is for orientation;
+verify dimensions on site before ordering materials or doing work.
 
-## Future room views to compare
+Drag to turn, switch to **Pan mode** to move across a view, and pinch or
+scroll to zoom. Plan always pans. The arrow buttons, zoom buttons and
+**Reset** work without dragging.[^dragging] With the canvas focused, use
+the arrow keys, `+`, `−` and `Home`. The room list works by keyboard.
+When WebGL 2 is unavailable or the graphics context is lost, stills
+retain the room numbers, descriptions and plan dimensions.
 
-Before adding interiors, obtain a verified plan and separate approval for
-each property. Compare these options using the same room names and data.
+Selecting a room only changes the study. **Devices & plans** returns to
+the [house overview](home-design.md#home-hub); with no configured devices,
+choose **View plans**. The study has no sensor assignments or commands.
 
-1. **Room list.** Choose a property, then a room, with an optional floor
-   filter. On a phone, open details in a sheet and preserve the list
-   position when it closes.
-2. **Illustrated cutaway.** Show rooms together so someone can see which
-   rooms adjoin one another. A labeled 2D view could use the same idea as
-   Home Assistant's picture elements card, which places text and icons on
-   an image.[^picture-elements]
-3. **Interactive 3D.** If it helps people orient themselves across floors,
-   let them open a scene on demand, isolate a floor and reset the view.
-   Offer buttons for changing viewpoints without dragging.[^dragging]
+## Explore the cabin
 
-A list row and its marker should open the same read-only detail. Show
-the room even without sensors. If [Home Assistant](../workspace/home-assistant.md)
-is approved later, include the reading, unit, source and age or explain
-what is missing. Selecting a room must never operate a device.
+**Cabin → Explore** offers **Angled** and **Top down** views of the
+exterior, upper level and lower level. Adjust **Exterior opacity** to
+overlay the shell, initially at 18%. The two sections illustrate the
+footprint. Cabin room boundaries are unverified.
 
-Keep private room mappings separate for each property. Load only the
-authorized view after sign-in. On lock or a property switch, clear the
-selection, scene and readings and discard late responses.
+The cabin was isolated offline from the SimLake v19 common visitor model,
+retaining the roof, windows, walkout, deck and steps. The administrator
+edition, private collections, terrain and seasonal scenery are excluded.
+**Open SimLake** takes members to its own sign-in.
 
-**First design test:** use fictional rooms with the same name at both
-properties. Find a stale reading, switch properties and return to the
-overview. Compare task time, wrong selections and load times across views.
-Keep the list fully usable by keyboard and screen reader, with reduced
-motion and with graphics disabled.
+## Storage and access
 
-[^picture-elements]: Home Assistant, [Picture elements card](https://www.home-assistant.io/dashboards/picture-elements/).
+Keep the [private files](../workspace/README.md#home-hub) outside Git.
+At startup the [house loader](../workspace/house-study.mjs) checks owner
+access, file type, size and SHA-256 for the cover, three stills, guide and
+two compressed models. The [server](../workspace/server.mjs) checks the six
+cabin images separately. A missing or changed file disables its study
+without affecting the other property or the house controls.
+
+After sign-in the house card uses a cover. Opening the viewer requests
+the guide, then the current model or still. The browser loads Three.js
+locally on demand. Interior views share a single model. Each preview
+requires an active tab grant and uses `no-store`. The route accepts fixed
+asset IDs. It does not serve the original worksheet, photographs, editable
+files or research archive.
+
+Closing the viewer, changing properties or locking cancels pending reads,
+clears room information and releases the scene. Lock also revokes the
+tab’s preview URLs. Test the viewer with the synthetic study in the
+[workspace tests](../workspace/workspace.test.mjs), including the
+graphics-disabled path. Review revisions of all seven house files together
+before changing their digests. A live deployment needs separate approval.
+
 [^dragging]: W3C, [Understanding WCAG 2.2: Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html).

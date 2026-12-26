@@ -17,6 +17,7 @@ import { FinanceRateLimit, dashboardFinance } from './finance.mjs'
 import { googleHomeSource } from './google-home.mjs'
 import { hdHomeRunSource } from './hdhomerun.mjs'
 import { homeAssistantSource } from './home-assistant.mjs'
+import { houseStudy } from './house-study.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
 import { nestSource } from './nest.mjs'
@@ -42,6 +43,9 @@ import { TrustedBrowsers } from './trusted.mjs'
 
 const read = path => readFileSync(join(import.meta.dirname, path))
 const page = read('public/index.html').toString()
+// Serve only the modules the optional viewer imports. Resolve the addons'
+// bare import locally without an inline import map or a broader script policy.
+const three = path => read(`node_modules/three/${path}`).toString().replaceAll("from 'three'", "from '/three/three.module.js'")
 const assets = new Map([
   ['/app.css', ['text/css', read('public/app.css')]],
   ['/app.js', ['text/javascript', read('public/app.js')]],
@@ -50,6 +54,16 @@ const assets = new Map([
   ['/hdhomerun.js', ['text/javascript', read('public/hdhomerun.js')]],
   ['/house.js', ['text/javascript', read('public/house.js')]],
   ['/house.css', ['text/css', read('public/house.css')]],
+  ['/house-model.css', ['text/css', read('public/house-model.css')]],
+  ['/house-model.js', ['text/javascript', read('public/house-model.js')]],
+  ['/house-scene.js', ['text/javascript', read('public/house-scene.js')]],
+  ['/three/three.module.js', ['text/javascript', three('build/three.module.js')]],
+  ['/three/three.core.js', ['text/javascript', three('build/three.core.js')]],
+  ['/three/controls/OrbitControls.js', ['text/javascript', three('examples/jsm/controls/OrbitControls.js')]],
+  ['/three/loaders/GLTFLoader.js', ['text/javascript', three('examples/jsm/loaders/GLTFLoader.js')]],
+  ['/three/utils/BufferGeometryUtils.js', ['text/javascript', three('examples/jsm/utils/BufferGeometryUtils.js')]],
+  ['/three/utils/SkeletonUtils.js', ['text/javascript', three('examples/jsm/utils/SkeletonUtils.js')]],
+  ['/three/LICENSE', ['text/plain', read('node_modules/three/LICENSE')]],
   ['/airthings.js', ['text/javascript', read('public/airthings.js')]],
   ['/airthings.css', ['text/css', read('public/airthings.css')]],
   ['/oasis.js', ['text/javascript', read('public/oasis.js')]],
@@ -215,7 +229,7 @@ function placeArtwork(directory) {
   return { images, house, views }
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector, homatics, airthings, oasis, nest, googleHome, homeAssistant,
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, study, chat, containers, projector, homatics, airthings, oasis, nest, googleHome, homeAssistant,
   hdHomeRun, networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
@@ -474,9 +488,10 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       if (photos?.connection) response.setHeader('X-Photos-Connection', photos.connection(session) ?? '')
     }
     if (url !== '/preview') return response.writeHead(204).end()
-    const asset = artwork.images.get(id) ?? await readPreview(id)
+    const asset = study?.assets.get(id) ?? artwork.images.get(id) ?? await readPreview(id)
     if (session.controller.signal.aborted || session.expires <= Date.now()) throw new Denied()
     if (!asset) return response.writeHead(404).end()
+    if (asset.compressed) response.setHeader('Content-Encoding', 'gzip')
     return response.writeHead(200, { 'Content-Type': asset.type }).end(asset.content)
   }
   if (url === '/auth/begin') {
@@ -495,6 +510,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   const snapshot = catalog()
   snapshot.photoSample = photoSample
   Object.assign(snapshot.places.house, artwork.house)
+  if (study) snapshot.places.house.model = study.model
   snapshot.places.cabin.views = artwork.views
   if (containers) {
     // The engine inventory remains accessible even when there are no
@@ -595,6 +611,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
+    study: houseStudy(join(directory, 'House Studies', 'Home 1.6', 'Artwork')),
     projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(), oasis: oasisSource(directory),
     nest: nestSource(directory), googleHome: googleHomeSource(directory), homeAssistant: homeAssistantSource(directory),
     hdHomeRun: hdHomeRunSource(directory),

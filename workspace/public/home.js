@@ -1,6 +1,7 @@
 import { bindRemote } from './projector.js'
 import { bindIndoorAir } from './airthings.js'
 import { bindHouse } from './house.js'
+import { mountHouseModel } from './house-model.js'
 import { bindOasis, oasisControlLink } from './oasis.js'
 import { bindHomeDevice } from './home-devices.js'
 import { bindHDHomeRun } from './hdhomerun.js'
@@ -29,6 +30,9 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   const picker = $('.level-picker')
   const opacity = $('#shell-opacity')
   const visit = $('#visit-place')
+  const modelEntry = $('#open-house-model')
+  const modelSwitch = $('#switch-house-model')
+  const modelPanel = $('#house-model')
   const collection = $('#collection')
   const daybook = $('#daybook')
   const library = $('#home-library')
@@ -66,7 +70,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   controlLink.hidden = true
   scene.querySelector('.place-detail').append(controlLink)
   const preferHouse = homatics || air || oasis || nest || googleHome || data.homeAssistant || hdHomeRun
-  let selected = preferHouse ? 'house' : 'cabin'
+  let selected = preferHouse || places.house.model ? 'house' : 'cabin'
   const house = (projector || preferHouse) &&
     bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun })
   let level = 'outer'
@@ -131,8 +135,29 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     $('#xray output').value = opacity.value + '%'
   }
   opacity.oninput = blend
+  let releaseModel
+  function showModel(active) {
+    const place = places.house
+    if (active && (!place.model || selected !== 'house' || !scene.open)) return
+    if (active === !!releaseModel) return
+    modelPanel.hidden = !active
+    $('.place-study').hidden = $('#place-briefs').hidden = active
+    scene.setAttribute('aria-labelledby', active ? 'model-title' : 'place-title')
+    modelSwitch.textContent = active ? (house ? 'Devices & plans' : 'View plans') : 'Explore in 3D'
+    scene.scrollTop = 0
+    if (active) {
+      releaseModel = mountHouseModel(modelPanel, {
+        name: place.name,
+        read: (key, job) => request('/preview', { id: place.model[key].id }, job),
+      })
+    } else {
+      releaseModel()
+      releaseModel = undefined
+    }
+  }
   function choose(key) {
     if (selected === key) return
+    showModel(false)
     selected = key
     projection = 'angle'
     level = 'outer'
@@ -151,11 +176,16 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     }
     const devices = house && selected === 'house'
     const views = place.views
+    const model = selected === 'house' && place.model
+    modelEntry.hidden = modelSwitch.parentElement.hidden = !model
+    if (!releaseModel) modelSwitch.textContent = 'Explore in 3D'
+    if (!model || (!daybook.hidden && !collection.hidden)) paint(modelEntry.querySelector('img'), model?.cover)
     for (const button of document.querySelectorAll('[data-place]')) {
       button.setAttribute('aria-pressed', String(button.dataset.place === selected))
     }
     $('.place-name').textContent = place.name
-    $('.place-note').textContent = devices ? place.city || 'Home devices' : views ? place.source : [place.city, 'Model pending'].filter(Boolean).join(' · ')
+    const description = [place.city, model ? 'House study' : 'Model pending'].filter(Boolean).join(' · ')
+    $('.place-note').textContent = devices ? place.city || 'Home devices' : views ? place.source : description
     inspect.firstChild.textContent = devices ? 'Devices & plans' : views ? 'Explore' : 'View plans'
     cover.setAttribute('aria-label', devices ? `Devices & plans for ${place.name}` : views ? `Explore ${place.name}` : `View plans for ${place.name}`)
     cover.classList.toggle('pending', !views)
@@ -176,18 +206,20 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     $('#xray').hidden = !cutaway
     blend()
     $('#study-kind').textContent = devices ? [place.city, 'Devices & plans'].filter(Boolean).join(' · ') :
-      views ? place.source : [place.city, 'Model pending'].filter(Boolean).join(' · ')
+      views ? place.source : description
     $('#study-note').hidden = !!devices
-    $('#study-note').textContent = devices ? '' : views ? place.notes[level] : 'Explore the plans for this property below.'
+    $('#study-note').textContent = devices ? '' : views ? place.notes[level] : model
+      ? 'Choose Explore in 3D for the house and room guide.' : 'Explore the plans for this property below.'
     structure.alt = views ? `${place.name} · ${projection === 'angle' ? 'Angled' : 'Top down'} · ${levels[level]}` : ''
     paint(structure, views?.[projection][level])
     paint(outline, cutaway && views[projection].outer)
   }
-  function openPlace(key) {
+  function openPlace(key, model = false) {
     choose(key)
     scene.showModal()
     scene.scrollTop = 0
     drawPlace()
+    showModel(model)
   }
   for (const button of document.querySelectorAll('[data-place]')) {
     button.onclick = () => {
@@ -196,9 +228,13 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     }
   }
   cover.onclick = () => openPlace(selected)
-  scene.querySelector('.dialog-top > button').onclick = () => scene.close()
+  modelEntry.onclick = () => openPlace('house', true)
+  modelSwitch.onclick = () => showModel(!releaseModel)
+  scene.querySelector('.dialog-top > button').onclick = () => { showModel(false); scene.close() }
+  scene.addEventListener('cancel', () => showModel(false), { signal })
   scene.onclose = () => {
     if (scene.open || signal.aborted) return
+    showModel(false)
     paint(structure, null)
     paint(outline, null)
     projection = 'angle'
@@ -222,6 +258,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   }
 
   function close() {
+    showModel(false)
     if (projector) projector.close()
     if (homatics) homatics.close()
     if (air) air.close()
@@ -447,6 +484,8 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     } },
     ...(house ? [{ name: 'Home · Devices & plans', goal: 'House overview data sources smart devices endpoints',
       run: () => openPlace('house') }] : []),
+    ...(places.house.model ? [{ name: 'Home · Explore in 3D', goal: 'House exterior main floor plan rooms',
+      run: () => openPlace('house', true) }] : []),
     ...(data.homeAssistant ? [{ name: 'Home · Home Assistant', also: ['home assistant green', 'homeassistant'],
       goal: 'Core version status automations ESPHome mmWave',
       run: () => { openPlace('house'); $('#home-assistant').focus() } }] : []),

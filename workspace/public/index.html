@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/home.css">
   <link rel="stylesheet" href="/house.css">
+  <link rel="stylesheet" href="/house-model.css">
   <link rel="stylesheet" href="/oasis.css">
   <link rel="stylesheet" href="/projector.css">
   <link rel="stylesheet" href="/airthings.css">
@@ -206,6 +207,11 @@
                   <button data-place="cabin">Cabin</button><button data-place="house">Home</button>
                 </div>
               </div>
+              <button id="open-house-model" aria-haspopup="dialog" hidden>
+                <img alt="">
+                <span>Explore in 3D<small>Exterior &amp; main floor</small></span>
+                <svg aria-hidden="true"><use href="#right"/></svg>
+              </button>
               <button id="expand-place" aria-haspopup="dialog">
                 <img alt="">
                 <span class="place-foot">
@@ -1505,8 +1511,12 @@
             <button data-projection="angle"><svg aria-hidden="true"><use href="#cube"/></svg>Angled</button>
             <button data-projection="plan"><svg aria-hidden="true"><use href="#floor"/></svg>Top down</button>
           </div>
+          <div class="model-switch" hidden>
+            <button id="switch-house-model" aria-controls="house-model"></button>
+          </div>
           <button aria-label="Close place"><svg aria-hidden="true"><use href="#close"/></svg></button>
         </div>
+        <div id="house-model" hidden></div>
         <div class="place-study">
           <div class="place-view">
             <img id="structure" alt="">
@@ -1526,6 +1536,57 @@
         </div>
         <div class="briefs" id="place-briefs"></div>
       </dialog>
+      <template id="house-model-template">
+        <section class="model-study" aria-labelledby="model-title">
+          <div class="model-main">
+            <div class="model-views" role="group" aria-label="House view">
+              <button data-viewpoint="exterior" aria-pressed="true"><svg aria-hidden="true"><use href="#cube"/></svg>Exterior</button>
+              <button data-viewpoint="floor" aria-pressed="false"><svg aria-hidden="true"><use href="#levels"/></svg>Main floor</button>
+              <button data-viewpoint="plan" aria-pressed="false"><svg aria-hidden="true"><use href="#floor"/></svg>Plan</button>
+            </div>
+            <div class="model-stage">
+              <img class="model-still" alt="" hidden>
+              <canvas aria-label="3D house" aria-describedby="model-help" tabindex="0" hidden></canvas>
+              <div class="model-pins" hidden></div>
+              <div class="model-dimensions" aria-hidden="true" hidden></div>
+              <p class="model-loading" role="status">Opening house…</p>
+            </div>
+            <div class="model-navigation" role="group" aria-label="Adjust view" hidden>
+              <button data-camera="left" aria-label="Rotate left" title="Rotate left"><svg aria-hidden="true"><use href="#right"/></svg></button>
+              <button data-camera="right" aria-label="Rotate right" title="Rotate right"><svg aria-hidden="true"><use href="#right"/></svg></button>
+              <button data-camera="up" aria-label="View from higher" title="View from higher"><svg aria-hidden="true"><use href="#right"/></svg></button>
+              <button data-camera="down" aria-label="View from lower" title="View from lower"><svg aria-hidden="true"><use href="#right"/></svg></button>
+              <button data-camera="pan" aria-pressed="false" aria-label="Pan mode" title="Pan mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3m0 14-3 3-3-3M5 9l-3 3 3 3m14 0 3-3-3-3"/></svg></button>
+              <button data-camera="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+              <button data-camera="in" aria-label="Zoom in" title="Zoom in"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+              <button data-camera="reset" title="Reset view"><svg aria-hidden="true"><use href="#reload"/></svg>Reset</button>
+            </div>
+            <p id="model-help"></p>
+          </div>
+          <div class="model-guide">
+            <h2 id="model-title"></h2>
+            <div class="model-selection" role="status" aria-atomic="true">
+              <strong></strong>
+              <span></span>
+              <p></p>
+            </div>
+            <div class="model-options" hidden>
+              <label><input type="checkbox" name="markers" checked>Room numbers</label>
+              <label><input type="checkbox" name="walls">Full walls</label>
+              <label><input type="checkbox" name="dimensions">Dimensions</label>
+            </div>
+            <details class="model-readings" hidden>
+              <summary>Measurements</summary>
+              <dl></dl>
+            </details>
+            <div class="model-directory" hidden>
+              <div class="model-heading"><strong>Rooms</strong><button class="model-all" hidden>All rooms</button></div>
+              <div class="model-rooms" role="group" aria-label="Choose a room"></div>
+            </div>
+            <p class="model-disclaimer">The main floor uses rough measurements. Other dimensions are estimates.</p>
+          </div>
+        </section>
+      </template>
       <dialog id="task-editor" aria-labelledby="task-heading">
         <div class="dialog-top">
           <h2 id="task-heading">Add task</h2>
