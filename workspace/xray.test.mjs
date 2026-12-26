@@ -14,19 +14,21 @@ async function fixture(t) {
   const page = await browser.newPage({ hasTouch: true, locale: 'en-US' })
   page.setDefaultTimeout(5000)
   const source = path => readFileSync(new URL(`./public${path}`, import.meta.url), 'utf8')
-  const template = source('/index.html').match(/<template id="library">[\s\S]*?<\/template>/)[0]
   await page.route('**/*', route => {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html>
-      <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/xray.css">${template}` })
+      <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/xray.css">` })
     if (!['/app.css', '/xray.css', '/files.js', '/xray.js',
       '/photo-files.js', '/photo-metadata.js', '/photo-inventory.js'].includes(pathname)) return route.abort()
     return route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: source(pathname) })
   })
   await page.goto('https://fixture.invalid/#explore=paper')
-  await page.evaluate(async () => {
+  await page.evaluate(async html => {
     const { bindFiles } = await import('/files.js')
-    const fragment = document.querySelector('#library').content
+    // The library has nested templates, including the optional house study.
+    const markup = document.createElement('template')
+    markup.innerHTML = html
+    const fragment = markup.content.querySelector('#library').content
     for (const media of fragment.querySelectorAll('video, source, img')) media.remove()
     fragment.getElementById('workspace').hidden = true
     const dialog = fragment.getElementById('preview')
@@ -61,7 +63,7 @@ async function fixture(t) {
       return files.preview(item, detail, current.signal)
     }
     dialog.onclose = () => { current.abort(); detail.replaceChildren() }
-  })
+  }, source('/index.html'))
   return page
 }
 

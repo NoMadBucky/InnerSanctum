@@ -4,13 +4,13 @@ import { privateFile } from './preferences.mjs'
 // Review the building, its sections and the guide as a single revision.
 // Only the digests belong in the checkout. The GLBs have no external URIs.
 const reviewed = {
-  'cover.webp': '764d0041c0829cd75fcf74d50f0583e336626255d58211442a453d6718f63762',
-  'exterior.webp': 'd6df369bde7c4f21221ddb633d065a591d9e18c368fd52a2d442935177215aa5',
-  'floor.webp': '821e3d6c2da9ff454875efdcc180b623b660f77da6ca2554d09d5db25d3eea28',
-  'guide.json': '6748151efad6e32038b9700435bce1a7ad3694636cbf9567d183dd8ef111eef8',
-  'inner.glb.gz': '06f2a5ce75b7d047943860ad42d1efb48039e3fccae2c9e1f001d4aa3c7be01b',
+  'cover.webp': '87c64dcf82174457cd3628351aaa89ee3c599a56bec42ccedd16ae41b0b4abd1',
+  'exterior.webp': '0d5f5321b3314c41cdd7197cd2593d2f85d4ed27e3f24f2eeaf341421d43d3c1',
+  'floor.webp': '33a1fd75ceaaecd5578c7c40b1220b1fce3a47542774661616a6885a6a3ed073',
+  'guide.json': '9017ad4682ad529510d5a147b16280a3b9f14ba33b99c5308d39f29aea976df4',
+  'inner.glb.gz': 'c720f30d15db32b209adb029a9b56e13cab5055b534dd420d4c5806a61270005',
   'outer.glb.gz': '392abf4fa09f20a1212f959bdcba390b8e4156b653c814680cfb312693f07b67',
-  'plan.webp': '8c974aee2e19526be6f04bdb529256b21ac194f22963cf0e2427b376757cf6d5',
+  'plan.webp': '1a999ef1bde6e0ed20df09f80987295225755387413804921c67701192031af4',
 }
 
 // Like the cabin, serve the exact bytes checked at startup. Request fields

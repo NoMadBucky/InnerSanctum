@@ -1,5 +1,23 @@
 # InnerSanctum Change Log
 
+## 2026-12-26
+
+* **[Home Hub · Explore in 3D](docs/3d-home.md) · published at 01:45 CST.**
+  The local and private HTTPS dashboards now show the exterior, main floor
+  and dimensioned plan. Room selection leaves device controls alone. The
+  editable study, offline viewer, printable plan and illustrated review
+  remain on the Mac alongside the previous study and photo archives.
+  An independent rebuild reproduced all five GLBs and the printable plan
+  byte for byte. Passed 487 dashboard, 254 CLI, 16 projector and two
+  Spaces tests. Rehearsed the update, rollback and reinstallation with
+  disposable passkeys and remembered browsers for both origins. Pinned
+  `local.innersanctum.workspace` to `5362d163acb9` and retained
+  `ae1f07fe08f2` for rollback. On localhost, the loopback backend and
+  Tailscale HTTPS, each entry page and 97 assets matched the release.
+  Each refused seven anonymous previews and hid 26 direct paths. Fresh
+  Chromium and WebKit sessions stayed locked. Both passkey databases,
+  device bindings and Serve routes were unchanged. Funnel stayed off.
+
 ## 2026-12-25
 
 * **[Home Hub](workspace/README.md#home-hub) · device controls published.**
