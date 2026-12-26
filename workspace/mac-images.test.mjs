@@ -56,20 +56,21 @@ test('validates before revealing index state and cannot start a walk', async t =
 
 test('combines photo and Mac formats while keeping thumbnail eligibility, visibility and counts separate', async t => {
   const { home, write, library, scan, images } = fixture(t)
-  const previewable = ['Frame.JpG', 'Scan.heic', 'Logo.ico', 'Layout.psd', 'Icon.icns', 'Roll.CR2', 'New.NEF', 'A.arw']
-  const listed = ['A.CR3', 'B.rAf', 'C.RW2', 'D.raw', 'E.jxl', 'F.jpe', 'G.hif', 'H.apng', 'Vector.SVG']
+  const previewable = ['Frame.JpG', 'Scan.heic', 'Logo.ico', 'Layout.psd', 'Icon.icns', 'Roll.CR2', 'New.NEF', 'A.arw', 'Vector.SVG']
+  const listed = ['A.CR3', 'B.rAf', 'C.RW2', 'D.raw', 'E.jxl', 'F.jpe', 'G.hif', 'H.apng']
   const excluded = ['Frame.jpg.XMP', 'B.raf.json', 'Roll.THM', 'D.aae', 'Film.MOV', 'Clip.MTS', 'Clip.mp4', 'Map.ai',
     'Sheet.pdf', 'Logo.jpg.txt', 'Note', '.hidden.jpg', 'OKF/Skip.jpg', 'My Library.photoslibrary/Skip.png']
   for (const name of [...previewable, ...listed, ...excluded]) write(`Pictures/${name}`)
   write('Pictures/Empty.png', '')
   truncateSync(write('Pictures/Large.tiff'), 128 * MB + 1)
+  truncateSync(write('Pictures/Large.svg'), 4 * MB + 1)
   write(`${design}/Frame.JpG`)
   write('GitHub/MatterKeep/Personal/Hidden.jpg')
   write('GitHub/Other/Free.webp')
   write('GitHub/BlonienCove-passkeys/assets/unreviewed.jpg')
   rmSync(join(home, 'Music'), { recursive: true })
   const coverage = await scan()
-  const expected = new Set([...previewable, ...listed, 'Empty.png', 'Large.tiff'].map(name => `Pictures/${name}`))
+  const expected = new Set([...previewable, ...listed, 'Empty.png', 'Large.tiff', 'Large.svg'].map(name => `Pictures/${name}`))
   expected.add(`${design}/Frame.JpG`).add('GitHub/Other/Free.webp')
   const aliases = new Set(['design'])
   const page = images({}, aliases)
@@ -87,7 +88,7 @@ test('combines photo and Mac formats while keeping thumbnail eligibility, visibi
       id: item.id, reviewKey: row.reviewKey, name: item.name, path: item.path, ...(item.alias ? { alias: item.alias } : {}),
       size: item.size, modified: item.modified, preview: previewable.includes(item.name) || item.name === 'Free.webp',
     })
-    if (!row.preview) assert.equal(await library.preview({ id: row.id, thumbnail: true }), null)
+    if (!row.preview) assert.equal(await library.preview({ id: row.id, thumbnail: true, review: true }), null)
   }
   aliases.delete('design')
   aliases.add('barry')

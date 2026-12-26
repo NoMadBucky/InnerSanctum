@@ -1,4 +1,4 @@
-import { mediaURL } from './photo-files.js'
+import { imageURL, mediaURL } from './photo-files.js'
 import { maxReviewBytes, observeImages, planLocation, readProgress, recordProgress, reviewBook, reviewCounts, reviewedCopies, reviewStages, validReviewTags, writeProgress } from './photo-progress.js'
 import { gatherImages, macImages, nasBatch, nasImages, nasResult, readImage } from './review-sources.js'
 
@@ -725,7 +725,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       image.replaceChildren(img)
     } catch (error) {
       if (job.aborted) return
-      if (lost.has(error.code)) return forgetNas()
+      if (lost.has(error?.code)) return forgetNas()
       entry.failed = true
       image.textContent = 'Preview unavailable'
     }
@@ -848,7 +848,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       const result = entry.inspection ? { blob: entry.inspection } : await readImage(item, true, { request, nas }, job)
       if (!result.blob) throw new Error()
       const large = element('img')
-      large.src = mediaURL(result.blob, job)
+      large.src = await imageURL(result.blob, job)
       large.alt = item.name
       await large.decode()
       job.throwIfAborted()
@@ -860,7 +860,7 @@ export function bindPhotoReview({ element, icon, signal, request, projects, mac,
       }
     } catch (error) {
       if (job.aborted) return
-      if (lost.has(error.code)) return forgetNas()
+      if (lost.has(error?.code)) return forgetNas()
       note.textContent = 'Thumbnail only · Larger preview unavailable'
     }
   }

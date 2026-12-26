@@ -5,6 +5,7 @@
 * [Gramps Web](gramps/README.md) - Browse the verified tree on either private dashboard, follow relatives and keep research leads separate.
 * [Conditions](README.md#conditions-traffic-and-services) - Compare house and cabin station readings and hourly forecasts.
 * [Home Hub](README.md#home-hub) - Read [Wave Plus history](airthings/README.md), use the [projector and Homatics remotes](projector/README.md) and check the dongle's Wi-Fi traffic on localhost or private Tailscale HTTPS.
+* [Oasis Side Table](oasis/README.md) - Play patterns, edit the queue, and control drawing speed and lighting from Home Hub. Open [Oasis Control](https://app.grounded.so/) for the account library.
 
 * [Global photos plan](global-photos.md) - Start here for access, organization, albums, native editing, HEIC, RAW and video playback on the Mac and phone. Try the [sample library](README.md#try-the-photos-sample) or [offline Canon contact sheet](README.md#try-the-canon-contact-sheet-offline). Review the [Canon RAW editor trial](global-photos.md#canon-raw-editor-trial).
 * [Exploring projects and files](library-design.md) - Project map, progress, private covers, [Between projects](library-design.md#between-projects), File X-Ray and [Locations and copies](README.md#locations-and-copies).
@@ -31,7 +32,7 @@
 * [Notion, Logseq and Obsidian](knowledge-sources.md) - Approved pages, databases, graphs, vaults and attachments.
 * [Logic Pro](logic-pro.md) - Session recovery, linked media assets and listening to mixes.
 * [Local LLM](local-llm.md) - Evaluate source selection, local inference and proposal review.
-* [Home Assistant](home-assistant.md) - Map existing house endpoints to integrations. Review Cast speakers, HDHomeRun, the Aura frame and the possible Oasis side table.
+* [Home Assistant](home-assistant.md) - Map existing house endpoints to integrations. Review Cast speakers, HDHomeRun and the Aura frame.
 * [Route health and network traffic](gatus/README.md) - Run the Gatus pilot and compare visibility on the Mac, gateway, and tunnels.
 * [3D home model](../docs/3d-home.md) - Current exterior study and deferred room navigation.
 

@@ -343,7 +343,9 @@ export function bindSystems({ data, request, element, signal, research }) {
       button.setAttribute('aria-expanded', String(!panel.hidden))
     }
     if (target === right) services()
-    tree?.show(target === genealogy)
+    // Only a Genealogy selection (including its deep link) can start a
+    // Keychain sign-in. Returning to Home also calls show() above.
+    tree?.show(target === genealogy, { openSaved: target === genealogy })
     if (target === genealogy) api.refreshResearch()
   }
   for (const [i, view] of views.entries()) {

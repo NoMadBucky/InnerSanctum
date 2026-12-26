@@ -25,6 +25,7 @@ import { genealogySource, grampsStatus } from './gramps.mjs'
 import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
+import { oasisSource } from './oasis.mjs'
 import { planning } from './planning.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
 import { photoSample, samplePreviews } from './photo-samples/catalog.mjs'
@@ -78,6 +79,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
     await fetch(origin + '/house.js'), await fetch(origin + '/house.css'),
+    await fetch(origin + '/oasis.js'), await fetch(origin + '/oasis.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
     await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
     await fetch(origin + '/finance.css'),
@@ -123,7 +125,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/mac-locations.mjs', '/locations-sample.mjs', '/preview/Locations.html', '/mailbox-check.mjs', '/connect-mailbox.sh',
     '/trending', '/trending.mjs', '/canon-ranges.mjs', '/canon-ranges.test.mjs', '/canon-stream.mjs', '/canon-fixture.mjs',
     '/canon-reader.js', '/photo-samples/canon.js', '/photo-samples/canon.css', '/photo-samples/canon.html', '/preview/Canon.html',
-    '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem',
+    '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem', '/oasis', '/oasis.mjs', '/oasis.json', '/oasis/catalog.json',
     '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
     '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
     '/projector', '/projector.mjs', '/projector-tour.mjs', '/projector/loop.mjs', '/projector/controller.py', '/projector/device.py', '/device.json', '/key.pem',
@@ -155,7 +157,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/workspace/posters/barry.webp', '/preview?id=gallery:poster', '/italic.woff2']) {
     assert.equal((await fetch(origin + path)).status, 404)
   }
-  for (const path of ['/projector', '/homatics', '/indoor-air', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
+  for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
     '/genealogy', '/gramps', '/weather', '/finance', '/knowledge',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
     '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
@@ -1529,6 +1531,74 @@ test('Home Hub: missing sources, stale readings, late replies, visibility and lo
   await page.clock.fastForward(125000)
   assert.equal(reads, 4)
   assert.doesNotMatch(await page.content(), /595 ppm/)
+})
+
+test('Home Hub: Oasis opens one confirmed table and controls the queue and lighting', browserOptions, async t => {
+  const mac = '02:00:00:00:00:19', host = '192.168.1.73'
+  const calls = [], writes = []
+  let queue = [24, 630001], status = 4, bottomBrightness = 36
+  const oasis = oasisSource(null, {
+    readConfig: () => ({ mac, host, control: true }),
+    run: async url => {
+      const [command, value] = [...url.searchParams][0]
+      calls.push(command)
+      if (command === 'GETMAC') return mac
+      if (command === 'GETSTATUS') {
+        return `${status};0;225;${queue};0;100;0;0;15;120;#aabbff;0;0;200;1;0;0;1;3.74;1;0;3;${bottomBrightness};#ffffff`
+      }
+      writes.push([command, value])
+      if (command === 'ADDJOBLIST') queue.push(Number(value))
+      if (command === 'CMDSTOP') status = 2
+      if (command === 'WRIJOBLIST') queue = value.split(',').map(Number)
+      if (command === 'WRILED2') bottomBrightness = Number(value.split(';').at(-1))
+      return 'OK'
+    },
+  })
+  const { page, click, origin, grant, snapshot } = await homePage(t, { oasis })
+  assert.equal(snapshot.oasis, true)
+  assert.doesNotMatch(JSON.stringify(snapshot), /192\.168\.1\.73|02:00:00:00:00:19|630001/)
+  assert.equal((await post(origin, '/oasis', { grant, action: 'play' }, 'https://outside.example')).status, 403)
+  assert.deepEqual(calls, [])
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.locator('#expand-place').click()
+  const place = page.locator('#place'), panel = page.getByRole('dialog', { name: 'Oasis Side Table' })
+  const link = place.getByRole('link', { name: 'Open Oasis Control' })
+  assert.equal(await link.getAttribute('href'), 'https://app.grounded.so/')
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+  assert.deepEqual(calls, [])
+  await place.getByRole('button', { name: 'Oasis Side Table', exact: true }).click()
+  await panel.getByText('Drawing · Penguin', { exact: true }).waitFor()
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  assert.ok(await panel.getByRole('link', { name: 'Open Oasis Control' }).isVisible())
+  assert.deepEqual(calls, ['GETMAC', 'GETSTATUS'])
+  assert.deepEqual(writes, [])
+
+  await panel.getByLabel('Find a pattern').fill('#24')
+  await panel.getByLabel('Matching patterns').selectOption('24')
+  await click('Add to queue')
+  const list = panel.getByLabel('Queued pattern')
+  await list.locator('option').filter({ hasText: /^3\. Penguin$/ }).waitFor({ state: 'attached' })
+  await list.selectOption('1')
+  page.once('dialog', dialog => dialog.accept())
+  await click('Remove selected')
+  await list.locator('option').filter({ hasText: /^2\. Penguin$/ }).waitFor({ state: 'attached' })
+  const bottom = panel.getByRole('group', { name: 'Bottom lighting' })
+  await bottom.getByLabel('Brightness').fill('67')
+  await bottom.getByRole('button', { name: 'Apply lighting' }).click()
+  await panel.getByText(/Command sent/).waitFor()
+  assert.equal(await bottom.getByLabel('Brightness').inputValue(), '67')
+  assert.deepEqual(writes, [
+    ['ADDJOBLIST', '24'], ['CMDSTOP', ''], ['WRIJOBLIST', '24,24'], ['WRILED2', '1;0;#ffffff;3;67'],
+  ])
+  await click('Close Oasis Side Table')
+  assert.equal(await page.locator('#oasis-remote').textContent(), '')
+  await place.locator('[data-place=cabin]').click()
+  assert.ok(await place.getByRole('button', { name: 'Oasis Side Table', exact: true }).isHidden())
+  assert.ok(await link.isHidden())
+  await click('Close place')
+  await click('Lock')
+  assert.equal((await post(origin, '/oasis', { grant, action: 'status' })).status, 403)
+  assert.doesNotMatch(await page.content(), /Pattern #630001|192\.168\.1\.73|02:00:00:00:00:19/)
 })
 
 test('Home: the Orb tooltip, moving birds and lake follow playback, visibility, reduced motion and lock',
@@ -4359,7 +4429,7 @@ test('Home: Gramps sign-in is manual, branch navigation and search stay in the t
   assert.doesNotMatch(await page.content(), /June Reed|Verified Wisconsin|fixture-only/)
 })
 
-test('Home: Gramps saved sign-in is optional, shared with remembered HTTPS, and removable from either dashboard', browserOptions, async t => {
+test('Home: Gramps opens automatically on selection with a saved sign-in, shared with remembered HTTPS and removable from either dashboard', browserOptions, async t => {
   const events = []
   let value = null, now = Date.now()
   const genealogy = genealogySource({
@@ -4419,6 +4489,9 @@ test('Home: Gramps saved sign-in is optional, shared with remembered HTTPS, and 
   assert.equal(await remember.isVisible(), false)
   assert.equal(await panel.getByLabel('Gramps username').inputValue(), '')
   await local.click('Use saved sign-in')
+  await panel.getByText(/Signed in with Mac Keychain/).waitFor()
+  assert.deepEqual(events.splice(0), ['read', 'auth'])
+  await local.click('Close tree')
   await local.click('Forget sign-in')
   await panel.getByRole('button', { name: 'Cancel' }).click()
   assert.deepEqual(events, [])
@@ -4445,17 +4518,15 @@ test('Home: Gramps saved sign-in is optional, shared with remembered HTTPS, and 
   assert.doesNotMatch(JSON.stringify(snapshot), /mock-viewer|fixture-only|hidden-token|June Reed/)
   await ready()
   assert.deepEqual(events, [])
+  const opening = page.waitForResponse(res => res.url().endsWith('/genealogy') && res.request().postDataJSON().action === 'open')
   await page.locator('.system-tree').click()
-  await page.getByRole('button', { name: 'Open my tree' }).waitFor()
-  assert.deepEqual(events.splice(0), ['status'])
-  assert.equal(await page.getByLabel('Gramps password').count(), 0)
-  const opening = page.waitForResponse(res => res.url().endsWith('/genealogy'))
-  await click('Open my tree')
   const opened = await opening
   assert.deepEqual(opened.request().postDataJSON(), { grant: snapshot.grant, action: 'open' })
+  assert.equal(opened.headers()['cache-control'], 'no-store')
   assert.doesNotMatch(await opened.text(), /mock-viewer|fixture-only|hidden-token|secret-handle/)
   await page.locator('.tree-focus').getByText('June Reed').waitFor()
-  assert.deepEqual(events.splice(0), ['read', 'auth'])
+  assert.equal(await page.getByLabel('Gramps password').count(), 0)
+  assert.deepEqual(events.splice(0), ['status', 'read', 'auth'])
   for (const tab of [page, local.page]) {
     const storage = await tab.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]))
     assert.doesNotMatch(storage, /mock-viewer|fixture-only|hidden-token|June Reed/)
@@ -4472,6 +4543,108 @@ test('Home: Gramps saved sign-in is optional, shared with remembered HTTPS, and 
   assert.deepEqual(events, ['remove', 'read'])
   await page.unrouteAll({ behavior: 'wait' })
   await page.close()
+})
+
+test('Home: Gramps opens from its local shortcut, keeps a closed or expired tree private and cancels a pending open', browserOptions, async t => {
+  const actions = [], started = Promise.withResolvers(), stopped = Promise.withResolvers()
+  let pending = false
+  const genealogy = async ({ action }, signal) => {
+    actions.push(action)
+    if (action === 'status') return { saved: true }
+    assert.equal(action, 'open')
+    if (pending) {
+      started.resolve()
+      signal.addEventListener('abort', () => stopped.resolve(), { once: true })
+      await stopped.promise
+    }
+    return treeFixture()
+  }
+  genealogy.supportsKeychain = true
+  const { page, click } = await homePage(t, { genealogy, gramps: () => ({ address: 'http://127.0.0.1:5055/' }) })
+  const tree = page.locator('.system-tree'), panel = page.locator('.system-genealogy')
+  const shortcut = page.getByRole('link', { name: 'Open Genealogy' })
+  const focus = panel.locator('.tree-focus')
+  await page.evaluate(() => { location.hash = 'connection=gramps' })
+  await shortcut.waitFor()
+  assert.ok(await page.getByRole('link', { name: 'Open Gramps Web' }).isVisible())
+  assert.deepEqual(actions, [])
+  await shortcut.click()
+  await focus.waitFor()
+  await click('Whole tree')
+  assert.equal(await panel.locator('.tree-map-person').count(), treeFixture().people.length)
+  assert.deepEqual(actions.splice(0), ['status', 'open'])
+  await click('Close tree')
+  await page.getByRole('link', { name: /Gramps Web status/ }).click()
+  await shortcut.waitFor()
+  await page.locator('#go-home').click()
+  await panel.getByRole('button', { name: 'Open my tree' }).waitFor()
+  assert.equal(await focus.count(), 0)
+  assert.deepEqual(actions, [])
+  await tree.click()
+  await tree.click()
+  await focus.waitFor()
+  await page.evaluate(() => {
+    const now = Date.now
+    try {
+      // Keep the dashboard active while the tree's fixed lifetime elapses.
+      Date.now = () => now() + 8 * 60_000
+      document.dispatchEvent(new Event('scroll'))
+      Date.now = () => now() + 16 * 60_000
+      document.dispatchEvent(new Event('visibilitychange'))
+    } finally { Date.now = now }
+  })
+  await panel.getByText(/Tree closed/).waitFor()
+  assert.doesNotMatch(await page.content(), /June Reed|I0012/)
+  assert.deepEqual(actions.splice(0), ['status', 'open'])
+  pending = true
+  await tree.click()
+  await tree.click()
+  await started.promise
+  await tree.click()
+  await stopped.promise
+  assert.deepEqual(actions.splice(0), ['status', 'open'])
+  assert.doesNotMatch(await panel.textContent(), /June Reed/)
+  pending = false
+  await tree.click()
+  await focus.waitFor()
+  await click('Lock')
+  assert.doesNotMatch(await page.content(), /June Reed|Verified Wisconsin/)
+  assert.deepEqual(actions, ['status', 'open'])
+})
+
+test('Home: Gramps keeps manual sign-in and retry available when Keychain or the saved account fails', browserOptions, async t => {
+  const actions = []
+  let available = false, rejected = true
+  const genealogy = async ({ action, username, remember }) => {
+    actions.push(action ?? 'manual')
+    if (action === 'status') return available ? { saved: true } : { error: 'keychain' }
+    if (action === 'open') return rejected ? { error: 'login' } : treeFixture()
+    assert.equal(username, 'guest')
+    assert.equal(remember, undefined)
+    return treeFixture()
+  }
+  genealogy.supportsKeychain = true
+  const { page, click } = await homePage(t, { genealogy })
+  const panel = page.locator('.system-genealogy')
+  await page.locator('.system-tree').click()
+  await panel.getByText(/Couldn’t check Mac Keychain/).waitFor()
+  assert.equal(await panel.getByRole('checkbox').count(), 0)
+  available = true
+  await click('Check Keychain')
+  await panel.getByText(/Gramps rejected the saved sign-in/).waitFor()
+  assert.equal(await panel.getByLabel('Gramps password').count(), 0)
+  assert.deepEqual(actions.splice(0), ['status', 'status', 'open'])
+  await click('Sign in once')
+  await panel.getByLabel('Gramps username').fill('guest')
+  await panel.getByLabel('Gramps password').fill('fixture-only')
+  await click('Sign in to Gramps')
+  await panel.locator('.tree-focus').waitFor()
+  assert.doesNotMatch(await panel.innerText(), /Signed in with Mac Keychain/)
+  await click('Close tree')
+  rejected = false
+  await click('Open my tree')
+  await panel.getByText(/Signed in with Mac Keychain/).waitFor()
+  assert.deepEqual(actions, ['manual', 'open'])
 })
 
 test('Home: verified ancestry starts with the private match and asks instead of guessing when ambiguous or missing', browserOptions, async t => {
@@ -7692,6 +7865,51 @@ test('Photo review: a passive Mac listing uses private temporary IDs and retires
     await click('Lock')
     assert.doesNotMatch(await page.content(), /Poppy\.png|Unsupported.raf/)
   })
+
+test('Photo review: Mac SVGs render in the queue and hide exact copies after review', browserOptions, async t => {
+  const { library, write } = sampleMac(t)
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="360"><title>Lake A</title>' +
+    '<rect width="1080" height="360" fill="teal"/></svg>'
+  write('Downloads/Map.svg', svg)
+  write('Downloads/Copy/Map.svg', svg)
+  write('Downloads/Revision.svg', svg.replace('Lake A', 'Lake B'))
+  write('Downloads/Broken.svg', 'Unreadable picture')
+  const { origin, grant, page, click } = await homePage(t, { library })
+  await page.locator('#recent-files button').first().waitFor()
+  const listing = await (await post(origin, '/library', { grant, view: 'images' })).json()
+  const row = listing.items.find(item => item.path === 'Downloads/Map.svg')
+  assert.ok(row.preview)
+  assert.equal((await post(origin, '/library/preview', { grant, id: row.id, thumbnail: true })).status, 404)
+
+  await page.locator('#open-review').click()
+  const grid = page.locator('#review-grid'), detail = page.locator('#review-detail')
+  const downloads = page.locator('#review-places button').filter({ hasText: 'Mac · Downloads' })
+  await downloads.waitFor()
+  await grid.getByText('Loading…', { exact: true }).first().waitFor({ state: 'hidden' })
+  await downloads.click()
+  const copies = grid.locator('button').filter({ hasText: 'Map.svg' })
+  assert.equal(await grid.locator('img').count(), 3, await grid.innerText())
+  assert.equal(await copies.count(), 2)
+  assert.equal(await copies.first().locator('img').evaluate(img => img.naturalWidth), 540)
+  await copies.first().click()
+  await click('Open Map.svg')
+  await page.locator('#review-body small').getByText(/1080 × 360 displayed/).waitFor()
+  assert.match(await page.locator('#review-body img').getAttribute('src'), /^data:image\/svg\+xml;base64,/)
+  await click('Close photo review dialog')
+  await click('Mark reviewed')
+  await page.locator('#review-results').getByText(/1 duplicate hidden/).waitFor()
+  assert.equal(await copies.count(), 0)
+
+  await grid.getByText('Revision.svg').click()
+  await click('Mark integrated')
+  await grid.getByText('Broken.svg').click()
+  await detail.getByText('Preview unavailable', { exact: true }).waitFor()
+  assert.ok(await detail.getByRole('button', { name: 'Mark reviewed' }).isDisabled())
+  assert.ok(await detail.getByRole('button', { name: 'Mark integrated' }).isDisabled())
+  await page.locator('#review-save-note').getByText('Autosaved privately.').waitFor()
+  await click('Show album picks')
+  await grid.getByText('Revision.svg').waitFor()
+})
 
 test('Photo review: search a large catalog locally, keep previews bounded and discard a pending batch on replacement',
   { ...browserOptions, timeout: 60000 }, async t => {

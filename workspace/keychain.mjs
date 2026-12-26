@@ -37,7 +37,7 @@ export function passwordItem(service, account, format, failure = unavailable) {
 }
 
 // One add-only item in this Mac user's file-based login Keychain. A presence
-// check omits -w so opening a panel never retrieves the stored password.
+// check omits -w. Only read() retrieves the stored password.
 export function loginPasswordItem(service, account, run = security) {
   const file = join(homedir(), 'Library/Keychains/login.keychain-db')
   const item = ['-s', service, '-a', account]

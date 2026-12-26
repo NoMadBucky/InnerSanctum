@@ -39,8 +39,8 @@ function visibleImages(index, aliases) {
   return index.imageList
 }
 
-export function canThumbnailImage({ format, size }) {
-  return format?.kind === 'image' && !!format.type && format.type !== 'image/svg+xml'
+export function canThumbnailImage({ format, size }, review = false) {
+  return format?.kind === 'image' && !!format.type && (review || format.type !== 'image/svg+xml')
     && size > 0 && size <= format.limit
 }
 
@@ -50,7 +50,7 @@ function image(record) {
   // This occurrence can carry review decisions across scans. Only the
   // temporary ID resolves a file; the private X-Ray key has a separate domain.
   const reviewKey = hash('sha256', `photo-review:mac:v1\0${path}\0${stamp}`)
-  return { id, reviewKey, name, path, ...(alias ? { alias } : {}), size, modified, preview: canThumbnailImage(record) }
+  return { id, reviewKey, name, path, ...(alias ? { alias } : {}), size, modified, preview: canThumbnailImage(record, true) }
 }
 
 export function macImages(index, input, aliases) {

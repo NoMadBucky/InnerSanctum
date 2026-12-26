@@ -215,16 +215,22 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         : 'Find projects by component, operating requirement or shared location. Dates come from the registry.'
       index()
     } else if (item === gramps) {
-      intro.textContent = 'Gramps Web runs on the host Mac. The full app has its own sign-in and stays signed in when you lock this dashboard.'
+      intro.textContent = (data.genealogyKeychain ? 'Open Genealogy to use your saved Mac Keychain sign-in. ' : '') +
+        'The full Gramps Web app runs on the Mac. It has its own sign-in and stays signed in when you lock this dashboard.'
       const status = element('p')
       status.role = 'status'
       const link = element('a')
       const refresh = element('button', 'Check again')
       refresh.className = 'text-button'
       refresh.prepend(icon('reload'))
-      results.replaceChildren(status, link, refresh)
+      const tree = element('a', 'Open Genealogy')
+      tree.href = '#genealogy'
+      const actions = element('div')
+      actions.className = 'connection-links'
+      actions.append(tree, link, refresh)
+      results.replaceChildren(status, actions)
       refresh.onclick = async () => {
-        refresh.disabled = link.hidden = true
+        refresh.disabled = tree.hidden = link.hidden = true
         link.removeAttribute('href')
         status.textContent = 'Checking Gramps Web…'
         try {
@@ -236,10 +242,8 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
             link.href = address
             link.target = '_blank'
             link.rel = 'noopener noreferrer'
-          } else if (data.genealogy) {
-            link.textContent = 'Open Genealogy'
-            link.href = '#genealogy'
           }
+          tree.hidden = !data.genealogy
           link.hidden = !link.hasAttribute('href')
           status.textContent = 'Gramps Web is available on the host Mac.'
         } catch {

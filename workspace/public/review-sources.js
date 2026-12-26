@@ -1,4 +1,4 @@
-import { describePhoto, studioPhoto } from './photo-files.js'
+import { describePhoto, displayCopy, studioPhoto } from './photo-files.js'
 import { photoMetadata } from './photo-metadata.js'
 import { maxRecords } from './photo-progress.js'
 
@@ -155,14 +155,17 @@ export async function readImage(item, large, { request, nas }, signal) {
   if (item.local) return { blob: large ? await item.open?.(signal) : item.thumb }
   if (!item.nas) {
     const response = await request('/library/preview', { id: item.id, thumbnail: !large, ...(!large && { review: true }) }, signal)
-    if (!response.ok || !/^image\/(?:png|jpeg|webp|gif|bmp|avif|x-icon)$/.test(response.headers.get('Content-Type'))) return {}
+    const type = response.headers.get('Content-Type')
+    const svg = item.format === 'SVG' && type === 'image/svg+xml'
+    if (!response.ok || (!svg && !/^image\/(?:png|jpeg|webp|gif|bmp|avif|x-icon)$/.test(type))) return {}
     const blob = await response.blob()
     signal.throwIfAborted()
     // Mac ImageIO renditions have their own dimensions. Never report those
     // as source metadata. Only parse supported byte-for-byte originals.
     const meta = large && ['JPG', 'JPEG', 'JFIF', 'PNG', 'WEBP'].includes(item.format)
       ? await photoMetadata(blob, signal) : undefined
-    return { blob, meta, match: await copyKey(response.headers.get('X-Image-SHA256')) }
+    const preview = svg && !large ? await displayCopy({ blob, meta: {} }, signal) : blob
+    return { blob: preview, meta, match: await copyKey(response.headers.get('X-Image-SHA256')) }
   }
   if (item.space) {
     const { image } = nasResult(await nas.picture(item.id, large ? 'xl' : 'sm', signal), signal)

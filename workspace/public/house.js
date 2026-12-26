@@ -18,7 +18,7 @@ const families = [
   [/^nest[- ]hello(?:[- ]|$)/i, 'Nest Hello', 'Google account', 'Review doorbell events separately from camera access.'],
   [/^nest[- ]connect(?:[- ]|$)/i, 'Nest Connect', 'Bridge', 'Network status does not indicate lock state.'],
   [/^typhur\b.*air fryer/i, 'Typhur air fryer', 'Vendor app', 'Keep heat and start controls on the appliance.'],
-  [/^oasis[- ](?:mini|side|table|control)\b|^ST\d{9}$/i, 'Possible Oasis table', 'Confirm model', 'Compare the label with the Oasis app. Leave movement and lighting unchanged.'],
+  [/^oasis[- ](?:mini|side|table|control)\b|^ST\d{9}$/i, 'Possible Oasis table', 'Confirm model', 'Compare the label in Oasis Control before binding a table.'],
   [/^wemo(?:[- ]|$)/i, 'WeMo', 'Confirm model', 'Identify the connected load before considering controls.'],
 ]
 
@@ -36,7 +36,7 @@ export function gatewayHints(devices) {
   })
 }
 
-export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector }) {
+export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis }) {
   const cover = document.getElementById('expand-place')
   const scene = document.getElementById('place')
   const detail = scene.querySelector('.place-detail')
@@ -97,6 +97,16 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       row.append(button)
     }
   }
+  if (oasis) {
+    const row = group('house-remotes')
+    const button = action('', oasis.open, 'levels')
+    const text = element('span')
+    text.append(element('strong', 'Oasis Side Table'), element('small', 'Sand patterns & lighting'))
+    button.className = 'pj-launch'
+    button.setAttribute('aria-label', 'Oasis Side Table')
+    button.append(text)
+    row.append(button)
+  }
   const outside = element('strong'), station = element('small')
   const count = element('strong'), lastCheck = element('small')
   if (data.weather || data.networkDevices) {
@@ -135,6 +145,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   if (air) connected.append(entry('Wave Plus', 'Bluetooth · Read only', 'The Mac checks every 5 minutes while awake and keeps 7 days.'))
   if (homatics) connected.append(entry('Homatics Dongle Q', 'Paired · Streaming', 'Android TV Remote and Google Cast · Status on open.'))
   if (projector) connected.append(entry('Projector', 'Paired · Display', 'Android TV Remote and Google Cast · Status on open.'))
+  if (oasis) connected.append(entry('Oasis Side Table', 'Local · Sand art', 'Status on open. Controls use the table confirmed on the Mac.'))
   if (data.networkDevices) connected.append(entry('Gateway', 'Local · Read only', 'Device list on sign-in. Traffic sampling starts on request.'))
   if (data.weather) connected.append(entry('Outdoor weather', 'Regional · Read only', 'Nearby NWS station and Open-Meteo forecast.'))
   sources.append(element('h3', 'Data sources'), connected)

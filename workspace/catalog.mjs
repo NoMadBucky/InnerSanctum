@@ -33,6 +33,7 @@ const documents = [
   ['workspace/logic-pro.md', 'Logic Pro projects and recordings'],
   ['workspace/local-llm.md', 'Local LLM integration for Inner Sanctum'],
   ['workspace/home-assistant.md', 'Home Assistant'],
+  ['workspace/oasis/README.md', 'Oasis Side Table setup'],
   ['docs/3d-home.md', '3D home model'],
   ['docs/home-design.md', 'Designing Home'],
   ['docs/subkey-storage.md', 'Subkey storage review'],

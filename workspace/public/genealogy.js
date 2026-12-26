@@ -495,7 +495,7 @@ function wholeTree({ element, people, families, start, name, choose, expand, sig
   return { root, select, enlarge, focus: () => nodes[selected].card.focus({ preventScroll: true }) }
 }
 
-function familyView({ element, tree, clear, totals, related, signal }) {
+function familyView({ element, tree, clear, totals, related, signal, fromKeychain }) {
   const { people, families } = tree
   const view = element('div')
   for (const [label, count] of [['People', people.length], ['Families', families.length], ['Sources', tree.sources], ['Citations', tree.citations]]) {
@@ -508,7 +508,8 @@ function familyView({ element, tree, clear, totals, related, signal }) {
   close.onclick = () => clear('', true)
   const tools = element('div')
   tools.className = 'tree-tools'
-  tools.append(element('small', `Read-only · Loaded ${new Date(tree.checked).toLocaleTimeString()} · Closes after 15 minutes`), close)
+  const source = fromKeychain ? 'Signed in with Mac Keychain · ' : ''
+  tools.append(element('small', `${source}Read-only · Loaded ${new Date(tree.checked).toLocaleTimeString()} · Closes after 15 minutes`), close)
   if (!people.length) {
     view.append(element('p', 'No people visible to this Gramps account.'), tools)
     return view
@@ -1017,24 +1018,28 @@ export function genealogyPanel({ element, data, request, signal }) {
   remember.type = 'checkbox'
   remember.autocomplete = 'off'
   const note = element('span', 'Remember in Mac Keychain')
-  note.append(element('small', 'Anyone with either dashboard unlocked, including remembered browsers, can open this tree.'))
+  note.append(element('small', 'Genealogy will open this tree automatically on either unlocked dashboard, including remembered browsers.'))
   choice.append(remember, note)
   const submit = element('button', 'Sign in to Gramps')
   submit.className = 'primary'
   const controls = element('div'), status = element('small')
   status.role = 'status'
   form.append(choice, submit)
-  let job, timer, expires, saved, visible, visit
+  let job, timer, expires, saved, visit
   function cancel() {
+    const checking = controls.hidden
     job?.abort()
     job = undefined
     form.reset()
+    controls.hidden = false
     controls.inert = false
     status.textContent = ''
+    if (checking) entry()
   }
-  function entry(message = '', focus = false, mode = saved ? 'saved' : 'manual') {
+  function entry(message = '', focus = false, mode) {
     form.reset()
     controls.replaceChildren()
+    controls.hidden = false
     controls.inert = false
     status.textContent = message
     const actions = element('div')
@@ -1049,15 +1054,19 @@ export function genealogyPanel({ element, data, request, signal }) {
       controls.append(element('p', 'Remove this Gramps sign-in from Mac Keychain? Trees already open in other tabs stay visible until closed, locked or expired.'))
       button('Cancel', () => entry('', true))
       button('Forget on both dashboards', () => run('forget'))
-    } else if (mode === 'saved') {
-      controls.append(element('p', 'Your Gramps sign-in is saved in Mac Keychain.'))
+    } else if (mode !== 'manual' && saved) {
+      controls.append(element('p', 'Your Gramps sign-in is saved in Mac Keychain. You can also use another account for one visit.'))
       button('Open my tree', () => run('open'), true)
       button('Sign in once', () => entry('', true, 'manual'))
       button('Forget sign-in', () => entry('', true, 'forget'))
+    } else if (mode !== 'manual' && data.genealogyKeychain && saved === undefined) {
+      button('Check Keychain', () => run('status'), true)
+      button('Sign in once', () => entry('', true, 'manual'))
     } else {
       choice.hidden = !data.genealogyKeychain || saved !== false
       controls.append(form)
-      if (saved) button('Use saved sign-in', () => entry('', true))
+      if (saved) button('Use saved sign-in', () => run('open'))
+      else if (data.genealogyKeychain && saved === undefined) button('Check Keychain', () => run('status'))
     }
     if (actions.childElementCount) controls.append(actions)
     if (focus) controls.querySelector('input, button')?.focus()
@@ -1083,13 +1092,13 @@ export function genealogyPanel({ element, data, request, signal }) {
     }
   }
   const expired = 'Tree closed. Open it again for a fresh copy.'
-  function open(tree) {
+  function open(tree, fromKeychain = false) {
     visit = new AbortController()
-    body.replaceChildren(familyView({ element, tree, clear, totals, related, signal: visit.signal }))
+    body.replaceChildren(familyView({ element, tree, clear, totals, related, signal: visit.signal, fromKeychain }))
     if (tree.save) {
       saved = tree.save === 'unconfirmed' ? undefined : true
       status.textContent = ({
-        saved: 'Sign-in saved in Mac Keychain. Next time, choose Open my tree.',
+        saved: 'Sign-in saved in Mac Keychain. Next time, Genealogy will open your tree automatically.',
         exists: 'An existing sign-in was kept. This visit uses the details you just entered.',
         unconfirmed: 'Tree opened. Couldn’t confirm the Keychain save. Reopen Genealogy to check.',
       })[tree.save]
@@ -1106,25 +1115,32 @@ export function genealogyPanel({ element, data, request, signal }) {
     if (job || signal.aborted) return
     const controller = new AbortController()
     job = controller
-    if (action === 'status') controls.replaceChildren()
+    const automatic = action === 'status'
+    controls.hidden = automatic
     controls.inert = true
-    status.textContent = action === 'status' ? 'Checking for a saved sign-in…'
-      : action === 'forget' ? 'Removing the saved sign-in…' : 'Checking the tree on the Mac…'
-    try {
-      const pending = request('/genealogy', action === 'manual'
-        ? { username: user.value.trim(), password: password.value, ...(!choice.hidden && remember.checked && { remember: true }) }
-        : { action, ...(action === 'forget' && { confirm: true }) }, controller.signal)
+    async function send(fields) {
+      const pending = request('/genealogy', fields, controller.signal)
       password.value = ''
       const response = await pending
       if (!response.ok) throw new Error()
       const result = await response.json()
-      if (controller.signal.aborted) return
-      if (action === 'status') {
-        if (typeof result.saved !== 'boolean') throw new Error()
-        saved = result.saved
-        entry()
-        return
+      controller.signal.throwIfAborted()
+      return result
+    }
+    try {
+      if (automatic) {
+        status.textContent = 'Checking Mac Keychain…'
+        const info = await send({ action: 'status' })
+        if (typeof info.saved !== 'boolean') throw new Error()
+        saved = info.saved
+        if (!saved) return entry()
+        action = 'open'
       }
+      status.textContent = action === 'open' ? 'Opening your tree with Mac Keychain…'
+        : action === 'forget' ? 'Removing the saved sign-in…' : 'Checking the tree on the Mac…'
+      const result = await send(action === 'manual'
+        ? { username: user.value.trim(), password: password.value, ...(!choice.hidden && remember.checked && { remember: true }) }
+        : { action, ...(action === 'forget' && { confirm: true }) })
       if (action === 'forget') {
         if (result.saved !== false) throw new Error()
         saved = false
@@ -1137,7 +1153,7 @@ export function genealogyPanel({ element, data, request, signal }) {
         return
       }
       if (result.error) {
-        status.textContent = ({
+        const message = ({
           login: action === 'open' ? 'Gramps rejected the saved sign-in. Choose Forget sign-in to save new details.'
             : 'Gramps could not sign you in. Check your Gramps username and password.',
           keychain: 'Couldn’t read Mac Keychain. Try again or choose Sign in once.',
@@ -1145,10 +1161,13 @@ export function genealogyPanel({ element, data, request, signal }) {
           tree: 'The active tree does not match the verified tree. No records loaded.',
           limit: 'This tree exceeds the dashboard limit of 5,000 people or families. Open Gramps Web on the Mac.',
         })[result.error] ?? 'Unable to open this tree.'
+        if (action === 'open') entry(message)
+        else status.textContent = message
         return
       }
       form.reset()
-      open(result)
+      open(result, action === 'open')
+      if (automatic) return
       const target = body.querySelector('.tree-focus') ?? body.querySelector('input[type=search], .tree-tools button')
       target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'nearest' })
@@ -1156,13 +1175,16 @@ export function genealogyPanel({ element, data, request, signal }) {
       if (controller.signal.aborted) return
       if (action === 'status') {
         saved = undefined
-        entry('Couldn’t check Mac Keychain. Sign in once or reopen Genealogy to try again.')
+        entry('Couldn’t check Mac Keychain. Sign in once or try again.', false, 'manual')
       } else if (action === 'forget') {
         entry('Couldn’t confirm removal. Reopen Genealogy to check before trying again.', true)
+      } else if (action === 'open') {
+        entry('Tree unavailable. Check Gramps Web on the Mac and try again.')
       } else status.textContent = 'Tree unavailable. Check Gramps Web on the Mac and try again.'
     } finally {
       if (controller === job) {
         password.value = ''
+        controls.hidden = false
         controls.inert = false
         job = undefined
       }
@@ -1182,16 +1204,15 @@ export function genealogyPanel({ element, data, request, signal }) {
   })
   clear()
   if (data.sampleTree) open(data.sampleTree)
-  function show(active) {
+  function show(active, { openSaved = false } = {}) {
     if (!active) {
       visit?.signal.dispatchEvent(new Event('deactivate'))
       cancel()
     }
     else {
       checkExpiry()
-      if (!visible && !expires && data.genealogyKeychain && !data.sampleTree) run('status')
+      if (openSaved && !expires && data.genealogy && data.genealogyKeychain && !data.sampleTree) run('status')
     }
-    visible = active
   }
   return { banner, panel, related, show }
 }

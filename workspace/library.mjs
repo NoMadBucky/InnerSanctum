@@ -213,17 +213,19 @@ export function createLibrary(home = homedir()) {
   function images(input, aliases) {
     return macImages(current, input, aliases)
   }
-  async function preview({ id, page = 1, pdfText = false, thumbnail = false }, signal, ownerSignal) {
+  async function preview({ id, page = 1, pdfText = false, thumbnail = false, review = false }, signal, ownerSignal) {
     const record = current?.byID.get(id)
     if (!record?.format?.type || !Number.isSafeInteger(page) || page < 1 || page > 100_000) return null
     const { path, stamp, format, size } = record
     const { limit } = format
     if (size > limit || (format.mode !== 'pdf' && (page !== 1 || pdfText)) || typeof pdfText !== 'boolean') return null
-    const imageThumbnail = thumbnail && canThumbnailImage(record)
+    const imageThumbnail = thumbnail && canThumbnailImage(record, review === true)
     if (typeof thumbnail !== 'boolean' || (thumbnail && (pdfText || page !== 1 ||
         (!imageThumbnail && format.mode !== 'pdf')))) return null
-    const mode = pdfText ? 'pdf-text' : imageThumbnail ? 'image' : format.mode
-    const type = pdfText ? 'text/plain' : thumbnail ? 'image/png' : format.type
+    // Review renders SVG tiles in the browser from checked original bytes.
+    const svgThumbnail = imageThumbnail && format.type === 'image/svg+xml'
+    const mode = pdfText ? 'pdf-text' : imageThumbnail && !svgThumbnail ? 'image' : format.mode
+    const type = pdfText ? 'text/plain' : thumbnail && !svgThumbnail ? 'image/png' : format.type
     const owner = imageThumbnail && ownerSignal instanceof AbortSignal ? ownerSignal : undefined
     if (owner && (owner.aborted || signal?.aborted)) return null
     if (reading >= 5) throw new Error('Busy')
@@ -239,8 +241,13 @@ export function createLibrary(home = homedir()) {
       let content = await worker({ home, roots, mode, path, stamp, page, limit, thumbnail },
         signal, thumbnail ? 4 * MB : limit + 1024)
       if (!content.length || (owner && signal.aborted) || current?.byID.get(id) !== record) return null
-      const fingerprint = imageThumbnail ? { sha256: content.subarray(0, 32).toString('hex') } : {}
-      if (imageThumbnail) content = content.subarray(32)
+      let fingerprint = {}
+      if (svgThumbnail) {
+        fingerprint = { sha256: hash('sha256', content) }
+      } else if (imageThumbnail) {
+        fingerprint = { sha256: content.subarray(0, 32).toString('hex') }
+        content = content.subarray(32)
+      }
       let pages = 1
       if (mode === 'pdf' || mode === 'image') {
         const split = content.indexOf(10)

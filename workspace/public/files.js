@@ -1,3 +1,4 @@
+import { imageURL } from './photo-files.js'
 import { fileXRay } from './xray.js'
 
 const $ = selector => document.querySelector(selector)
@@ -7,22 +8,6 @@ const date = value => new Date(value).toLocaleDateString(undefined, { year: 'num
 function size(bytes) {
   const unit = Math.min(4, Math.floor(Math.log2(Math.max(1, bytes)) / 10))
   return `${Number((bytes / 1024 ** unit).toFixed(1))} ${['B', 'KB', 'MB', 'GB', 'TB'][unit]}`
-}
-
-// Never navigate to file contents. In particular, SVG is rendered as an
-// image with an opaque data origin, never as a same-origin blob document.
-function imageURL(blob, signal) {
-  if (blob.type === 'image/svg+xml') {
-    const reader = new FileReader()
-    return new Promise((resolve, reject) => {
-      reader.onload = () => resolve(reader.result)
-      reader.onerror = reject
-      reader.readAsDataURL(blob)
-    })
-  }
-  const url = URL.createObjectURL(blob)
-  signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
-  return url
 }
 
 // Browser-only faces: each card uses a distinct family, independent of the

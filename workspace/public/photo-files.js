@@ -85,18 +85,33 @@ export function mediaURL(blob, signal) {
   return url
 }
 
+// Display SVG only as an image with an opaque data origin.
+export async function imageURL(blob, signal) {
+  if (blob.type !== 'image/svg+xml') return mediaURL(blob, signal)
+  signal.throwIfAborted()
+  const url = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+  signal.throwIfAborted()
+  return url
+}
+
 export function stopMovie(video) {
   video.pause()
   video.removeAttribute('src')
   video.load()
 }
 
-// Only two files are processed at a time. Keep small display copies for
-// the contact sheet; release each full-size decoder before opening another.
-async function displayCopy(item, job, edge = 540) {
+// Keep small display copies for the contact sheet and release the source
+// decoder after each conversion.
+export async function displayCopy(item, job, edge = 540) {
   job.throwIfAborted()
   const media = document.createElement(item.video ? 'video' : 'img')
-  const url = URL.createObjectURL(item.blob)
+  const svg = item.blob.type === 'image/svg+xml'
+  const url = svg ? await imageURL(item.blob, job) : URL.createObjectURL(item.blob)
   try {
     await new Promise((resolve, reject) => {
       const finish = callback => () => {
@@ -104,7 +119,7 @@ async function displayCopy(item, job, edge = 540) {
         job.removeEventListener('abort', fail)
         callback()
       }
-      const fail = finish(reject)
+      const fail = finish(() => reject(new Error('Could not load media')))
       const timer = setTimeout(fail, item.video ? 6000 : 12000)
       job.addEventListener('abort', fail, { once: true })
       media.onerror = fail
@@ -155,7 +170,7 @@ async function displayCopy(item, job, edge = 540) {
     media.onerror = media.onload = media.onloadedmetadata = media.onseeked = null
     if (item.video) stopMovie(media)
     else media.removeAttribute('src')
-    URL.revokeObjectURL(url)
+    if (!svg) URL.revokeObjectURL(url)
   }
 }
 

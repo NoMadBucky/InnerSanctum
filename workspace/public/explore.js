@@ -269,7 +269,9 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     if (tasks) card('Tasks', 'star', '#tasks', 'Personal and work tasks. Editing follows each store’s permissions.')
     card('Planning', 'calendar', '#overview', 'Project plans, highlighted tasks and saved next steps.')
     if (data.calendar) card('Calendar', 'calendar', '#ahead', 'Upcoming events and planning dates.')
-    if (data.genealogy) card('Genealogy', 'nodes', '#genealogy', 'Explore the family tree with a separate Gramps sign-in. Read-only.')
+    if (data.genealogy) card('Genealogy', 'nodes', '#genealogy', data.genealogyKeychain
+      ? 'Explore the read-only family tree. Genealogy uses your saved Mac Keychain sign-in when available.'
+      : 'Sign in to Gramps to explore the read-only family tree.')
     else if (data.gramps) card('Gramps Web', 'nodes', '#connection=gramps', 'Genealogy and family tree research on this Mac.')
     if (data.weather) card('Conditions', 'home', '#conditions', 'Station observations and hourly forecasts for the house and cabin.')
     if (data.mailbox) card('Inbox', 'envelope', () => homeSection($('#inbox-panel')), 'Recent message headers on Home. Read-only.')

@@ -128,10 +128,12 @@ it, then select it again to collapse it.
   sessions and successful route checks each answer different questions.
   There is no NAS package inventory.
 - **Genealogy** (`/#genealogy`) opens the
-  [verified tree](gramps/README.md) on either private dashboard. Sign in
-  with Gramps. Optionally select **Remember in Mac Keychain** before
-  signing in. Then **Open my tree** works in any unlocked tab, including
-  remembered browsers. **Close tree → Forget sign-in** removes the login
+  [verified tree](gramps/README.md) on either private dashboard. Selecting
+  Genealogy uses your saved Gramps sign-in automatically. To save one, select
+  **Remember in Mac Keychain** when you sign in. Anyone with an unlocked
+  dashboard, including a remembered browser, can then open the tree.
+  **Close tree → Sign in once** uses a different account for a single visit.
+  **Close tree → Forget sign-in** removes the login
   from both dashboards. The diagram opens on your matching record.
   Select **Browse** for the furthest generation and filter by parent.
   **Earliest birth** jumps to the earliest dated ancestor. Choose any
@@ -141,9 +143,9 @@ it, then select it again to collapse it.
   clears this tab's copy. It also clears on lock, reload or after 15 minutes.
   **Open research** lists matching areas and open Personal tasks while
   the tree is closed. Leads never contribute to the diagram or counts.
-  **Gramps Web status** checks the service on the Mac. From there, use
-  **Open Genealogy** over Tailscale or **Open Gramps Web** on localhost
-  for the separate application.
+  **Gramps Web status** checks the service on the Mac. **Open Genealogy**
+  returns to the dashboard tree. On localhost, **Open Gramps Web** opens
+  the separate application, which manages its own sign-in.
 
 The [weather reader](weather.mjs) checks Madison (KMSN) and Eagle River
 (KEGV) for regional observations. [Open-Meteo](https://open-meteo.com/)
@@ -164,8 +166,8 @@ sample weather. Append `--genealogy` to open the tree first.
 ### Home Hub
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
-to the private Tailscale address. Home Hub starts here when Homatics or
-Wave Plus is configured. Both dashboards use the Mac's pairings, gateway
+to the private Tailscale address. Home Hub starts here when Homatics,
+Wave Plus or Oasis is configured. Both dashboards use the Mac's pairings, gateway
 and saved readings. No pairing or Bluetooth permission is needed on a phone.
 
 - Choose **Temperature**, **Humidity**, **CO₂** or **Radon · 24 h** to open
@@ -178,6 +180,10 @@ and saved readings. No pairing or Bluetooth permission is needed on a phone.
   every app and local transfer on that device. Use **Projector remote**
   for the display, HDMI and picture controls. Opening a remote reads
   status. The overview sends no keys and starts no bandwidth sampling.
+- **Oasis Side Table** opens [the local sand table remote](oasis/README.md)
+  for playback, the pattern queue, drawing speed and lighting. **Open
+  Oasis Control** in the house details or the remote opens the official
+  web app.
 - **Outside** selects the house in Conditions. **Network** opens the
   gateway list. Both share the dashboard's existing checks.
 - **Devices & plans** lists the configured sources. **Other devices to

@@ -17,6 +17,7 @@ import { FinanceRateLimit, dashboardFinance } from './finance.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
 import { networkDeviceSource } from './network-devices.mjs'
+import { oasisSource } from './oasis.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
@@ -45,6 +46,8 @@ const assets = new Map([
   ['/house.css', ['text/css', read('public/house.css')]],
   ['/airthings.js', ['text/javascript', read('public/airthings.js')]],
   ['/airthings.css', ['text/css', read('public/airthings.css')]],
+  ['/oasis.js', ['text/javascript', read('public/oasis.js')]],
+  ['/oasis.css', ['text/css', read('public/oasis.css')]],
   ['/projector.js', ['text/javascript', read('public/projector.js')]],
   ['/projector-commands.js', ['text/javascript', read('public/projector-commands.js')]],
   ['/projector.css', ['text/css', read('public/projector.css')]],
@@ -139,7 +142,7 @@ async function body(request, limit = 65_536) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
-  '/projector', '/homatics', '/indoor-air',
+  '/projector', '/homatics', '/indoor-air', '/oasis',
   '/weather', '/genealogy', '/finance', '/knowledge',
   '/containers', '/network-devices', '/route-health', '/gramps', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress', '/tasks', '/universe',
@@ -206,7 +209,7 @@ function placeArtwork(directory) {
   return { images, house, views }
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector, homatics, airthings,
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, chat, containers, projector, homatics, airthings, oasis,
   networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
@@ -244,7 +247,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     const session = grants.get(headers['x-workspace-grant'])
     if (!session || session.expires <= Date.now()) throw new Denied()
   }
-  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : undefined)
+  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : url === '/oasis' ? 2048 : undefined)
   response.setHeader('Content-Type', 'application/json')
   if (privateRoutes.has(url)) {
     const { grant, id } = input
@@ -263,7 +266,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       },
     })
     if (['/containers', '/network-devices', '/route-health', '/gramps', '/genealogy', '/weather', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
-      '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air', '/finance', '/knowledge'].includes(url)) {
+       '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air', '/oasis', '/finance', '/knowledge'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -279,6 +282,12 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           const history = await airthings(input.view)
           check()
           return response.writeHead(200).end(JSON.stringify(history))
+        }
+        if (url === '/oasis') {
+          if (!oasis) return response.writeHead(404).end()
+          const reply = await oasis(input, job)
+          check()
+          return response.writeHead(reply.status).end(JSON.stringify(reply.result))
         }
         if (url === '/projector' || url === '/homatics') {
           const remote = url === '/projector' ? projector : homatics
@@ -503,6 +512,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     projector: projector ? { wake: projector.wake, tour: projector.tour, winter: projector.winter } : undefined,
     homatics: homatics ? { traffic: !!networkDevices?.lan?.wifi } : undefined,
     airthings: airthings ? true : undefined,
+    oasis: oasis?.available() ? true : undefined,
     genealogy: !!genealogy, genealogyKeychain: !!genealogy?.supportsKeychain,
     verifiedTree: genealogy || gramps ? verifiedTree : undefined, weather: !!weather,
     bluesky: !!bluesky, reading: !!reading, trending: !!trending, mailbox: !!mailbox, blueskyLinks, suggestions,
@@ -565,7 +575,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     throw new Error('Usage: node workspace/server.mjs [--tailscale <full-magicdns-name>]')
   }
   const sources = { artworkDirectory: join(homedir(), 'Library/Application Support/Inner Sanctum Artwork'),
-    projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(),
+    projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(), oasis: oasisSource(directory),
     finance: dashboardFinance(directory, name), knowledge: knowledgeSource(directory),
     gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),

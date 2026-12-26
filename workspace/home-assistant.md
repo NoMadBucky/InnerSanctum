@@ -58,6 +58,7 @@ would need its own approved identities and connections.
 | [Airthings Wave Plus](airthings/README.md) | `/indoor-air` reads the last saved sample or seven days of local history. The Mac reads the confirmed monitor over Bluetooth every five minutes while awake. | [Airthings BLE](https://www.home-assistant.io/integrations/airthings_ble/) supports the model. Keep one collector in charge. Check active Bluetooth range and preserve the existing connectivity mode. SmartLink and continuous Bluetooth are mutually exclusive. |
 | [Living room projector](projector/README.md) | `/projector` uses its own Android TV Remote pairing and Cast receiver. Keep input, picture, Ethernet wake and SimLake here. | [Android TV Remote](https://www.home-assistant.io/integrations/androidtv_remote/) for power, app and keys; [Google Cast](https://www.home-assistant.io/integrations/cast/) for available media state. Validate each feature individually. |
 | [Homatics Dongle Q](projector/README.md#homatics-dongle-q) | `/homatics` uses a second pairing and receiver. Status can identify a foreground app. Open **Homatics Wi-Fi** for separate upload and download intervals. | Use separate Remote and Cast entities for the dongle. Netflix can appear as the active app even when playback commands and titles are unavailable. Keep the physical remote. |
+| [Oasis Side Table](oasis/README.md) | `/oasis` uses the owner-confirmed table’s LAN address for playback, queue, drawing, and lighting. The remote is available once the Mac binding is configured. | [Oasis Control](https://github.com/natekspencer/ha-oasis-control) supports HTTP, Bluetooth, and optional cloud access. Inner Sanctum’s direct connection does not require Home Assistant. |
 | [Gateway](network-devices.mjs) | `/network-devices` reads the device list and optional WAN/LAN counters. Homatics traffic uses one connected Wi-Fi client. A shared Ethernet port cannot identify one device. | Preserve the gateway reader until equivalent per-client measurements are verified. [UPnP/IGD](https://www.home-assistant.io/integrations/upnp/) provides gateway statistics; these do not establish per-client support. |
 | [Outdoor conditions](README.md#conditions-traffic-and-services) | `/weather` supplies regional station observations and forecasts. A station and an indoor monitor measure different environments. | Reuse Conditions unless a property-specific sensor adds coverage. Keep indoor data local. |
 
@@ -152,13 +153,9 @@ in the vendor app.
 
 **Oasis side table:** one network name fits the `ST` plus nine digits
 pattern in a [community example](https://github.com/wowthatisrandom/Oasis-Mini-HB#automatic-discovery).
-This is tentative. Compare the label with the Oasis app privately.
-[Oasis Control](https://github.com/natekspencer/ha-oasis-control) is a
-community integration with local HTTP, Bluetooth and cloud fallback.
-HTTP mode can affect track downloads and turn off on restart. Bluetooth
-can occupy the table's only connection and block the phone app. Before
-any trial, check whether status can be read without changing modes or
-using cloud fallback. Leave movement and lighting unchanged.
+This is tentative. The [Inner Sanctum remote](oasis/README.md) takes its
+destination from a separate, owner-confirmed Mac binding. Start with a
+read-only comparison in the official [Oasis Control app](https://app.grounded.so/).
 
 ## What someone could see
 

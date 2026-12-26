@@ -14,6 +14,7 @@
 .house-heading button { color: var(--house-accent); gap: .18rem; font-size: .85rem }
 .house-heading svg { width: 1em }
 .house-readings, .house-remotes, .house-context { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .5rem }
+.house-remotes + .house-remotes { margin-top: .5rem }
 .house-readings { padding: .15rem 0 .65rem; border-bottom: 1px solid var(--house-line) }
 .house-readings button { display: grid; justify-content: start; align-content: center; gap: .22rem; line-height: 1.25 }
 .house-readings strong { font-size: clamp(1rem, 3.55cqw, 1.28rem); font-weight: 610 }

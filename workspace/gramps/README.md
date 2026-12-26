@@ -14,8 +14,9 @@ search for the verified tree in the Orb. **Open research** shows matching
 active areas and open Personal tasks independently of Gramps. Verify
 those leads against the sources before adding anything to the tree.
 
-Sign in with Gramps in the panel or choose **Open my tree** with a
-[saved sign-in](#remembering-a-gramps-sign-in). Only visible
+Selecting Genealogy opens your tree automatically with a
+[saved Gramps sign-in](#remembering-a-gramps-sign-in). If you have
+no saved sign-in, enter your Gramps details in the panel. Only visible
 records in **Verified Wisconsin** enter the tree. Verification follows
 the curation of that database. Check individual citations in Gramps Web.
 **Open research** disappears while the tree is open.
@@ -73,14 +74,16 @@ persists tokens or family records. A browser password manager may offer
 to save credentials separately.
 
 **Close tree**, dashboard lock, reload or the 15-minute limit clears
-the display. Open the tree again to see recent edits. The reader stops on
+the display. After closing or expiry, choose **Open my tree** to load
+a fresh copy. Reloading `/#genealogy` opens a new copy after dashboard
+access is confirmed. The reader stops on
 unexpected tree names, incomplete results, more than 5,000 people or
 families, or a 30-second timeout. No Gramps port is exposed by the panel.
 
 **Connections → Gramps Web** checks the application page on the host Mac
-from either dashboard. On Tailscale, **Open Genealogy** returns to the
-read-only tree. On localhost, **Open Gramps Web** opens the full app in
-a separate tab. Sign out there separately. The service stays on loopback.
+from either dashboard. **Open Genealogy** returns to the read-only tree.
+On localhost, **Open Gramps Web** opens the full app in a separate tab.
+That app handles its own sign-in and sign-out. The service stays on loopback.
 
 ## Remembering a Gramps sign-in
 
@@ -96,10 +99,12 @@ you need.
 2. After a complete read of **Verified Wisconsin**, the Mac adds and
    checks one item in its login Keychain. It keeps any existing item.
    If saving cannot be confirmed, reopen Genealogy to check the result.
-3. Next time, choose **Open my tree**. Opening the panel checks only
-   whether the item exists. The button starts a fresh Gramps sign-in and
-   database check. The browser never receives the saved credentials.
-   **Sign in once** lets you use different details for one visit.
+3. Next time, select **Genealogy** or follow `/#genealogy`. The Mac checks
+   for the saved item, signs in and verifies the database. The browser never
+   receives the saved credentials. Home never loads the Gramps login in
+   the background.
+   **Close tree → Sign in once** uses different details for one visit and
+   keeps the saved login.
 4. To remove or change a saved login, close the tree, choose **Forget
    sign-in** and confirm **Forget on both dashboards**. This removes
    the Keychain item. It leaves the Gramps account, the starting person
