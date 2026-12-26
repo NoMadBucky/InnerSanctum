@@ -311,6 +311,58 @@ small { font-variant-numeric: tabular-nums }
 .connection-status:is([data-state=up], [data-state=on]) { background: #e3efe3; color: #275b42 }
 .connection-status[data-state=down] { background: #fae5df; color: #8a392b }
 .connection-status[data-state=stale] { background: #f5ecd0; color: #6c5525 }
+.system-inventory, .register-links button {
+  display: grid; grid-template-columns: minmax(8rem, auto) 1fr auto; gap: .45rem 1rem;
+  align-items: center; text-align: left; padding: .8rem 1rem; border-bottom: 1px solid var(--line);
+  font-size: .92rem; font-weight: 450;
+}
+.system-inventory span, .register-links svg { color: var(--brass); font-weight: 600 }
+.system-inventory:hover, .register-links button:hover { background: #edf0e7 }
+#asset-register { font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+#asset-register .split { flex-wrap: wrap; gap: .45rem 1rem }
+#asset-register .hint { margin-block: .5rem; max-width: 76ch }
+#asset-register .file-toolbar { grid-template-columns: 2fr 1fr 1fr; margin-top: 1rem }
+#asset-register .file-toolbar > * { min-width: 0 }
+#asset-register .file-toolbar > :only-child { grid-column: 1 / -1; max-width: 30rem }
+#asset-register .connection-links { margin-block: 1rem; flex-wrap: wrap }
+#asset-register .connection-table { margin-bottom: 1rem }
+#asset-register .connection-table td { min-width: 7rem }
+.register-nav { display: flex; gap: .25rem; padding: .35rem; flex-wrap: wrap; border-radius: .9rem; background: #e7ece1; margin-block: 1rem }
+.register-nav button { flex: 1 0 auto; white-space: nowrap; padding: .65rem .9rem; border-radius: .65rem; font-size: .92rem }
+.register-nav button:hover { background: #fffdf8 }
+.register-nav [aria-pressed=true], .register-nav [aria-pressed=true]:hover { background: var(--ink); color: white }
+.register-stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .85rem; margin-block: .85rem }
+.register-stores > div { border: 1px solid var(--line); background: #fffdf8; border-radius: .85rem; padding: 1rem }
+.register-capacity { display: grid; grid-template-columns: 1fr auto; gap: .15rem .7rem; align-items: baseline }
+.register-capacity strong, .register-source .split strong { font-size: 1.06rem }
+.register-capacity :is(meter, small) { grid-column: 1 / -1; width: 100%; color: var(--muted) }
+.register-capacity meter ~ .connection-status { grid-column: 1 / -1; justify-self: start; margin-top: .25rem }
+.register-capacity meter { height: 1rem; accent-color: #267766 }
+.register-capacity meter.nearly-full { accent-color: #ad6228 }
+.register-capacity meter::-webkit-meter-optimum-value { background: #267766 }
+.register-capacity meter.nearly-full::-webkit-meter-optimum-value,
+.register-capacity meter.nearly-full::-webkit-meter-suboptimum-value { background: #ad6228 }
+.register-links { display: grid }
+.register-source { border-bottom: 1px solid var(--line); padding-block: 1.05rem }
+.register-source > p:last-child { font-size: .94rem }
+@media (max-width: 700px) {
+  .system-inventory, .register-links button { grid-template-columns: 1fr auto; padding-inline: .45rem; row-gap: .2rem }
+  .system-inventory small, .register-links button > :nth-child(2) { grid-row: 2; grid-column: 1 / -1 }
+  .system-inventory span { font-size: .78rem }
+  #asset-register .file-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #asset-register .file-toolbar input { grid-column: 1 / -1 }
+  #asset-register .file-toolbar select { min-height: 2.75rem; padding-inline: .4rem }
+  #asset-register .connection-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #asset-register .connection-metrics > div:first-child { grid-column: 1 / -1 }
+  #asset-register .connection-table :is(table, tbody) { display: block }
+  #asset-register .connection-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  #asset-register .connection-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 42%; gap: .6rem 1rem; border-top: 1px solid var(--line); padding-block: 1rem }
+  #asset-register .connection-table :is(th, td) { min-width: 0; padding: 0; border: 0 }
+  #asset-register .connection-table td:nth-child(3):last-child { grid-column: 1 / -1 }
+  #asset-register .connection-table .text-button { min-height: 2.75rem; text-align: left; white-space: normal }
+  #asset-register .connection-table :is(th, td)::before { content: attr(data-label); display: block; color: var(--muted); font-size: .77rem; font-weight: 500; margin-bottom: .1rem }
+  .register-nav button { padding-inline: .55rem }
+}
 #connection-results article { border-top: 1px solid var(--line); padding: 1.2rem 0 }
 #connection-results article a { font-weight: 600; font-size: 1.12rem }
 #connection-results article a:hover { color: var(--brass) }

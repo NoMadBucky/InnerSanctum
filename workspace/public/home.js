@@ -5,6 +5,7 @@ import { mountHouseModel } from './house-model.js'
 import { bindOasis, oasisControlLink } from './oasis.js'
 import { bindHomeDevice } from './home-devices.js'
 import { bindHDHomeRun } from './hdhomerun.js'
+import { bindRoomPresence } from './room-presence.js'
 
 const $ = selector => document.querySelector(selector)
 
@@ -66,13 +67,14 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
   const nest = data.nest && bindHomeDevice({ element, icon, request, signal })
   const googleHome = data.googleHome?.length && bindHomeDevice({ element, icon, request, signal, speakers: data.googleHome })
   const hdHomeRun = data.hdHomeRun && bindHDHomeRun({ element, icon, request, signal })
+  const presence = data.roomPresence && bindRoomPresence({ element, icon, request, signal, model: places.house.model })
   const controlLink = oasisControlLink(element, icon)
   controlLink.hidden = true
   scene.querySelector('.place-detail').append(controlLink)
-  const preferHouse = homatics || air || oasis || nest || googleHome || data.homeAssistant || hdHomeRun
+  const preferHouse = homatics || air || oasis || nest || googleHome || data.homeAssistant || hdHomeRun || presence
   let selected = preferHouse || places.house.model ? 'house' : 'cabin'
   const house = (projector || preferHouse) &&
-    bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun })
+    bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun, presence })
   let level = 'outer'
   let projection = 'angle'
   const header = $('#workspace header')
@@ -266,6 +268,7 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     nest?.close()
     if (googleHome) googleHome.close()
     hdHomeRun?.close()
+    presence?.close()
     scene.close()
     compass.close()
     sections.close()
@@ -487,8 +490,11 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     ...(places.house.model ? [{ name: 'Home · Explore in 3D', goal: 'House exterior main floor plan rooms',
       run: () => openPlace('house', true) }] : []),
     ...(data.homeAssistant ? [{ name: 'Home · Home Assistant', also: ['home assistant green', 'homeassistant'],
-      goal: 'Core version status automations ESPHome mmWave',
+      goal: 'Core version status automations ESPHome home network Wi-Fi',
       run: () => { openPlace('house'); $('#home-assistant').focus() } }] : []),
+    ...(presence ? [{ name: 'Home · Room presence', also: ['presence', 'radar', 'mmwave'],
+      goal: 'Live motion movement sensors ESPHome',
+      run: () => { choose('house'); drawPlace(); presence.open() } }] : []),
     ...(hdHomeRun ? [{ name: 'Home · HDHomeRun', also: ['homerun', 'home run', 'hdhr', 'tv tuner', 'flex duo'],
       goal: 'Broadcast TV tuners reception signal quality antenna saved channels lineup stations',
       run: () => { choose('house'); drawPlace(); hdHomeRun.open() } }] : []),
@@ -500,7 +506,9 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     ...(data.homatics?.traffic ? [{ name: 'Home · Homatics Wi-Fi', goal: 'Dongle traffic download upload bandwidth',
       run: () => { choose('house'); drawPlace(); homatics.traffic() } }] : []),
     ...(air ? [{ name: 'Home · Indoor air', goal: 'Airthings Wave Plus radon carbon dioxide CO2 VOC temperature humidity pressure',
-      run: () => { choose('house'); drawPlace(); air.open() } }] : []),
+      run: () => { choose('house'); drawPlace(); air.open() } },
+    { name: 'Home · Compare hours', goal: 'Hourly medians what changed air trends',
+      run: () => { choose('house'); drawPlace(); air.open('co2', true) } }] : []),
     ...(oasis ? [{ name: 'Home · Oasis Side Table', goal: 'Sand table patterns queue playback LED lighting',
       run: () => { choose('house'); drawPlace(); oasis.open() } }] : []),
     { name: 'Oasis Control', goal: 'Open the official Oasis app for schedules and custom sand designs', run: () => controlLink.click() },
@@ -511,6 +519,18 @@ export function bindHome({ data, briefs, desk, element, icon, image, show, reque
     ...(data.genealogy || data.gramps ? [{ name: `Genealogy · ${data.verifiedTree}`, also: ['genealogy'], goal: 'Gramps Web verified family tree research',
       run: () => go('#genealogy') }] : []),
     ...(data.weather ? [{ name: 'Conditions', goal: 'Weather observations and hourly forecast', run: () => go('#conditions') }] : []),
+    ...(data.networkInventory ? [
+      { name: 'Network inventory', also: ['network assets'], goal: 'Equipment gateway devices storage backup recovery software versions',
+        run: () => go('#connection=network-inventory') },
+      ...[
+        ['Equipment', ['hardware', 'device models']],
+        ['Interfaces', ['gateway interfaces', 'saved gateway']],
+        ['Storage', ['network storage', 'nas space', 'time capsule']],
+        ['Backups', ['time machine', 'restore tests', 'backup coverage']],
+        ['Versions', ['firmware', 'software versions', 'components']],
+      ].map(([name, also]) => ({ name: `Network inventory · ${name}`, also,
+        run: () => go(`#connection=network-inventory&view=${name.toLowerCase()}`) })),
+    ] : []),
     ...(data.networkDevices ? [{ name: 'Traffic', goal: 'Network devices gateway bandwidth',
       run: () => { jumpTo($('#home-systems')); dashboard.open('traffic') } }] : []),
     { name: 'Services', goal: 'Hosts and route checks', run: () => { jumpTo($('#home-systems')); dashboard.open('services') } },

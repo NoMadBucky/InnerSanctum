@@ -1,0 +1,95 @@
+# Example for a separate Home Assistant dashboard. Replace every fictional ID.
+# Remove the second section until the second physical device has its own entry.
+# Each list: presence, heartbeat, advanced-mode switch, motion, direction, score.
+views:
+  - title: Room sensors
+    path: room-sensors
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Elm
+            icon: mdi:radar
+          - type: markdown
+            entity_id:
+              - sensor.example_elm_presence_information
+              - sensor.example_elm_standard_heartbeat
+              - switch.example_elm_underlying_open_function_info_output_switch
+              - sensor.example_elm_motion_information
+              - sensor.example_elm_active_reporting_of_proximity
+              - sensor.example_elm_body_movement_parameter
+            content: |
+              {% set ids = config.entity_id %}
+              {% set p = states(ids[0]) %}
+              {% set health = states(ids[1]) %}
+              {% set motion = states(ids[3]) %}
+              {% set direction = states(ids[4]) %}
+              {% set score = states(ids[5]) | float(none) %}
+              **Last report**
+
+              {% if 'unavailable' in [p, health] %}
+              Sensor unavailable
+              {% elif health not in ['Normal', 'Equipment Normal'] %}
+              Sensor signal unconfirmed
+              {% elif p in ['Nobody', 'off'] %}
+              No presence detected
+              {% elif p in ['Someone', 'on'] %}
+              Presence detected
+              {% if states(ids[2]) == 'off' %}
+
+              Motion: {{ {'Active': 'Moving', 'Motionless': 'Still'}.get(motion, '—') }}
+
+              Direction: {{ {'Close': 'Toward sensor', 'Away': 'Away from sensor'}.get(direction, '—') if motion == 'Active' else '—' }}
+
+              Movement: {{ (score | int) ~ ' / 100' if score is number and 0 <= score <= 100 and score == score | int else '—' }}
+              {% endif %}
+              {% else %}
+              Presence unknown
+              {% endif %}
+
+              Signal age unknown. Use the live Home Hub for a fresh check.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Birch
+            icon: mdi:radar
+          - type: markdown
+            entity_id:
+              - binary_sensor.example_birch_presence_information
+              - sensor.example_birch_heartbeat
+              - switch.example_birch_underlying_open_function_info_output_switch
+              - sensor.example_birch_motion_information
+              - sensor.example_birch_active_reporting_of_proximity
+              - sensor.example_birch_body_movement_parameter
+            content: |
+              {% set ids = config.entity_id %}
+              {% set p = states(ids[0]) %}
+              {% set health = states(ids[1]) %}
+              {% set motion = states(ids[3]) %}
+              {% set direction = states(ids[4]) %}
+              {% set score = states(ids[5]) | float(none) %}
+              **Last report**
+
+              {% if 'unavailable' in [p, health] %}
+              Sensor unavailable
+              {% elif health not in ['Normal', 'Equipment Normal'] %}
+              Sensor signal unconfirmed
+              {% elif p in ['Nobody', 'off'] %}
+              No presence detected
+              {% elif p in ['Someone', 'on'] %}
+              Presence detected
+              {% if states(ids[2]) == 'off' %}
+
+              Motion: {{ {'Active': 'Moving', 'Motionless': 'Still'}.get(motion, '—') }}
+
+              Direction: {{ {'Close': 'Toward sensor', 'Away': 'Away from sensor'}.get(direction, '—') if motion == 'Active' else '—' }}
+
+              Movement: {{ (score | int) ~ ' / 100' if score is number and 0 <= score <= 100 and score == score | int else '—' }}
+              {% endif %}
+              {% else %}
+              Presence unknown
+              {% endif %}
+
+              Signal age unknown. Use the live Home Hub for a fresh check.

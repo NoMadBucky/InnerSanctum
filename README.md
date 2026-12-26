@@ -20,7 +20,9 @@ the visual prototype.
 
 * [Local workspace](workspace/README.md): Search Mac files and projects,
   browse their media assets, check local containers and choose sources for local
-  chat. Unlock with a passkey on this Mac or over private Tailscale HTTPS.
+  chat. The Mac and private Tailscale pages aim for
+  [feature parity](workspace/README.md#dashboard-parity), with a separate
+  passkey for each address.
 * [Project index](index.md): Map of the repository and its historical records.
 * [Keeping and finding knowledge](docs/knowledge.md): Filing rules, search
   and the [integration guide directory](workspace/index.md).

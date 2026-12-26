@@ -1,6 +1,6 @@
 #house-air { display: flex; gap: .4rem }
 #indoor-air {
-  width: min(44rem, 95vw); overscroll-behavior: contain; font-variant-numeric: tabular-nums;
+  width: min(48rem, 95vw); overscroll-behavior: contain; font-variant-numeric: tabular-nums;
   --inset: clamp(.9rem, 3vw, 1.45rem); color: var(--ink);
 }
 #indoor-air .dialog-top { position: sticky; top: 0; background: var(--paper); padding: 1rem var(--inset); z-index: 1 }
@@ -30,7 +30,18 @@
 }
 .air-chart strong { font: 500 1.35rem/1.2 var(--serif) }
 .air-chart small { display: block; color: #d2e1df; margin-block: .35rem }
-.air-chart select { background: var(--paper); color: var(--ink); border: none; border-radius: .55rem; padding: .45rem; font-size: .9rem }
+.air-chart select { background: var(--paper); color: var(--ink); border: none; border-radius: .55rem; padding: .45rem; min-height: 2.75rem; font-size: .9rem }
+.air-chart > div:first-child { flex-wrap: wrap; gap: .4rem }
+.air-comparison:not(:empty) { margin-block: .55rem .8rem; border-block: 1px solid #e0ffef35; padding-block: .65rem }
+.air-comparison > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; font-size: .91rem }
+.air-comparison span, .air-chart .air-gaps { color: #ffdc9c; font-weight: 610 }
+.air-intervals { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin-top: .55rem }
+.air-intervals div { padding: .5rem .75rem; background: #d0ebe40d; border-radius: .6rem }
+.air-intervals div + div { background: #b5f9e324 }
+.air-intervals b { font-size: 1.12rem; font-weight: 620 }
+.air-intervals small { margin: 0; font-size: .79rem }
+.air-intervals + small { margin: .45rem 0 0 }
+.air-chart .air-gaps:empty { display: none }
 .air-chart svg { display: block; width: 100%; height: auto; stroke: none; cursor: crosshair; touch-action: pan-y }
 .air-axis small { font-size: .76rem }
 .air-axis small:last-child { text-align: right }
@@ -42,4 +53,6 @@
   .air-grid button { padding: .6rem }
   .air-grid button:last-child { flex-direction: row; align-items: baseline; justify-content: space-between }
   .air-chart { padding: .75rem }
+  .air-intervals div { padding: .5rem }
+  .air-intervals small { font-size: .75rem }
 }

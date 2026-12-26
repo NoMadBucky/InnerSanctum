@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import WebSocket, { WebSocketServer } from 'ws'
-import { homeAssistantSource } from './home-assistant.mjs'
+import { homeAssistantSource, homePath } from './home-assistant.mjs'
 
 const config = { host: '192.168.0.47', access: 'local' }
 const signal = new AbortController().signal
@@ -14,7 +14,7 @@ const hello = JSON.stringify({ type: 'auth_required', ha_version: '2026.5.3', ex
 
 // Exercise the actual upgrade, DNS callback, frame limits and shutdown on
 // loopback. Neither the operating system resolver nor a LAN device is used.
-async function green(t, access = 'local') {
+async function green(t, access = 'local', routing = {}) {
   const fixture = {
     config: { ...config, access }, addresses: [config.host], requests: [], sent: [],
     respond: socket => socket.send(hello),
@@ -41,6 +41,7 @@ async function green(t, access = 'local') {
     http.close()
   })
   fixture.source = homeAssistantSource(null, {
+    ...routing,
     readConfig: () => fixture.config,
     resolve(name, options, done) {
       assert.equal(name, 'homeassistant.local')
@@ -65,6 +66,101 @@ async function green(t, access = 'local') {
   })
   return fixture
 }
+
+const client = '100.77.0.25'
+const nic = { address: '192.168.0.21', cidr: '192.168.0.21/24', internal: false }
+function direct() {
+  return {
+    BackendState: 'Running', Self: { Online: true, TailscaleIPs: ['100.77.0.2', 'fd7a:115c:a1e0::2'] },
+    Peer: { laptop: {
+      Online: true, Active: true, InEngine: true, InNetworkMap: true,
+      LastWrite: new Date().toISOString(), TailscaleIPs: [client], CurAddr: '192.168.0.56:41641',
+      Relay: 'region', PeerRelay: '', Addrs: ['192.168.0.56:41641'], HostName: 'private-laptop',
+    } },
+  }
+}
+
+test('Green links require this Mac or recent evidence of a direct route to this specific client on the Green LAN', () => {
+  const route = (st, ips = { en0: [nic] }, ip = client) => homePath(ip, config.host, st, ips)
+  const status = direct()
+  assert.equal(route(status), 'direct')
+  for (const ip of status.Self.TailscaleIPs) assert.equal(route(status, {}, ip), 'self')
+  for (const ip of ['', '100.77.0.1', `${client}, 100.77.0.2`, '192.168.0.56', '::1']) {
+    assert.equal(route(status, undefined, ip), undefined)
+  }
+  for (const delta of [
+    { Active: false }, { InEngine: false }, { InNetworkMap: false }, { Online: false },
+    { Active: 'false' }, { ExitNode: true }, { PeerRelay: 'relay' },
+    { LastWrite: null }, { LastWrite: new Date(Date.now() - 11_000).toISOString() },
+    { LastWrite: new Date(Date.now() + 10_000).toISOString() }, { TailscaleIPs: client },
+    ...['', '192.168.0.56', '192.168.0.56:0', '192.168.0.56:70000', '192.168.1.12:1',
+      '203.0.113.8:4242', '10.0.0.2:10', '192.168.0.21:1234', '192.168.0.47:9',
+      '[fd00::39]:141', '192.168.0.999:35'].map(CurAddr => ({ CurAddr })),
+  ]) {
+    const st = direct()
+    Object.assign(st.Peer.laptop, delta)
+    assert.equal(route(st), undefined)
+  }
+  assert.equal(route({ ...status, BackendState: 'Stopped' }), undefined)
+  assert.equal(route({ ...status, Self: { Online: false } }), undefined)
+  assert.equal(route({ ...status, Peer: { ...status.Peer, phone: { TailscaleIPs: [client] } } }), undefined)
+  assert.equal(route(status, { utun1: [nic] }), undefined)
+  assert.equal(route(status, { en1: [{ ...nic, internal: true }] }), undefined)
+  assert.equal(route(status, { en1: [{ ...nic, cidr: '192.168.0.21/28' }] }), undefined)
+  assert.equal(homePath(client, '192.168.1.52', status, { en0: [nic] }), undefined)
+})
+
+test('Green status survives an unknown Tailscale path and the result never exposes peer details', async t => {
+  let verified = true, checks = 0
+  const hub = await green(t, 'both', {
+    run: async () => {
+      checks++
+      if (!verified) throw new Error('No route information')
+      return { stdout: JSON.stringify(direct()) }
+    },
+    interfaces: () => ({ en0: [nic] }),
+  })
+  const answer = await hub.source(signal, true, false, client)
+  assert.deepEqual(answer, { version: '2026.5.3', checked: answer.checked, path: 'direct', address: 'http://homeassistant.local:8123/' })
+  verified = false
+  const uncertain = await hub.source(signal, true, false, client)
+  assert.deepEqual(uncertain, { checked: uncertain.checked, version: answer.version })
+  assert.equal((await hub.source(signal, true, true, client)).address, answer.address)
+  assert.equal((await hub.source(signal, false, false, client)).address, answer.address)
+  assert.equal((await hub.source(signal, true, false, 'bad-ip')).address, undefined)
+  assert.equal(checks, 2)
+})
+
+test('Green checks use the Mac CLI without a shell, respect cancellation and discard late path information', { timeout: 5000 }, async t => {
+  const self = direct().Self.TailscaleIPs[0]
+  const result = { stdout: JSON.stringify(direct()) }
+  for (const mode of ['self', 'bad-json', 'cancel', 'revoke']) {
+    const controller = new AbortController()
+    const started = Promise.withResolvers(), pending = Promise.withResolvers()
+    const hub = await green(t, 'both', {
+      run: (...args) => { started.resolve(args); return pending.promise },
+      interfaces: () => ({}),
+    })
+    const check = hub.source(controller.signal, true, false, self)
+    const args = await started.promise
+    assert.deepEqual(args, ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', ['status', '--json'], {
+      signal: controller.signal, timeout: 5000, maxBuffer: 4_000_000,
+      env: { HOME: homedir(), PATH: '/usr/bin:/bin', TAILSCALE_BE_CLI: '1' },
+    }])
+    if (mode === 'cancel') controller.abort()
+    if (mode === 'revoke') hub.config = null
+    pending.resolve(mode === 'bad-json' ? { stdout: 'unavailable' } : result)
+    if (mode === 'cancel') {
+      assert.equal(args[2].signal.aborted, true)
+      await assert.rejects(check, { name: 'AbortError' })
+    } else if (mode === 'revoke') assert.equal(await check, undefined)
+    else {
+      const answer = await check
+      const links = mode === 'self' ? { path: 'self', address: 'http://homeassistant.local:8123/' } : {}
+      assert.deepEqual(answer, { checked: answer.checked, version: '2026.5.3', ...links })
+    }
+  }
+})
 
 test('Home Assistant needs an owner-only LAN binding with an explicit audience', t => {
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-assistant-'))

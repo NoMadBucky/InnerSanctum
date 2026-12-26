@@ -1,12 +1,21 @@
 ---
 type: Reference
 title: Home Assistant
-description: How to connect Home Hub to a Home Assistant Green, check its Core version and keep existing house readings and remotes separate.
+description: Check the Green, open its local links and read two approved mmWave sensors directly from the private Home Hubs.
 tags: [integration, home-assistant, home-hub, airthings, networking, tv, planning, privacy]
 sources:
   - resource: /docs/home-design.md
   - resource: /workspace/public/house.js
   - resource: /workspace/home-assistant.mjs
+  - resource: /workspace/room-presence.mjs
+  - resource: /workspace/presence/reader.py
+  - resource: /workspace/public/room-presence.js
+  - resource: /workspace/home-assistant-rooms.yaml
+  - resource: https://www.home-assistant.io/dashboards/sections/
+  - resource: https://www.home-assistant.io/dashboards/markdown/
+  - resource: https://www.home-assistant.io/integrations/marketplace/
+  - resource: https://esphome.io/components/seeed_mr24hpc1/
+  - resource: https://files.seeedstudio.com/wiki/mmWave-radar/MR24HPC1_User_Manual-V1.5.pdf
   - resource: /workspace/hdhomerun.mjs
   - resource: /workspace/public/hdhomerun.js
   - resource: /workspace/network-devices.mjs
@@ -40,7 +49,7 @@ sources:
   - resource: https://wiki.seeedstudio.com/mmwave_radar_Intro/
   - id: backups
     resource: https://www.home-assistant.io/common-tasks/general/backups/
-generated: { by: openai/gpt-6.3-astra-fast, at: "2026-12-25" }
+generated: { by: openai/gpt-6.3-astra-fast, at: "2026-12-26" }
 ---
 
 # Home Assistant
@@ -69,15 +78,29 @@ and permissions. Lock those tabs separately.
 
 - **Mac:** The links appear after a successful check.
 - **Private Tailscale HTTPS:** Status and refresh work away from home.
-  Only choose **I’m on home Wi-Fi · Show links** when the browsing device
-  is on the Green's trusted home network. The Mac rechecks the controller
-  and reveals the same links for two minutes. Refreshing, switching to
-  Cabin, hiding the tab or locking clears that choice. It is never saved.
+  **This Mac** or **Likely on home network** shows the same links
+  automatically. With **Home network unconfirmed**, only choose
+  **I’m on home Wi-Fi · Show links** when the browsing device is on the
+  Green's trusted network. This rechecks the controller. Links expire
+  after two minutes on HTTPS. Refreshing, detecting a network change,
+  switching to Cabin, hiding the tab or locking clears the choice.
 
 The links use plain HTTP directly from the browser. Tailscale access to
 Inner Sanctum does not route these links through the Mac or verify which
 Wi-Fi network the browser is using. On another network the same local
 name could lead to someone else's controller.
+
+For each eligible private check, [Serve](https://github.com/tailscale/tailscale/blob/v1.106.7/ipn/ipnlocal/serve.go)
+supplies the requesting device's Tailscale address to the loopback backend.
+The Mac matches that single address against its own running Tailscale
+status. A remote peer must be active and online, have a direct IPv4
+endpoint on the same physical Mac subnet as the bound Green, and have
+received traffic from the Mac within ten seconds. A relayed, stale,
+ambiguous or missing path gives no automatic links. The check cannot
+distinguish Ethernet from Wi-Fi, detect every network change or prove
+that the browser can resolve a local name. The result only helps display
+links. It never affects authentication or the approved audience. No peer
+list, address or network name is returned to the browser or saved.
 
 The [reader](home-assistant.mjs) checks once when the house view becomes
 visible, on refresh and on home Wi-Fi confirmation. The signed-in
@@ -86,7 +109,12 @@ private HTTPS accepts the optional `homeWifi: true`, which requests
 the fixed browser address for that response. The Mac connects to `/api/websocket` on
 port 8123, reads the initial `auth_required` message and closes before
 login.[^websocket] It uses a five-second deadline, a 1 KiB message limit
-and no redirects. It never reads the Keychain password, uses a Home
+and no redirects. The optional Tailscale status check gets up to another
+five seconds for a cold start. The Mac runs the bundled
+[Tailscale CLI](https://tailscale.com/kb/1080/cli#macos) directly with
+`TAILSCALE_BE_CLI=1`, so cancellation reaches the status process. If
+the app or its status is unavailable, use manual confirmation only on
+the trusted network. The reader never reads the Keychain password, uses a Home
 Assistant token, subscribes to events or sends a device command. Switching
 to Cabin, hiding the tab or locking clears the result and cancels the check.
 
@@ -109,8 +137,8 @@ to Cabin, hiding the tab or locking clears the result and cancels the check.
    Keep the file outside Git and omit passwords, tokens and device names.
 3. Follow the [Mac release guide](README.md#persistent-access-on-the-host-mac)
    for an approved release and restart. Compare the reported version with
-   Home Assistant and verify the three links. On private HTTPS, confirm
-   they appear only after home Wi-Fi confirmation. Switching properties
+   Home Assistant and verify the three links. On private HTTPS, check
+   automatic display, uncertain paths and manual confirmation. Switching properties
    or locking must clear the result. An unauthenticated POST must return
    403. No Home Assistant settings need to change.
 4. The reader stops accepting checks if the file changes or disappears.
@@ -119,7 +147,133 @@ to Cabin, hiding the tab or locking clears the result and cancels the check.
    Confirm the card is absent after unlock. Restore the previous release
    and binding for rollback. Keep the Green and existing remotes running.
 
-### Try a second mmWave sensor
+## Room presence
+
+Unlock either private dashboard and choose **Home Hub → Home → Room
+presence**, or search the Orb for **mmWave**. Opening the panel starts
+the live view. **Stop** clears the readings and leaves the panel open.
+**View live** starts again. Closing it, hiding the page, changing views
+or properties, locking or losing access clears the display. Returning
+to the page requires a new request. Remembered browsers have the same
+access as a passkey unlock at that address.
+
+**Show floor plan** loads the reviewed [main-floor guide](../docs/3d-home.md)
+and its plan only when requested. The numbers match the room list in
+**Explore in 3D**. Green shading indicates detection, pale shading marks a
+clear or connecting sensor, and amber flags an uncertain reading. The cards
+give the exact status in words. The outlines show whole rooms; they cannot
+locate a person or show the radar's field of view. Both labels must each
+match one room, ignoring case. If the plan is missing or ambiguous, the
+cards remain usable. **Hide floor plan** releases the image and leaves the
+live view open.
+
+The Mac talks to two [Seeed mmWave kits](https://wiki.seeedstudio.com/mmwave_human_detection_kit/)
+directly. This works independently of adding them to the Green. Losing
+power to the controller can also take down equipment powered by its USB
+port. A silent sensor cannot confirm an empty room.
+
+| Display | Meaning |
+| --- | --- |
+| Presence detected / No presence detected | The kit's explicit presence report. It cannot tell who or how many people are there. Each sensor covers only part of a room. |
+| Motion | Moving or still, when reported. A person sitting still can remain detected. |
+| Direction | Toward or away from the sensor when movement and direction are both reported. This is relative to the radar. |
+| Movement | Relative strength from 0 to 100. The module describes 0 as no movement with no person detected, 1 as still and 2–100 as increasing movement. The score alone never sets presence. |
+| Sensor signal | Seconds since the Mac received the radar's normal health report. This describes the equipment, not a person's pulse or the time of the last movement. |
+| Unknown / unavailable / dash | No recognized presence value, no reliable connection or health report, or an individual metric without a reading. |
+
+See the [module manual, pages 11 and 15](https://files.seeedstudio.com/wiki/mmWave-radar/MR24HPC1_User_Manual-V1.5.pdf)
+and [standard versus advanced mode](https://esphome.io/components/seeed_mr24hpc1/).
+In standard mode the advanced distance, speed and energy fields can
+contain placeholders. The reader ignores them. It never changes modes,
+thresholds, firmware or other settings.
+
+### How the live view works
+
+The [dashboard](server.mjs) accepts only a same-origin `/room-presence`
+POST with the tab grant and `action: watch`. The [Mac reader](room-presence.mjs)
+shares a single [ESPHome worker](presence/reader.py) across both listeners.
+Each kit gets a separate connection to port 6053, a seven-second setup
+deadline and its own retry cycle. The worker checks the hardware MAC on
+that connection before listing entities or subscribing. It discards
+unrelated states and sends only the two normalized readings to the Mac.
+Only room labels and the displayed fields cross to the browser.
+
+The first health value can be cached. Wait for the next normal report;
+the reviewed modules report about every eight seconds. Three missed
+intervals make the reading unavailable. The page shows one update per
+second and clears a stalled view after eight seconds without updates.
+The stream cannot extend a tab grant. The last viewer leaving ends both
+subscriptions. Inner Sanctum stores no presence samples, activity log,
+room timeline or link between a network device and a person. Home Assistant
+has its own [Recorder](https://www.home-assistant.io/integrations/recorder/)
+settings. Check those separately before adding any new entities.
+
+### Configure or disconnect room presence
+
+1. Verify both kits, rooms, private IPv4 addresses and hardware MACs
+   individually. Identical factory names and changing Bonjour suffixes
+   are ambiguous. Use a trusted LAN. These legacy native API connections
+   are unencrypted, and a MAC comparison detects a changed address
+   assignment without authenticating a sender.
+2. In the intended release, install the pinned client with
+   `uv sync --project workspace/presence --locked --python 3.12 --no-dev`.
+   The locked client supports Apple silicon on macOS. It runs only while
+   a viewer has requested the panel. No Home Assistant token is involved.
+3. With approval, put `room-presence.json` under the same owner-only Mac
+   directory as `home-assistant.json` (directory `0700`, file `0600`).
+   Replace these fictional examples. Use twelve lowercase hexadecimal
+   digits per MAC. `local` allows only localhost. Use `both` only for
+   explicit approval of both private addresses, including remembered browsers.
+
+   ```json
+   {
+     "access": "local",
+     "rooms": [
+       { "label": "Elm", "host": "192.168.0.51", "mac": "020000000001" },
+       { "label": "Birch", "host": "192.168.0.52", "mac": "020000000002" }
+     ]
+   }
+   ```
+
+4. After an approved release, check both hardware matches, independent
+   signal ages, signed-out 403 responses and cleanup on both addresses.
+   Changed, missing or unsafe bindings stop the stream. If the panel
+   fails, restore the previous release and binding. To disconnect, remove
+   only this binding, lock open tabs and arrange an approved restart.
+   Do not change the Green, Tailscale routes or equipment settings.
+
+### Adding a second kit to the Green
+
+Two older kits can have the same internal ESPHome node name. Home Assistant
+[checks that name](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/esphome/config_flow.py#L687-L697)
+even when adding by IP. Changing the area or display name cannot resolve
+the conflict. Cancel **Migrate** and **Overwrite** to preserve the first kit.
+The [newer factory configuration](https://github.com/limengdu/MR24HPC1_ESPHome_external_components/blob/V3.0/example/mr24hpc1.yaml)
+adds a MAC suffix and uses binary presence. Its
+[installer manifest](https://limengdu.github.io/MR24HPC1_ESPHome_external_components/firmware/manifest.json)
+lists an ESP32-C3 factory image and a separate OTA image. The manifest
+alone cannot establish the contents or provenance of a factory binary.
+
+1. Before a separately approved change, identify the second kit by its
+   hardware address and verify its board revision. Confirm a reliable USB
+   data connection, stable power and a working recovery mode on that board.
+   Keep the first kit powered and out of the programming session.
+2. Confirm a restorable copy of the original ESP32 flash, including its
+   settings, and an independently verified replacement image for this board.
+   Keep the backup private; it can contain Wi-Fi credentials. Check the
+   provisioning and recovery steps before erasing anything. Stop if firmware
+   protection, uncertain board identity or missing recovery material prevents
+   verification. Keep the separate radar module firmware unchanged.
+3. After an approved second-board update, reprovision the trusted 2.4 GHz
+   network. Verify its original MAC, distinct internal name, lease, mode,
+   entity IDs, presence transitions and repeated health signals. A changed
+   lease or entity mapping needs review before updating a dashboard binding.
+   Confirm that both direct cards still work. If the new firmware fails,
+   restore only this board from its verified backup and recheck the cards.
+4. Review Recorder scope before adding the second kit. Add it under its own
+   area only when Green offers a separate entry. Verify both identities,
+   room assignments and actual state changes. Remove only the new entry
+   if setup fails. Leave existing automations and sensor settings intact.
 
 For the [Seeed MR24HPC1 kit](https://wiki.seeedstudio.com/mmwave_human_detection_kit/),
 use a steady 5 V/1 A USB supply and a USB-C plug at the sensor. A USB-A
@@ -127,14 +281,12 @@ port on another device can supply power if it meets that rating and stays
 on in standby. The kit uses 2.4 GHz Wi-Fi on the Green's LAN. A USB data
 connection to the controller is unnecessary.
 
-Try a desk chair or sofa in a different room from the first sensor.
 Aim across the seating area at seated chest height. Keep the two radars
 apart and avoid moving curtains, fans and reflective surfaces.
 See [placement guidance](https://wiki.seeedstudio.com/mmwave_radar_Intro/).
-After a separately approved pairing, compare both sensors in **ESPHome**:
-walk in, sit still, leave, then walk past the doorway. Check that the room
-clears and that passing traffic does not trigger it. Keep presence data
-in Home Assistant. A sensor losing power cannot confirm an empty room.
+To compare the readings, walk in, sit still, leave, then walk past the
+doorway. Check that the room clears and that passing traffic does not
+trigger it.
 
 ## HDHomeRun FLEX DUO
 
@@ -204,6 +356,7 @@ Those matches never supply command destinations.
 | Source | Inner Sanctum endpoint and evidence | Home Assistant path |
 | --- | --- | --- |
 | [Airthings Wave Plus](airthings/README.md) | `/indoor-air` reads the last saved sample or seven days of local history. The Mac reads the confirmed monitor over Bluetooth every five minutes while awake. | [Airthings BLE](https://www.home-assistant.io/integrations/airthings_ble/) supports the model. Keep one collector in charge. Check active Bluetooth range and preserve the existing connectivity mode. SmartLink and continuous Bluetooth are mutually exclusive. |
+| [Room presence](#room-presence) | `/room-presence` is an on-demand stream from two approved kits. | [ESPHome](https://www.home-assistant.io/integrations/esphome/) requires distinct internal names. Pair and verify each kit separately. |
 | [Living room projector](projector/README.md) | `/projector` uses its own Android TV Remote pairing and Cast receiver. Keep input, picture, Ethernet wake and SimLake here. | [Android TV Remote](https://www.home-assistant.io/integrations/androidtv_remote/) for power, app and keys; [Google Cast](https://www.home-assistant.io/integrations/cast/) for available media state. Validate each feature individually. |
 | [Homatics Dongle Q](projector/README.md#homatics-dongle-q) | `/homatics` uses a second pairing and receiver. Status can identify a foreground app. Open **Homatics Wi-Fi** for separate upload and download intervals. | Use separate Remote and Cast entities for the dongle. Netflix can appear as the active app even when playback commands and titles are unavailable. Keep the physical remote. |
 | [HDHomeRun FLEX DUO](#hdhomerun-flex-duo) | `/hdhomerun` reads the confirmed unit directly. The lineup loads only on request. | [DLNA Digital Media Server](https://www.home-assistant.io/integrations/dlna_dms/) provides media browsing. For future tuner automations, review the [community integration](https://github.com/uvjim/hass_hdhomerun) and its permissions separately. |
@@ -229,7 +382,8 @@ use the equipment's own interface.
 
 | Dashboard request | Equipment interface | How to interpret the result |
 | --- | --- | --- |
-| `/home-assistant` with `action: status` | Home Assistant's initial WebSocket greeting | Check time and Core version. Includes a fixed address for links on localhost or after home Wi-Fi confirmation. No entity data. |
+| `/home-assistant` with `action: status` | Home Assistant's initial WebSocket greeting and optional Tailscale path check | Check time and Core version. Includes a fixed link address on localhost, a likely home connection or explicit confirmation. No entity data. |
+| `/room-presence` with `action: watch` | ESPHome native API, hardware-checked on the Mac | Current state and sensor signal age for each kit. No saved history. |
 | `/hdhomerun` with `action: status` or `action: lineup` | `/discover.json` followed by [`/status.json`](https://github.com/uvjim/hass_hdhomerun/blob/main/custom_components/hdhomerun/pyhdhr/device.py) or [`/lineup.json`](https://info.hdhomerun.com/info/http_api#channel_list) | Check time and either tuner states with reception percentages or saved channel numbers and station names. |
 | `/indoor-air` with `view: latest`, or omit `view` for history | The [Mac reader](airthings/Reader.swift) reads Wave Plus Bluetooth service `b42e1c08-ade7-11e4-89d3-123b93f75cba`, characteristic `b42e2a68-ade7-11e4-89d3-123b93f75cba`. | The dashboard reads saved samples. `time` is the Mac read time; `checked` is the history query time. A missing measurement stays unknown. |
 | `/homatics` or `/projector` with `action: status` | The selected unit's paired Android TV Remote service and its Cast receiver | Keep foreground app, Cast session and playback state separate. A powered receiver can be idle. |
@@ -292,7 +446,68 @@ This is tentative. The [Inner Sanctum remote](oasis/README.md) takes its
 destination from a separate, owner-confirmed Mac binding. Start with a
 read-only comparison in the official [Oasis Control app](https://app.grounded.so/).
 
-## What someone could see
+## A small dashboard for the Green
+
+Use the two private Home Hubs for the combined overview. The Mac already
+has [short air history](airthings/README.md#compare-hours), room signals,
+the reviewed floor plan and equipment controls. Use the Green's own
+dashboard to check the entities actually paired there. It can show a
+room's last reported state even when the Mac is asleep. Its data source
+and freshness guarantees differ from the live Mac subscription.
+
+The [two-room example](home-assistant-rooms.yaml) is a proposed dashboard
+using native [Sections](https://www.home-assistant.io/dashboards/sections/)
+and [Markdown](https://www.home-assistant.io/dashboards/markdown/). It
+has no commands, helpers, installation steps or history queries. It uses
+fictional names and entity IDs. For a separately approved trial:
+
+1. Work in a new, private dashboard and retain the existing Overview. Use
+   manual sections to keep unrelated devices and settings out. Remove the
+   second section until a second kit has its own verified integration.
+2. Check the MAC and area in ESPHome, then confirm the exact IDs, states
+   and units in **Developer tools → States**. Replace each example list
+   in the documented order. The template reads those IDs from the card's
+   `config` variable. An older text entity reports `Someone` or `Nobody`;
+   a binary entity reports `on` or `off`. A missing value stays unknown.
+3. Test seated, moving, clear and unavailable examples. Suppress direction
+   without active motion and verify the standard-mode switch. Do not infer
+   an empty room from the movement score. A controller connection, a saved
+   `Normal` message and a current radar health signal are distinct. Core's
+   [ESPHome state handling](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/esphome/entry_data.py#L486-L506)
+   can suppress identical messages. A state timestamp cannot reliably time
+   the radar's heartbeat. The example labels the values as last reports.
+4. Verify the intended audience, dashboard permissions, and existing
+   Recorder and Activity behavior independently. A card cannot limit API
+   access or change retention. Remove the trial dashboard to undo the UI
+   change; leave the integrations and Overview in place.
+
+### Community options worth testing
+
+Start with native cards. Check the Green's
+[Marketplace](https://www.home-assistant.io/integrations/marketplace/) and
+the project's installation instructions for the exact version and support
+status. Availability in a catalog does not establish compatibility. Custom
+cards execute code in a signed-in frontend. Review the source, dependencies,
+permissions, network access and removal procedure before any installation.
+Test one change at a time in a separate dashboard, keep a working native
+view, and remove unused resources after a trial.
+
+| Need | Candidate | Decision |
+| --- | --- | --- |
+| Compact room status on a phone | [Mushroom](https://github.com/piitaya/lovelace-mushroom) | First optional trial. Test a Template card with visible unknown and unavailable states against the native Markdown cards. Keep all actions disabled. |
+| Detailed indoor trends | [ApexCharts Card](https://github.com/RomRider/apexcharts-card) | Useful only with an approved air history in Green. Set `fill_raw: 'null'`, `group_by.fill: 'null'` and `extend_to: false` where applicable. Test deliberate gaps with the actual source. Grouping cannot recover skipped measurements or turn event history into a regular sample series. |
+| Small trend lines | [Mini Graph Card](https://github.com/kalkih/mini-graph-card) | Consider for one compact air trend if missing samples and the time window remain apparent. Keep the full chart available for evidence. |
+| Room graphics | [Picture elements](https://www.home-assistant.io/dashboards/picture-elements/) or [ha-floorplan](https://github.com/ExperienceLovelace/ha-floorplan) | The private plan already works on both Home Hubs. A Green copy would require separately approved image storage and access. Avoid publishing a floor plan under `/local/`. |
+| Room pop-ups | [Bubble Card](https://github.com/Clooos/Bubble-Card) | Defer until multiple rooms need extra controls. Keep room status and failures visible without a gesture. |
+
+For a first equipment pilot, check **Google Cast** against one verified
+speaker in its assigned area, with only availability and volume displayed.
+Keep playback details and control actions out. A Green air pilot would
+first require an active Bluetooth path in range, an explicit collector
+choice and a retention decision. Avoid parallel polling and changes to
+SmartLink. Keep room presence out of trend cards and occupancy histories.
+
+## Future sensor summaries
 
 Start with one low-risk measurement and an availability check at one
 approved property. Home and Cabin would have separate access decisions,
@@ -339,7 +554,9 @@ backup off the host with its recovery kit stored separately.[^backups]
    entities into areas and areas into floors.[^rooms] Map approved areas
    separately for each property. Never match rooms across sites by name.
    Return only the property, room, metric, value, unit, source, times
-   and status. Exclude cameras, microphones, presence and security systems.
+   and status. Exclude cameras, microphones, presence and security systems
+   from any general entity reader. The separately approved [two-kit view](#room-presence)
+   reads only those kits directly.
 4. **Refresh on demand.** Fetch when the signed-in view opens or someone
    requests an update. Clear readings and discard late responses on lock,
    revocation or property change. Keep household data out of public pages,

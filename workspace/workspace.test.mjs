@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
-import { EventEmitter } from 'node:events'
+import { createHash, randomUUID, X509Certificate } from 'node:crypto'
+import { EventEmitter, once } from 'node:events'
 import {
   chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
 import { request } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -13,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright-core'
 import { start } from './server.mjs'
+import { compareHours } from './airthings.mjs'
 import { blueskySource } from './bluesky.mjs'
 import { calendarSource } from './calendar.mjs'
 import { canonFixture, jpeg as fixtureJpeg, large as canonOffset } from './canon-fixture.mjs'
@@ -31,6 +33,7 @@ import { upcoming } from './events.mjs'
 import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
 import { nestCredential, nestSource } from './nest.mjs'
+import { networkInventorySource } from './network-inventory.mjs'
 import { oasisSource } from './oasis.mjs'
 import { planning } from './planning.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
@@ -81,10 +84,11 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const response of [page, await fetch(origin + '/app.js'), await fetch(origin + '/app.css'),
     await fetch(origin + '/chat.js'), await fetch(origin + '/desk.js'), await fetch(origin + '/trusted.js'),
     await fetch(origin + '/connections.js'), await fetch(origin + '/containers.js'), await fetch(origin + '/files.js'),
-    await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'),
+    await fetch(origin + '/connection-data.js'), await fetch(origin + '/network-devices.js'), await fetch(origin + '/network-inventory.js'),
     await fetch(origin + '/systems.js'), await fetch(origin + '/systems.css'), await fetch(origin + '/conditions.js'),
     await fetch(origin + '/airthings.js'), await fetch(origin + '/airthings.css'),
     await fetch(origin + '/house.js'), await fetch(origin + '/house.css'), await fetch(origin + '/home-devices.js'), await fetch(origin + '/hdhomerun.js'),
+    await fetch(origin + '/room-presence.js'),
     await fetch(origin + '/oasis.js'), await fetch(origin + '/oasis.css'),
     await fetch(origin + '/genealogy.js'), await fetch(origin + '/genealogy.css'),
     await fetch(origin + '/finance.js'), await fetch(origin + '/finance-review.js'), await fetch(origin + '/finance-plan.js'),
@@ -113,7 +117,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     await fetch(origin + '/spaces.js')]) {
     assert.equal(response.status, 200)
     const text = await response.text()
-    assert.doesNotMatch(text, /homeassistant\.local|home-assistant\.json|hdhomerun\.json|hdhr-[\da-f]{8}|DeviceAuth|TargetIP|\/lineup\.json/i)
+    assert.doesNotMatch(text, /homeassistant\.local|home-assistant\.json|room-presence\.json|presence\/reader\.py|hdhomerun\.json|hdhr-[\da-f]{8}|DeviceAuth|TargetIP|\/lineup\.json/i)
     assert.doesNotMatch(text,
       /matterkeep\.com|#setup=|project-registry\.md|musky|bijou|subkey|\bbho\b|familynest|milestones|docker|notes save|bloniencove|\bcove\b|lounge\.fyi|atproto|willison|sullivan|calendar\.google\.com|house\.json|place:(?:yard|water)|\.webp\?place|sunbeams|gibbon-river|Tetons/i)
   }
@@ -128,6 +132,7 @@ test('the locked server exposes only the entry and public assets', async t => {
   for (const path of ['/Setup.html', '/owner.sqlite', '/project-registry.md', '/catalog', '/auth/finish',
     '/weather', '/weather.mjs', '/genealogy', '/genealogy-start.json', '/gramps.mjs', '/gramps', '/gramps/compose.yaml', '/response-json.mjs',
     '/connections', '/connections.mjs', '/catalog.mjs', '/cloudflare', '/cloudflare.mjs', '/keychain.mjs',
+    '/network-inventory', '/network-inventory.mjs', '/network-inventory.json',
     '/network-devices', '/network-devices.mjs', '/route-health', '/route-health.mjs', '/gatus/config/config.yaml', '/wireshark-summary.mjs',
     '/clusters.mjs', '/universe', '/universe.json', '/universe.mjs', '/preview/Roots.html', '/preview/comparison.png',
     '/mac-images.mjs', '/mac-images.test.mjs', '/photo-progress.test.mjs', '/Photo-review.html', '/preview/Photo-review.html',
@@ -137,6 +142,7 @@ test('the locked server exposes only the entry and public assets', async t => {
     '/homatics', '/homatics/device.json', '/homatics/key.pem', '/homatics/client.pem', '/oasis', '/oasis.mjs', '/oasis.json', '/oasis/catalog.json',
     '/nest', '/nest.mjs', '/nest.json', '/nest/setup.mjs', '/google-home', '/google-home.mjs', '/google-home.json', '/projector/google-home.py',
     '/home-assistant', '/home-assistant.mjs', '/home-assistant.json',
+    '/room-presence', '/room-presence.mjs', '/room-presence.json', '/presence/reader.py', '/presence/uv.lock',
     '/hdhomerun', '/hdhomerun.mjs', '/hdhomerun.json', '/discover.json', '/status.json', '/lineup.json',
     '/indoor-air', '/airthings.mjs', '/airthings/reader.mjs', '/airthings/Reader.swift', '/airthings/WavePlus.swift',
     '/airthings/setup.mjs', '/airthings/Info.plist', '/airthings/device.json', '/history.sqlite', '/airthings/history.sqlite',
@@ -171,9 +177,9 @@ test('the locked server exposes only the entry and public assets', async t => {
     assert.equal((await fetch(origin + path)).status, 404)
   }
   for (const path of ['/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress',
-    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge', '/hdhomerun',
+    '/genealogy', '/gramps', '/weather', '/finance', '/knowledge', '/hdhomerun', '/room-presence',
     '/tasks', '/planning', '/reading', '/calendar', '/inbox', '/bluesky', '/cloudflare', '/photos', '/nas', '/spaces', '/containers', '/library', '/library/preview', '/universe',
-    '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
+    '/network-inventory', '/network-devices', '/route-health', '/trending', '/chat/status', '/chat/connect', '/chat/stop', '/chat']) {
     assert.equal((await post(origin, path, { id: 'bijou:icon', grant: 'unknown' })).status, 403)
   }
   for (const path of ['/library/begin', '/library/verify']) {
@@ -1377,6 +1383,98 @@ test('Home Wave Plus: private indoor readings, units, gaps, history, offline sta
   assert.equal((await post(origin, '/indoor-air', { grant })).status, 403)
 })
 
+test('Home Hub: air comparisons show evidence, gaps and station context on both addresses', browserOptions, async t => {
+  const slot = 300_000, end = Math.floor(Date.now() / slot) * slot
+  const base = Array.from({ length: 25 }, (_, i) => ({
+    time: end - (24 - i) * slot, co2: i === 24 ? 983 : i < 12 ? 650 : 710, voc: i < 12 ? 60 : 0,
+    humidity: i < 12 ? 36.5 : 35, temperature: i < 12 ? 19 : 20, pressure: 998, radon: 74, radonLong: 37,
+  }))
+  for (const secure of [false, true]) {
+    let stale = false, gaps = false, missing = false, lag = 900_000
+    const airthings = view => {
+      const rows = base.filter((_, i) => !gaps || ![10, 11].includes(i))
+      if (missing) rows[24] = { ...rows[24], co2: null }
+      return { checked: end, stale, rows: view === 'latest' ? rows.slice(-1) : rows, comparison: compareHours(rows, end, stale) }
+    }
+    const weather = () => {
+      const result = weatherFixture()
+      result.checked = Date.now()
+      result.house.observed.time = end - lag
+      return result
+    }
+    const { page, click, snapshot } = await enrolledPage(t, { airthings, weather, tailnet: secure ? tailnet : undefined },
+      page => page.route('**/preview', route => route.fulfill({ contentType: 'image/png', body: samplePNG })))
+    assert.doesNotMatch(JSON.stringify(snapshot), /"co2"|983 ppm|hourly medians/i)
+    const hub = page.locator('#hub'), panel = page.locator('#indoor-air')
+    const change = hub.getByRole('button', { name: 'Compare hours' })
+    const compare = panel.getByRole('region', { name: 'How the readings changed' })
+    await change.getByText('CO₂ median up 60 ppm').waitFor()
+    assert.match(await change.innerText(), /24\/24 readings/)
+    await hub.getByText('Station 4°F warmer than indoors').waitFor()
+    await change.click()
+    await compare.getByText('CO₂ up 60 ppm').waitFor()
+    assert.equal(await panel.getByLabel('History period').inputValue(), '2')
+    assert.match(await compare.innerText(), /Previous hour · 12\/12[\s\S]*650 ppm[\s\S]*Last hour · 12\/12[\s\S]*710 ppm/)
+    assert.match(await panel.locator('.air-grid').innerText(), /983 ppm/)
+    assert.match(await panel.locator('.air-chart').innerText(), /High 710 ppm · 24 readings/)
+    assert.equal(await panel.locator('.air-chart line').count(), 1)
+    await panel.getByLabel('History period').selectOption('24')
+    assert.match(await panel.locator('.air-chart').innerText(), /High 983 ppm · 25 readings/)
+    assert.equal(await panel.locator('.air-chart line').count(), 0)
+    for (const [name, message] of [
+      [/Temperature/, 'Temperature up 1.8 °F'], [/Humidity/, 'Humidity down 1.5 points'],
+      [/Total VOCs/, 'Total VOCs down 60 ppb'], [/Pressure/, 'Pressure unchanged'],
+    ]) {
+      await panel.getByRole('button', { name }).click()
+      await compare.getByText(message).waitFor()
+    }
+    for (const [name, average] of [[/Radon · 24 h/, 'rolling 24-hour'], [/Radon · long term/, 'long-term']]) {
+      await panel.getByRole('button', { name }).click()
+      assert.ok((await compare.innerText()).includes(average))
+      assert.doesNotMatch(await compare.innerText(), /median|ppm|points/i)
+    }
+    const refresh = () => panel.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await panel.getByRole('button', { name: /Carbon dioxide/ }).click()
+    gaps = true
+    await refresh()
+    await compare.getByText('Comparison paused').waitFor()
+    assert.match(await compare.innerText(), /10\/12[\s\S]*no consecutive gaps/)
+    await panel.getByText('1 gap between readings · Longest 15 min').waitFor()
+    assert.equal((await panel.locator('.air-chart path').last().getAttribute('d')).split('M').length - 1, 2)
+    gaps = false
+    missing = true
+    await refresh()
+    await compare.getByText(/latest reading has no value/).waitFor()
+    missing = false
+    stale = true
+    await refresh()
+    await compare.getByText(/Waiting for a fresh monitor/).waitFor()
+    assert.doesNotMatch(await compare.innerText(), /up 60|650 ppm|710 ppm/)
+    await visibility(page, true)
+    assert.doesNotMatch(await page.content(), /983 ppm|Station 4°F|median up 60|24\/24 readings/)
+    await visibility(page, false)
+    await hub.getByText(/Previous ·/).first().waitFor()
+    assert.ok(await change.isHidden())
+    assert.doesNotMatch(await hub.innerText(), /warmer than indoors/)
+    stale = false
+    missing = true
+    lag = 31 * 60_000
+    await page.reload()
+    await click('Unlock with passkey')
+    await change.getByText('Humidity median down 1.5 points').waitFor()
+    await hub.getByText(/KABC/).waitFor()
+    assert.doesNotMatch(await hub.innerText(), /warmer than indoors/)
+    await change.click()
+    await compare.getByText('Humidity down 1.5 points').waitFor()
+    await click('Close indoor air')
+    const locked = page.waitForResponse(response => response.url().endsWith('/lock'))
+    await click('Lock')
+    await locked
+    await page.locator('#gate').waitFor()
+    assert.doesNotMatch(await page.content(), /Humidity median|35 %|24\/24 readings/)
+  }
+})
+
 test('Home Hub: house overview shares sources, opens the chosen reading or Wi-Fi, and keeps Cabin separate', browserOptions, async t => {
   let inventories = 0, forecasts = 0, samples = 0
   const refreshing = Promise.withResolvers(), release = Promise.withResolvers()
@@ -1574,6 +1672,7 @@ test('Home Hub: Home Assistant shows the last check, opens only local links and 
   const refresh = card.getByRole('button', { name: 'Refresh Home Assistant' })
   const status = card.getByRole('status', { includeHidden: true })
   await card.getByText(/Reached .* · Core 2026\.7\.1/).waitFor()
+  assert.match(await card.innerText(), /This Mac · Localhost/)
   assert.equal(await page.locator('#hub [data-place=house]').getAttribute('aria-pressed'), 'true')
   const links = await card.locator('a').evaluateAll(nodes => nodes.map(a => [a.textContent, a.href, a.target, a.rel]))
   assert.deepEqual(links, [
@@ -4041,7 +4140,7 @@ test('Home: unreviewed renders stay unavailable and the private house label disa
 
 // Exercise the actual loader with a synthetic triangle and two fictional
 // rooms. No owner models, room identifiers or private pixels in the fixture.
-function modelFixture(t) {
+function modelFixture(t, names = ['Map room', 'Hidden <em>studio</em>']) {
   const directory = mkdtempSync(join(tmpdir(), 'sanctum-model-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   function glb(names) {
@@ -4064,7 +4163,7 @@ function modelFixture(t) {
     elevation: 0, exterior: { summary: 'Triangle study', note: 'Paper town' },
     floor: { summary: 'Two triangles', note: 'Geometric example' }, stills: { floor: transform, plan: transform },
     dimensions: [{ name: 'Sample clearance', start: [-2, 0], end: [2, 0], display: 'Test length', derived: true }],
-    rooms: ['Map room', 'Hidden <em>studio</em>'].map((name, i) => ({
+    rooms: names.map((name, i) => ({
       name, summary: 'Private guide', note: 'Synthetic example', center: [2 * i - 1, 0],
       outline: [[-2, -2], [0, -2], [0, 2], [-2, 2]].map(([x, z]) => [x + 2 * i, z]),
     })),
@@ -5326,6 +5425,247 @@ test('Home: leaving the tree while signing in cancels the private read and clear
   assert.doesNotMatch(await page.content(), /June Reed|fixture-only/)
 })
 
+for (const secure of [false, true]) test(`Network inventory: saved summary, components and access on ${secure ? 'private HTTPS' : 'localhost'}`,
+  browserOptions, async t => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'sanctum-register-')))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const date = '2025-04-08'
+    const sample = {
+      schema: 1, access: 'both', gateway: { checked: Date.parse(date), devices: [
+        { id: 'IF-001', name: 'Example Birch', status: 'on', address: '192.168.4.3', connection: 'Ethernet', role: 'Computer' },
+        { id: 'IF-002', name: 'Example Alder', status: 'off', address: '', connection: 'Wi-Fi', role: 'Unidentified' },
+      ] },
+      equipment: ['Notebook', 'Offline disk', 'Example Birch', 'Speaker', 'Controller'].map((name, i) => ({
+        name, model: `Model C-${i}`, role: 'Test equipment', date, source: 'Lab record',
+      })),
+      storage: [
+        { name: 'Notebook', kind: 'studio', detail: 'Local SSD', date, next: 'Keep space free',
+          volumes: [{ name: 'Main', total: 2 ** 41, free: 2 ** 37, use: 'Projects' }] },
+        { name: 'Offline disk', kind: 'capsule', detail: 'Access blocked', date, next: 'Identify owner', volumes: [] },
+      ],
+      review: [{ name: 'Samples', date, bytes: 1234, detail: 'Hold for review' }],
+      versions: [
+        { asset: 'Example Birch', component: 'Boot firmware', basis: 'Installed', version: '4.11.5', source: 'Host check', date },
+        { asset: 'Speaker', component: 'Firmware', basis: 'Historical', version: '7.5', source: 'Old inventory', date },
+        { asset: 'Controller', component: 'OS', basis: 'Unknown', version: null, source: 'Unavailable', date },
+      ],
+      backups: [
+        { name: 'Example copy', state: 'Local copy', date, evidence: 'Presence only', next: 'Test restore' },
+        { name: 'Office laptop', state: 'Not configured', date, evidence: 'No target', next: 'Choose a disk' },
+        { name: 'Old storage', state: 'Blocked', date, evidence: 'Disk unavailable', next: 'Confirm access' },
+      ],
+    }
+    const file = join(root, 'network-inventory.json')
+    const save = () => writeFileSync(file, JSON.stringify(sample), { mode: 0o600 })
+    save()
+    let live = 0, loads = 0
+    const networkDevices = () => { live++; return { checked: Date.now(), devices: [] } }
+    const networkInventory = networkInventorySource(root)
+    const { page, server, origin, snapshot, grant, click } = await enrolledPage(t,
+      { networkInventory, networkDevices, tailnet: secure ? tailnet : undefined }, async page => {
+        if (secure) await page.setViewportSize({ width: 375, height: 820 })
+        page.on('request', r => { if (r.url().endsWith('/network-inventory')) loads++ })
+      })
+    const send = (payload, source = origin) => forward(server, new URL(origin).host, '/network-inventory', JSON.stringify(payload), source)
+    assert.equal((await send({})).status, 403)
+    assert.equal((await send({ grant }, secure ? 'http://localhost:8765' : remote)).status, 403)
+    assert.equal((await send({ grant, file: 'another.json' })).status, 400)
+    const other = await fixture(t, { networkInventory, tailnet: secure ? undefined : tailnet })
+    assert.equal((await forward(other.server, new URL(other.origin).host, '/network-inventory',
+      JSON.stringify({ grant }), other.origin)).status, 403)
+    assert.equal(snapshot.networkInventory.records, 2)
+    assert.doesNotMatch(JSON.stringify(snapshot), /Example Birch|Example Alder|4\.11\.5|Example copy|Model C-2/)
+    assert.equal(loads, 0)
+    const summary = page.locator('#home-systems .system-inventory')
+    await summary.getByText(/1 on \/ 2 records/).waitFor()
+    assert.match(await summary.innerText(), /128.00 GiB Studio free/)
+    assert.equal(await page.locator('.system-services a', { hasText: 'Saved storage' }).getAttribute('href'),
+      '#connection=network-inventory&view=storage')
+    assert.equal(await page.locator('.system-services a', { hasText: 'Component versions' }).getAttribute('href'),
+      '#connection=network-inventory&view=versions')
+    const response = page.waitForResponse(r => r.url() === origin + '/network-inventory')
+    await summary.click()
+    assert.equal((await response).headers()['cache-control'], 'no-store')
+    assert.equal(await page.locator('#trail span').textContent(), 'Network inventory')
+    const panel = page.locator('#asset-register')
+    const tab = name => panel.getByRole('button', { name, exact: true }).click()
+    const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await panel.getByText('Capacity unknown', { exact: true }).waitFor()
+    await panel.getByText('10% free or less', { exact: true }).waitFor()
+    await fits()
+    await panel.getByRole('button', { name: /Not configured.*Office laptop/ }).click()
+    assert.equal(await panel.getByLabel('Recovery evidence').inputValue(), 'Not configured')
+    await panel.getByText(/No target/).waitFor()
+    assert.doesNotMatch(await panel.textContent(), /Presence only|Disk unavailable/)
+    assert.equal(page.url(), origin + '/#connection=network-inventory&view=backups')
+    await tab('Overview')
+    await panel.getByRole('button', { name: /Blocked.*Old storage/ }).click()
+    await panel.getByText(/Disk unavailable/).waitFor()
+    assert.doesNotMatch(await panel.textContent(), /Presence only|No target/)
+    await tab('Equipment')
+    await panel.getByRole('searchbox').fill('Model C-2')
+    await panel.getByText('1 of 5 equipment records').waitFor()
+    await fits()
+    await tab('Versions for Example Birch')
+    await panel.getByText('1 of 3 component records').waitFor()
+    assert.equal(await panel.getByLabel('Equipment name').inputValue(), 'Example Birch')
+    assert.equal(page.url(), origin + '/#connection=network-inventory&view=versions')
+    await tab('Interfaces')
+    await panel.getByText('Example Birch', { exact: true }).waitFor()
+    assert.equal(await panel.getByText('Example Alder').count(), 0)
+    await panel.getByLabel('Saved gateway status').selectOption('')
+    await panel.getByLabel('Likely role').selectOption('?')
+    await panel.getByText('Example Alder', { exact: true }).waitFor()
+    await panel.getByLabel('Likely role').selectOption('')
+    await panel.getByRole('searchbox').fill('birch 192.168.')
+    await panel.getByText(/1 of 2 saved records/).waitFor()
+    assert.doesNotMatch(page.url(), /Birch|192\.168/i)
+    assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])), /Birch|192\.168/i)
+    await fits()
+    await tab('Storage')
+    await panel.getByText('128.00 GiB free').waitFor()
+    await fits()
+    await tab('Backups')
+    await panel.getByLabel('Recovery evidence').selectOption('Local copy')
+    await panel.getByText(/Presence only/).waitFor()
+    await fits()
+    await tab('Versions')
+    await panel.getByText('4.11.5').waitFor()
+    await panel.getByLabel('Version evidence').selectOption('Historical')
+    await panel.getByText('Old inventory', { exact: true }).waitFor()
+    assert.doesNotMatch(await panel.textContent(), /4\.11\.5/)
+    await panel.getByLabel('Version evidence').selectOption('Unknown')
+    const components = panel.getByRole('region', { name: 'Component versions' })
+    await components.getByText('Controller', { exact: true }).waitFor()
+    assert.equal(await components.getByRole('cell', { name: /Unknown$/ }).count(), 2)
+    await fits()
+    assert.deepEqual([live, loads], [1, 1])
+    await tab('Overview')
+    await panel.getByRole('link', { name: 'Live gateway' }).click()
+    await page.getByRole('link', { name: 'Saved network inventory' }).click()
+    await panel.getByText('Capacity unknown', { exact: true }).waitFor()
+    assert.deepEqual([live, loads], [1, 2])
+    await page.locator('#connections-back').click()
+    await page.getByRole('searchbox', { name: 'Search connections' }).fill('firmware')
+    await page.locator('#connection-results a[href="#connection=network-inventory"]').click()
+    await tab('Interfaces')
+    await page.locator('#go-home').click()
+    assert.doesNotMatch(await page.content(), /Example Birch|Example Alder/)
+    await page.locator('#palantir').click()
+    await page.locator('#jump').fill('firmware')
+    await page.locator('#jump').press('Enter')
+    await panel.getByText('4.11.5').waitFor()
+    assert.equal(page.url(), origin + '/#connection=network-inventory&view=versions')
+    sample.versions[0].version = '4.11.6'
+    save()
+    await tab('Reload saved report')
+    await panel.getByText('4.11.6').waitFor()
+    if (secure) { sample.access = 'local'; save() } else chmodSync(file, 0o644)
+    await tab('Reload saved report')
+    await panel.getByText(/Saved inventory unavailable/).waitFor()
+    assert.doesNotMatch(await page.content(), /Example Birch|Example Alder|4\.11\.6/)
+    assert.equal((await send({ grant })).status, 404)
+    assert.equal(live, 1)
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    assert.equal((await locked).status(), 204)
+    assert.equal((await send({ grant })).status, 403)
+    assert.equal(await page.locator('#asset-register, .system-inventory').count(), 0)
+    const signed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await click('Unlock with passkey')
+    const blocked = await (await signed).json()
+    assert.equal(blocked.networkInventory, undefined)
+    assert.equal((await send({ grant: blocked.grant })).status, 404)
+    await page.evaluate(() => { location.hash = 'connection=network-inventory&view=versions' })
+    await page.getByText(/missing from the current catalog/).waitFor()
+    assert.equal(await page.locator('#asset-register, .system-inventory').count(), 0)
+    const finished = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    assert.equal((await finished).status(), 204)
+    if (secure) await page.unrouteAll({ behavior: 'wait' })
+  })
+
+for (const secure of [false, true]) test(`Network inventory: remembered reload, exit, expiry and lock on ${secure ? 'private HTTPS' : 'localhost'}`,
+  browserOptions, async t => {
+    const report = {
+      summary: { checked: Date.parse('2025-04-08'), records: 2, on: 1, space: [] },
+      equipment: [], storage: [], backups: [], review: [], versions: [],
+      devices: ['on', 'unknown'].map((status, i) => ({
+        id: `IF-00${i + 1}`, name: 'Example Willow', status, address: '', connection: 'Other', role: 'Unidentified',
+      })),
+    }
+    const { page, click, origin, server, grant, snapshot } = await enrolledPage(t,
+      { networkInventory: () => report, tailnet: secure ? tailnet : undefined }, async page => {
+        if (!secure) await page.setViewportSize({ width: 375, height: 820 })
+      })
+    const send = grant => forward(server, new URL(origin).host, '/network-inventory', JSON.stringify({ grant }), origin)
+    assert.equal(snapshot.networkDevices, false)
+    await page.evaluate(() => { location.hash = 'explore/sources' })
+    await page.locator('#explore-alternative a[href="#connection=network-inventory"]').click()
+    const panel = page.locator('#asset-register')
+    await panel.getByRole('button', { name: /Active interfaces to identify/ }).click()
+    assert.equal(await panel.getByLabel('Likely role').inputValue(), '?')
+    await panel.getByLabel('Saved gateway status').selectOption('')
+    await panel.getByLabel('Likely role').selectOption('*')
+    await panel.getByText(/2 with repeated labels/).waitFor()
+    assert.equal(await panel.getByText('Example Willow', { exact: true }).count(), 2)
+    const expired = page.waitForResponse(res => res.url() === origin + '/lock')
+    await page.evaluate(() => {
+      const now = Date.now
+      try {
+        Date.now = () => now() + 16 * 60_000
+        document.dispatchEvent(new Event('visibilitychange'))
+      } finally { Date.now = now }
+    })
+    assert.equal((await expired).status(), 204)
+    assert.equal((await send(grant)).status, 403)
+    assert.doesNotMatch(await page.content(), /Example Willow/)
+
+    await page.locator('#remember').check()
+    await click('Unlock with passkey')
+    await page.locator('.system-inventory').click()
+    await panel.getByRole('button', { name: 'Interfaces', exact: true }).click()
+    await panel.getByRole('searchbox').fill('willow')
+    const resumed = page.waitForResponse(res => res.url() === origin + '/auth/finish')
+    await page.reload()
+    const next = await (await resumed).json()
+    assert.equal(next.remembered, true)
+    await panel.getByText('Example Willow', { exact: true }).waitFor()
+    assert.equal(await panel.getByRole('searchbox').inputValue(), '')
+    assert.equal(await panel.getByRole('link', { name: 'Live gateway' }).count(), 0)
+    // Hold one response in the tab after the server has released it. Leaving
+    // the panel must cancel its reader and discard even a late completion.
+    await page.evaluate(() => {
+      const original = window.fetch
+      window.fetch = async (...args) => {
+        const response = await original(...args)
+        if (args[0] !== '/network-inventory') return response
+        window.fetch = original
+        const transfer = Promise.withResolvers()
+        window.pendingInventory = { signal: args[1].signal, finish: () => transfer.resolve(response) }
+        return transfer.promise
+      }
+    })
+    await panel.getByRole('button', { name: 'Reload saved report' }).click()
+    await page.waitForFunction(() => window.pendingInventory)
+    await page.locator('#go-home').click()
+    assert.equal(await page.evaluate(() => {
+      window.pendingInventory.finish()
+      return window.pendingInventory.signal.aborted
+    }), true)
+    assert.equal(await panel.count(), 0)
+    assert.doesNotMatch(await page.content(), /Example Willow/)
+    await page.locator('.system-inventory').click()
+    await panel.getByRole('button', { name: 'Interfaces', exact: true }).click()
+    await panel.getByText('Example Willow', { exact: true }).waitFor()
+    const locked = page.waitForResponse(res => res.url() === origin + '/lock')
+    await click('Lock')
+    assert.equal((await locked).status(), 204)
+    assert.equal((await send(next.grant)).status, 403)
+    assert.doesNotMatch(await page.content(), /Example Willow/)
+    if (secure) await page.unrouteAll({ behavior: 'wait' })
+  })
+
 test('Network Devices live traffic is opt-in, authenticated and stops on navigation', browserOptions, async t => {
   let reads = 0
   const networkDevices = async () => ({ checked: Date.now(), devices: [
@@ -5343,7 +5683,7 @@ test('Network Devices live traffic is opt-in, authenticated and stops on navigat
   assert.equal((await post(origin, '/network-devices', { grant, action: 'internet', url: 'x' })).status, 400)
   await page.goto(origin + '/#connection=network-devices')
   const start = page.getByRole('button', { name: 'Start live traffic' })
-  await page.getByText('1 of 1 known devices', { exact: false }).waitFor()
+  await page.getByText('1 of 1 interface · Checked', { exact: false }).waitFor()
   assert.equal(reads, 0)
   await start.click()
   await page.getByText('3.5 Mbps').waitFor()
@@ -5368,7 +5708,7 @@ test('Network Devices checks on unlock and remembered reload, and keeps the snap
   const { page, click, origin } = await enrolledPage(t, { networkDevices })
   await post(origin, '/network-devices', {}).then(response => assert.equal(response.status, 403))
   await page.goto(origin + '/#connections')
-  await page.getByText('1 on · 2 known', { exact: true }).waitFor()
+  await page.getByText('1 on · 2 interfaces', { exact: true }).waitFor()
   await page.getByRole('link', { name: /Network Devices/ }).click()
   const panel = page.locator('#network-inventory')
   await panel.getByText('Demo Mac').waitFor()
@@ -10241,6 +10581,277 @@ async function simulateProxy(page, server) {
   })
 }
 
+// route.fulfill buffers until EOF. For streaming tests use a real loopback
+// proxy with a disposable certificate, pinned only in the test browser.
+async function streamProxy(t, server, directory, headers) {
+  const key = join(directory, 'test.key'), cert = join(directory, 'test.crt')
+  execFileSync('/usr/bin/openssl', ['req', '-newkey', 'rsa:2048', '-nodes', '-x509', '-days', '1',
+    '-subj', `/CN=${tailnet}`, '-keyout', key, '-out', cert], { stdio: 'ignore' })
+  const pem = readFileSync(cert)
+  const spki = new X509Certificate(pem).publicKey.export({ type: 'spki', format: 'der' })
+  const proxy = createSecureServer({ key: readFileSync(key), cert: pem }, (incoming, outgoing) => {
+    const req = request({
+      hostname: '127.0.0.1', port: server.address().port, method: incoming.method, path: incoming.url,
+      headers: { ...incoming.headers, ...headers },
+    }, res => {
+      outgoing.writeHead(res.statusCode, res.headers)
+      res.pipe(outgoing)
+    })
+    req.on('error', () => outgoing.destroy())
+    outgoing.on('close', () => req.destroy())
+    incoming.pipe(req)
+  })
+  proxy.listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  t.after(() => { proxy.closeAllConnections(); proxy.close() })
+  return [
+    `--host-resolver-rules=MAP ${tailnet} 127.0.0.1:${proxy.address().port}, MAP * ~NOTFOUND, EXCLUDE localhost`,
+    `--ignore-certificate-errors-spki-list=${createHash('sha256').update(spki).digest('base64')}`,
+    '--no-proxy-server',
+  ]
+}
+
+test('Room presence: ordinary and remembered tabs share the two private views, enforce origin and clear on exit',
+  { ...browserOptions, skip: browserOptions.skip || !existsSync('/usr/bin/openssl'), timeout: 60_000 }, async t => {
+    const watchers = new Map()
+    let calls = 0, path = 'direct', allowed = true
+    const rooms = [{ label: 'Elm', state: 'moving', movement: 64, direction: 'toward', age: 3 },
+      { label: 'Birch', state: 'unknown', age: 0 }]
+    const roomPresence = (signal, remote, send) => new Promise(resolve => {
+      calls++
+      const closed = Promise.withResolvers()
+      watchers.set(remote, { send, closed: closed.promise })
+      signal.addEventListener('abort', () => {
+        watchers.delete(remote)
+        closed.resolve()
+        resolve()
+      }, { once: true })
+      send({ checked: Date.now(), rooms })
+    })
+    roomPresence.available = remote => !remote || allowed
+    const headers = { 'x-forwarded-for': '100.77.0.25', 'x-forwarded-proto': 'https' }
+    const homeAssistant = (signal, remote, wifi, client) => {
+      assert.equal(client, remote ? headers['x-forwarded-for'] : undefined)
+      return { checked: Date.now(), version: '2026.8.1', path: remote ? path : undefined,
+        address: !remote || path || wifi ? 'http://homeassistant.local:8123/' : undefined }
+    }
+    homeAssistant.available = () => true
+    const { study } = modelFixture(t, ['Birch', 'ELM'])
+    const local = await fixture(t, { roomPresence, homeAssistant, study })
+    const root = dirname(local.launcher)
+    const privateSite = await start(root, 0, { tailnet, reading: null, roomPresence, homeAssistant, study })
+    t.after(() => { privateSite.server.closeAllConnections(); privateSite.server.close() })
+    const args = await streamProxy(t, privateSite.server, root, headers)
+    const browser = await chromium.launch({ executablePath, args })
+    t.after(() => browser.close())
+    const errors = []
+    const pages = []
+    for (const secure of [false, true]) {
+      const origin = secure ? remote : local.origin
+      const page = await browser.newPage({ reducedMotion: 'reduce' })
+      page.on('pageerror', e => errors.push(e.message))
+      const plans = []
+      page.on('request', req => {
+        if (!req.url().endsWith('/preview')) return
+        const { id } = req.postDataJSON()
+        if (id === study.model.guide.id || id === study.model.plan.id) plans.push(id)
+      })
+      await addAuthenticator(page)
+      const click = name => page.getByRole('button', { name, exact: true }).click()
+      const launcher = secure ? join(root, tailnet, 'Setup.html') : local.launcher
+      await page.goto(pathToFileURL(launcher).href, { waitUntil: 'commit' })
+      await page.waitForURL(origin + '/')
+      await click('Create passkey')
+      if (secure) await page.locator('#remember').check()
+      const unlock = page.waitForResponse(r => r.url() === origin + '/auth/finish'
+        && !!r.request().postDataJSON().credential?.response?.signature)
+      await click('Unlock with passkey')
+      let snapshot = await (await unlock).json()
+      await page.locator('#hub #home-assistant a').first().waitFor()
+      if (secure) {
+        const resumed = page.waitForResponse(r => r.url() === origin + '/auth/finish')
+        await page.reload()
+        snapshot = await (await resumed).json()
+        assert.equal(snapshot.remembered, true)
+        const green = page.locator('#home-assistant')
+        await green.getByText('Tailscale · Likely on home network').waitFor()
+        assert.equal(await green.locator('a').count(), 3)
+        assert.doesNotMatch(await page.content(), /100\.77\.0\.25/)
+        assert.equal(await green.locator('a:focus').count(), 0)
+        await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+        assert.equal(await green.locator('a').count(), 0)
+        path = 'self'
+        await click('Refresh Home Assistant')
+        await green.getByText('Tailscale · This Mac').waitFor()
+        assert.equal(await green.locator('a').count(), 3)
+        path = undefined
+        await click('Refresh Home Assistant')
+        await green.getByText('Tailscale · Home network unconfirmed').waitFor()
+        assert.equal(await green.locator('a').count(), 0)
+      }
+      assert.equal(snapshot.roomPresence, true)
+      assert.doesNotMatch(JSON.stringify(snapshot), /"Elm"|"Birch"|"movement":64/)
+      const { grant } = snapshot
+      const status = async (fields, source = origin) => {
+        const input = { grant, action: 'watch', ...fields }
+        return secure ? (await forward(privateSite.server, new URL(remote).host, '/room-presence', JSON.stringify(input), source)).status
+          : (await post(origin, '/room-presence', input, source)).status
+      }
+      for (const extra of [{ action: 'set' }, { action: 'status' }, { host: 'other' }, { room: 'elm' }, { command: 'on' }]) {
+        assert.equal(await status(extra), 400)
+      }
+      assert.equal(await status({}, secure ? local.origin : remote), 403)
+      assert.equal(await status({ grant: 'wrong' }), 403)
+      pages.push({ page, grant, status, click, secure, plans, dialog: page.locator('#room-presence') })
+    }
+    assert.equal(calls, 0)
+    for (const [i, session] of pages.entries()) {
+      const { page, secure, click, dialog, status, plans } = session
+      assert.equal(await status({ grant: pages[1 - i].grant }), 403)
+      const opening = page.waitForResponse(r => r.url().endsWith('/room-presence'))
+      await click('Room presence')
+      const response = await opening
+      assert.equal(response.headers()['cache-control'], 'no-store')
+      assert.match(response.headers()['content-type'], /application\/x-ndjson/)
+      await dialog.getByText('Presence detected').waitFor()
+      assert.match(await dialog.innerText(), /Toward sensor/)
+      assert.match(await dialog.innerText(), /64 \/ 100/)
+      assert.match(await dialog.innerText(), /Presence unknown/)
+      assert.deepEqual(plans, [])
+      const plan = dialog.locator('#presence-plan')
+      await click('Show floor plan')
+      await plan.locator('img').waitFor()
+      assert.deepEqual(plans, [study.model.guide.id, study.model.plan.id])
+      assert.deepEqual(await plan.locator('span').allTextContents(), ['2', '1'])
+      assert.deepEqual(await dialog.locator('h3').evaluateAll(nodes => nodes.map(n => n.dataset.number)), ['2', '1'])
+      assert.equal(await plan.locator('span').first().evaluate(el => el.style.left), '75%')
+      assert.equal(await plan.locator('polygon[data-state=moving]').count(), 1)
+      assert.equal(await plan.locator('span[data-state=unknown]').count(), 1)
+      const blob = await plan.locator('img').getAttribute('src')
+      assert.match(blob, /^blob:/)
+      await click('Hide floor plan')
+      assert.equal(await plan.innerHTML(), '')
+      assert.equal(await dialog.locator('h3[data-number]').count(), 0)
+      assert.equal(await page.evaluate(url => fetch(url).then(() => true, () => false), blob), false)
+      await click('Show floor plan')
+      await plan.locator('img').waitFor()
+      for (const width of [1366, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 760 })
+        assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      }
+      const current = watchers.get(secure)
+      current.send({ checked: Date.now(), rooms: [{ label: 'Elm', state: 'unavailable' },
+        { label: 'Birch', state: 'clear', age: 5 }] })
+      await dialog.getByText('Sensor unavailable').waitFor()
+      assert.equal(await plan.locator('polygon[data-state=unavailable]').count(), 1)
+      assert.equal(await plan.locator('span[data-state=clear]').count(), 1)
+      assert.match(await dialog.innerText(), /No presence detected/)
+      assert.doesNotMatch(await dialog.innerText(), /64 \/ 100|Toward sensor|Presence detected/)
+      await dialog.getByRole('button', { name: 'Stop' }).click()
+      await current.closed
+      assert.doesNotMatch(await dialog.innerText(), /Elm|Birch|No presence detected/)
+      assert.equal(await plan.innerHTML(), '')
+      assert.equal(await dialog.getByRole('button', { name: /floor plan/ }).count(), 0)
+      await click('View live')
+      await dialog.getByText('Toward sensor').waitFor()
+      const hide = watchers.get(secure).closed
+      await visibility(page, true)
+      await hide
+      assert.equal(await dialog.innerHTML(), '')
+      await visibility(page, false)
+      await page.keyboard.press('Control+k')
+      await page.locator('#jump').fill('mmwave')
+      await page.locator('#jump').press('Enter')
+      await dialog.getByText('Toward sensor').waitFor()
+      const switchRoom = watchers.get(secure).closed
+      await page.locator('#hub [data-place=cabin]').evaluate(el => el.click())
+      await switchRoom
+      assert.equal(await dialog.innerHTML(), '')
+      await page.locator('#hub [data-place=house]').click()
+      await click('Room presence')
+      await dialog.getByText('Toward sensor').waitFor()
+      const stale = watchers.get(secure)
+      stale.send({ checked: Date.now() - 20_000, rooms })
+      await dialog.getByText('Live view interrupted').waitFor()
+      await stale.closed
+      assert.doesNotMatch(await dialog.innerText(), /Elm|Birch|Toward sensor/)
+      await click('View live')
+      await dialog.getByText('Toward sensor').waitFor()
+    }
+    assert.equal(watchers.size, 2)
+    const [mac, privateTab] = pages
+    const leaving = watchers.get(true).closed
+    await privateTab.page.keyboard.press('Escape')
+    await leaving
+    assert.equal(await privateTab.dialog.innerHTML(), '')
+    assert.equal(watchers.size, 1)
+    allowed = false
+    assert.equal(await privateTab.status(), 404)
+    await privateTab.click('Room presence')
+    await privateTab.dialog.getByText(/Connection changed/).waitFor()
+    await privateTab.click('Close room presence')
+    const revoked = watchers.get(false).closed
+    privateTab.page.once('dialog', prompt => prompt.accept())
+    await privateTab.click('Lock all browsers')
+    await revoked
+    await mac.dialog.getByText('Live view interrupted').waitFor()
+    assert.doesNotMatch(await mac.dialog.innerText(), /Elm|Birch|Toward sensor/)
+    assert.equal(await mac.status(), 403)
+    assert.equal(await privateTab.status(), 403)
+    await visibility(mac.page, false)
+    await mac.page.locator('#gate').waitFor()
+    assert.equal(await mac.dialog.count(), 0)
+    assert.deepEqual(errors, [])
+  })
+
+test('Room presence: an unmatched or cancelled plan leaves the live cards independent', browserOptions, async t => {
+  const { study } = modelFixture(t, ['Studio', 'Sunroom'])
+  let send, closed
+  const roomPresence = (signal, _remote, push) => new Promise(resolve => {
+    closed = Promise.withResolvers()
+    signal.addEventListener('abort', () => { closed.resolve(); resolve() }, { once: true })
+    send = label => push({ checked: Date.now(), rooms: [
+      { label, state: 'clear', age: 3 }, { label: 'Studio', state: 'still', age: 5 },
+    ] })
+    send('Attic')
+  })
+  roomPresence.available = () => true
+  const { page, click } = await enrolledPage(t, { study, roomPresence })
+  const panel = page.locator('#room-presence')
+  const plan = panel.locator('#presence-plan')
+  const started = Promise.withResolvers(), release = Promise.withResolvers()
+  let reads = 0
+  await page.route('**/preview', async route => {
+    if (route.request().postDataJSON().id === study.model.plan.id) {
+      reads++
+      started.resolve()
+      await release.promise
+    }
+    await route.continue()
+  })
+  await click('Room presence')
+  await click('Show floor plan')
+  await panel.getByText('Floor plan unavailable for these rooms.').waitFor()
+  assert.equal(reads, 0)
+  assert.match(await panel.innerText(), /Attic/)
+  send('Sunroom')
+  await panel.getByText('Sunroom').waitFor()
+  await click('Show floor plan')
+  await started.promise
+  await click('Cancel plan')
+  release.resolve()
+  await panel.getByText('Show floor plan').waitFor()
+  assert.equal(await plan.innerHTML(), '')
+  assert.equal(await panel.locator('h3[data-number]').count(), 0)
+  await click('Show floor plan')
+  await plan.locator('img').waitFor()
+  await visibility(page, true)
+  await closed.promise
+  assert.equal(await panel.innerHTML(), '')
+  assert.doesNotMatch(await page.content(), /Sunroom|Attic|Presence detected/)
+})
+
 test('a trusted profile reopens after browser and app restarts; a separate HTTPS browser can revoke it', browserOptions, async t => {
   const { origin, launcher, restart } = await fixture(t)
   const profile = mkdtempSync(join(tmpdir(), 'sanctum-browser-'))
@@ -10468,7 +11079,7 @@ test('Home Assistant with local access stays off the private HTTPS dashboard and
   await page.unrouteAll({ behavior: 'wait' })
 })
 
-test('Home Assistant on private HTTPS checks status anywhere and reveals links only on home Wi-Fi confirmation', browserOptions, async t => {
+test('Home Assistant on private HTTPS checks status anywhere and waits for confirmation when the path is unknown', browserOptions, async t => {
   const address = 'http://homeassistant.local:8123/'
   const checks = []
   const homeAssistant = (signal, remote, homeWifi) => {
@@ -10488,6 +11099,7 @@ test('Home Assistant on private HTTPS checks status anywhere and reveals links o
   await confirm.waitFor()
   assert.match(await confirm.ariaSnapshot(), /home Wi-Fi/)
   assert.match(await card.innerText(), /HTTP links could open the wrong device/)
+  assert.match(await card.innerText(), /Tailscale · Home network unconfirmed/)
   assert.equal(await links.count(), 0)
   assert.doesNotMatch(await page.content(), /homeassistant\.local/)
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))

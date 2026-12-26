@@ -31,6 +31,7 @@ sources:
   - resource: /workspace/universe.mjs
   - resource: /workspace/preferences.mjs
   - resource: /workspace/connections.mjs
+  - resource: /workspace/network-inventory.mjs
   - resource: /workspace/planning.mjs
   - resource: /workspace/public/trending.js
   - resource: /workspace/trending.mjs
@@ -43,7 +44,7 @@ generated: { by: openai/gpt-6.3-astra, at: "2026-12-26" }
 
 # Data sources and access
 
-**Checkout guide · December 24, 2026.** In the [project map](library-design.md),
+**Checkout guide · December 26, 2026.** In the [project map](library-design.md),
 choose **Sources** to see what the Mac index covered. Open a local file
 in **File X-Ray** for its exact location. Other readers have their own
 permissions and evidence. The proposed [source register](#one-record-per-scope)
@@ -74,9 +75,9 @@ and copies** opens the project matrix with the same project selected.
 **Project registry** opens Connections. **Planning** and **Gather photos**
 have separate cards. Depending on the enabled features, the view adds
 Synology Photos and File Station, Tasks, Calendar, Genealogy, Conditions, Inbox, Bluesky, Reading,
-GitHub Trending, Spaces, Cloudflare and Containers. Open a card to check
-its reader. Home shortcuts
-reveal their panels; GitHub still waits for **Load rankings**. The cards
+GitHub Trending, Spaces, Cloudflare, Network inventory and Containers.
+Open a card to check its reader. Home shortcuts reveal their panels;
+GitHub still waits for **Load rankings**. The cards
 provide no combined health check or count across providers.
 
 ### Mac coverage
@@ -263,12 +264,15 @@ neither a change history nor proof of a file's contents.
 | [Homatics](projector/README.md#homatics-dongle-q) | Separate Android TV Remote pairing, Cast session and per-direction Wi-Fi usage. | Both unlocked dashboards use the Mac pairing. Traffic samples a single connected Wi-Fi client while open. Checks the receiver address and discards ambiguous intervals. Covers the whole dongle, including local traffic. No stored viewing or traffic history. |
 | [Genealogy](gramps/README.md) | Visible people, life dates, family links and generation counts from Verified Wisconsin only. Research leads stay outside the tree. | Selecting Genealogy uses a saved Mac Keychain sign-in automatically on either unlocked dashboard, including remembered browsers. Saving is optional. The Mac matches the private starting preference after authentication. Close, lock, reload or 15 minutes clears the read-only copy. |
 | [Home Hub](README.md#home-hub) | House overview with latest indoor readings, separate remotes and shared weather and gateway checks. Devices & plans groups possible matches from online names. | The overview uses configured local sources. Hints expose generic device families and counts and cannot select command destinations. |
+| [Home Assistant Green](home-assistant.md) | Last successful connection check, Core version and connection hint. Links to the local controller after a successful check on the Mac, a likely home path or explicit confirmation. | No Home Assistant credentials or entity access. The Mac uses Tailscale path information transiently. The hint grants no access. |
+| [Room presence](home-assistant.md#room-presence) | Current presence, motion, movement score, direction and sensor signal age from two approved kits while the panel is open. | One read-only ESPHome connection per kit, shared across approved viewers. No history, identity, counting, radar controls or Home Assistant token. |
 | [3D home model](../docs/3d-home.md) | Private property label, house exterior, main-floor cutaway, room guide and plan. Cabin uses six separate renders. | Signed-in previews of reviewed local assets. Selecting a room sends no device commands. Original photographs, worksheets and editable models stay outside the preview set. SimLake has its own sign-in. |
 | [HDHomeRun FLEX DUO](home-assistant.md#hdhomerun-flex-duo) | Two tuner states and reception on open or refresh. Saved channel numbers and station names on request. | One confirmed unit on the Mac's LAN. Localhost or both private dashboards. No current channel, viewer address, scan, stream, recording changes or viewing history. |
 | [Oasis Side Table](oasis/README.md) | Playback, pattern queue and progress, drawing settings and LED controls. | One confirmed table on the Mac’s LAN. Opening the remote reads status. Controls require the private Mac binding to explicitly enable them. The dashboard stores no table history or Oasis credentials. |
 | [Nest thermostat and Google Home](nest/README.md) | Thermostat readings and basic HVAC controls; volume and mute for individual speakers and displays. | One thermostat through Google Device Access and separately pinned local Cast devices. Both unlocked dashboards read on open and send only explicit controls enabled on the Mac. OAuth credentials stay in Keychain. |
 | [Home projector](projector/README.md) | Optional Android TV remote, Cast controls, current app, playback, connection usage and privacy flags. | Either unlocked dashboard or the [Mac loop script](projector/README.md#background-playback). A separate pairing binds one projector. Each loop serves one verified SimLake movie temporarily over LAN HTTP to that address. Transfer totals stay in memory. Gateway counters cover shared connections. |
 | [Docker Desktop](README.md#explore-project-connections) | Running and stopped container summaries on the local engine. A failed refresh can leave dated results. | Fixed local socket and limited listing command. No logs, environments, mounts or controls. The socket itself is privileged. |
+| [Network inventory](README.md#saved-network-inventory) | A dated, owner-prepared report of equipment, interfaces, storage, recovery and component versions. Only the summary arrives at sign-in. | One fixed owner-only file. Localhost only unless the report explicitly allows both private dashboards. Includes remembered browsers. No automatic discovery, traffic history or file shortlist. Lock open tabs when withdrawing access. |
 | [Network Devices](network-devices.mjs) | When enabled, unlock and refresh read the local gateway's device list. Start live traffic polls broadband and LAN counters while the panel is visible. | No router credentials or changes. The tab can retain the last list after a failed refresh. The server keeps counter baselines, including Wi-Fi MAC addresses, in memory for up to 90 seconds after the last successful sample. |
 | [Route Health](route-health.mjs) and [Packet Diagnostics](gatus/README.md#packet-diagnostics) | Route Health reads the enabled local Gatus service. Packet Diagnostics displays a summary chosen in this tab. | Opening a health view uses configured routes. The browser keeps the selected packet summary local. Neither adds file locations. |
 | [Local Chat](README.md#chat-with-unsloth-on-the-mac) | Conversation and explicitly chosen project summaries or reviewed text excerpts. A project selection grants no automatic file access. | Dedicated inference-only key in Mac Keychain for local Unsloth. The server rechecks selected preview text on send. No automatic map, plans, NAS, feed or task context and no cloud fallback. |
@@ -447,7 +451,7 @@ reviewed export or a link to the original application.
 | [Household finance with Sure](finance.md) | [Manual entry and CSV imports](finance.md#prepare-a-manual-import). Selected USD balances, verification dates, one or two months of transactions and split details. Optional historical balances and future entries. | [Approved on localhost and private Tailscale HTTPS](sure/README.md), including remembered browsers. Bank sync is off. The empty connection has no API key. After approval and account selection, the [reader](README.md#household-finance) uses an owner-wide read key over pinned TLS. Spending limits, statements and retirement inputs stay in the tab. |
 | Other document services | One account, repository, collection and audience per record. Identify retention, version history and server-enforced permissions. | Link first. For an existing service, evaluate a scoped read API without importing its records again. |
 | Family trips and contributions | Separate owner, traveler and family scopes for approved material. Distinguish a published selection from private drafts. | Open the existing signed-in app. A project link grants no access to passes, other accounts, private photos or locations. |
-| [Home Assistant](home-assistant.md) | One Green at the house. Confirm its LAN address and choose localhost or both private dashboard addresses. | Check reachability and Core version without credentials. Links use Home Assistant's sign-in and require home Wi-Fi confirmation on Tailscale. Entity readings and controls require a separate decision. |
+| [Additional Home Assistant data](home-assistant.md#before-adding-sensor-readings) | Explicit entities, audience, retention, permitted actions and revocation on the Green. | Keep the existing links until narrowly scoped access can be verified. The direct radar reader grants no access to Green entities. |
 
 ## Show coverage honestly
 

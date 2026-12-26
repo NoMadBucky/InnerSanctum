@@ -1,0 +1,59 @@
+# Optional, uninstalled card for a private test dashboard with reviewed Mushroom.
+# Reference: https://github.com/piitaya/lovelace-mushroom/blob/v5.5.1/docs/cards/template.md
+# Compare with one Markdown card in home-assistant-rooms.yaml. Keep the native
+# view available. Replace the room label and all six fictional IDs together.
+# Order: presence, heartbeat, advanced-mode switch, motion, direction, movement.
+# For a binary presence entity, use its actual binary_sensor ID in the first slot.
+# A card cannot change access or Recorder retention. No actions or history here.
+type: custom:mushroom-template-card
+primary: Elm · Last report
+icon: mdi:radar
+entity_id:
+  - sensor.example_elm_presence_information
+  - sensor.example_elm_standard_heartbeat
+  - switch.example_elm_underlying_open_function_info_output_switch
+  - sensor.example_elm_motion_information
+  - sensor.example_elm_active_reporting_of_proximity
+  - sensor.example_elm_body_movement_parameter
+multiline_secondary: true
+color: >-
+  {% set p = states(config.entity_id[0]) -%}
+  {% set health = states(config.entity_id[1]) -%}
+  {% if health not in ['Normal', 'Equipment Normal'] %}amber
+  {%- elif p in ['Someone', 'on'] %}teal
+  {%- elif p in ['Nobody', 'off'] %}secondary-text
+  {%- else %}amber{% endif %}
+secondary: >-
+  {% set ids = config.entity_id -%}
+  {% set p = states(ids[0]) -%}
+  {% set health = states(ids[1]) -%}
+  {% if 'unavailable' in [p, health] -%}
+    Sensor unavailable
+  {%- elif health not in ['Normal', 'Equipment Normal'] -%}
+    Sensor signal unconfirmed
+  {%- elif p in ['Nobody', 'off'] -%}
+    No presence detected
+  {%- elif p in ['Someone', 'on'] -%}
+    Presence detected
+    {%- if states(ids[2]) == 'off' -%}
+      {% set motion = states(ids[3]) -%}
+      {% set direction = states(ids[4]) -%}
+      {% set score = states(ids[5]) | float(none) -%}
+      {{ ' · ' ~ {'Active': 'Moving', 'Motionless': 'Still'}.get(motion, 'Motion unknown') }}
+      {%- if motion == 'Active' and direction in ['Close', 'Away'] -%}
+        {{ ' · Toward sensor' if direction == 'Close' else ' · Away from sensor' }}
+      {%- endif -%}
+      {%- if score is number and 0 <= score <= 100 and score == score | int -%}
+        {{ ' · Movement ' ~ (score | int) ~ ' / 100' }}
+      {%- endif -%}
+    {%- endif -%}
+  {%- else -%}
+    Presence unknown
+  {%- endif -%}
+  {{ '\nSignal age unknown. Check Home Hub for live readings.' }}
+tap_action: { action: none }
+hold_action: { action: none }
+double_tap_action: { action: none }
+icon_tap_action: { action: none }
+icon_hold_action: { action: none }
+icon_double_tap_action: { action: none }

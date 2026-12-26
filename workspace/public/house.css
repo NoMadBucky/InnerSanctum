@@ -65,6 +65,15 @@
 .house-readings button { display: grid; justify-content: start; align-content: center; gap: .22rem; line-height: 1.25 }
 .house-readings strong { font-size: clamp(1rem, 3.55cqw, 1.28rem); font-weight: 610 }
 .house-readings button:hover strong { text-decoration: underline; text-underline-offset: .2rem }
+#house-board .house-change {
+  width: 100%; margin-top: .55rem; padding: .6rem .75rem; justify-content: start;
+  gap: .45rem; background: #c4f4e40e; border: 1px solid #c4f4e431; line-height: 1.3;
+}
+#house-board .house-change:hover { background: #c4f4e41a }
+.house-change span:first-child { display: grid; gap: .14rem; flex: 1 }
+.house-change strong { color: #a5f1d7; font-size: .96rem; font-weight: 610 }
+.house-change span + span { color: var(--house-accent); font-size: .83rem; font-weight: 640 }
+.house-change svg { flex: none; color: var(--house-accent); width: 1rem }
 #house-board .pj-launch {
   justify-content: start; gap: .6rem; padding: .67rem .75rem; line-height: 1.25;
   color: #17363c; background: #f9edcf; font-size: .91rem;
@@ -76,13 +85,95 @@
 #house-board .pj-launch small { color: #385555; font-size: .76rem }
 .house-assistant:not(:first-child) { margin-top: .7rem; border-top: 1px solid var(--house-line) }
 .house-assistant > small { display: block; margin-top: -.2rem }
+#house-board .assistant-network { margin-top: .22rem; color: #d4ede7 }
+.house-presence { margin-top: .65rem }
+#house-board .house-presence button {
+  width: 100%; justify-content: start; padding: .68rem .8rem; line-height: 1.25; gap: .5rem;
+  background: #cfede3; color: #17363c; font-weight: 650; font-size: .92rem;
+}
+#house-board .house-presence button:hover { background: #e5fff4 }
+#house-board .house-presence small { margin-left: auto; color: #27564e; font-weight: 600 }
+.house-presence svg { flex: none }
+.house-presence svg:last-child { width: 1rem }
+#room-presence { width: min(43rem, 94vw); font-variant-numeric: tabular-nums }
+#room-presence .dialog-top {
+  position: sticky; top: 0; background: var(--paper); z-index: 1;
+  padding: 1rem clamp(.8rem, 3vw, 1.6rem); gap: .5rem;
+}
+#room-presence .dialog-top button { width: 2.75rem; height: 2.75rem }
+#room-presence .dialog-top small { letter-spacing: .12em; font-weight: 650; font-size: .72rem; color: var(--brass) }
+#room-presence h2 { margin-top: .22rem }
+#room-presence small { color: var(--muted) }
+#room-presence .home-device-body { padding-top: .55rem; gap: .8rem }
+.presence-summary { align-items: center; gap: .35rem .55rem }
+.presence-summary button { min-width: 4.8rem }
+.presence-summary button:first-of-type { margin-left: auto }
+.presence-view:has(.presence-pair:empty), #room-presence small:empty { display: none }
+#room-presence:has(#presence-plan:not([hidden])) { width: min(55rem, 94vw) }
+#presence-plan { min-width: 0; text-align: center; padding: .85rem; background: #18333e; border-radius: 1rem }
+#room-presence #presence-plan small { display: block; color: #d2e5dc; margin-top: .6rem; text-wrap: balance }
+.presence-floor { position: relative; width: min(100%, 23rem); margin-inline: auto }
+.presence-floor img { width: 100%; display: block; filter: drop-shadow(0 .3rem .5rem #0c202a91) }
+.presence-floor svg { width: 100%; height: 100%; position: absolute; inset: 0 }
+.presence-floor polygon { stroke: var(--signal); fill: var(--signal); fill-opacity: .33; stroke-width: 2px; vector-effect: non-scaling-stroke }
+.presence-floor [data-state] { --signal: #ffd599 }
+.presence-floor [data-state=clear], .presence-floor [data-state=connecting] { --signal: #e9f4ef }
+.presence-floor :is([data-state=moving], [data-state=still], [data-state=present]) { --signal: #60e6b6 }
+.presence-floor span, .presence-room h3[data-number]::before {
+  display: inline-grid; place-content: center; border-radius: 50%; width: 1.7rem; height: 1.7rem;
+  font: 700 .86rem/1 'DM Sans', sans-serif; letter-spacing: 0; color: var(--ink); background: var(--signal, #fff);
+}
+.presence-floor span { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #18333e, 0 .18rem .5rem #0d231d96 }
+.presence-room h3[data-number]::before { content: attr(data-number); margin-right: .48rem; vertical-align: .2rem }
+.presence-pair { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)) }
+.presence-pair:empty { display: none }
+@media (min-width: 760px) {
+  .presence-view:has(#presence-plan:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: center; gap: 1rem;
+  }
+  #presence-plan:not([hidden]) + .presence-pair { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 759px) {
+  #presence-plan { margin-bottom: .75rem }
+  .presence-floor { width: min(100%, 30svh) }
+  .presence-floor span { width: 1.45rem; height: 1.45rem; font-size: .8rem }
+}
+@media (max-width: 520px) {
+  .presence-summary:has(button + button) { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+  .presence-summary:has(button + button) small { text-align: right }
+  .presence-summary:has(button + button) button { margin-left: 0 }
+}
+.presence-room {
+  display: grid; align-content: start; align-items: baseline; grid-template-columns: auto 1fr; gap: .25rem .65rem;
+  background: #e9ede8; color: var(--ink); border-radius: .9rem; padding: 1rem 1.15rem; font-size: .87rem;
+}
+.presence-room :is(h3, strong, small, .presence-gauge) { grid-column: 1 / -1 }
+.presence-room h3 { font: 530 1.6rem/1.1 var(--serif); margin: 0; letter-spacing: -.035em }
+.presence-room strong { display: flex; align-items: center; gap: .65rem; margin: .22rem 0 .65rem; font-size: .96rem }
+.presence-room strong::before {
+  content: ''; flex: none; width: .52rem; height: .52rem; margin-left: .25rem; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 0 .2rem #223d331a;
+}
+.presence-room b { text-align: right; font-weight: 620 }
+.presence-room small { margin-top: .6rem; font-size: .8rem }
+.presence-room[data-state=clear] strong::before { background: transparent; box-shadow: 0 0 0 1.5px currentColor }
+.presence-room:is([data-state=unknown], [data-state=unavailable]) { background: #f4e9d7 }
+.presence-room:is([data-state=unknown], [data-state=unavailable]) strong { color: #804f1c }
+.presence-room:is([data-state=moving], [data-state=still], [data-state=present]) {
+  background: linear-gradient(125deg, #ddf3e6, #cce9de);
+}
+.presence-room:is([data-state=moving], [data-state=still], [data-state=present]) strong { color: #12634d }
+.presence-gauge { height: .34rem; background: #accfc1; border-radius: 1rem; overflow: hidden; margin-top: .15rem }
+.presence-gauge.no-score { visibility: hidden }
+.presence-gauge span { display: block; height: 100%; border-radius: inherit; background: #187055 }
 .assistant-links { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem }
 .assistant-links small { margin-top: .3rem }
 .assistant-links button { color: var(--house-accent); font-size: .86rem; font-weight: 600 }
 .assistant-links a { display: inline-flex; align-items: center; gap: .25rem; color: var(--house-accent); font-size: .86rem; font-weight: 600 }
 .assistant-links svg { width: 1em; height: 1em }
-.house-assistant:has(.assistant-links > *) + .house-context { margin-top: 0 }
 .house-context { margin-top: .8rem; border-block: 1px solid var(--house-line); padding-block: .55rem }
+.house-context:has(+ .house-remotes) { margin-bottom: .7rem }
+.house-context:has(+ .house-assistant) { border-bottom: none; padding-bottom: 0 }
 .house-context > :is(a, button) {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: start; gap: 0 .45rem;
   font-size: .88rem; color: inherit; font-weight: 500;
@@ -90,6 +181,7 @@
 .house-context strong { font-size: 1rem; font-weight: 650 }
 .house-context svg { color: var(--house-accent); width: .8rem; height: .8rem; align-self: center }
 .house-context small { flex-basis: 100% }
+.house-context small:empty { display: none }
 #place .place-detail:has(#house-board:not([hidden])) { padding-bottom: .9rem }
 #place #house-board {
   background: linear-gradient(120deg, #173840, #234d51); color: #fffdf1;
@@ -108,6 +200,7 @@
   .house-extra-remotes:where(:has(> :nth-child(4))) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @container (max-width: 26rem) {
+  .house-change span + span { max-width: 4rem; text-align: right }
   .house-readings { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem }
   .house-extra-remotes { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)) }
   #house-board .pj-launch { padding: .7rem .55rem; font-size: .86rem }
@@ -116,6 +209,9 @@
   .house-context svg { display: none }
 }
 @container (max-width: 18rem) {
+  #house-board .house-change { display: grid; grid-template-columns: 1fr auto; gap: .2rem }
+  .house-change span:first-child { grid-column: 1 / -1 }
+  .house-change span + span { max-width: none; text-align: left }
   .house-remotes, .house-context { grid-auto-flow: row }
   .assistant-links { column-gap: .55rem }
   .assistant-links a { gap: .15rem; font-size: .8rem }

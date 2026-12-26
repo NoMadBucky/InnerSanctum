@@ -19,6 +19,17 @@
 * InnerSanctum is the sole writer of the live `OKF/` bundle after the [Create cutover](create-cutover.md). File real concepts through its guarded CLI, not by editing live files directly. Do not restart the former Personal writer or its held publishers, change a binding, file into the old SynologyDrive store, or allow inbound sync without separate operational approval. Do not rerun the version declaration on Personal.
 * Test the CLI on external, disposable bundles, never on live data. Do not remove a writer marker to make a bundle eligible. `SourceFiles/` was not handed over for writing.
 
+## Keep the private dashboards in sync
+
+* Aim for [feature parity](workspace/README.md#dashboard-parity) between
+  the Mac's localhost dashboard and private Tailscale HTTPS. Ship and test
+  the same workflows, readings, controls and cleanup on both whenever
+  possible. Use the Mac for connections to equipment on the home network.
+* Keep passkeys, remembered browsers, origins and tab grants separate.
+  Respect each source's approved audience. Document and test any difference
+  required by permissions, network reachability or platform limits. Parity
+  never authorizes a new exposure, route or live release.
+
 ## Edit and verify
 
 * Use the [vendored OKF spec](OKF_SPEC/SPEC.md) for v0.3 rules. Preserve the root `index.md` frontmatter when updating its listing. Use standard Markdown links, not Obsidian wikilinks; in OKF a leading `/` means the current bundle root, not the filesystem or necessarily the Git root.

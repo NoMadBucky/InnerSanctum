@@ -1,6 +1,7 @@
 import { dataTable, metrics, statusBadge } from './connection-data.js'
 
 const states = { on: 'Reported on', off: 'Reported off', unknown: 'Unknown' }
+const interfaceCount = n => `${n} interface${n === 1 ? '' : 's'}`
 
 export function rate(bits) {
   if (bits === null) return '—'
@@ -104,7 +105,7 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
   search.autocomplete = 'off'
   const filter = element('select')
   filter.setAttribute('aria-label', 'Gateway status')
-  filter.append(new Option(states.on, 'on'), new Option('All known devices', ''),
+  filter.append(new Option(states.on, 'on'), new Option('All interfaces', ''),
     new Option(states.off, 'off'), new Option(states.unknown, 'unknown'))
   const refresh = element('button', 'Refresh')
   refresh.className = 'text-button'
@@ -130,7 +131,7 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
       const text = [device.name, device.address, device.connection].join(' ').toLowerCase()
       return (!filter.value || device.status === filter.value) && terms.every(term => text.includes(term))
     })
-    summary.textContent = `${matches.length} of ${devices.length} known devices · Checked ${new Date(checked).toLocaleString()}`
+    summary.textContent = `${matches.length} of ${interfaceCount(devices.length)} · Checked ${new Date(checked).toLocaleString()}`
     const rows = matches.map(device => {
       const name = element('div')
       name.append(element('strong', device.name || device.address || 'Unnamed device'))
@@ -152,9 +153,9 @@ export function networkInventory({ request, element, icon, report, dashboard }) 
       dashboard?.devices(snapshot)
       const counts = Map.groupBy(snapshot.devices, device => device.status)
       const online = counts.get('on')?.length ?? 0
-      totals.replaceChildren(metrics(element, [['Known devices', snapshot.devices.length], ['Reported on', online],
+      totals.replaceChildren(metrics(element, [['Gateway records', snapshot.devices.length], ['Reported on', online],
         ['Reported off', counts.get('off')?.length ?? 0], ['Unknown', counts.get('unknown')?.length ?? 0]]))
-      report(`${online} on · ${snapshot.devices.length} known`)
+      report(`${online} on · ${interfaceCount(snapshot.devices.length)}`)
       warning.textContent = ''
       render()
     } catch {

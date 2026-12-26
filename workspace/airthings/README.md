@@ -6,7 +6,7 @@ search the Orb for **Radon**, or open **Conditions → Indoor air · Wave Plus**
 with the house selected. Both dashboards read the same history. Only the
 Mac needs Bluetooth access to the monitor.
 
-Select a measurement and choose **1 hour**, **24 hours** or **7 days**.
+Select a measurement and choose **1 hour**, **2 hours**, **24 hours** or **7 days**.
 Tap or drag across the chart to select the nearest saved reading. Use
 the slider or its arrow keys to step through individual samples. The cards
 always show the last successful read. **Refresh** reloads the Mac's saved
@@ -25,6 +25,38 @@ history. The time is when the Mac read the monitor, shown in Central time.
   older than ten minutes are marked as previous data. The graph leaves
   gaps for missed checks. A phone using the monitor, Bluetooth range,
   sleep and a disabled radio can all affect collection.
+
+## Compare hours
+
+Select **Compare hours** on Home Hub or search for it in the Orb. The two
+columns compare typical values in consecutive hours. At 9:52, for example,
+the comparison covers 7:50–8:50 and 8:50–9:50. The five-minute interval
+starting at 9:50 can still change. Its reading belongs on the current card
+but stays out of both medians and the two-hour chart. The dividing line
+marks the hour boundary. Other chart periods end at the time of the check.
+
+- **How much changed?** The difference is the second median minus the first.
+  Half the samples lie on each side of the median. A short burst can move
+  the maximum without moving the median much. Check the high, low, time and
+  adjacent samples on the chart before interpreting a spike. Humidity
+  differences are percentage points. Values round for display.
+- **How much evidence?** Each measurement needs its own current value and
+  at least 10 of 12 completed slots in each hour, with no two adjacent
+  missing slots across the pair. This is a display rule. A failed read or
+  stale monitor also pauses the comparison. Gaps in the trace mark missing
+  values, skipped slots or more than eight minutes between reads. The gap
+  count covers intervals between available readings only.
+- **Which measurement?** Home starts with CO₂ and falls back to humidity,
+  temperature or VOCs when necessary. In the full view, choose any of those
+  or pressure. The two radon averages already have their own time windows.
+  Successive Bluetooth reads of the same average add no independent evidence.
+
+One monitor represents the air near that device. A regional observation
+can put an indoor temperature in context. These measurements cannot identify
+a pollutant source, establish how many people are home or show what caused
+a change. No presence data enters the calculation. Home's latest request
+returns one saved sample plus the counts and eligible medians. The full
+chart still uses only the existing seven days of local history.
 
 ## Set up on the Mac
 

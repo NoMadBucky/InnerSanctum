@@ -1,5 +1,6 @@
 import { inventory } from './containers.js'
 import { networkInventory } from './network-devices.js'
+import { inventoryPanel, inventorySummary } from './network-inventory.js'
 import { routeHealthPanel } from './route-health.js'
 import { packetDiagnosticsPanel } from './packet-diagnostics.js'
 
@@ -9,7 +10,7 @@ const relations = { requires: 'Hosting requirements', used: 'Recorded use' }
 const shared = item => item.kind === 'host' || item.kind === 'checkout'
 const title = item => item.kind === 'checkout' ? item.name.replace(/^\.\.\//, '') : item.name
 
-export function bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard }) {
+export function bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard, signal }) {
   const search = $('#connection-search')
   const filters = $('#connection-filters')
   const results = $('#connection-results')
@@ -27,6 +28,26 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     detail: 'Wi-Fi and wired devices, live traffic and internet bandwidth.',
   } : null
   const networkPanel = network && networkInventory({ request, element, icon, report: report(network.id), dashboard })
+  const register = data.networkInventory && {
+    id: 'network-inventory', kind: 'operation', name: 'Network inventory', entries: [],
+    detail: 'Saved equipment, storage, backup checks and component versions.',
+  }
+  let saved
+  function leave() {
+    saved?.close()
+    saved = undefined
+  }
+  signal.addEventListener('abort', leave, { once: true })
+  if (register) {
+    report(register.id)(inventorySummary(data.networkInventory))
+    if (networkPanel) {
+      const link = element('a', 'Saved network inventory')
+      link.className = 'map-link'
+      link.href = `#connection=${register.id}`
+      link.append(icon('right'))
+      networkPanel.prepend(link)
+    }
+  }
   const routeHealth = data.routeHealth ? {
     id: 'route-health', kind: 'operation', name: 'Route Health', entries: [],
     detail: 'Recent Gatus checks for selected hosted routes.',
@@ -103,6 +124,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     const words = [item.name, kinds[item.kind]]
     if (item.inventory) words.push('containers compose')
     if (item === network) words.push(item.detail, 'LAN router')
+    if (item === register) words.push(item.detail, 'assets firmware NAS Synology Time Machine AirPort Time Capsule disks backups recovery')
     if (item === routeHealth) words.push(item.detail, 'uptime')
     if (item === gramps) words.push(item.detail)
     if (item === packetDiagnostics) words.push(item.detail, 'network traffic capture')
@@ -141,7 +163,7 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
   function index() {
     const query = search.value.trim().toLowerCase().split(/\s+/)
     results.replaceChildren()
-    const localData = [network, routeHealth, engine, packetDiagnostics, gramps].filter(Boolean)
+    const localData = [register, network, routeHealth, engine, packetDiagnostics, gramps].filter(Boolean)
     const groups = [
       ['operation', 'Monitoring and inventory', localData, dataCard],
       ['operation', 'Recorded operations', data.connections.filter(item => item.kind === 'operation' && item !== engine)],
@@ -201,8 +223,9 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     }
   }
 
-  function open(id) {
-    const item = [network, routeHealth, packetDiagnostics, gramps, ...data.connections].find(entry => entry && entry.id === id)
+  function open(id, initialView) {
+    leave()
+    const item = [register, network, routeHealth, packetDiagnostics, gramps, ...data.connections].find(entry => entry && entry.id === id)
     const back = $('#connections-back')
     back.href = item ? '#connections' : '#library'
     back.replaceChildren(icon('arrow-left'), item ? 'All connections' : 'Library')
@@ -253,8 +276,22 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
         }
       }
       refresh.click()
+    } else if (item === register) {
+      intro.textContent = 'Saved observations from the Mac. Reload reads the private report without contacting any equipment.'
+      saved = inventoryPanel({ element, icon, request, initialView, networkDevices: data.networkDevices, engine, routeHealth: data.routeHealth,
+        bookmark(view) {
+          // Only a fixed view name goes into browser history. Search terms,
+          // device labels and selected equipment stay inside the panel.
+          const hash = `#connection=${register.id}${view === 'overview' ? '' : `&view=${view}`}`
+          if (location.hash !== hash) history.replaceState(history.state, '', hash)
+        },
+        update(summary) {
+          report(register.id)(inventorySummary(summary))
+          dashboard.inventory(summary)
+        } })
+      results.replaceChildren(saved.panel)
     } else if (item === network) {
-      intro.textContent = 'Device status comes from the home gateway. This list includes previously seen devices and does not identify the services they run.'
+      intro.textContent = 'The gateway lists current and previously seen interfaces. A device may have several entries. These readings do not identify the services it runs.'
       results.replaceChildren(networkPanel)
     } else if (item === routeHealth) {
       intro.textContent = 'Gatus checks selected routes independently. Refresh reads its latest results without starting a probe.'
@@ -279,5 +316,5 @@ export function bindConnections({ data, projects, element, icon, show, projectLi
     for (const button of filters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.kind === filter))
     results.replaceChildren()
   }
-  return { terms, forProject, open, reset }
+  return { terms, forProject, open, reset, leave }
 }

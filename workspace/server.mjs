@@ -22,12 +22,14 @@ import { knowledgeSource } from './knowledge.mjs'
 import { createLibrary } from './library.mjs'
 import { nestSource } from './nest.mjs'
 import { networkDeviceSource } from './network-devices.mjs'
+import { networkInventorySource } from './network-inventory.mjs'
 import { oasisSource } from './oasis.mjs'
 import { homaticsSource, projectorSource } from './projector.mjs'
 import { Denied, Passkeys } from './passkeys.mjs'
 import { planning } from './planning.mjs'
 import { preferences, privateFile, privateJSON, updatePreferences } from './preferences.mjs'
 import { reviewProgress, reviewRequestLimit } from './review-store.mjs'
+import { roomPresenceSource } from './room-presence.mjs'
 import { readPreview } from './previews.mjs'
 import { photoSample } from './photo-samples/catalog.mjs'
 import { readingSource, suggestions } from './reading.mjs'
@@ -52,6 +54,7 @@ const assets = new Map([
   ['/home.js', ['text/javascript', read('public/home.js')]],
   ['/home-devices.js', ['text/javascript', read('public/home-devices.js')]],
   ['/hdhomerun.js', ['text/javascript', read('public/hdhomerun.js')]],
+  ['/room-presence.js', ['text/javascript', read('public/room-presence.js')]],
   ['/house.js', ['text/javascript', read('public/house.js')]],
   ['/house.css', ['text/css', read('public/house.css')]],
   ['/house-model.css', ['text/css', read('public/house-model.css')]],
@@ -111,6 +114,7 @@ const assets = new Map([
   ['/finance.css', ['text/css', read('public/finance.css')]],
   ['/containers.js', ['text/javascript', read('public/containers.js')]],
   ['/network-devices.js', ['text/javascript', read('public/network-devices.js')]],
+  ['/network-inventory.js', ['text/javascript', read('public/network-inventory.js')]],
   ['/systems.js', ['text/javascript', read('public/systems.js')]],
   ['/conditions.js', ['text/javascript', read('public/conditions.js')]],
   ['/genealogy.js', ['text/javascript', read('public/genealogy.js')]],
@@ -162,8 +166,9 @@ async function body(request, limit = 65_536) {
 
 const idle = 15 * 60_000
 const privateRoutes = new Set([
+  '/network-inventory',
   '/projector', '/homatics', '/indoor-air', '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun',
-  '/weather', '/genealogy', '/finance', '/knowledge',
+  '/room-presence', '/weather', '/genealogy', '/finance', '/knowledge',
   '/containers', '/network-devices', '/route-health', '/gramps', '/cloudflare', '/photos', '/nas', '/spaces', '/library', '/library/preview',
   '/preview', '/active', '/check', '/close', '/lock', '/lock-all', '/preferences', '/photo-progress', '/tasks', '/universe',
   '/planning', '/reading', '/trending', '/bluesky', '/calendar', '/inbox', '/chat/status', '/chat/connect', '/chat/stop', '/chat',
@@ -229,8 +234,8 @@ function placeArtwork(directory) {
   return { images, house, views }
 }
 
-async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, study, chat, containers, projector, homatics, airthings, oasis, nest, googleHome, homeAssistant,
-  hdHomeRun, networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
+async function serve(request, response, { keys, browsers, host, shortcut, grants, directory, artwork, study, chat, containers, networkInventory, projector, homatics, airthings, oasis, nest, googleHome, homeAssistant,
+  hdHomeRun, roomPresence, networkDevices, routeHealth, gramps, genealogy, finance, knowledge, weather, cloudflare, photos, spaces, library, tasks, reading, trending, bluesky, calendar, mailbox }) {
   const { method, url, headers } = request
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -267,7 +272,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     const session = grants.get(headers['x-workspace-grant'])
     if (!session || session.expires <= Date.now()) throw new Denied()
   }
-  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : ['/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun'].includes(url) ? 2048 : undefined)
+  const input = await body(request, url === '/photo-progress' ? reviewRequestLimit : ['/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/room-presence'].includes(url) ? 2048 : undefined)
   response.setHeader('Content-Type', 'application/json')
   if (privateRoutes.has(url)) {
     const { grant, id } = input
@@ -276,6 +281,12 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     if (!session || session.expires <= Date.now()) {
       revoke(grants, grant)
       throw new Denied()
+    }
+    if (url === '/network-inventory') {
+      if (Object.keys(input).length !== 1) return response.writeHead(400).end()
+      const report = networkInventory?.(keys.rpID !== 'localhost')
+      if (!report) return response.writeHead(404).end()
+      return response.end(JSON.stringify(report))
     }
     if (url.startsWith('/chat')) return chat(url, input, response, session.controller.signal, {
       pages: session.pages, previews: session.previews,
@@ -287,7 +298,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     })
     if (['/containers', '/network-devices', '/route-health', '/gramps', '/genealogy', '/weather', '/cloudflare', '/photos', '/nas', '/spaces', '/tasks', '/planning', '/reading', '/trending',
        '/bluesky', '/calendar', '/inbox', '/library', '/library/preview', '/universe', '/projector', '/homatics', '/indoor-air',
-       '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/finance', '/knowledge'].includes(url)) {
+       '/oasis', '/nest', '/google-home', '/home-assistant', '/hdhomerun', '/room-presence', '/finance', '/knowledge'].includes(url)) {
       const { signal } = session.controller
       const check = () => {
         if (signal.aborted || session.expires <= Date.now()) throw new Denied()
@@ -297,6 +308,25 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
       const job = AbortSignal.any([signal, controller.signal])
       let result
       try {
+        if (url === '/room-presence') {
+          if (input.action !== 'watch' || Object.keys(input).length !== 2) return response.writeHead(400).end()
+          const remote = keys.rpID !== 'localhost'
+          if (!roomPresence?.available(remote)) return response.writeHead(404).end()
+          // One live view per tab grant. Reopening cannot leave an old feed
+          // behind. Streaming never renews an idle session.
+          session.presence?.abort()
+          session.presence = controller
+          response.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' })
+          response.flushHeaders()
+          try {
+            await roomPresence(job, remote, frame => !job.aborted && session.expires > Date.now()
+              && response.write(JSON.stringify(frame) + '\n'))
+          } finally {
+            if (session.presence === controller) delete session.presence
+            response.end()
+          }
+          return
+        }
         if (url === '/indoor-air') {
           if (!airthings) return response.writeHead(404).end()
           if (Object.keys(input).length !== (input.view === 'latest' ? 2 : 1)) return response.writeHead(400).end()
@@ -377,7 +407,11 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
           const remote = keys.rpID !== 'localhost'
           const homeWifi = remote && input.homeWifi === true
           if (input.action !== 'status' || Object.keys(input).length !== (homeWifi ? 3 : 2)) return response.writeHead(400).end()
-          result = await homeAssistant?.(job, remote, homeWifi)
+          // The loopback Serve backend receives one client address from
+          // Tailscale. Never take a peer IP from the browser request body.
+          const client = remote && request.socket.remoteAddress === '127.0.0.1'
+            && headers['x-forwarded-proto'] === 'https' ? headers['x-forwarded-for'] : undefined
+          result = await homeAssistant?.(job, remote, homeWifi, client)
         } else if (url === '/hdhomerun') {
           if (!['status', 'lineup'].includes(input.action) || Object.keys(input).length !== 2) return response.writeHead(400).end()
           result = await hdHomeRun?.(job, keys.rpID !== 'localhost', input.action)
@@ -426,6 +460,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
         } else if (url === '/library') result = await library?.list(input)
         else result = await library?.preview(input, job, signal)
       } catch (error) {
+        if (response.headersSent) return response.destroy()
         check()
         if (url === '/finance' && error instanceof FinanceRateLimit) return response.writeHead(429).end()
         return response.writeHead(503).end()
@@ -537,6 +572,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
   grants.set(grant, { controller: new AbortController(), pages, previews: new Map(), browser })
   renew(grants, grant)
   response.end(JSON.stringify({ ...snapshot, settings: preferences(directory), grant, idle, remembered: !!browser,
+    networkInventory: networkInventory?.(keys.rpID !== 'localhost')?.summary,
     macFiles: !!library, networkDevices: !!networkDevices, routeHealth: !!routeHealth, cloudflare: !!cloudflare, photos: !!photos, spaces: !!spaces,
     tasks: !!tasks, calendar: !!calendar, gramps: !!gramps,
     finance: finance?.available?.(keys.rpID !== 'localhost') ?? !!finance,
@@ -548,6 +584,7 @@ async function serve(request, response, { keys, browsers, host, shortcut, grants
     nest: nest?.available() ? true : undefined,
     googleHome: googleHome?.devices(),
     homeAssistant: homeAssistant?.available(keys.rpID !== 'localhost') || undefined,
+    roomPresence: roomPresence?.available(keys.rpID !== 'localhost') || undefined,
     hdHomeRun: hdHomeRun?.available(keys.rpID !== 'localhost') || undefined,
     genealogy: !!genealogy, genealogyKeychain: !!genealogy?.supportsKeychain,
     verifiedTree: genealogy || gramps ? verifiedTree : undefined, weather: !!weather,
@@ -614,11 +651,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     study: houseStudy(join(directory, 'House Studies', 'Home 1.6', 'Artwork')),
     projector: projectorSource(), homatics: homaticsSource(), airthings: airthingsSource(), oasis: oasisSource(directory),
     nest: nestSource(directory), googleHome: googleHomeSource(directory), homeAssistant: homeAssistantSource(directory),
-    hdHomeRun: hdHomeRunSource(directory),
+    hdHomeRun: hdHomeRunSource(directory), roomPresence: roomPresenceSource(directory),
     finance: dashboardFinance(directory, name), knowledge: knowledgeSource(directory),
     gramps: grampsStatus, genealogy: genealogySource({ directory }), weather: weatherSource(),
     library: createLibrary(), containers: containerSource(), cloudflare: cloudflareSource(),
     networkDevices: process.env.INNER_SANCTUM_NETWORK_DEVICES === '1' ? networkDeviceSource() : undefined,
+    networkInventory: networkInventorySource(join(homedir(), 'Library/Application Support/Studio Readiness.noindex')),
     routeHealth: process.env.INNER_SANCTUM_GATUS === '1' ? routeHealthSource() : undefined,
     photos: synologySource(directory, { file: join(import.meta.dirname, '.env') }), spaces: spacesSource(),
     tasks: taskSource(directory), reading: readingSource(), bluesky: blueskySource(), calendar: calendarSource(),

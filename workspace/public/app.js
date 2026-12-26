@@ -78,7 +78,7 @@ if (tailnet) {
 
 let enrolled = document.body.dataset.enrolled === 'true'
 let setup = new URLSearchParams(location.hash.slice(1)).get('setup')
-const connectionHash = /^#(?:connections|connection=[\w-]+)$/
+const connectionHash = /^#(?:connections|connection=[\w-]+|connection=network-inventory&view=(?:equipment|interfaces|storage|backups|versions))$/
 const libraryHash = /^#(projects|areas|files|assets)(?:=([a-z0-9-]+))?$/
 const plannerHash = /^#(overview|reading|ahead|review|account)$/
 const systemsHash = /^#(conditions|genealogy|house)$/
@@ -500,7 +500,7 @@ function openLibrary(data) {
   }
   const chat = bindChat({ request, element, signal: events.signal, projects, macFiles: data.macFiles })
   const dashboard = bindSystems({ data, request, element, signal: events.signal, research: () => ({ desk, tasks }) })
-  const connections = bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard })
+  const connections = bindConnections({ data, projects, element, icon, show, projectLink, request, dashboard, signal: events.signal })
   const files = data.macFiles && bindFiles({ data, projects, request, element, icon, show, input,
     row, signal: events.signal, discuss: chat.discuss, locate: item => explorer.locate(item) })
   if (!files) scope.projects = 'Open a poster for project details, guides and the last recorded update.'
@@ -737,6 +737,8 @@ function openLibrary(data) {
     planner.show(planning, project)
     $('#project').hidden = !project
     $('#connections').hidden = !exploring
+    if (exploring) connections.open(params.get('connection'), params.get('view'))
+    else connections.leave()
     $('#chat').hidden = !chatting
     $('#open-chat').hidden = chatting
     if (!chatting) chat.leave()
@@ -773,7 +775,6 @@ function openLibrary(data) {
     } else if (finances) {
       finance.show(true, finances[1])
     } else if (exploring) {
-      connections.open(params.get('connection'))
       $('#connections-title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else if (chatting) {

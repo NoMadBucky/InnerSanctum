@@ -259,6 +259,8 @@ export function bindExplorer({ data, projects, planner, files, tasks, request, a
     }
     card('Locations and copies', 'copy', path(project, 'locations'), 'Find a file in the Mac index or a saved Gather inventory. Compare checksums and see what was last observed.')
     card('Project registry', 'book', '#connections', 'Recorded updates, components and evidence for operating requirements and shared locations.')
+    if (data.networkInventory) card('Network inventory', 'nodes', '#connection=network-inventory',
+      'Saved equipment, gateway interfaces, storage capacity, backup evidence and component versions.')
     card('Knowledge graph', 'spark', '#knowledge', data.knowledge
       ? 'Explore concepts and their links in Personal OKF. Read-only, on request.'
       : 'Explore a fictional OKF bundle in 3D. The Personal reader is off.')

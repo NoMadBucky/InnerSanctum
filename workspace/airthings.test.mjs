@@ -101,6 +101,53 @@ test('Wave Plus: only successful checks persist, one per slot with seven-day exp
   assert.equal(calls, 6)
 })
 
+test('Wave Plus: compare two completed hours per metric; one latest row, no interpolated gaps or radon deltas', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now })
+  const { folder } = fixture(t)
+  let result
+  const read = async () => result
+  const source = airthingsSource({ folder, read })
+  // Two old outliers, 24 closed intervals and a partial slot with a spike.
+  for (let i = -2; i <= 24; i++) {
+    result = { binding, values: {
+      ...values,
+      co2: i < 0 || i === 24 ? 4000 : 600 + i,
+      humidity: [3, 8, 14].includes(i) ? null : i < 12 ? 39 : 39.5,
+      temperature: [11, 12].includes(i) ? null : 23,
+      pressure: [13, 16, 21].includes(i) ? null : 981,
+      voc: i === 19 ? 875 : 0,
+    } }
+    await source.sample()
+    if (i !== 24) t.mock.timers.tick(period)
+  }
+  t.mock.timers.tick(78_000)
+  const summary = source('latest')
+  assert.deepEqual(summary.rows, source().rows.slice(-1))
+  assert.equal(summary.rows[0].co2, 4000)
+  assert.deepEqual(summary.comparison, source().comparison)
+  assert.deepEqual(summary.comparison, {
+    end: now + 26 * period,
+    metrics: {
+      co2: { previous: 12, recent: 12, from: 605.5, to: 617.5 },
+      humidity: { previous: 10, recent: 11, from: 39, to: 39.5 },
+      temperature: { previous: 11, recent: 11 },
+      pressure: { previous: 12, recent: 9 },
+      voc: { previous: 12, recent: 12, from: 0, to: 0 },
+    },
+  })
+  result = { binding, values: { ...values, co2: null } }
+  await source.sample()
+  assert.deepEqual(source('latest').comparison.metrics.co2, { previous: 12, recent: 12 })
+  result = { error: 'bluetooth' }
+  await source.sample()
+  assert.equal(source().stale, true)
+  assert.equal(source().comparison.metrics.voc.to, undefined)
+  t.mock.timers.tick(2 * period + 1)
+  const restarted = airthingsSource({ folder, read })
+  assert.equal(restarted().stale, true)
+  assert.equal(restarted('latest').comparison.metrics.voc.to, undefined)
+})
+
 test('Wave Plus: one retry for a busy radio, no double start, no reads after stop or device changes', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now })
   const { folder, config } = fixture(t)

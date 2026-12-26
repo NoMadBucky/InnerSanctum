@@ -180,8 +180,9 @@ available sections shown, even with remembered sign-in.
 ## Home Hub
 
 Open [the house on the Mac](http://localhost:8765/#house) or `/#house` on
-the private Tailscale dashboard. Both use the same device connections on the
-Mac. The house comes first when the house study, Wave Plus or Homatics is
+the private Tailscale dashboard. Follow the [dashboard parity rule](../workspace/README.md#dashboard-parity):
+use the same Mac readers, interactions, error states and cleanup on both,
+within each source's approved audience. The house comes first when the house study, Wave Plus or Homatics is
 available. The header uses the private property label. Home Hub answers
 these everyday questions:
 
@@ -190,24 +191,35 @@ these everyday questions:
    read time, flag previous readings, leave gaps in the chart and use a
    dash for a missing value. Keep VOCs, pressure and long-term radon in
    the [full view](../workspace/airthings/README.md).
-2. **Which remote?** The [projector](../workspace/projector/README.md)
+2. **What changed?** Compare the two latest complete hours of five-minute
+   samples. Lead with the change in median CO₂ and coverage. Let the reader
+   check another metric, both medians, gaps, peaks and individual values.
+   Withhold a comparison on stale or sparse evidence. Keep 24-hour and
+   long-term radon separate from short-term change.
+3. **What do the room sensors detect now?** Open [Room presence](../workspace/home-assistant.md#room-presence)
+   for two live readings. Keep movement and direction secondary to presence.
+   Show which room has lost its signal. Offer the numbered plan on demand;
+   its highlights represent rooms, never individual positions. Stop and
+   clear on exit. Browsing the study alone starts no subscriptions.
+4. **What's happening outside and on the network?** Show an observation
+   and a count, each with its own source and timestamp. Compare indoor and
+   station temperatures only within 30 minutes of each other. Reuse the
+   existing Conditions and Network Devices checks.
+5. **Which remote?** The [projector](../workspace/projector/README.md)
    handles the picture and inputs. Homatics handles streaming and apps.
    Open either to check status. **Homatics Wi-Fi** opens the dongle's
    traffic directly. The overview never polls playback or starts sampling
    traffic on its own.
-3. **What's happening outside and on the network?** Show an observation
-   and a count, each with its own source and timestamp. Open Conditions
-   or Network Devices for details. Reuse those panels' existing requests.
-4. **When did the Green last respond?** Show the check time, Core version
+6. **When did the Green last respond?** Show the check time, Core version
    and refresh action on both dashboards. Open Overview, Automations or
-   ESPHome on the home network. On Tailscale, ask for home Wi-Fi
-   confirmation before showing the links. Keep Home Assistant's sign-in
-   and entity data separate.
-5. **Is a TV tuner free?** Open [HDHomeRun](../workspace/home-assistant.md#hdhomerun-flex-duo)
+   ESPHome on the home network. On Tailscale, show when the browser is
+   likely on the Green's LAN. Offer manual confirmation when uncertain.
+   Keep Home Assistant's sign-in and entity data separate.
+7. **Is a TV tuner free?** Open [HDHomeRun](../workspace/home-assistant.md#hdhomerun-flex-duo)
    to check each tuner and see reception while in use. Read the saved
    lineup only on request. Filter by number or station in the tab. Keep
-    current channels, viewer addresses and playback out of this panel.
-6. **How do the rooms connect?** With the reviewed study installed,
+   current channels, viewer addresses and playback out of this panel.
+8. **How do the rooms connect?** With the reviewed study installed,
    **Explore in 3D** opens the exterior. Use **Main floor** to see the
    cutaway, then **Plan → Dimensions** for approximate lengths. The
    room list also works with stills. Selecting a room sends no commands.

@@ -1,4 +1,4 @@
-import { airValue } from './airthings.js'
+import { airChange, airValue } from './airthings.js'
 
 const stamp = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago', timeZoneName: 'short',
@@ -41,9 +41,9 @@ function assistantCard(card, element, icon, request) {
   card.tabIndex = -1
   card.role = 'group'
   card.setAttribute('aria-label', 'Home Assistant Green')
-  const heading = element('div'), status = element('small'), links = element('div')
+  const heading = element('div'), status = element('small'), links = element('div'), network = element('small')
   const remote = location.protocol === 'https:'
-  let expiry
+  let expiry, checking
   const refresh = element('button', 'Refresh')
   refresh.type = 'button'
   refresh.setAttribute('aria-label', 'Refresh Home Assistant')
@@ -52,17 +52,20 @@ function assistantCard(card, element, icon, request) {
   heading.append(element('strong', 'Home Assistant Green'), refresh)
   status.role = 'status'
   links.className = 'assistant-links'
-  card.append(heading, status, links)
+  network.className = 'assistant-network'
+  card.append(heading, status, network, links)
 
   function clear() {
     clearTimeout(expiry)
+    checking?.abort()
     refresh.onclick = null
     refresh.disabled = false
-    status.textContent = ''
+    status.textContent = network.textContent = ''
     status.classList.remove('previous')
     links.replaceChildren()
   }
   function offerLinks(job) {
+    network.textContent = 'Tailscale · Home network unconfirmed'
     const confirm = element('button', 'I’m on home Wi-Fi · Show links')
     confirm.type = 'button'
     const warning = element('small', 'On other networks, these HTTP links could open the wrong device.')
@@ -74,44 +77,76 @@ function assistantCard(card, element, icon, request) {
   async function check(job, homeWifi = false) {
     if (job.aborted || refresh.disabled) return
     clear()
+    checking = new AbortController()
+    const active = AbortSignal.any([job, checking.signal])
     refresh.disabled = true
     status.textContent = 'Checking the Green…'
+    network.textContent = remote ? 'Private Tailscale' : 'This Mac · Localhost'
+    function changed() {
+      if (active.aborted) return
+      clear()
+      network.textContent = 'Tailscale · Network changed. Refresh to check again.'
+      refresh.onclick = () => check(job)
+    }
+    if (remote) {
+      window.addEventListener('offline', changed, { signal: active })
+      window.addEventListener('online', changed, { signal: active })
+      // Ignore changes in estimated throughput. Some browsers also expose
+      // the transport (e.g. Wi-Fi → cellular), but never the Wi-Fi name.
+      const transport = navigator.connection?.type
+      navigator.connection?.addEventListener?.('change', () => {
+        if (navigator.connection.type !== transport) changed()
+      }, { signal: active })
+    }
     try {
       const fields = { action: 'status' }
       if (homeWifi) fields.homeWifi = true
-      const response = await request('/home-assistant', fields, job)
+      const response = await request('/home-assistant', fields, active)
       if (response.status === 404) {
-        if (!job.aborted) status.textContent = 'Connection changed. Reopen Inner Sanctum.'
+        if (!active.aborted) status.textContent = 'Connection changed. Reopen Inner Sanctum.'
         return
       }
       if (!response.ok) throw new Error()
-      const { checked, version, address } = await response.json()
-      if (job.aborted) return
+      const { checked, version, address, path } = await response.json()
+      if (active.aborted) return
       status.textContent = `Reached ${dated(checked)} · Core ${version}`
-      if (remote && !homeWifi) return offerLinks(job)
+      if (remote) {
+        if (homeWifi) network.textContent = 'Tailscale · Home Wi-Fi confirmed by you'
+        else if (path === 'self') network.textContent = 'Tailscale · This Mac'
+        else if (path === 'direct') network.textContent = 'Tailscale · Likely on home network'
+        else return offerLinks(job)
+      }
       if (!address) throw new Error()
-      for (const [label, path] of [
+      const until = Date.now() + 120_000
+      for (const [label, target] of [
         ['Overview', '/lovelace/0'], ['Automations', '/config/automation/dashboard'],
         ['ESPHome', '/config/integrations/integration/esphome'],
       ]) {
         const link = element('a', label)
-        link.href = new URL(path, address)
+        link.href = new URL(target, address)
         link.target = '_blank'
         link.rel = 'noopener noreferrer'
         link.setAttribute('aria-description', 'Opens Home Assistant in a new tab on the home network.')
+        if (remote) link.onclick = link.onauxclick = event => {
+          if (active.aborted || Date.now() >= until) {
+            event.preventDefault()
+            if (!active.aborted) offerLinks(job)
+          }
+        }
         link.append(icon('out'))
         links.append(link)
       }
       if (remote) {
-        links.firstElementChild.focus({ preventScroll: true })
+        if (homeWifi) links.firstElementChild.focus({ preventScroll: true })
         expiry = setTimeout(() => offerLinks(job), 120_000)
       }
     } catch {
-      if (job.aborted) return
+      if (active.aborted) return
+      links.replaceChildren()
       status.classList.add('previous')
       status.textContent = 'Couldn’t verify the Green. If it’s updating, refresh after it restarts.'
     } finally {
-      if (!job.aborted) {
+      if (!active.aborted) {
         refresh.disabled = false
         refresh.onclick = () => check(job)
       }
@@ -120,7 +155,7 @@ function assistantCard(card, element, icon, request) {
   return { check, clear }
 }
 
-export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun }) {
+export function bindHouse({ data, element, icon, request, signal, dashboard, air, homatics, projector, oasis, nest, googleHome, hdHomeRun, presence }) {
   const cover = document.getElementById('expand-place')
   const scene = document.getElementById('place')
   const detail = scene.querySelector('.place-detail')
@@ -145,6 +180,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   const airStatus = element('small')
   airStatus.role = 'status'
   const readings = new Map()
+  let compare, change, evidenceLine, metric, indoor
   if (air) {
     const header = group('house-heading')
     const open = action('Indoor air', air.open)
@@ -156,6 +192,47 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       button.append(element('small', label), number)
       readings.set(key, number)
       row.append(button)
+    }
+    compare = action('', () => air.open(metric, true))
+    compare.className = 'house-change'
+    compare.setAttribute('aria-label', 'Compare hours')
+    compare.setAttribute('aria-describedby', 'house-difference')
+    const text = element('span')
+    text.id = 'house-difference'
+    change = element('strong')
+    evidenceLine = element('small')
+    text.append(change, evidenceLine)
+    compare.append(text, element('span', 'Compare hours'), icon('right'))
+    compare.hidden = true
+    board.append(compare)
+  }
+  if (presence) {
+    const row = group('house-presence')
+    const open = action('Room presence', presence.open, 'radar')
+    open.setAttribute('aria-label', 'Room presence')
+    open.append(element('small', 'View live'), icon('right'))
+    row.append(open)
+  }
+  // Keep the two observation sources together, ahead of the controls.
+  const outside = element('strong'), station = element('small'), difference = element('small')
+  const count = element('strong'), lastCheck = element('small')
+  if (data.weather || data.networkDevices) {
+    const row = group('house-context')
+    if (data.weather) {
+      const weather = action('', () => {
+        scene.close()
+        dashboard.selectHouse()
+        if (location.hash === '#conditions') dashboard.open('conditions')
+        else location.hash = 'conditions'
+      }, null, false)
+      weather.append(element('span', 'Outside'), outside, icon('right'), station, difference)
+      row.append(weather)
+    }
+    if (data.networkDevices) {
+      const link = element('a')
+      link.href = '#connection=network-devices'
+      link.append(element('span', 'Network'), count, icon('right'), lastCheck)
+      row.append(link)
     }
   }
   if (projector || homatics) {
@@ -200,27 +277,6 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
     }
   }
   const assistant = data.homeAssistant ? assistantCard(group('house-assistant'), element, icon, request) : null
-  const outside = element('strong'), station = element('small')
-  const count = element('strong'), lastCheck = element('small')
-  if (data.weather || data.networkDevices) {
-    const row = group('house-context')
-    if (data.weather) {
-      const weather = action('', () => {
-        scene.close()
-        dashboard.selectHouse()
-        if (location.hash === '#conditions') dashboard.open('conditions')
-        else location.hash = 'conditions'
-      }, null, false)
-      weather.append(element('span', 'Outside'), outside, icon('right'), station)
-      row.append(weather)
-    }
-    if (data.networkDevices) {
-      const link = element('a')
-      link.href = '#connection=network-devices'
-      link.append(element('span', 'Network'), count, icon('right'), lastCheck)
-      row.append(link)
-    }
-  }
 
   // Keep the technical inventory in the expanded view, apart from controls.
   const sources = element('div')
@@ -242,6 +298,7 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
   if (nest) connected.append(entry('Nest thermostat', 'Google Device Access', 'Reads the approved thermostat on open.'))
   if (googleHome) connected.append(entry('Google Home', 'Local · Google Cast', 'Volume and mute for confirmed speakers and displays.'))
   if (hdHomeRun) connected.append(entry('HDHomeRun', 'Local · Read only', 'Tuner availability and reception on open. Saved channels on request.'))
+  if (presence) connected.append(entry('Room presence', 'Local · Read only', 'Two mmWave sensors via ESPHome. Live while open. No history in Inner Sanctum.'))
   if (assistant) connected.append(entry('Home Assistant Green', 'Local · Read only', 'The Mac checks reachability and Core version. Devices and automations stay in Home Assistant.'))
   if (data.networkDevices) connected.append(entry('Gateway', 'Local · Read only', 'Device list on sign-in. Traffic sampling starts on request.'))
   if (data.weather) connected.append(entry('Outdoor weather', 'Regional · Read only', 'Nearby NWS station and Open-Meteo forecast.'))
@@ -262,6 +319,15 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
     station.classList.toggle('previous', !!previous || (!o && !!weather.checked))
     station.textContent = o ? `${previous ? 'Previous · ' : ''}${weather.station} · ${previous ? dated(o.time) : stamp(o.time)}` :
       weather.failed || weather.checked ? 'Station unavailable' : 'Checking station…'
+    difference.textContent = ''
+    // A regional station is a useful comparison only when the two readings
+    // are close in time. The hourly forecast never substitutes for a report.
+    if (!previous && Number.isFinite(indoor?.temperature) && Number.isFinite(o?.temperature)
+        && Math.abs(indoor.time - o.time) <= 30 * 60_000) {
+      const delta = Math.round(indoor.temperature * 1.8 + 32 - o.temperature)
+      difference.textContent = delta === 0 ? 'Within 1°F of indoors'
+        : `Station ${Math.abs(delta)}°F ${delta > 0 ? 'cooler' : 'warmer'} than indoors`
+    }
     count.textContent = network ? `${network.devices.filter(d => d.status === 'on').length} online` : '—'
     lastCheck.classList.toggle('previous', gatewayFailed && !checking)
     const when = network && (day(network.checked) === day(Date.now()) ? stamp : dated)(network.checked)
@@ -283,6 +349,23 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
     airStatus.textContent = message || (row ? stale ? `Previous · ${dated(row.time)}` : `Wave Plus · ${stamp(row.time)}` :
       snapshot?.error ? 'Wave Plus unavailable' : 'Waiting for Wave Plus')
     for (const [key, number] of readings) number.textContent = airValue(key, row?.[key])
+    indoor = !stale && !snapshot?.error && Number.isFinite(row?.temperature)
+      ? { temperature: row.temperature, time: row.time } : undefined
+    if (compare) {
+      compare.hidden = !row || !snapshot?.comparison || !!stale || !!snapshot?.error
+      change.textContent = evidenceLine.textContent = ''
+      metric = 'co2'
+      if (!compare.hidden) {
+        const labels = { co2: 'CO₂', humidity: 'Humidity', temperature: 'Temperature', voc: 'Total VOCs' }
+        const stats = snapshot.comparison.metrics
+        metric = Object.keys(labels).find(key => airChange(key, stats[key])) ?? 'co2'
+        const shift = airChange(metric, stats[metric])
+        change.textContent = shift ? `${labels[metric]} median ${shift}` : 'Hourly comparison paused'
+        evidenceLine.textContent = shift ? `Last hour vs. previous · ${stats[metric].previous + stats[metric].recent}/24 readings`
+          : 'Waiting for two hours of reliable readings'
+      }
+    }
+    context()
   }
   async function load(job) {
     try {
@@ -308,12 +391,13 @@ export function bindHouse({ data, element, icon, request, signal, dashboard, air
       evidence.textContent = ''
     }
     if (!visible) {
+      presence?.close()
       active?.abort()
       active = undefined
       clearTimeout(timer)
       display(null, 'Checking Wave Plus…')
       assistant?.clear()
-      for (const field of [outside, station, count, lastCheck]) field.textContent = ''
+      for (const field of [outside, station, difference, count, lastCheck]) field.textContent = ''
       return
     }
     if (!active) {

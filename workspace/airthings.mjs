@@ -8,6 +8,37 @@ const period = 5 * 60_000
 const week = 7 * 24 * 60 * 60_000
 const fields = ['radon', 'radonLong', 'co2', 'voc', 'temperature', 'humidity', 'pressure']
 
+// Use complete five-minute slots. A reading near a slot boundary can be
+// replaced during that slot, and an elapsed hour need not be a clock hour.
+// Radon is already averaged by the instrument and only changes hourly.
+export function compareHours(rows, checked, stale) {
+  const end = Math.floor(checked / period) * period
+  const start = end - 24 * period
+  const metrics = {}
+  for (const key of ['co2', 'temperature', 'humidity', 'voc', 'pressure']) {
+    const slots = Array(24).fill(null)
+    for (const row of rows) {
+      if (row.time >= start && row.time < end) slots[Math.floor((row.time - start) / period)] = row[key]
+    }
+    const before = slots.slice(0, 12).filter(Number.isFinite)
+    const after = slots.slice(12).filter(Number.isFinite)
+    const result = metrics[key] = { previous: before.length, recent: after.length }
+    // Two adjacent missed slots can hide a sustained change, even if the
+    // total count looks good. Check straight across the hour boundary.
+    if (stale || !Number.isFinite(rows.at(-1)?.[key]) || before.length < 10 || after.length < 10
+      || slots.some((v, i) => i && !Number.isFinite(v) && !Number.isFinite(slots[i - 1]))) continue
+    result.from = median(before)
+    result.to = median(after)
+  }
+  return { end, metrics }
+}
+
+function median(values) {
+  values.sort((a, b) => a - b)
+  const middle = Math.floor(values.length / 2)
+  return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2
+}
+
 function openHistory(folder) {
   const path = join(folder, 'history.sqlite')
   const fd = openSync(path, constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600)
@@ -77,10 +108,16 @@ export function airthingsSource({ folder = directory, read = readWave, wait = de
   }
   function snapshot(view) {
     const now = Date.now()
-    const order = view === 'latest' ? 'ORDER BY time DESC LIMIT 1' : 'ORDER BY time'
+    // At most 24 completed slots and the current one are needed on Home.
+    // Return only the latest sample and aggregate numbers on that view.
+    const latest = view === 'latest'
+    const order = latest ? 'ORDER BY time DESC LIMIT 25' : 'ORDER BY time'
     const rows = history(db => db.prepare(`SELECT time, ${fields.join(', ')} FROM readings
       WHERE binding = ? AND time > ? AND time <= ? ${order}`).all(key, now - week, now))
-    return { checked: now, attempted, error, rows, stale: !!error || !rows.length || now - rows.at(-1).time > 2 * period }
+    if (latest) rows.reverse()
+    const stale = !!error || !rows.length || now - rows.at(-1).time > 2 * period
+    return { checked: now, attempted, error, rows: latest ? rows.slice(-1) : rows, stale,
+      comparison: compareHours(rows, now, stale) }
   }
   snapshot.sample = () => pending ??= sample().finally(() => { pending = undefined })
   snapshot.start = () => {

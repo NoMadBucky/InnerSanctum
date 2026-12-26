@@ -1,4 +1,5 @@
 import { rate, trafficPanel } from './network-devices.js'
+import { inventorySummary } from './network-inventory.js'
 import { conditions } from './conditions.js'
 import { genealogyPanel } from './genealogy.js'
 
@@ -205,7 +206,7 @@ export function bindSystems({ data, request, element, signal, research }) {
       }
       const active = element('div'), iot = element('div')
       const row = d => [deviceName(d), d.status, [d.connection, d.activity].filter(Boolean).join(' · ')]
-      group(active, 'Active devices', online.map(row), when)
+      group(active, 'Active interfaces', online.map(row), when)
       group(iot, 'Possible IoT', smart.map(row), smart.length ? 'Estimated from gateway names. Includes previously seen devices.' : 'No recognizable device names.')
       const connections = element('div')
       const byType = Map.groupBy(online, d => /wi-?fi|wireless/i.test(d.connection) ? 'Wi-Fi' :
@@ -224,7 +225,7 @@ export function bindSystems({ data, request, element, signal, research }) {
         connections.append(lane)
       }
       devices.replaceChildren(meter, element('small', legend.join(' · ')), connections,
-        element('small', 'One dot per active device · Diamonds indicate possible IoT'), active, iot)
+        element('small', 'One dot per active interface · Diamonds indicate possible IoT'), active, iot)
     },
     cloud(result) {
       if (!result?.connected) {
@@ -248,6 +249,15 @@ export function bindSystems({ data, request, element, signal, research }) {
     },
   }
   const inventory = element('div')
+  if (data.networkInventory) {
+    const saved = link('', 'network-inventory')
+    saved.className = 'system-inventory'
+    const label = element('small')
+    saved.append(element('strong', 'Network inventory'), label, element('span', 'Storage, backups & versions →'))
+    modes.after(saved)
+    api.inventory = summary => { label.textContent = inventorySummary(summary) }
+    api.inventory(data.networkInventory)
+  }
   if (data.networkDevices) {
     const refresh = element('button', 'Refresh devices')
     refresh.className = 'text-button'
@@ -310,9 +320,11 @@ export function bindSystems({ data, request, element, signal, research }) {
   if (engine) hosts.append(local, link('Container inventory →', engine.id))
   const nas = element('small')
   hosts.append(element('h4', 'NAS'), nas)
+  if (data.networkInventory) hosts.append(link('Saved storage →', 'network-inventory&view=storage'),
+    link('Component versions →', 'network-inventory&view=versions'))
   const libraries = document.getElementById('home-libraries')
   function nasStatus() {
-    nas.textContent = `${data.photos && !libraries.hidden ? 'Photos session open.' : 'No confirmed Photos session.'} NAS package inventory unavailable.`
+    nas.textContent = `${data.photos && !libraries.hidden ? 'Photos session open.' : 'No confirmed Photos session.'} No live NAS package check.`
   }
   const observer = new MutationObserver(nasStatus)
   observer.observe(libraries, { attributeFilter: ['hidden'] })

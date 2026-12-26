@@ -15,6 +15,23 @@ with its own passkey. [Finance](#household-finance) and the
 to localhost. **Open Sure** opens a separate sign-in on the Mac or,
 when enabled, through the [private editor gateway](sure/README.md#private-editor-over-tailscale).
 
+## Dashboard parity
+
+The Mac's localhost page and the private Tailscale HTTPS page are two
+ways into the same workspace. **Keep features in sync wherever possible.**
+The same approved sources should offer the same readings, controls,
+navigation, error handling and privacy protections on both pages. Use
+the Mac's connection to home equipment so a phone away from home can
+use the same controls. Layouts can adapt to screen size.
+
+Each address has its own passkeys, remembered browsers and tab grants.
+Keep owner restrictions in force. For example, a localhost-only source
+stays local, and a direct link to a home-network device needs a browser
+on that network. Document any difference and its reason next to the
+feature. Test both addresses at desktop and phone widths, including
+signed-out refusals, lock and cancellation, before an approved release.
+Parity does not expand the audience or enable public access.
+
 ## Home and the Orb of the Secret Fire
 
 After unlocking, use the [Home](../docs/home-design.md) banner to open
@@ -116,8 +133,8 @@ it, then select it again to collapse it.
   precipitation probability. Times use Central time. On either dashboard,
   **Indoor air · Wave Plus** opens [indoor measurements](airthings/README.md)
   for the house. The weather providers receive no indoor readings.
-- **Traffic** reuses the [gateway device list](#explore-project-connections). Each
-  dot represents an active device. Diamonds flag possible IoT devices
+- **Traffic** reuses the [gateway device list](#network-devices). Each
+  dot represents an interface reported on. Diamonds flag possible IoT devices
   based on their names. Expand a group for the evidence. **Start live
   traffic** shows recent internet rates and a separate ranking of local
   clients and ports by total, sending or receiving. Switching views stops
@@ -126,7 +143,11 @@ it, then select it again to collapse it.
   opening. Expand the bars to see each record. Cloudflare shares the
   existing Home check. Deployment results, running containers, NAS Photos
   sessions and successful route checks each answer different questions.
-  There is no NAS package inventory.
+  The [saved inventory](#saved-network-inventory) can include dated NAS
+  package versions. Services does not query the NAS for installed packages.
+- **Network inventory** appears below these controls when a private report
+  is available. It shows the saved gateway counts and available space on
+  the Studio and NAS. Open it for models, firmware and recovery evidence.
 - **Genealogy** (`/#genealogy`) opens the
   [verified tree](gramps/README.md) on either private dashboard. Selecting
   Genealogy uses your saved Gramps sign-in automatically. To save one, select
@@ -167,7 +188,7 @@ sample weather. Append `--genealogy` to open the tree first.
 
 Open [the house on the Mac](http://localhost:8765/#house) or add `/#house`
 to the private Tailscale address. Home Hub starts here when the house study,
-Homatics, Wave Plus, Oasis, Nest, Google Home, HDHomeRun or Home Assistant is
+Homatics, Wave Plus, Oasis, Nest, Google Home, HDHomeRun, Room presence or Home Assistant is
 available for that dashboard. Both dashboards use the Mac's device connections.
 No pairing or Bluetooth permission is needed on a phone.
 
@@ -181,6 +202,19 @@ No pairing or Bluetooth permission is needed on a phone.
   that chart. [Indoor air](airthings/README.md) also shows VOCs, pressure
   and long-term radon. The time is the last successful Bluetooth read.
   **Previous** flags a failed check or readings over ten minutes old.
+- **Compare hours** opens the two latest complete hours of five-minute
+  intervals. Each column gives the median and sample count. Missing or
+  stale measurements can pause a comparison. Select another measurement
+  to compare it. Radon keeps the monitor's own averaging periods.
+- **[Room presence](home-assistant.md#room-presence)** opens a live view
+  of two approved mmWave sensors. Each room shows its own signal age,
+  presence and any motion, direction and movement score the kit reports.
+  **Show floor plan** matches the rooms to the installed main-floor guide.
+  **Stop**, close, hide the tab, switch properties or lock to clear it.
+  The Mac reads the sensors directly. Inner Sanctum keeps no presence history.
+- **Outside** selects the house in Conditions. Home compares the station
+  with the indoor monitor when the readings are fresh and at most 30 minutes
+  apart. **Network** opens the gateway list. Both reuse existing checks.
 - **Homatics remote** controls the streaming dongle. **Homatics Wi-Fi**
   opens [Traffic](projector/README.md#homatics-dongle-q) directly. Allow
   about 90 seconds for the first download and upload rates. They cover
@@ -202,15 +236,28 @@ No pairing or Bluetooth permission is needed on a phone.
   shows when the controller answered and its Core version. **Refresh**
   checks again. **Overview**, **Automations** and **ESPHome** open under
   Home Assistant's own sign-in. On [private HTTPS](home-assistant.md#configure-or-disconnect),
-  status works away from home. Choose **I’m on home Wi-Fi · Show links**
-  only on the trusted home network. The links use plain HTTP.
-- **Outside** selects the house in Conditions. **Network** opens the
-  gateway list. Both share the dashboard's existing checks.
+  status works away from home. Links appear automatically on this Mac
+  or when a recent direct connection suggests the browser is on the
+  Green's network. Otherwise, choose **I’m on home Wi-Fi · Show links**
+  only on the trusted home network. These plain HTTP links expire on
+  Tailscale after two minutes. **Refresh** checks the connection again.
 - **Devices & plans** lists the configured sources. **Other devices to
   check** groups possible matches by name from the last gateway list.
   **Refresh device list** reads the gateway again. See the
   [Home Assistant guide](home-assistant.md) for evidence and access limits.
   The Orb also finds **Indoor air**, **Homatics Wi-Fi** and both remotes.
+
+For an offline example, run `node workspace/house-preview.mjs` from the
+checkout. Open the printed HTML file to try fictional readings, missed
+checks and a disconnected radar. The example never contacts equipment.
+
+The checkout also has two optional Green examples: a
+[native dashboard](home-assistant-rooms.yaml) and a compact
+[Mushroom card](home-assistant-mushroom.yaml). Run
+`uv run workspace/check-room-cards.py` to check both with fictional states.
+Neither example installs anything on the Green. Review
+[access, retention and compatibility](home-assistant.md#a-small-dashboard-for-the-green)
+before any trial.
 
 Select **Cabin → Explore** for the [exterior study](../docs/3d-home.md).
 Switch between **Angled** and **Top down**. Choose an upper or lower level
@@ -753,6 +800,70 @@ Connections puts monitoring and inventory ahead of the project registry
 records. The cards show counts from the latest snapshot in the tab when
 available. Open a card for detailed counts, status, and timestamps.
 
+### Saved network inventory
+
+Choose **Network inventory** on Home, in Connections, in the project map's
+**Sources** or in the Orb. Bookmark `/#connection=network-inventory` for the
+overview. The Orb also accepts **firmware**, **time machine** and **network
+storage**. Each view has its own bookmark, such as
+`/#connection=network-inventory&view=versions`. Only the view name goes
+in the link. Search terms, addresses and filters stay in the open panel.
+
+- **Overview** shows the gateway reading time, connection counts and
+  storage totals. Select a **Backup gaps** row to open its **Not configured**
+  or **Blocked** records. Other recovery limits appear under **Backups**.
+- **Equipment** lists devices and groups with a model, role, evidence
+  source and date. Choose the component count to see that equipment's versions.
+- **Interfaces** starts with the gateway's **Reported on** rows. Filter
+  by status, likely role, repeated labels or **Needs identification**.
+  Names can recur and a single device can have several interfaces. The
+  interface IDs apply to one report. Names and addresses never supply
+  device bindings or control destinations.
+- **Storage** shows free and used space by source and volume. Count each
+  volume once, even if several shares point to it. Unknown capacity stays
+  unknown. A meter flags 10% free or less for review. Estimates can
+  overlap and include files in use.
+- **Backups** separates local copies, documented restore tests, exclusions
+  and gaps. Open the evidence before relying on a copy. A restore test
+  covers only the data and date described. Counts refer to records,
+  which can describe different parts of the same system.
+- **Versions** distinguishes installed readings, device advertisements,
+  historical records and unknowns. Search the component, model, version
+  or source. The date identifies the evidence for that row.
+
+**Reload saved report** rereads one file on the Mac. Opening the inventory
+adds no equipment queries, mounts, traffic collection, transfers or changes.
+The separate [live gateway reader](#network-devices) keeps its own schedule.
+
+The [report reader](network-inventory.mjs) accepts only `network-inventory.json`
+in `~/Library/Application Support/Studio Readiness.noindex/`. Keep the
+directory and file owner-only (`0700` and `0600`), outside Git. Do not link
+the file or directory. Without a valid report the feature stays hidden at
+sign-in. No other readiness file or archive shortlist is served.
+
+Prepare the report separately using the [fictional example](network-inventory.test.mjs)
+and the reader's schema. Review the text for private identifiers. Use a
+report-specific alias, display name, optional private IPv4 address, status,
+connection type and estimated role for each interface. Use an empty string
+for an unavailable address or omitted label. Remove identifier suffixes
+from display names and check the remaining text manually. Omit hardware
+addresses, serial numbers, credentials, activity times, traffic, paths and
+filenames. Use exact equipment names in storage and version rows. Record
+the gateway time in Unix milliseconds, other evidence dates as `YYYY-MM-DD`,
+sizes in bytes, an empty volume list for unknown capacity and `null` for
+an unknown version. The maximum file size is 1,000,000 bytes.
+
+Release and report activation require approval. `access: "local"` limits
+even the summary to localhost. `access: "both"` also includes private
+Tailscale HTTPS. Both include remembered browsers on the approved origins.
+The server checks the report again on each authenticated read. Sign-in
+returns only the summary. Leaving the panel clears the details; locking
+clears the entire view. When narrowing access, lock open tabs as well as
+replacing or withdrawing the file. Verify the allowed and denied views
+after sign-in. Roll back to the previous approved file or its absence.
+
+### Network Devices
+
 **Network Devices** opens `/#connection=network-devices` in Connections when
 the BGW320 reader is enabled. To opt in, set
 `INNER_SANCTUM_NETWORK_DEVICES=1` in the workspace server's launch environment
@@ -761,8 +872,9 @@ the BGW320 reader is enabled. To opt in, set
 The server on the Mac reads the gateway's fixed local Device List once after
 each unlock, including a reload that resumes a remembered sign-in. Use
 **Refresh** in Network Devices for another check. It defaults to **Reported
-on**, with filters for previously seen devices. The timestamp is when the
-Mac read the list; each row's last activity is reported by the gateway.
+on**. Select **All interfaces** to include previously seen records. One
+device may have multiple interfaces. The timestamp is when the Mac read
+the list; each row's last activity is reported by the gateway.
 If a refresh fails, the unlocked tab keeps its previous snapshot and marks
 it as such. The reader uses no router credentials, follows no redirects
 and saves no device records to disk.
@@ -1650,12 +1762,15 @@ prevent either listener from starting:
 
 - `mailbox.mjs` and the banner files in `public/`: `lake.js`,
   `boreal.webp`, `boreal-small.webp` and `waterline.webp`.
-- `home-assistant.mjs` and its pinned `ws` dependency, `hdhomerun.mjs`,
-  `public/hdhomerun.js`, `airthings.mjs`,
+- `network-inventory.mjs` and `public/network-inventory.js`. The saved
+  report is optional and stays outside the release.
+- `home-assistant.mjs` and its pinned `ws` dependency, `room-presence.mjs`,
+  `public/room-presence.js`, `hdhomerun.mjs`, `public/hdhomerun.js`, `airthings.mjs`,
   `airthings/reader.mjs`, `projector.mjs`, `projector-tour.mjs`
   and `public/projector-commands.js`. Keep the `house`, `airthings` and
   `projector` JavaScript and CSS files in `public/`. Bluetooth setup and
-  remote pairing are optional.
+  remote pairing are optional. The [ESPHome reader](home-assistant.md#configure-or-disconnect-room-presence)
+  has its own optional Python environment.
 - `house-study.mjs`, `public/house-model.js`, `public/house-model.css`,
   `public/house-scene.js` and the pinned `three` dependency. The private
   models and guide are optional.
@@ -1706,7 +1821,7 @@ That browser profile can reopen the same address after refreshes, browser
 quits and Mac restarts, with no fixed expiry. **Anyone using the profile
 has full dashboard access** until you lock it. This includes opening files,
 viewing the personal calendar and configured [Inbox preview](#inbox),
-operating paired remotes, reading indoor history, changing plans, tasks
+operating paired remotes, viewing live room presence, reading indoor air history, changing plans, tasks
 and research notes, and managing connections.
 Shared Work edits, deletions and disconnecting
 Cloudflare still ask for confirmation. External services can require their
@@ -1737,6 +1852,14 @@ the checkout or restarting the job does not publish a new dashboard build.
 Tailscale Serve runs in background mode (`--bg`) on HTTPS port 8765.
 The Mac must be awake, the user logged in and Tailscale connected. No
 terminal needs to stay open. Do not start a second copy on those ports.
+
+Before a release, verify the loaded job and its on-disk configuration
+still select the reviewed build. If a pin uses `native-root.mjs`, check
+that the installed path it expects matches the intended release and
+that the working directory is the canonical Studio checkout. A stale
+path can disable native readers even if both dashboard entry pages load.
+Stop on a mismatch. Resolve it under separate approval before switching
+builds. Keep native settings and credentials out of the release.
 
 Inspect with `launchctl print "gui/$(id -u)/local.innersanctum.workspace"`
 and `tailscale serve status --json`. A restart invalidates temporary grants
@@ -1869,9 +1992,16 @@ Run `npm --prefix workspace/spaces test` under the newer Node for the
 SDK and OAuth tests. These use simulated providers and a loopback callback.
 
 The [Home Assistant tests](home-assistant.test.mjs) use a loopback server
-and simulated name resolution to check the greeting, access limits and cancellation.
+and simulated name resolution and Tailscale paths to check the greeting,
+links, access limits and cancellation. The [presence tests](room-presence.test.mjs)
+cover shared subscriptions, changed permissions, timeouts and redaction.
+From the repository root, run `uv run --project workspace/presence --locked python -m unittest discover -s workspace/presence`
+to exercise the [simulated sensors](presence/test_reader.py).
 The [HDHomeRun tests](hdhomerun.test.mjs) simulate discovery, idle and
 active tuners, channel lists, address changes and interrupted checks.
+The [network inventory tests](network-inventory.test.mjs) use disposable
+reports to check permissions, private fields, evidence dates and capacity.
+Browser tests exercise both dashboard addresses with fictional records.
 The [workspace tests](workspace.test.mjs) check the animated lake, keyboard
 and section navigation, Inbox cancellation and privacy, Following and
 Discover, headline paging, Hacker News order and on-demand Trending.
