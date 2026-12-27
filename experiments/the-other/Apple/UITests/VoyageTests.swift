@@ -10,7 +10,7 @@ import XCTest
         continueAfterFailure = false
         app.launchArguments = ["-UITest", "-FreshFixture"]
         if name.contains("LargeText") {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityExtraLarge"]
+            app.launchArguments.append("-LargeText")
         }
         app.launch()
         XCUIDevice.shared.orientation = .portrait
@@ -18,7 +18,7 @@ import XCTest
     }
 
     private func shot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -34,9 +34,17 @@ import XCTest
         for _ in 0..<9 {
             if node.exists && node.isHittable && node.frame.midY > 50 && node.frame.midY < app.frame.height - 22 { return node }
             if !scroll { break }
-            let center = app.frame.width > 790 && !app.navigationBars.firstMatch.exists ? 0.28 : 0.51
-            let dir: CGFloat = node.exists && node.frame.minY < 40 && node.frame.height > 1 ? -1 : 1
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: center, dy: dir == 1 ? 0.78 : 0.31))
+            let inRoom = app.navigationBars.firstMatch.exists
+            let pad = find("drawing")
+            let center: CGFloat
+            if !inRoom && pad.exists {
+                // Inking consumes every one-finger drag inside the pad.
+                center = max(8, pad.frame.minX - 9) / app.frame.width
+            } else {
+                center = app.frame.width > 790 && !inRoom ? 0.28 : 0.51
+            }
+            let dir: CGFloat = node.exists && node.frame.minY < 100 && node.frame.height > 1 ? -1 : 1
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: center, dy: dir == 1 ? 0.76 : 0.31))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: center, dy: dir == 1 ? 0.34 : 0.76))
             start.press(forDuration: 0.04, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.08)
         }
@@ -47,6 +55,13 @@ import XCTest
         return node
     }
     private func tap(_ key: String) { visible(key).tap() }
+    private func rotate(_ target: UIDeviceOrientation) {
+        let previous = app.frame
+        XCUIDevice.shared.orientation = target
+        let newFrame = CGRect(x: 0, y: 0, width: previous.height, height: previous.width)
+        XCTAssertTrue(app.wait(for: \.frame, toEqual: newFrame, timeout: 6))
+        XCTAssertTrue(find("journal").wait(for: \.isHittable, toEqual: true, timeout: 6))
+    }
     private func closeJournal() {
         if find("closeRoom").exists { tap("closeRoom") }
     }
@@ -94,18 +109,106 @@ import XCTest
         tap("acceptCharter")
         XCTAssertTrue(find("survey").waitForExistence(timeout: 5))
         shot("Large type · briefing")
+        XCTAssertFalse(find("closeSidebar").exists)
         tap("journal")
         tap("shelfHow to Play")
         let query = visible("journalSearch")
         query.tap()
         query.typeText("restraint\n")
+        _ = visible("Pin for comparison")
         XCTAssertTrue(app.staticTexts["First Signs · A level line held still"].waitForExistence(timeout: 5))
         shot("Large type · search")
         tap("Pin for comparison")
         tap("closeRoom")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        rotate(.landscapeLeft)
         shot("Large type · landscape")
-        XCUIDevice.shared.orientation = .portrait
+        rotate(.portrait)
+    }
+
+    func testDeviceCheckDoesNotStartAVoyage() {
+        tap("settings")
+        tap("deviceCheck")
+        XCTAssertTrue(find("checkResult").waitForExistence(timeout: 32))
+        let result = visible("checkResult")
+        XCTAssertTrue(result.label.hasPrefix("0 of 4"))
+        XCTAssertTrue(find("speechResult").exists)
+        XCTAssertFalse(find("stopRecording").exists)
+        shot("Offline device check")
+        tap("endCheck")
+        XCTAssertTrue(find("newVoyage").waitForExistence(timeout: 5))
+        XCTAssertFalse(find("resume").exists)
+        tap("settings")
+        XCTAssertTrue(find("openNotebook").label.contains("0"))
+        tap("closeRoom")
+    }
+
+    func testSpeechCheckKeepsPrivateDraft() {
+        depart(fleet: false)
+        tap("formTalk")
+        // A local recogniser inserted "own" and dropped "is" in one synthetic trial.
+        let privateDraft = "My own instrument count secret"
+        let draft = visible("draft")
+        draft.tap()
+        draft.typeText(privateDraft)
+        tap("draftDismiss")
+        tap("settings")
+        XCTAssertFalse(find("deviceCheck").exists)
+        tap("speechCheck")
+        XCTAssertTrue(find("checkResult").waitForExistence(timeout: 32))
+        let result = visible("checkResult")
+        XCTAssertTrue(result.label.contains("test phrase") || result.label.contains("No local English transcriber"))
+        let noSpeech = result.label.contains("No local English transcriber")
+        XCTAssertFalse(result.label.contains(privateDraft))
+        XCTAssertFalse(find("stopRecording").exists)
+        XCTAssertFalse(app.staticTexts["My Guide"].exists)
+        shot("Speech only")
+        tap("endCheck")
+        XCTAssertEqual(find("draft").value as? String, privateDraft)
+        XCTAssertTrue(find("dictate").exists)
+        XCTAssertFalse(find("call").exists)
+        if noSpeech {
+            tap("dictate")
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'No local English transcriber'"))
+                .firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(find("stopRecording").exists)
+            XCTAssertEqual(find("draft").value as? String, privateDraft)
+        }
+        app.terminate()
+        app.launchArguments = ["-UITest"]
+        app.launchEnvironment = ["OTHERS_CHECK_SPEECH": "1"]
+        app.launch()
+        XCTAssertTrue(find("checkResult").waitForExistence(timeout: 32))
+        XCTAssertFalse(find("speechResult").exists)
+        tap("endCheck")
+        XCTAssertEqual(find("draft").value as? String, privateDraft)
+        XCTAssertFalse(find("call").exists)
+        tap("settings")
+        XCTAssertTrue(find("openNotebook").label.contains("0"))
+        tap("closeRoom")
+        tap("preview")
+        XCTAssertTrue(find("keepEditing").waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["A shield over a name"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Report:'")).firstMatch.exists)
+        shot("Private reading stays covered")
+        tap("keepEditing")
+        XCTAssertEqual(find("draft").value as? String, privateDraft)
+        XCTAssertFalse(find("call").exists)
+        tap("formSigns")
+        tap("signalMenu")
+        tap("signShow my reading")
+        tap("preview")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Report:'"))
+            .firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'This reveals your actual instrument reading'"))
+            .firstMatch.waitForExistence(timeout: 5))
+        shot("Explicit disclosure preview")
+        tap("keepEditing")
+        tap("formTalk")
+        XCTAssertEqual(find("draft").value as? String, privateDraft)
+        tap("preview")
+        XCTAssertTrue(app.staticTexts["A shield over a name"].waitForExistence(timeout: 5))
+        tap("keepEditing")
+        XCTAssertFalse(find("call").exists)
     }
 
     func testFleetVoyageAndFinal() {
@@ -151,6 +254,57 @@ import XCTest
         XCTAssertTrue(find("resume").waitForExistence(timeout: 5))
     }
 
+    func testEnquiryAndSavedTrade() {
+        depart(fleet: true)
+        tap("replaySign6")
+        tap("market")
+        // A container identifier on DisclosureGroup overwrites the controls inside it.
+        tap("Show a sample without trading")
+        tap("sample")
+        tap("Show sample")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'raise a barrier'"))
+            .firstMatch.waitForExistence(timeout: 6))
+        tap("reviewTrade")
+        tap("propose")
+        tap("confirmTrade")
+        tap("Customs")
+        tap("askAccount")
+        tap("reportAccount")
+        tap("Send to council")
+        XCTAssertTrue(find("accountReceipt").waitForExistence(timeout: 5))
+        shot("Enquiry")
+        app.terminate()
+        app.launchArguments = ["-UITest"]
+        app.launch()
+        XCTAssertTrue(find("observation").waitForExistence(timeout: 8))
+        tap("market")
+        XCTAssertFalse(find("confirmTrade").exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '4 unreserved'"))
+            .firstMatch.waitForExistence(timeout: 5))
+        tap("Customs")
+        XCTAssertTrue(find("accountReceipt").waitForExistence(timeout: 5))
+        tap("closeRoom")
+        seal("Drive")
+        tap("reveal")
+        tap("farewell")
+        tap("Lumens")
+        tap("Choose all available")
+        let inspection = visible("farewellInspection")
+        XCTAssertTrue(inspection.label.contains("Envoy if you keep it, Traveller if they accept"))
+        shot("Farewell tradeoff")
+        tap("reviewGift")
+        tap("Cancel")
+        tap("closeRoom")
+        XCTAssertTrue(find("farewell").exists)
+        tap("port")
+        tap("council")
+        tap("motionReserve the next survey")
+        tap("rule")
+        let finding = visible("enquiryFinding")
+        XCTAssertTrue(finding.label.contains("Intent remains unknown"))
+        shot("Council finding")
+    }
+
     func testShoalDraftNoteAndResume() {
         depart(fleet: false)
         tap("formDraw")
@@ -169,9 +323,10 @@ import XCTest
         app.launchArguments = ["-UITest"]
         app.launch()
         XCTAssertTrue(find("drawing").waitForExistence(timeout: 8))
-        XCUIDevice.shared.orientation = .landscapeLeft
+        rotate(.landscapeLeft)
+        _ = visible("stamp0")
         shot("Drawing restored landscape")
-        XCUIDevice.shared.orientation = .portrait
+        rotate(.portrait)
         send()
         tap("formFill in")
         XCTAssertFalse(visible("preview").isEnabled)

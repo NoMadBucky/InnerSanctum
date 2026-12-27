@@ -56,8 +56,8 @@ struct RevealView: View {
         let v = p.game
         if let record = v.finished {
             PageTitle(tag: "Through Their Eyes", title: "Your counterpart was an AI player.")
-            Aside(record.usedModel ? "Apple’s model contributed to this meeting. Local rules settled every action." :
-                    "The local rules-based player took this seat. No identity quiz in AI-only play.")
+            Aside(record.usedModel ? "Apple’s model helped frame scenes or choose a strategy. Local rules settled every action." :
+                    "Local rules handled the scenes and orders. No identity quiz in AI-only play.")
             Text(record.lesson).font(.system(.title3, design: .serif)).lineSpacing(3)
             RevealedMeeting(record: record)
             if !v.encounter.given {
@@ -151,7 +151,11 @@ struct RevealedMeeting: View {
                     act.speaker == .you ? record.myStart.people.short : act.speaker.rawValue
                 Text(speaker).font(.headline)
                 Text(act.text)
-                if let data = act.drawing { SketchView(data: data) }
+                if let sign = act.light { Receiver(sign: sign, guided: false).id(act.id) }
+                if let data = act.drawing {
+                    if other { Aside("Only the stroke summary crossed the glass.") }
+                    else { SketchView(data: data) }
+                }
                 Aside(side == .fleet ? "Fleet view · bearings, repeated shapes and visible marks." :
                         "Shoal view · intervals, echoes and gaps. The text describes shared events.")
                 HStack {
@@ -180,6 +184,10 @@ struct DockView: View {
             CaptionValue("Strength", "\(v.homeHoldings) of 6,000", Sea.gold)
             CaptionValue("Two-way routes", "\(v.me.routeCount)")
             Aside("\(v.mySide.ambition) · \(v.mySide.purpose)")
+            if let welcome = v.welcome {
+                CaptionValue("Harbour", welcome.rawValue, Sea.tide)
+                Aside(welcome.detail)
+            }
             Aside("Your next rank · \(Crew.floors[v.me.nextRank]) Lumens, \(v.me.next.summary).")
             Action("Inspect cargo", "shippingbox") { p.room = .holds }
         }
@@ -189,6 +197,11 @@ struct DockView: View {
             Action("Hear the council", "building.columns", key: "council", primary: true) { p.room = .council }
         } else {
             if let vote = v.serviceRecord.last { Aside(vote, Sea.gold) }
+            ForEach((v.petitions ?? []).filter { $0.reviewedAt == v.leg }) { item in
+                Block("Enquiry · \(item.finding.rawValue)") {
+                    Aside(item.summary).accessibilityIdentifier("enquiryFinding")
+                }
+            }
             if !v.encounter.expeditionUsed {
                 DisclosureGroup("Optional expedition · refuge") {
                     VStack(alignment: .leading, spacing: 12) {
@@ -229,6 +242,15 @@ struct CouncilView: View {
             "The convoy copies a disputed account into a second ledger. A clerk counts it as a second witness. A custodian can trace both copies to one voice, but asks to remain unnamed.",
             "An archivist wants to cut a new copy of the public loom’s record into glass. A signature will protect future crews. The family may have to leave the port if its name becomes public."
         ][leg])
+        if let pending = p.game.petitions?.filter({ $0.finding == .pending }), !pending.isEmpty {
+            Block("Sealed enquiries") {
+                ForEach(pending) { item in
+                    Aside(item.summary)
+                    Button("Withdraw report") { p.update { $0.withdrawReport(item.id) } }.frame(minHeight: 44)
+                }
+                Aside("Reserve the survey to check these reports. Otherwise they stay open.", Sea.gold)
+            }
+        }
         forOptions
         if let selected {
             Action("Confirm ruling", "checkmark.seal", key: "rule", primary: true) {
@@ -273,6 +295,10 @@ struct CompleteView: View {
         Block(v.mySide.rawValue) {
             CaptionValue("Balance", "\(v.me.lumens) Lumens", Sea.gold)
             CaptionValue("Routes opened", "\(v.me.routeCount)")
+            if let welcome = v.welcome {
+                CaptionValue("Harbour", welcome.rawValue, Sea.tide)
+                Aside(welcome.detail)
+            }
             CaptionValue("Rank", v.me.title)
             CaptionValue("Home standing", "\(v.me.standing) / 100")
             ForEach(v.history) { record in

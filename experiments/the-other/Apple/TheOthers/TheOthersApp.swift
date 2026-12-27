@@ -5,7 +5,16 @@ import AVFoundation
     @State private var pilot = Pilot()
     var body: some Scene {
         WindowGroup {
-            RootView().environment(pilot).tideTheme()
+            let content = RootView().environment(pilot).tideTheme()
+            #if DEBUG && targetEnvironment(simulator)
+            if pilot.testing && ProcessInfo.processInfo.arguments.contains("-LargeText") {
+                content.dynamicTypeSize(.accessibility3)
+            } else {
+                content
+            }
+            #else
+            content
+            #endif
         }
     }
 }
@@ -55,6 +64,7 @@ struct RootView: View {
         .sheet(item: $p.room, onDismiss: { p.presentPendingReview() }) { room in
             RoomView(room: room)
                 .environment(voice)
+                .environment(\.dynamicTypeSize, type)
                 .presentationBackground(Sea.night)
                 .tideTheme()
                 .noteSheet(insideRoom: true)
@@ -62,6 +72,9 @@ struct RootView: View {
         }
         .noteSheet(insideRoom: false)
         .privacyCover()
+        .onAppear {
+            if pilot.requestedCheck { pilot.room = .deviceCheck }
+        }
         .onChange(of: phase) { _, state in
             if state == .active {
                 pilot.availability = LocalMind.availability
@@ -147,20 +160,34 @@ struct RoomView: View {
         NavigationStack {
             Group {
                 if room == .journal { JournalView(sidebar: false) }
+                else if room == .market {
+                    VStack(spacing: 0) {
+                        if p.game.canOffer { MarketTabs() }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 16) { MarketView() }
+                                .padding(18).frame(maxWidth: 740)
+                        }
+                        .id(p.marketPage)
+                        .onChange(of: p.game.encounter.records.last?.id) { _, _ in
+                            marketPosition.scrollTo(edge: .top)
+                        }
+                        .scrollPosition($marketPosition)
+                    }
+                }
                 else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             switch room {
-                            case .market: MarketView()
                             case .instruments: LoadoutView()
                             case .holds: CargoView(crew: p.game.me)
                             case .settings: SettingsView()
+                            case .deviceCheck: DeviceCheckView()
                             case .review: SignalReview()
                             case .call: CallView()
                             case .order: SealView()
                             case .history: HistoryView()
                             case .council: CouncilView()
-                            case .journal: EmptyView()
+                            case .journal, .market: EmptyView()
                             }
                         }
                         .padding(18).frame(maxWidth: 740)
@@ -179,6 +206,8 @@ struct RoomView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { WorkingBar() }
         }
     }
+
+    @State private var marketPosition = ScrollPosition(edge: .top)
 }
 
 struct Privacy: ViewModifier {

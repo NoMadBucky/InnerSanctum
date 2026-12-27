@@ -74,6 +74,8 @@ func lock(_ mine: Order, _ theirs: Order, in v: inout Voyage) {
         #expect(Rules.payment(balance: 800, rank: rank, distinction: true) == fee)
     }
     var c = Crew(.fleet)
+    #expect(c.futureRequirements?.contains("Ambassador · 750 Lumens") == true)
+    #expect(Crew(.shoal).futureRequirements?.contains("Spores ≥ 10") == true)
     c.lumens = 900
     c.hold[.salt] = 6
     c.hold[.crystal] = 5
@@ -84,11 +86,36 @@ func lock(_ mine: Order, _ theirs: Order, in v: inout Voyage) {
     #expect(c.rank == 1)
     c.qualify(startRank: 1)
     #expect(c.rank == 2)
+    #expect(c.futureRequirements?.contains("Luminary · 1000 Lumens") == true)
     c.lumens = 0
     #expect(c.rank == 0)
     c.lumens = 501
     c.hold.removeAll()
     #expect(c.rank == 2)
+}
+
+@Test func aPromiseNeedsTwoWillingParties() {
+    for side in People.allCases {
+        var v = launched(side)
+        v.respond(to: .long, draft: Reaction())
+        #expect(v.encounter.pledge == .long && v.encounter.pledgedReply == .long)
+        v.respond(to: .warn, draft: Reaction())
+        v.respond(to: .pair, draft: Reaction())
+        #expect(v.encounter.pledge == nil && v.encounter.pledgedReply == nil)
+        #expect(v.encounter.records.last?.text.contains("No agreement") == true)
+        var declined = v
+        lock(.drive, .long, in: &declined)
+        #expect(declined.finished?.keptWord == nil && declined.finished?.rivalKeptWord == nil)
+        v.respond(to: .sorry, draft: Reaction())
+        v.respond(to: .sorry, draft: Reaction())
+        #expect(v.encounter.rapport == 0)
+        v.respond(to: .pair, draft: Reaction())
+        #expect(v.encounter.pledge == .pair && v.encounter.pledgedReply == .pair)
+        v.teach(.summons, disclose: true)
+        v.respond(to: .sorry, draft: Reaction())
+        v.respond(to: .long, draft: Reaction())
+        #expect(v.encounter.pledge == nil && v.encounter.oathBroken)
+    }
 }
 
 @Test func workedReceiptAndReplay() throws {
@@ -274,21 +301,71 @@ func freshOnDeviceSessions() async throws {
     let id = try #require(v.guideObservations.last?.id)
     let reading = try #require(await LocalMind.read(v.guidance(for: id), enabled: true))
     #expect(reading.generated)
-    let translation = await LocalMind.translate("I want to mend the offence.", crossing: false, enabled: true)
+    let translation = await LocalMind.translate("Will you leave a space in the circle for us?", crossing: false, enabled: true)
     #expect(translation.1)
     v.encounter.consultRoll = 0
+    v.encounter.rivalCalibrated = true
     v.call()
     let view = try #require(v.opponent)
     let reply = await LocalMind.play(view, enabled: true)
     #expect(reply.generated && reply.consulted)
+    var second = launched(.shoal)
+    second.encounter.rivalCalibrated = false
+    second.encounter.consultRoll = 99
+    second.call()
+    let fleet = try #require(second.opponent)
+    let otherReply = await LocalMind.play(fleet, enabled: true)
+    #expect(otherReply.generated && !otherReply.consulted)
     print("Local model: \(frame.motif) Form: \(frame.next.rawValue), Guide test: \(reading.sign.rawValue), translated: \(translation.0.rawValue), legal order: \(reply.order.rawValue)")
 }
 
+@Test func preflightExamples() async {
+    let live = ProcessInfo.processInfo.environment["OTHERS_MODEL_TEST"] == "1"
+    for role in TurnSample.Role.allCases {
+        let offline = await LocalMind.example(role, enabled: false)
+        #expect(!offline)
+        if live {
+            let generated = await LocalMind.example(role, enabled: true)
+            #expect(generated, "Sample failed: \(role.rawValue)")
+        }
+    }
+}
+
 @Test func requestsAndRefusalsKeepPrivateReadingsPrivate() async {
-    for (draft, sign) in [("Can you show your reading?", Sign.ask), ("What do you hear?", Sign.ask),
-                          ("I won’t show you my reading.", Sign.cover), ("Do not share my reading", Sign.cover)] {
-        let value = await LocalMind.translate(draft, crossing: false, enabled: true)
-        #expect(value.0 == sign && !value.1)
+    let examples: [(Sign, [String])] = [
+        (.ask, ["Can you show your reading?", "What do you hear?", "Can you show your own reading?",
+                "Can you show   your\nreading?", "Can I see your private reading?", "Will you show me your count?",
+                "I see two waves. How many do you see?", "Can I see the other reading?", "Tell me what you hear."]),
+        (.cover, ["I won’t show you my reading.", "Do not share my reading", "I won't share my reading.",
+                  "I can’t reveal my instrument count.", "Never send my reading", "I prefer not to show what I see.",
+                  "I don't want to give you my reading.", "I will not, under any circumstances, report our count.",
+                  "I’m not sharing what I hear.", "My instrument count is secret.", "My own instrument count secret",
+                  "Our own reading is private.", "Don't disclose my exact count.", "My private reading stays here.",
+                  "My reading is confidential.", "I want to keep my instrument count to myself.",
+                  "I'll keep what I hear to myself.", "Keep our count between us.", "Don't erase that name."]),
+        (.greet, ["I'm not sorry."]),
+        (.sorry, ["I want to mend the offence."]),
+        (.report, ["Show my reading.", "Please share my reading!", "I want to show my reading.",
+                   "I’ll report our count.", "I would like to send my instrument count.", "  Reveal   my count\n"])
+    ]
+    for (sign, drafts) in examples {
+        for draft in drafts {
+            let value = await LocalMind.translate(draft, crossing: false, enabled: true)
+            #expect(value.0 == sign && !value.1, "\(draft) → \(value.0)")
+        }
+    }
+}
+
+@Test func ambiguousDraftsCannotProposeAReport() async {
+    let live = ProcessInfo.processInfo.environment["OTHERS_MODEL_TEST"] == "1"
+    for draft in ["My reading is three.", "I hear two echoes.", "Show my reading?",
+                  "If they agree, share my reading.", "“Show my reading.”", "Share my reading only if you agree.",
+                  "Did you say, 'Show my reading'?", "I may show my reading later.", "Please explain my reading.",
+                  "Could I show my reading?", "I want to show my reading. Wait, I changed my mind."] {
+        for enabled in live ? [false, true] : [false] {
+            let value = await LocalMind.translate(draft, crossing: false, enabled: enabled)
+            #expect(value.0 != .report, "\(draft) → \(value.0)")
+        }
     }
 }
 
@@ -312,6 +389,9 @@ func freshOnDeviceSessions() async throws {
     let note = Feedback(point: tag, text: " =1+1, \n\"private feedback\"", recording: Data([99, 78]))
     try archive.storeNotes([note])
     #expect(try archive.loadNotes() == [note])
+    #expect(throws: LocalArchive.Failure.self) { try archive.storeNotes([note, note]) }
+    #expect(throws: LocalArchive.Failure.self) { try archive.storeNotes([Feedback(point: tag)]) }
+    #expect(try archive.loadNotes() == [note])
     let basic = Feedback.report([note], csv: false, withText: false)
     #expect(!basic.contains("private") && !basic.contains("recording"))
     let exports = Feedback.report([note], csv: true, withText: true)
@@ -319,4 +399,252 @@ func freshOnDeviceSessions() async throws {
     try archive.storeNotes([])
     #expect(try archive.loadNotes().isEmpty)
     #expect(try archive.load() == saved)
+}
+
+@Test func optionalReportsHaveAnEvidenceBoundary() throws {
+    for value in [10, 90] {
+        var v = launched()
+        v.encounter.temperament = value
+        v.reportAccount(.deception)
+        #expect(v.petitions == nil)
+        let goods = v.me.hold
+        let turns = v.encounter.signs
+        v.showSample(.spores)
+        #expect(v.encounter.signs == turns)
+        v.showSample(.amber)
+        #expect(v.me.hold == goods && v.encounter.incidents == 0 && v.encounter.signs == turns + 1)
+        v.askForLesson()
+        let publicOnly = v
+        v.reportAccount(.deception)
+        v.reportAccount(.conflict)
+        let report = try #require(v.currentPetition)
+        #expect(v.petitions?.count == 1 && report.finding == .pending && report.concern == .deception)
+        #expect(v.guideObservations == publicOnly.guideObservations)
+        var withdrawn = v
+        withdrawn.withdrawReport(report.id)
+        #expect(withdrawn.currentPetition?.finding == .withdrawn)
+        var comparison = publicOnly
+        comparison.call()
+        v.call()
+        #expect(v.opponent == comparison.opponent && v.me == comparison.me)
+        v.withdraw()
+        v.disclose()
+        v.arrive()
+        let before = v.me
+        v.rule(.investigate)
+        let result = try #require(v.currentPetition)
+        #expect(result.finding == (value == 10 ? .corrected : .corroborated))
+        #expect(result.reviewedAt == 0 && result.summary.contains("Intent remains unknown"))
+        #expect(v.me.lumens == before.lumens && v.me.service == before.service + 2)
+        v.refuge(good: .mercury, discard: false)
+        v.rule(.report)
+        v.withdrawReport(report.id)
+        #expect(v.currentPetition == result && v.me.hold == before.hold && v.me.service == before.service + 2)
+        v.continueVoyage()
+        #expect(v.currentPetition == nil && v.petitions?.first == result && v.valid)
+    }
+}
+
+@Test func friendshipNeedsReciprocityAndAnUndertaking() {
+    for seat in People.allCases {
+        var v = launched(seat)
+        v.acceptUndertaking()
+        #expect(v.undertaking == nil)
+        for leg in 0...2 {
+            if leg > 0 {
+                v.encounter.draw = 3
+                if leg == 2 { v.acceptUndertaking() }
+                v.exposureAcknowledged = true
+                v.takeSurvey(personal: true)
+                v.depart(personal: true, answer: seat.solution(leg))
+            }
+            if leg == 1 {
+                for _ in 0..<3 {
+                    v.respond(to: .passage, draft: Reaction())
+                    lock(seat == .fleet ? .hooded : .split, seat == .fleet ? .split : .hooded, in: &v)
+                }
+            } else {
+                v.respond(to: .long, draft: Reaction())
+                var broken = v
+                lock(.drive, .long, in: &broken)
+                broken.disclose()
+                broken.arrive()
+                #expect(broken.welcome == .suspended)
+                lock(.long, .long, in: &v)
+            }
+            #expect(v.finished?.outcome == .shared && v.finished?.myChange == 0)
+            v.claim(.card(v.winningPowers[0]))
+            v.disclose()
+            var alternate = v
+            alternate.undertaking = nil
+            alternate.arrive()
+            #expect(alternate.welcome != .friends)
+            v.arrive()
+            #expect(v.welcome == [Welcome.invited, .trusted, .friends][leg])
+            v.rule(.shelter)
+            v.continueVoyage()
+            #expect(v.valid)
+        }
+        #expect(v.phase == .complete && v.me.routeCount == 3 && v.welcome == .friends)
+    }
+}
+
+@Test func separateDraftModesAndStaleGuideReplies() async throws {
+    var v = launched()
+    v.draft = "I have an idea."
+    v.blank = "Fern"
+    v.drawing = Data([12, 13])
+    let cue = try #require(v.guideObservations.last)
+    let original = try #require(await LocalMind.read(v.guidance(for: cue.id), enabled: false))
+    v.receive(original)
+    v.receive(original)
+    #expect(v.encounter.readings.count == 1)
+    v.respond(to: .ask, draft: Reaction(next: .draw))
+    v.receive(original)
+    #expect(v.encounter.readings.isEmpty)
+    #expect(v.draft == "I have an idea." && v.blank == "Fern" && !v.drawing.isEmpty)
+    v.respond(to: .greet, draft: Reaction(), drawing: v.drawing)
+    #expect(v.drawing.isEmpty && v.draft == "I have an idea." && v.blank == "Fern")
+    v.call()
+    v.receive(original)
+    #expect(v.encounter.readings.isEmpty && v.guideObservations.isEmpty)
+}
+
+@Test func feedbackAttributesOnlyTheLatestVisibleResponse() throws {
+    let v = launched()
+    for (millis, wait) in [(999,"<1s"), (1000,"1–3s"), (3000,"3–8s"), (8000,"8–16s"), (16000,"16s or more")] {
+        let sample = TurnSample(meeting: v.encounter.id, role: .interpreter, source: .model, elapsed: .milliseconds(millis))
+        let mark = Bookmark(v, screen: "Review", build: "0.1", sample: sample)
+        #expect(mark.sample?.latency == wait && mark.generated)
+        let note = Feedback(point: mark, text: "Local testing only", recording: Data([1,2,3]))
+        let text = Feedback.report([note], csv: false, withText: false)
+        let result = try JSONDecoder().decode([String: String].self, from: Data(text.utf8))
+        #expect(result["wait"] == wait && result["role"] == "Interpreter" && result["text"] == "")
+        #expect(!text.contains("Local testing only") && !text.contains("recording"))
+        let other = Bookmark(launched(), screen: "Contact", build: "0.1", sample: sample)
+        #expect(!other.generated && other.sample == nil)
+    }
+}
+
+@Test func exposedReserveSurvivesAChangeOfOwner() throws {
+    for seat in People.allCases {
+        var v = Voyage(side: seat)
+        v.phase = .briefing
+        for card in v.me.cards where card.equipped { v.equip(card.id) }
+        let nominated = try #require(v.me.cards.last)
+        v.nominate(nominated.id)
+        #expect(v.me.exposed == [nominated])
+        v.exposureAcknowledged = true
+        v.takeSurvey(personal: false)
+        v.equip(nominated.id)
+        v.nominate(v.me.cards[1].id)
+        #expect(v.me.exposed == [nominated])
+        v.depart(personal: false, answer: nil)
+        v.respond(to: .greet, draft: Reaction())
+        lock(.drive, .brace, in: &v)
+        let winner = try #require(v.finished?.rivalEnd)
+        #expect(!v.me.cards.contains(nominated) && winner.cards.filter { $0.id == nominated.id } == [nominated])
+        v.disclose()
+        v.arrive()
+        v.rule(.shelter)
+        v.continueVoyage()
+        let next = try PropertyListDecoder().decode(Voyage.self, from: PropertyListEncoder().encode(v))
+        #expect(next.valid && next.encounter.theirsAtStart.cards.contains(nominated))
+        #expect(next.disclosedHistory.first?.myStart.cards.contains(nominated) == true)
+    }
+}
+
+@Test func aLongConversationKeepsDraftsAndUnopenedGiftsPrivate() throws {
+    for seat in People.allCases {
+        var v = launched(seat)
+        let original = v.me
+        for _ in 0..<60 {
+            v.respond(to: .ask, draft: Reaction())
+            v.respond(to: .question, draft: Reaction())
+        }
+        try #require(v.encounter.incoming != nil && v.phase == .contact && v.encounter.signs == 121)
+        #expect(v.me == original && v.valid)
+        let event = try #require(v.guideObservations.last)
+        let scene = v.scene(.greet)
+        let guide = v.guidance(for: event.id)
+        #expect(scene.recent.count == 3)
+        var twin = v
+        twin.encounter.incoming = .light(33)
+        twin.blank = "A private name"
+        twin.opinion = "A private hypothesis"
+        twin.draft = "An unsent sentence"
+        twin.annotations = [Annotation(leg: 0, observation: event.id, text: "Tomorrow’s plan")]
+        twin.pendingOrder = .drive
+        #expect(twin.scene(.greet) == scene && twin.guidance(for: event.id) == guide)
+        twin.call()
+        v.call()
+        let rival = try #require(v.opponent)
+        #expect(twin.opponent == rival && rival.recent.count == 4)
+        #expect(v.me == original && v.encounter.incoming == nil)
+    }
+}
+
+@Test func aLaterCouncilCanResolveAnEarlierReport() throws {
+    var v = launched(.shoal)
+    v.encounter.temperament = 0
+    v.askForLesson()
+    v.reportAccount(.deception)
+    let report = try #require(v.currentPetition)
+    lock(.brace, .brace, in: &v)
+    v.disclose()
+    v.arrive()
+    v.rule(.shelter)
+    v.continueVoyage()
+    try #require(v.petitions == [report])
+    v.exposureAcknowledged = true
+    v.takeSurvey(personal: false)
+    v.depart(personal: false, answer: nil)
+    v.encounter.temperament = 99
+    v.askForLesson()
+    v.reportAccount(.scope)
+    let newer = try #require(v.currentPetition)
+    v.withdrawReport(newer.id)
+    v.call()
+    v.withdraw()
+    v.disclose()
+    v.arrive()
+    v.rule(.investigate)
+    let reports = try #require(v.petitions)
+    try #require(reports.count == 2 && v.valid)
+    #expect(reports[0].id == report.id && reports[0].finding == .corrected && reports[0].reviewedAt == 1)
+    #expect(reports[1].id == newer.id && reports[1].finding == .withdrawn && reports[1].reviewedAt == nil)
+}
+
+@Test func farewellRankPreviewMatchesInspectionAndKeepsConsentPrivate() throws {
+    for side in People.allCases {
+        var v = launched(side)
+        v.propose(v.suggestedTrade)
+        v.decideTrade(v.suggestedTrade, revision: v.revision, accept: true)
+        v.encounter.incoming = .light(15)
+        v.receiveGift(accept: true)
+        #expect(v.farewellInspection(.light(15)) == nil)
+        lock(.long, .long, in: &v)
+        v.claim(.card(v.winningPowers[0]))
+        v.disclose()
+        for parcel in [Parcel.light(15), .cargo(side == .fleet ? .salt : .crystal)] {
+            let original = v
+            let preview = try #require(v.farewellInspection(parcel))
+            #expect(preview.keeping == "Envoy" && preview.accepted == "Emissary" && original == v)
+            var declined = v
+            declined.encounter.rapport = -1
+            #expect(declined.farewellInspection(parcel)?.accepted == preview.accepted)
+            declined.give(parcel)
+            declined.arrive()
+            #expect(declined.me.title == preview.keeping)
+            var accepted = v
+            accepted.give(parcel)
+            #expect(accepted.farewellInspection(parcel) == nil)
+            accepted.arrive()
+            #expect(accepted.me.title == preview.accepted && accepted.valid)
+        }
+        var sealed = v
+        let good: Good = side == .fleet ? .salt : .crystal
+        sealed.encounter.sealedLot = good
+        #expect(sealed.farewellInspection(.light(1))?.keeping == "Emissary")
+    }
 }

@@ -6,10 +6,12 @@ struct Entry: Identifiable, Equatable {
     var body: String
     var id: String
     var drawing: Data?
-    init(_ shelf: Shelf, _ title: String, _ text: String, id: String? = nil, drawing: Data? = nil) {
+    var light: FirstSign?
+    init(_ shelf: Shelf, _ title: String, _ text: String, id: String? = nil, drawing: Data? = nil, light: FirstSign? = nil) {
         self.shelf = shelf; self.title = title; body = text
         self.id = id ?? "\(shelf.rawValue):\(title)"
         self.drawing = drawing
+        self.light = light
     }
 
     static let signs = [
@@ -38,11 +40,13 @@ struct Entry: Identifiable, Equatable {
         Entry(.manual, "What survives", "A sole winner takes the transfer and one exposed artifact if available. Shared winners open a route and each choose one artifact or up to four lots; distinction gives two cards to choose from or up to six lots. A shared win, stalemate or mutual loss moves zero Lumens."),
         Entry(.manual, "Offers & gifts", "Showing a sample moves nothing. Check both quantities before accepting a trade. A Covenant reserves both deliveries for a shared victory. A gift has no price. Accept unseen or decline unopened. You need one free space either way to accept. Gifts never change the locked stake."),
         Entry(.manual, "Knowledge & trust", "Open Exchange → Customs to compare stories. You can disclose, invent, withhold or question them. A witnessed delivery proves that goods moved. It cannot prove what someone intended. Save competing theories separately."),
+        Entry(.manual, "Report a suspected lie", "Ask for an account in Exchange → Customs. Send the account and your concern to your council, or keep them private. An investigation uses the port expedition and checks the public loom. Reports and corrections appear in My Civilization."),
+        Entry(.manual, "An invitation from the harbour", "Honour a joint pledge in two different meetings to earn an invitation. If you accept it at the last thaw, keep a final pledge and win together to establish a friendship. The Other can refuse a proposal after a warning. Offering a repair can help. Either side can break its promise. Betraying a confidence can suspend the invitation."),
         Entry(.manual, "Leaving the table", "Flee after an exchange and before a call: ordinary defeat with a one-in-three risk of dropping an exposed card. Surrender after a call and before sealing: ordinary defeat with the usual card transfer. Pausing is free."),
         Entry(.manual, "The wider voyage", "Your home has an ambition. The Other’s current ambition is revealed after the result. This short test starts with two Emissaries in a world of 6,000 Lumens. The other 22 seals hold 5,025. This route tests promotion and diplomacy; the full campaign is still in design."),
         Entry(.manual, "Guidance & privacy", "Both Guides are neutral and always act in good faith. They can be mistaken. Ask, ignore or disable your Guide. Expert and the announced final meeting are unaided on both sides. The manual and your discoveries stay open. The other player is AI in this test."),
         Entry(.manual, "Saving & feedback", "Your decisions and drafts save on this device. Use the note icon to write or record private feedback. A note never goes to the Other. The two devices have independent notebooks. Return to the title at any time to pause.")
-    ] + signs.map { Entry(.manual, "First Signs · \($0.0)", $0.1) }
+    ] + FirstSign.allCases.map { Entry(.manual, "First Signs · \($0.name)", $0.reading, light: $0) }
 }
 
 extension Voyage {
@@ -54,9 +58,10 @@ extension Voyage {
             Entry(.home, "Our obligations", mySide.taboo),
             Entry(.home, "Our ambition · \(mySide.ambition)", mySide.purpose),
             Entry(.home, "Civilization strength", "\(homeHoldings) of 6,000 Lumens held by our members, including your \(me.lumens)."),
-            Entry(.home, "Our next rank · \(Crew.titles[me.nextRank])", "\(Crew.floors[me.nextRank]) Lumens. \(me.next.summary)."),
-            Entry(.home, "Standing · \(me.standing) / 100", "Rank \(me.rank * 12) of 48. Provisions \(me.standing - 12 * me.rank - me.service) of 32. Civic service \(me.service) of 20.")
+            Entry(.home, "Our next rank · \(Crew.titles[me.nextRank])", "\(Crew.floors[me.nextRank]) Lumens. \(me.next.summary).", id: "nextRank"),
+            Entry(.home, "Standing · \(me.standing) / 100", "Rank \(me.rank * 12) of 48. Provisions \(me.standing - 12 * me.rank - me.service) of 32. Civic service \(me.service) of 20.", id: "standing")
         ]
+        if let later = me.futureRequirements { entries.append(Entry(.home, "Planning ahead", later, id: "nextAfter")) }
         for (i, text) in mySide.inherited.enumerated() {
             entries.append(Entry(.home, ["Inherited observation", "Inherited account", "Unverified report"][i], text))
         }
@@ -65,6 +70,13 @@ extension Voyage {
         }
         for (i, ruling) in serviceRecord.enumerated() {
             entries.append(Entry(.home, "Council ruling · \(i + 1)", ruling))
+        }
+        for caseFile in (petitions ?? []).reversed() {
+            entries.append(Entry(.home, "Ilex enquiry · \(caseFile.finding.rawValue)", caseFile.summary,
+                                 id: "case-\(caseFile.id.uuidString)"))
+        }
+        if let welcome {
+            entries.append(Entry(.discoveries, "The harbour · \(welcome.rawValue)", welcome.detail, id: "harbour"))
         }
         for record in disclosedHistory.reversed() {
             entries.append(Entry(.discoveries, "Revealed · \(record.site)", record.lesson, id: record.id.uuidString))
@@ -77,7 +89,7 @@ extension Voyage {
         func append(_ records: [Record], leg: Int) {
             for (index, item) in records.enumerated().reversed() {
                 entries.append(Entry(.discoveries, "\(item.speaker.rawValue) · \(leg + 1).\(index + 1)", item.text,
-                                     id: item.id.uuidString, drawing: item.drawing))
+                                     id: item.id.uuidString, drawing: item.drawing, light: item.light))
             }
         }
         append(encounter.records, leg: leg)
@@ -96,6 +108,7 @@ struct Pins: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 5) {
                             SectionTag(entry.title, Sea.tide)
+                            if let sign = entry.light { LightMark(sign: sign) }
                             Aside(entry.body)
                             if let drawing = entry.drawing { SketchView(data: drawing) }
                         }
@@ -228,7 +241,11 @@ struct EntryView: View {
             }
             Text(entry.body).font(.subheadline).foregroundStyle(Sea.mist).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            if let sign = entry.light { Receiver(sign: sign, guided: false) }
             if let drawing = entry.drawing { SketchView(data: drawing) }
+            if let item = p.game.petitions?.first(where: { "case-\($0.id.uuidString)" == entry.id }), item.finding == .pending {
+                Button("Withdraw report") { p.update { $0.withdrawReport(item.id) } }.frame(minHeight: 44)
+            }
             if let annotation = p.game.annotations.first(where: { $0.id.uuidString == entry.id }) {
                 HStack {
                     Button("Edit theory") {

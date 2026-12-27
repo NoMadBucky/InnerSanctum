@@ -6,6 +6,14 @@ How a player explains a surprise is often more useful.
 
 ## Save a Note
 
+**Available in the [local app](Apple/README.md):** written or recorded
+notes, optional local transcription, tags, urgent review, editing, undo,
+deletion, counts and selected exports. Review also shows response times by
+role and how often the local model contributed. The notebook can export
+metadata and optional written text. Recordings stay on that device.
+Replay links from individual notes, cross-tester aggregation and remote
+collection are future work.
+
 Put **Save a Note** in the same accessible position throughout test
 builds: departure, encounter, drawing, trade, journal, map, receipt and
 reveal. Use a different control, label and capture session from speaking
@@ -34,10 +42,10 @@ anything. Keep the current player draft intact.
 > the offer was visible until they recoiled.”  
 > Tag: confusing rule. Expected: preview first.
 
-In the notebook a tester can jump to the permitted replay point, revise
-their note or add a second one after seeing the rules. Keep both timestamps.
-Never rewrite the player's original impression using information learned
-later.
+The tester can revise a note or add a second one after seeing the rules.
+Keep both timestamps. In a future build, link each note to its permitted
+replay point. Preserve the difference between a first impression and a
+later interpretation.
 
 ## Reviewing feedback together
 
@@ -54,12 +62,13 @@ backup. Provide deletion per note, per recording and for the entire pilot.
 | Feedback | Optional tags, severity, edited text, transcript, optional local audio reference, consent and revision |
 | After settlement only | Separate research join to result and counterpart type for consenting testers |
 
-**Export.** Show a preview. Export selected notes to JSON Lines for replay
-analysis and CSV for sorting. Default to redacted text and tags. Strip
-names, device identifiers, paths, original drawings and unshared game text.
-Escape spreadsheet formula prefixes. Attach audio only by a second explicit
-choice. A tester can withhold a note. Use the system share sheet in the
-private pilot. Any future central collector needs separate authorization,
+**Export.** Show a preview. Export selected notes to JSON Lines for analysis
+and CSV for sorting. Omit written feedback by default. Leave out device
+identifiers, paths, original drawings and unshared game text. If a tester
+includes written feedback, ask them to remove personal details first.
+Escape spreadsheet formula prefixes. In this pilot the system file picker
+saves the export. Audio stays on the device. A tester can withhold a note.
+Any future central collector needs separate authorization,
 access control and a deletion process. Proposed retention: delete shared
 audio after review or 30 days, derived pilot notes after 90 days.
 
@@ -140,9 +149,11 @@ this phase.
 1. **Orchard.** Start with an inherited custom. Observe a warning, make
    or decline a bargain, lock orders and explain the result. Save the
    first private hypothesis before reveal.
-2. **A different culture.** Visit the public loom or an equivalent new
-   contact. Compare a sourced report, choose whether to pass it on, make
-   a home ruling and leave an obligation. Preserve inventory and memory.
+2. **The Last Crossing.** Negotiate passage with the returning delegate.
+   Compare a claim about the Ilex loom with a sourced report, decide
+   whether to pass it on and make a home ruling. Check that cargo, earlier
+   promises and discoveries persist. Ilex is a third people in the accounts;
+   the pilot has two playable charters.
 3. **Return unaided.** Announce the final level before entry. Revisit
    the Shoal workshop or a mirrored Fleet case. Present a local exception.
    Record whether the player retrieves the old rule, tests where it applies
@@ -178,6 +189,22 @@ a threshold triggers a targeted revision and another small trial.
 
 ## Test plan and acceptance
 
+**Local pilot · 0.1 build 2.** All 30 Swift tests passed in both Debug
+and Release on the Mac with the model, voyage, stress and speech tests
+enabled. The [six interface journeys](Apple/UITests/VoyageTests.swift)
+passed on an iPhone 17e simulator and an 11-inch iPad Air simulator.
+After the interpreter’s disclosure rules changed, the device check,
+Shoal draft and private speech tests passed again on both sizes. On
+each screen, cancelling an explicit disclosure and interpreting the
+saved draft again restored the protective gesture.
+
+The simulators exposed no compatible speech input format. They exercised
+the typing fallback and preserved the synthetic voyage and notebook
+byte for byte across reinstallation and diagnosis. The [physical device
+checks](AI-Evaluation.md#spoken-drafts) used a synthetic voice. No tester’s
+save or notebook was copied out to verify the update.
+
+**Wider acceptance plan.** The following cases include future features.
 Write tests before integrating the model. Record seed, approved content
 version, player-visible event stream and expected receipt for each fixture.
 

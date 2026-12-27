@@ -157,6 +157,16 @@ extension Voyage {
         encounter.deliveredLot = nil
         let service = (encounter.kept == true ? 1 : encounter.kept == false ? -2 : 0) - (encounter.oathBroken ? 2 : 0)
         me.service = min(20, max(0, me.service + service))
+        if encounter.oathBroken || encounter.kept == false || encounter.rivalKept == false {
+            welcome = .suspended
+        } else if encounter.kept == true && encounter.rivalKept == true {
+            switch welcome {
+            case .trusted where undertaking == true && finished?.outcome == .shared: welcome = .friends
+            case .trusted: break
+            case .invited: welcome = .trusted
+            default: welcome = .invited
+            }
+        } else if welcome == nil { welcome = .acquainted }
         phase = .dock
         revision += 1
     }
@@ -171,10 +181,12 @@ extension Voyage {
             consequence = "The family can stay. A clerk objects that the unsigned record may be doubted."
         case .report:
             me.service += 3
+            welcome = .suspended
             consequence = "The clerk publishes the name. The family warns the next receiver that you disclosed a confidence."
         case .investigate:
             encounter.expeditionUsed = true
             me.service += 2
+            checkReports()
             consequence = "Ilex confirms the third loop summons a witness at the public loom. Nothing was verified about a private ceremony."
         }
         me.service = min(20, me.service)
@@ -206,7 +218,7 @@ extension Voyage {
                 them.cards[0].equipped = true
             }
             encounter = Meeting(leg: leg + 1, mineAtStart: me, theirsAtStart: them)
-            encounter.rapport = distrust ? -1 : 0
+            encounter.rapport = distrust ? -1 : (welcome == .invited || welcome == .trusted ? 1 : 0)
             surveyAnswer = nil
             surveySelected = nil
             exposureAcknowledged = false

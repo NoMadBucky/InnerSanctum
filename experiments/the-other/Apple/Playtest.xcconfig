@@ -19,5 +19,5 @@ INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPort
 INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private test note or dictate a signal draft. You decide what to keep or send.
 INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Transcribe a draft or test note on this device so you can edit it first.
 MARKETING_VERSION = 0.1
-CURRENT_PROJECT_VERSION = 1
+CURRENT_PROJECT_VERSION = 2
 #include? "Signing.local.xcconfig"

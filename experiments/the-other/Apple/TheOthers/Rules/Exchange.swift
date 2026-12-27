@@ -15,6 +15,48 @@ enum Account: String, CaseIterable, Codable, Identifiable, Sendable {
     var id: Self { self }
 }
 
+struct Petition: Identifiable, Codable, Equatable, Sendable {
+    enum Concern: String, CaseIterable, Codable, Sendable {
+        case conflict = "Conflicts with a report"
+        case scope = "Possible local exception"
+        case source = "Uncertain source"
+        case deception = "Suspected deception"
+    }
+    enum Finding: String, Codable, Sendable {
+        case pending = "Pending"
+        case withdrawn = "Withdrawn"
+        case corrected = "Corrected"
+        case corroborated = "Corroborated"
+    }
+    let id: UUID
+    let leg: Int
+    let account: Account
+    let concern: Concern
+    var finding = Finding.pending
+    var reviewedAt: Int?
+    var summary: String {
+        let lead = "Visit \(leg + 1) · Public Ilex loom. “\(account.rawValue)” \(concern.rawValue)."
+        guard let reviewedAt else {
+            return lead + (finding == .withdrawn ? " Withdrawn before a finding." : " Awaiting an independent demonstration.")
+        }
+        return lead + " Port \(reviewedAt + 1) · An independent demonstration confirmed that the third loop calls a witness. Intent remains unknown."
+    }
+}
+
+enum Welcome: String, Codable, Sendable {
+    case acquainted = "Acquainted", invited = "Welcomed", trusted = "Trusted", friends = "Friends"
+    case suspended = "Invitation suspended"
+    var detail: String {
+        switch self {
+        case .acquainted: "The harbour recognises your mark. A promise kept by both delegates can earn a place at their table."
+        case .invited: "They leave a space at their table. Honour a different promise on the next visit to earn a joint undertaking."
+        case .trusted: "Two promises were kept on separate visits. The harbour will offer to exchange a record at the last thaw."
+        case .friends: "You both kept the last promise. Each archive holds a piece of the other’s history."
+        case .suspended: "A broken promise or exposed confidence closed the invitation. Keep a new pledge together to reopen it."
+        }
+    }
+}
+
 extension Voyage {
     var canOffer: Bool { phase == .contact && !encounter.finalReply }
     var canBarter: Bool { canOffer && encounter.incoming == nil }
@@ -43,6 +85,24 @@ extension Voyage {
         let crew = mine ? me : them
         let net = encounter.covenant.map { $0.requested - $0.count } ?? 0
         return crew.capacity - crew.total - max(0, mine ? net : -net)
+    }
+
+    mutating func showSample(_ good: Good) {
+        guard canOffer, available(good, mine: true) > 0 else { return }
+        encounter.signs += 1
+        add(.you, "Displayed one \(good.rawValue) behind glass, without a price. Ownership unchanged.", .sample)
+        let text: String = switch (them.people, good) {
+        case (.shoal, .amber) where leg == 2:
+            "The shopkeeper separates two recorders. One answers and goes under a veil. Beside the other, a scale swings."
+        case (.shoal, .amber): "The choir traces a cradle. One empty recorder and one singing recorder go inside together."
+        case (.shoal, .salt): "They hold the Salt far from the smallest lights and raise a barrier."
+        case (.shoal, .crystal): "They surround the Crystal with a ring of listening chambers."
+        case (.fleet, .salt): "The visitor touches three dark ships, then marks a place at a table."
+        case (.fleet, .crystal): "A ray passes through the Crystal. One lamp becomes two."
+        case (.fleet, .silk): "The pilot lays a strip across a torn sail and loops both ends around a wrist."
+        default: "An open arc outlines your sample. No one reaches for it."
+        }
+        add(.other, text, .sample)
     }
 
     /// Conditions visible to the sender. Never expose the distant hold by probing the form.
@@ -155,6 +215,20 @@ extension Voyage {
         }
     }
 
+    /// Inspection follows the farewell. Apply the same cargo gates, including
+    /// sealed lots, to both choices without consulting the recipient.
+    func farewellInspection(_ parcel: Parcel) -> (keeping: String, accepted: String)? {
+        guard phase == .reveal, mayGive(parcel) else { return nil }
+        var keeping = me, giving = me
+        switch parcel {
+        case .cargo(let good): giving.hold[good, default: 0] -= 1
+        case .light(let amount): giving.lumens -= amount
+        }
+        keeping.qualify(startRank: encounter.mineAtStart.rank, sealed: encounter.sealedLot)
+        giving.qualify(startRank: encounter.mineAtStart.rank, sealed: encounter.sealedLot)
+        return (keeping.title, giving.title)
+    }
+
     /// The choice to accept is evaluated without passing the parcel to the recipient.
     var acceptsUnseen: Bool { freeSpace(mine: false) > 0 && encounter.rapport >= 0 && !encounter.oathBroken }
     mutating func give(_ parcel: Parcel) {
@@ -188,7 +262,7 @@ extension Voyage {
         encounter.oathBroken = named
         encounter.signs += 1
         let attribution = named ? " My source: the \(mySide == .fleet ? "harbour pilot" : "choir custodian")." : ""
-        add(.you, "Ilex public loom · \(account.rawValue)\(attribution)", .mark)
+        add(.you, "Ilex public loom · \(account.rawValue)\(attribution)", .testimony)
         if account == .dismisses && them.people == .shoal {
             encounter.rapport -= 2
             add(.other, "They place two contradicting loops side by side. One is dated and witnessed.", .caution)
@@ -206,6 +280,36 @@ extension Voyage {
         encounter.signs += 1
         add(.you, "Ask what the third loop at a public Ilex loom does.", .mark)
         let claim = encounter.temperament < 24 && difficulty != .guided ? Account.dismisses : .summons
-        add(.other, "Ilex public loom · \(claim.rawValue) A traveller’s claim, without proof.", .mark)
+        add(.other, "Ilex public loom · \(claim.rawValue) A traveller’s claim, without proof.", .testimony)
+        encounter.account = claim
+        encounter.accountEvent = encounter.records.last?.id
+    }
+
+    var currentPetition: Petition? {
+        petitions?.first { $0.id == encounter.accountEvent }
+    }
+    mutating func reportAccount(_ concern: Petition.Concern) {
+        guard canOffer, currentPetition == nil, let account = encounter.account, let source = encounter.accountEvent,
+              encounter.records.contains(where: { $0.id == source && $0.speaker == .other && $0.cue == .testimony })
+        else { return }
+        var reports = petitions ?? []
+        reports.append(Petition(id: source, leg: leg, account: account, concern: concern))
+        petitions = reports
+    }
+    mutating func withdrawReport(_ id: UUID) {
+        guard let index = petitions?.firstIndex(where: { $0.id == id && $0.finding == .pending }) else { return }
+        petitions?[index].finding = .withdrawn
+    }
+    mutating func checkReports() {
+        guard var reports = petitions else { return }
+        for i in reports.indices where reports[i].finding == .pending {
+            reports[i].finding = reports[i].account == .summons ? .corroborated : .corrected
+            reports[i].reviewedAt = leg
+        }
+        petitions = reports
+    }
+    mutating func acceptUndertaking() {
+        guard leg == 2, phase == .briefing, welcome == .trusted, undertaking == nil else { return }
+        undertaking = true
     }
 }

@@ -1,6 +1,5 @@
 import SwiftUI
 import PencilKit
-import Speech
 import AVFoundation
 
 enum Sketch {
@@ -145,6 +144,8 @@ struct SketchView: View {
     var audio: Data?
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
+    private var transcription: Task<Void, Never>?
+    var transcribing: Bool { transcription != nil }
     private var generation = UUID()
 
     private func releaseSession() {
@@ -152,18 +153,27 @@ struct SketchView: View {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
         try? session.setCategory(.ambient)
     }
-    func start() async {
+    func start(forDictation: Bool) async {
         guard !working, !active else { return }
         let ticket = UUID()
         generation = ticket
         working = true
-        defer { working = false }
+        defer { if generation == ticket { working = false } }
         issue = nil
-        guard await AVAudioApplication.requestRecordPermission() else {
+        if forDictation {
+            let engines = await LocalSpeech.installed()
+            guard generation == ticket, !Task.isCancelled else { return }
+            guard !engines.isEmpty else {
+                issue = LocalSpeech.Check.unavailable.rawValue
+                return
+            }
+        }
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        guard generation == ticket, !Task.isCancelled else { return }
+        guard allowed else {
             issue = "Microphone access is off. You can still type, or grant access in Settings."
             return
         }
-        guard generation == ticket, !Task.isCancelled else { return }
         stopPlayback()
         Chime.shared.stop()
         let session = AVAudioSession.sharedInstance()
@@ -179,6 +189,7 @@ struct SketchView: View {
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
             guard r.record() else { throw CocoaError(.fileWriteUnknown) }
             recorder = r
+            audio = nil
             started = Date()
             active = true
         } catch {
@@ -210,51 +221,38 @@ struct SketchView: View {
     func stopPlayback() { player?.stop(); player = nil; playing = false }
     func end() {
         generation = UUID()
+        transcription?.cancel()
+        transcription = nil
+        working = false
         stop()
         stopPlayback()
     }
-    func transcribe() async -> String? {
-        guard let audio, !active, !working else { return nil }
-        let ticket = generation
+    func transcribe(append: @escaping @MainActor (String) -> Void) {
+        guard let audio, !active, !working else { return }
+        let ticket = UUID()
+        generation = ticket
         stopPlayback()
         working = true
         issue = nil
-        defer { working = false }
-        guard SpeechTranscriber.isAvailable,
-              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en_US")) else {
-            issue = "Local English dictation is unavailable. Type your draft instead."
-            return nil
-        }
-        let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
-        guard await AssetInventory.status(forModules: [transcriber]) == .installed else {
-            issue = "English speech assets aren’t installed. You can still type. This test won’t download anything."
-            return nil
-        }
-        let url = URL.temporaryDirectory.appendingPathComponent("others-\(UUID().uuidString).m4a")
-        defer { try? FileManager.default.removeItem(at: url) }
-        do {
-            try audio.write(to: url, options: [.atomic, .completeFileProtection])
-            let analyzer = SpeechAnalyzer(modules: [transcriber])
-            let results = Task {
-                var text = ""
-                for try await item in transcriber.results {
-                    text += String(item.text.characters)
+        transcription = Task { [weak self] in
+            defer {
+                if let self, generation == ticket {
+                    transcription = nil
+                    working = false
                 }
-                return text.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             do {
-                let input = try AVAudioFile(forReading: url)
-                try await analyzer.start(inputAudioFile: input, finishAfterFile: true)
-                let text = try await results.value
-                guard ticket == generation, !Task.isCancelled else { return nil }
-                if !text.isEmpty { return text }
-                issue = "No words recognised. Try again or type."
+                let text = try await LocalSpeech.transcribe(audio)
+                guard self?.generation == ticket, !Task.isCancelled else { return }
+                append(text)
             } catch {
-                results.cancel()
-                await analyzer.cancelAndFinishNow()
-                throw error
+                guard let self, generation == ticket, !Task.isCancelled else { return }
+                switch error {
+                case LocalSpeech.Failure.unavailable: issue = LocalSpeech.Check.unavailable.rawValue
+                case LocalSpeech.Failure.noWords: issue = "No words recognised. Try again or type."
+                default: issue = "Couldn’t transcribe locally. Edit the text or try another recording."
+                }
             }
-        } catch { issue = "Couldn’t transcribe locally. Edit the text or try another recording." }
-        return nil
+        }
     }
 }

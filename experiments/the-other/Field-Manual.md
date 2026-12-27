@@ -213,16 +213,22 @@ another action or open the journal before you answer.
 
 | Prompt | What to do |
 | --- | --- |
-| Choose | Select a course of action. Review any cost before committing. |
-| Complete | Fill the required blank with a word, name, quantity or sign. Check whether it stays in your log or will be transmitted. |
-| Speak or write | Hold the microphone or type. Edit the transcript. Preview the outgoing signal and tap **Send**. |
-| Draw | Trace, erase, rotate or combine marks. Preview where the strokes appear. Send when ready. |
+| Signs | Choose a gesture. Review its meaning and any cost before committing. |
+| Fill in | Complete the required blank. In this voyage the name you give a mark stays in your log. |
+| Talk | Type or tap **Dictate a draft**, speak and tap **Stop recording**. Edit the words and tap **Interpret draft**. Check the gesture before **Send signal**. |
+| Draw | Trace, erase or combine marks, or use a shape button. Review the description of your strokes and choose the accompanying sign. |
 
 The Other receives what its senses and your shared discoveries allow.
 The translation may be incomplete. Your private explanation of a drawing
 stays with you. A required blank must be filled before you can submit that
 action. You may go back to choose another legal action. No sentence opens
-a trade. To make one, tap **Trade** and choose **Give** or **Request**.
+a trade. To make one, open **Exchange → Trade**, then set **You give**
+and **You request**.
+
+**Whose reading?** “Can I see your reading?” asks for a clue. **Show my
+reading** reveals your own instrument’s actual count. The preview shows
+the reading that will cross the glass. If you meant to ask, change the
+sign to **Ask for a reading** or go back to your draft.
 
 ### Buying and selling without money
 

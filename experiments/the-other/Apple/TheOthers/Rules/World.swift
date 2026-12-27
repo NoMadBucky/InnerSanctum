@@ -96,7 +96,7 @@ enum Difficulty: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .guided: "Extra explanations, a patient correspondent and optional Guide."
         case .standard: "Read the signs yourself. Either side can ask its Guide."
-        case .expert: "Play unaided. Both Guides stay off for the entire voyage."
+        case .expert: "Play unaided. Both Guides stay off for this meeting."
         }
     }
 }
@@ -186,8 +186,14 @@ struct Crew: Equatable, Codable, Sendable {
         let loadout = cards.filter(\.equipped)
         return loadout.isEmpty ? Array(cards.prefix(1)) : loadout
     }
-    var next: Gate {
-        switch (people, nextRank) {
+    var next: Gate { requirements(nextRank) }
+    var futureRequirements: String? {
+        let rank = nextRank + 1
+        guard Self.titles.indices.contains(rank) else { return nil }
+        return "\(Self.titles[rank]) · \(Self.floors[rank]) Lumens. \(requirements(rank).summary)."
+    }
+    private func requirements(_ rank: Int) -> Gate {
+        switch (people, rank) {
         case (.fleet, 2): Gate(low: [.amber: 12, .salt: 6], high: [.crystal: 4])
         case (.shoal, 2): Gate(low: [.crystal: 12, .silk: 6], high: [.salt: 4])
         case (.fleet, 3): Gate(low: [.aether: 10, .silk: 12], high: [.mercury: 2, .amber: 5])

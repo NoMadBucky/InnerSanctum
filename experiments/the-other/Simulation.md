@@ -283,6 +283,65 @@ full campaign has more persistent differences between players, and the
 most cooperative seats remain vulnerable. Check recovery in the human
 pilot. Do not add a rescue grant to a conserved universe.
 
+## Three visits in the playable app
+
+The [Swift trials](Apple/RulesTests/VoyageMatrix.swift) use the same rules
+as the iPhone and iPad build. Each of 540 scripted voyages plays all three
+meetings. Vary the starting charter, difficulty, six initial currents,
+five opponent temperaments and three plans. The plans combine trade and
+reciprocity, an enquiry and competitive orders, or a large gift followed
+by defensive play at the bells. On the Crossing, the third plan prioritizes
+the traveller’s own group. The opponent uses the local policy throughout.
+
+| Meeting | Fleet alone | Shoal alone | Shared | Draw | Mutual loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bell Orchard | 180 | 180 | 168 | 12 | 0 |
+| Last Crossing | 90 | 90 | 360 | 0 | 0 |
+| Second Thaw | 99 | 102 | 171 | 168 | 0 |
+| All meetings | 369 | 372 | 699 | 180 | 0 |
+
+The travellers formed 168 friendships. Only 12 earned a promotion.
+The fixed plans missed every mutual loss. The separate exhaustive tests
+exercise those paths. These totals describe the scripts and cannot predict
+how often two people will clash.
+
+### What happens when plans break down?
+
+A separate [stress test](Apple/RulesTests/MixedVoyages.swift) mixed
+equipment choices, signals, trades, gifts, orders and council decisions
+over 5,000 voyages. At each decision, a coin flip selected either the
+local opponent policy with a sampled priority or a random legal order.
+The 15,000 meetings at seed 261226 included 510 mutual losses, 1,190
+flights and 1,553 surrenders.
+
+The test checked cargo across both holds, the 6,000-Lumen total,
+the privacy of prepared orders and the survival of every artifact.
+It repeated trade confirmations to check that nothing moved twice.
+All 5,636 farewell previews matched the subsequent inspections, and
+600 saves resumed with the same state. These checks exercise unusual
+combinations of actions. The players in this run had no consistent
+strategy.
+
+### Can a friendly gesture cost a rank?
+
+Replay the cooperative plan twice under each of its 180 starting
+conditions. Once, offer 15 Lumens at each farewell if allowed. Once,
+keep them. Accept incoming gifts in both versions. The stakes, survey
+answers, cargo requests, currents and other choices stay the same.
+
+| Traveller | Pairs | Promoted with farewell offers | Promoted without |
+| --- | ---: | ---: | ---: |
+| Fleet | 90 | 6 | 90 |
+| Shoal | 90 | 6 | 90 |
+
+All pairs had the same sequence of match results. Giving created no extra
+friendships in this comparison. An Emissary who reaches 500 on the last
+exchange can fall below the threshold just before inspection. The gift
+still matters to its recipient. The app now previews the sender’s rank
+at inspection both ways, including uncleared cargo. It never predicts
+whether the recipient will accept. Try the comparison in a real playtest
+before adjusting the price of generosity.
+
 ## Reproducing the experiments
 
 The archived decisions are sufficient. From `experiments/the-other/simulation`
@@ -306,3 +365,8 @@ a fresh model run on a supported Mac, compile `Adviser.swift` with
 absolute executable path if the directory is outside `PATH`. Compile
 the Guide probes separately. Model updates may change their responses.
 Keep the archived evidence intact and version any replacement table.
+
+Run `swift test` from [Apple](Apple/README.md#xcode-and-verification)
+to reproduce the short voyage and farewell comparisons. The stress test
+and the two [live-model voyages](AI-Evaluation.md#playing-both-sides-of-the-swift-prototype)
+have separate opt-in commands there.

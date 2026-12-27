@@ -18,6 +18,9 @@ struct ContactView: View {
                 SectionTag(event.speaker == .other ? "The Other  ·  Observed" : "Chronicle  ·  Latest", Sea.tide)
                 Text(event.text).font(.system(.body, design: .serif)).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("observation")
+                if let sign = event.light {
+                    Receiver(sign: sign, guided: v.difficulty == .guided && !v.final).id(event.id)
+                }
                 if let prior = e.records.dropLast().last, prior.cue == .order { Aside(prior.text) }
             }
             if e.crossing { TidePanel(tide: e.tide, reveal: false) }
@@ -126,6 +129,7 @@ struct Communication: View {
     @Environment(Pilot.self) var p
     @Environment(Voice.self) var voice
     @Environment(\.dynamicTypeSize) var size
+    @Environment(\.verticalSizeClass) var height
     @State private var erasing = false
     var v: Voyage { p.game }
     var mode: Prompt { v.encounter.mode }
@@ -180,6 +184,8 @@ struct Communication: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(Sea.edge))
                 .accessibilityIdentifier("drawing")
+                .frame(maxWidth: height == .compact ? 405 : .infinity)
+                .frame(maxWidth: .infinity)
                 HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { i in
                         IconButton(["Add circle", "Add arc", "Add wave"][i], ["circle", "circle.bottomhalf.filled", "waveform.path"][i],
@@ -193,7 +199,7 @@ struct Communication: View {
                         .disabled(v.drawing.isEmpty).keyboardShortcut("z", modifiers: .command)
                     IconButton("Clear drawing", "trash") { p.update { $0.drawing = Data() } }.disabled(v.drawing.isEmpty)
                 }
-                Aside("Draw with a finger or Pencil, or add a shape. Choose what your mark represents.")
+                Aside("Draw with a finger or Pencil, or add a shape. Scroll outside the pad to review your mark.")
                 SignSelector()
             }
             Action(mode == .speak ? "Interpret draft" : "Review signal", "eye", key: "preview",
@@ -259,11 +265,14 @@ struct SignalReview: View {
         Block("What you transmit", tint: Sea.tide) {
             if v.encounter.mode == .draw, let detail = Sketch.summary(v.drawing) { Text(detail) }
             Text(v.transmission(v.signal)).font(Sea.subheading)
+            if v.signal == .report && !v.encounter.crossing {
+                Aside("This reveals your actual instrument reading, even if you wrote a different number.", Sea.gold)
+            }
             if v.signal == .report && v.me.equipped(.witness) && !v.encounter.certified && !v.encounter.crossing {
                 Aside("Witness will use its one certification for this reading.", Sea.gold)
             }
             if [.pair, .long, .passage].contains(v.signal) {
-                Aside("This replaces any earlier pledge for this window. You may still break it when orders are sealed.", Sea.gold)
+                Aside("This replaces any earlier pledge for this window. The Other can decline. If they agree, either side may still break the promise.", Sea.gold)
             }
             if v.encounter.incidents > 0 { Aside("Another offence after the warning will force orders.", Sea.coral) }
             Aside("This may change your relationship. No goods move and no order is sealed.")

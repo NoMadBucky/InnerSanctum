@@ -14,12 +14,14 @@ struct NoteButton: View {
 
 struct NoteSheet: ViewModifier {
     @Environment(Pilot.self) var p
+    @Environment(\.dynamicTypeSize) var type
     var insideRoom: Bool
     func body(content: Content) -> some View {
         let shown = Binding<Feedback?>(get: { (p.room != nil) == insideRoom ? p.note : nil },
                                       set: { p.note = $0 })
         content.sheet(item: shown, onDismiss: { p.presentPendingReview() }) { note in
             Notebook(initial: note).presentationBackground(Sea.night)
+                .environment(\.dynamicTypeSize, type)
                 .interactiveDismissDisabled().tideTheme().privacyCover()
         }
     }
@@ -46,11 +48,14 @@ struct VoiceControls: View {
                     voice.stop()
                     if !feedback { transcribe() }
                 }
+            } else if voice.transcribing {
+                ProgressView("Transcribing on this device…")
+                Button("Stop transcription") { voice.end() }.frame(minHeight: 44)
             } else if voice.working {
                 ProgressView("Preparing on-device audio…")
             } else {
                 Action(voice.audio == nil ? (feedback ? "Record a note" : "Dictate a draft") : "Record again",
-                       "mic", key: feedback ? "recordNote" : "dictate") { Task { await voice.start() } }
+                       "mic", key: feedback ? "recordNote" : "dictate") { Task { await voice.start(forDictation: !feedback) } }
                 if voice.audio != nil {
                     HStack {
                         Button(voice.playing ? "Stop" : "Listen") {
@@ -72,10 +77,8 @@ struct VoiceControls: View {
         }
     }
     func transcribe() {
-        Task {
-            if let result = await voice.transcribe() {
-                text += (text.isEmpty ? "" : " ") + result
-            }
+        voice.transcribe { result in
+            text += (text.isEmpty ? "" : " ") + result
         }
     }
 }

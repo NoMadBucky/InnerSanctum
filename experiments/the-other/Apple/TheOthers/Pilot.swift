@@ -3,7 +3,7 @@ import SwiftUI
 enum Room: String, Identifiable {
     case journal = "Field Journal", market = "Exchange", instruments = "Artifacts"
     case settings = "Voyage settings", council = "Home council", holds = "Your hold", review = "Review signal"
-    case order = "Review order", call = "Decision call", history = "Past meetings"
+    case order = "Review order", call = "Decision call", history = "Past meetings", deviceCheck = "Device check"
     var id: Self { self }
 }
 
@@ -49,6 +49,13 @@ enum Shelf: String, CaseIterable, Identifiable {
     var playing: Bool { !onTitle && game.phase != .welcome }
     var showRail: Bool { wide && sideJournal && playing }
     var engineName: String { useOffline ? "Rules-based AI" : "Apple Intelligence" }
+    var requestedSpeechCheck: Bool {
+        ProcessInfo.processInfo.environment["OTHERS_CHECK_SPEECH"] == "1" && !blocked
+    }
+    var requestedCheck: Bool {
+        requestedSpeechCheck ||
+            (ProcessInfo.processInfo.environment["OTHERS_CHECK_DEVICE"] == "1" && game.phase == .welcome && !blocked)
+    }
     var build: String {
         let info = Bundle.main.infoDictionary
         return "\(info?["CFBundleShortVersionString"] as? String ?? "0.1") (\(info?["CFBundleVersion"] as? String ?? "1"))"

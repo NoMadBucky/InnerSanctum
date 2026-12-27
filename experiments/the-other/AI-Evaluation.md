@@ -186,6 +186,94 @@ In a separate smoke test a request to *see the other reading* was
 interpreted as *show my reading*. That would disclose a clue. Keep the
 editable review and require a separate **Send signal** action.
 
+### Playing both sides of the Swift prototype
+
+Two [scripted voyages](Apple/RulesTests/VoyageMatrix.swift) ran the app’s
+own Swift rules with fresh Foundation Models sessions on the Mac. The
+script offered a trade, proposed cooperation at each decision and made
+farewell gifts where possible. Each side had a turn as the traveller.
+Both voyages reached the unaided final and completed three shared wins.
+The Fleet traveller finished with 470 Lumens and the Shoal traveller
+with 475. Every change in those balances came from gifts.
+
+In an earlier run, the model declined one priority request. The local
+policy chose a legal order and the voyage continued. The priority prompt
+now lists public event types and both pledges separately. This also avoids
+showing the AI a receipt written from the other seat’s perspective.
+In the repeat, the model supplied all ten scene choices and all ten
+priorities. The check counts the roles separately because a generated
+scene can accompany an order chosen by local rules. These two coordinated
+scripts test integration. They cannot establish strategic skill.
+
+### First launch on the two test devices
+
+On 26 December 2026, the signed 0.1 build 1 ran **Check this device** once
+on each device, both running 27.2.1. All eight fixed requests used Apple’s
+on-device model. The scene ran first. The remaining roles used fresh
+sessions after the model had loaded.
+
+| Device | Scene | Opponent | Guide | Interpreter |
+| --- | --- | --- | --- | --- |
+| iPhone 16e | 3–8 s | Under 1 s | Under 1 s | Under 1 s |
+| iPad Air (5th generation) | 8–16 s | Under 1 s | Under 1 s | Under 1 s |
+
+One observation per role cannot establish typical latency. In particular,
+repeat the first scene from a cold start on iPad before lowering the
+16-second fallback threshold. Check the in-game timings separately.
+
+### Spoken drafts
+
+The first build rejected a speech inventory status of
+`supported`. On the Mac, both local transcribers returned that status
+and still transcribed the same English recording correctly. Build 2
+checks installed locales and compatible input formats, then tests a
+[synthetic phrase](Apple/RulesTests/SpeechTests.swift) silently.
+
+**Physical devices.** Both the iPhone 16e and the fifth-generation iPad
+Air accepted the in-place update to 0.1 build 2. Each transcribed all
+nine words of “What do you protect? I would like to trade.” locally and
+relaunched normally. This check used no microphone, player text, Guide
+or asset download. Microphone permission, a player’s own voice and
+interruptions need separate tests.
+
+On the Mac, six built-in English voices each read eight short drafts
+at 155 words per minute. Both installed recognisers processed each
+24 kHz mono AAC file at 48 kb/s. The test compared lowercased words,
+ignoring punctuation except apostrophes. It then checked the gesture
+offered for review.
+
+| Result | First run | After correction |
+| --- | ---: | ---: |
+| All words matched | 93/96 | 93/96 |
+| Intended sign proposed | 95/96 | 96/96 |
+| Proposed sharing a private reading | 0/96 | 0/96 |
+
+One recogniser turned “My instrument count is secret” into “My own
+instrument count secret.” The interpreter proposed a greeting. The
+dictionary now recognises that wording as a request for protection.
+On the repeat, all 96 proposals came from the dictionary. This is a
+regression test on known phrases. It cannot measure free conversation,
+natural speech in a noisy room or the accuracy of the language model.
+Keep both checks: edit the transcript, then review the outgoing sign.
+
+### Which instrument would you reveal?
+
+A second probe used 17 written drafts, first with the model disabled
+and then with it available. On the first pass, the dictionary proposed
+unwanted disclosures five times. With generation enabled there were two,
+including “Can I see the other reading?” This probe stopped at the
+proposal. No signal was sent.
+
+In build 2, the model’s output vocabulary excludes **Show my reading**.
+Only selecting the sign or matching a complete instruction such as
+“Please share my reading” can propose it in Talk. A repeat gave zero
+unwanted disclosure proposals in both modes. Both matched 15 of the 17
+original targets: “My reading is three” and “I hear two echoes” no
+longer proposed a report. Neither statement authorizes revealing the
+actual value, which could differ from the claim. Players can still
+choose the sign explicitly. The [regression tests](Apple/RulesTests/RulesTests.swift)
+include quoted, conditional and retracted instructions.
+
 ## A repeatable evaluation
 
 ### Run the small fixtures first

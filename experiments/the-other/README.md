@@ -3,7 +3,8 @@
 **An adventure in first contact, trade and trust for iPhone and iPad.**  
 Game design, playtest and build proposal · 26 December 2026 · Draft 2
 
-**Playable now:** [Local iPhone and iPad test](Apple/README.md) ·
+**Playable now:** [One-page quick start](The-Others-Quickstart.pdf) ·
+[Local iPhone and iPad test](Apple/README.md) ·
 [Xcode project](Apple/The%20Others.xcodeproj). The three-contact pilot
 starts partway through a voyage. Play as the Fleet or the Shoal against
 an AI counterpart. Each device keeps its own save and feedback notebook.
@@ -18,11 +19,11 @@ reasons to be wary of you and a plan that could cost you everything. You
 know that together you can achieve something neither can do alone. You have
 to discover what it is, then decide whether to risk it.
 
-**Build recommendation:** prove the negotiation with two private paper
-briefings. Build the first encounter for both iPhone and iPad, including
-the loss, the reveal and the consequences in the next port. Follow it
-with a different culture and an unaided return. Expand if people can
-explain how an earlier meeting changed their later decisions.
+**Playtest recommendation:** try the opening encounter blind. Record your
+first theory before the reveal. On your return, check whether the old
+custom still applies. A useful test is whether you can explain how an
+earlier encounter changed a later decision. For two human players use
+the private paper briefings.
 
 **The strongest result from the first simulation:** one diplomat lost
 every Lumen, won a second signature while at zero and completed Assembly
@@ -64,12 +65,14 @@ schedule are adjustable. This package covers design and feasibility.
 For blind play give each player only their own handout. The host prepares
 the current and survey strips. The full proposal includes designer spoilers.
 
-## Decisions to take into the first build
+## Rules for the pilot and the wider campaign
 
 **A competitive win and a diplomatic win have different rewards.**
-Start with 250 of the world's 6,000 Lumens. At the first rank a sole
-winner takes up to **80** from the defeated traveller, or **100** with
-distinction, and one exposed artifact if available. A shared win moves
+In a new campaign each seal starts with 250 of the world's 6,000 Lumens.
+The app opens later, with the Fleet at 485 and the Shoal at 490.
+At the first rank a sole winner takes up to **80** from the defeated
+traveller, or **100** with distinction, and one exposed artifact if
+available. A shared win moves
 **zero**. Both sides earn a route and independently choose an artifact
 or materials. Distinction improves that choice. A draw or mutual loss
 transfers nothing. Only a victory over a rival or a voluntary gift can
@@ -105,10 +108,10 @@ keep promises, restore routes and found a place where former strangers
 can meet. The journey's lasting record is what became possible because
 you passed through.
 
-**First investment:** approximately 9–14 engineering person-weeks to a
-first playable on both device families, subject to paper and device tests. Design two
-independent seats from day one. Delay online infrastructure until the
-negotiation is fun and fair.
+**Development scope:** the local prototype covers the linked encounters
+and their immediate consequences. The [build plan](Build-Plan.md) gives
+planning estimates for a production implementation, including the wider
+campaign. Test negotiation and fairness before investing in online play.
 
 **How to review:** start with the Field Manual and the public brief. Play
 before opening the referee's key. The technical sections explain what

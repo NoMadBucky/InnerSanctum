@@ -1,15 +1,17 @@
 # Build plan
 
-Build *The Others* as one universal SwiftUI app for **iPhone and iPad**.
-Both platforms get the full game in the first playable. Design two seats
-now. Start with a local AI opponent and add invited remote players after
-the core negotiation, consequences and reveal work.
+*The Others* has one [universal SwiftUI playtest](Apple/README.md) for
+**iPhone and iPad**. Both platforms can play either side of three linked
+meetings against a local AI opponent. The plan below also covers later
+campaign and multiplayer work. Invited remote players and the identity
+quiz require a separate trial.
 
 ## What to build first
 
-**First playable target:** one complete trip from the constellation through
-the Bell Orchard and back to a changed home port. A beautiful title screen
-and an open-ended chat would leave the hardest questions unanswered.
+**First playable target:** make the trip through the Bell Orchard and
+return to a changed home port. The current build continues through the
+Last Crossing and the unaided Second Thaw. It uses a fixed route so both
+seats can test the consequences of earlier decisions in the same places.
 
 | Deliverable | Evidence that it works |
 | --- | --- |
@@ -48,21 +50,28 @@ availability, locale and installed speech assets at run time. Revisit the
 deployment floor after physical-device tests. A simulator is useful for
 layout and replay; it cannot establish real inference performance.
 
-**Development check, 26 December 2026.** This Mac has Xcode 27.2, Swift
-6.4.2, iOS device and simulator SDKs 27.2, six available iPhone and five
-iPad simulator configurations and an Apple Development signing identity.
-The [opponent](simulation/Adviser.swift) and [Guide](simulation/Guide.swift)
-research programs type-checked in Swift 6 for arm64 iOS 26.4 and its
-simulator. The model ran on the Mac. No physical target was connected.
-A signing identity alone establishes neither a provisioned app nor
-distribution access. Confirm a selected team, bundle ID and registered
-devices before installation.
+**Development check, 26 December 2026.** Xcode 27.2 and Swift 6 built a
+universal app for the 26.4 deployment target. On both physical devices,
+build 1 [generated all four examples](AI-Evaluation.md#first-launch-on-the-two-test-devices).
+Build 2 updated both installations in place, passed the [local speech
+check](AI-Evaluation.md#spoken-drafts) on each and relaunched normally.
+The Mac ran the shared rules and fresh Foundation Models sessions.
+Simulator journeys use controlled draws, isolated saves and authored
+replies. Measure sustained play, microphone use, heat and battery separately.
+
+**In this build.** A single SwiftUI window puts the Journal beside play
+at wide widths and in a sheet at compact widths or accessibility text
+sizes. An atomic, protected property list holds the voyage. The notebook
+has its own file. Each model request has a cancellation token and a
+16-second deadline. The app records the role, generation source and wait
+range without storing prompts in feedback. The following table describes
+the longer-term targets, including richer drawing, sound and storage.
 
 | Function | Proposed implementation |
 | --- | --- |
 | Interface | SwiftUI, Observation, navigation by stable IDs; scene canvas with original layered art and selectable still frames |
 | Local generation | `SystemLanguageModel.default`, short `LanguageModelSession` calls, `@Generable` output, `@Guide` constraints, strict post-validation |
-| Speech | `SpeechAnalyzer` and supported local `SpeechTranscriber`, deliberate microphone press, editable transcript, explicit send |
+| Speech | `SpeechAnalyzer` with an installed English `SpeechTranscriber` or `DictationTranscriber`, deliberate microphone press, editable transcript, explicit send |
 | Drawing | PencilKit finger and optional Pencil input, plus accessible shape controls; normalize relative geometry, order, timing and references, preserve the original locally |
 | Sound | AVFoundation and Core Haptics for authored cues, captions and tactile equivalents; pause on interruptions |
 | State | Transactional local store, protected media files, stable schema versions; opt-in diagnostic exports separate from the voyage |
@@ -272,7 +281,8 @@ remote inference service in the proposed offline design.
   [context size](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel/contextsize)
   and [guided generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation).
 - [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer),
-  [SpeechTranscriber](https://developer.apple.com/documentation/speech/speechtranscriber)
+  [SpeechTranscriber](https://developer.apple.com/documentation/speech/speechtranscriber),
+  [DictationTranscriber](https://developer.apple.com/documentation/speech/dictationtranscriber)
   and [PencilKit](https://developer.apple.com/documentation/pencilkit).
 - [NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview)
   and [Apple's layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout)

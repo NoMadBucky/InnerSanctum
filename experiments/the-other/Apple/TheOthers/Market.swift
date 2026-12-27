@@ -1,19 +1,35 @@
 import SwiftUI
 
+struct MarketTabs: View {
+    @Environment(Pilot.self) var p
+    var body: some View {
+        @Bindable var p = p
+        Picker("Exchange", selection: $p.marketPage) {
+            Text("Trade").tag(0)
+            Text("Gifts").tag(1)
+            Text("Customs").tag(2)
+        }.pickerStyle(.segmented).frame(maxWidth: 702, minHeight: 44)
+            .padding(.horizontal, 18).padding(.top, 4)
+    }
+}
+
 struct MarketView: View {
     @Environment(Pilot.self) var p
     var v: Voyage { p.game }
     var body: some View {
-        @Bindable var p = p
+        if let record = v.encounter.records.last,
+           [.bargain, .parcel, .offence, .mark, .silent, .caution, .sample].contains(record.cue) {
+            Block("Last response") {
+                Text(record.text)
+                if let sign = record.light {
+                    Receiver(sign: sign, guided: v.difficulty == .guided && !v.final).id(record.id)
+                }
+            }
+        }
         if v.phase == .reveal {
             PageTitle(tag: "Farewell", title: "One last gift")
             GiftView()
         } else if v.canOffer {
-            Picker("Exchange", selection: $p.marketPage) {
-                Text("Trade").tag(0)
-                Text("Gifts").tag(1)
-                Text("Customs").tag(2)
-            }.pickerStyle(.segmented).frame(minHeight: 44)
             switch p.marketPage {
             case 0: TradeView()
             case 1: GiftView()
@@ -22,10 +38,6 @@ struct MarketView: View {
         } else {
             Text("Negotiations have closed. Both sides must choose orders.")
             Action("Read the orders", "lock.open", primary: true) { p.room = nil }
-        }
-        if let record = v.encounter.records.last,
-           [.bargain, .parcel, .offence, .mark, .silent, .caution].contains(record.cue) {
-            Block("Last response") { Text(record.text) }
         }
         if v.phase == .contact {
             DisclosureGroup("Inspect my hold") { CargoView(crew: v.me).padding(.top) }
@@ -36,9 +48,19 @@ struct MarketView: View {
 struct TradeView: View {
     @Environment(Pilot.self) var p
     @State private var reviewing = false
+    @State private var sample: Good = .salt
+    @State private var showSample = false
     var v: Voyage { p.game }
+    var initialOffer: Exchange {
+        let suggested = v.suggestedTrade
+        if v.canSend(suggested) { return suggested }
+        let good = [suggested.give] + Good.allCases
+        let available = good.first { v.available($0, mine: true) > 0 } ?? suggested.give
+        return Exchange(give: available, count: 1,
+                        receive: available == suggested.receive ? suggested.give : suggested.receive, requested: 1)
+    }
     var offer: Binding<Exchange> {
-        Binding(get: { v.exchangeDraft ?? v.suggestedTrade }, set: { value in
+        Binding(get: { v.exchangeDraft ?? initialOffer }, set: { value in
             p.update { $0.exchangeDraft = value }
             reviewing = false
         })
@@ -107,6 +129,18 @@ struct TradeView: View {
                 }
                 Action("Review trade", "arrow.left.arrow.right", key: "reviewTrade", primary: true) { reviewing = true }
                     .disabled(!v.canSend(draft))
+                DisclosureGroup("Show a sample without trading") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        GoodsPicker(title: "Sample", good: $sample)
+                        Aside("The Other will see one lot behind glass. The rest of your hold stays private. You keep the lot.")
+                        Action("Show one \(sample.rawValue)", "eye", key: "sample") { showSample = true }
+                            .disabled(v.available(sample, mine: true) <= 0)
+                            .alert("Display one \(sample.rawValue)?", isPresented: $showSample) {
+                                Button("Cancel", role: .cancel) {}
+                                Button("Show sample") { p.update { $0.showSample(sample) } }
+                            } message: { Text("This sends a signal. No one names a price or moves any goods.") }
+                    }.padding(.top, 10)
+                }.frame(minHeight: 44)
             }
         }
     }
@@ -146,6 +180,11 @@ struct GiftView: View {
     @State private var seal = false
     var v: Voyage { p.game }
     var parcel: Parcel { money ? .light(quantity) : .cargo(good) }
+    var inspection: String? {
+        guard let ranks = v.farewellInspection(parcel) else { return nil }
+        if ranks.keeping == ranks.accepted { return "At inspection: \(ranks.keeping) either way." }
+        return "At inspection: \(ranks.keeping) if you keep it, \(ranks.accepted) if they accept."
+    }
     var body: some View {
         if v.encounter.incoming != nil {
             Block("A sealed gift for you") {
@@ -175,19 +214,25 @@ struct GiftView: View {
                         if v.mayGive(parcel) {
                             let remaining = v.me.lumens - quantity
                             let rank = min(v.me.earned, Crew.floors.filter { remaining >= $0 }.count - 1)
-                            CaptionValue("If accepted", "\(remaining) · \(Crew.titles[rank])", Sea.gold)
+                            CaptionValue("If accepted", "\(remaining) Lumens · \(Crew.titles[rank])", Sea.gold)
                         }
                     }
                 } else {
                     GoodsPicker(title: "Seal", good: $good)
                     Aside("\(v.available(good, mine: true)) free · \(good.meaning(v.mySide))")
                 }
+                if let inspection {
+                    Aside(inspection, Sea.gold).accessibilityIdentifier("farewellInspection")
+                }
                 Action("Review gift", "gift", key: "reviewGift", primary: true) { seal = true }
                     .disabled(!v.mayGive(parcel))
                     .alert("Seal \(parcel.description)?", isPresented: $seal) {
                         Button("Cancel", role: .cancel) {}
                         Button("Offer sealed gift") { p.update { $0.give(parcel) } }
-                    } message: { Text("If accepted, this transfer is final. The Other cannot see the contents until then.") }
+                    } message: {
+                        Text("If accepted, this transfer is final. The Other cannot see the contents until then." +
+                             (inspection.map { "\n\n\($0)" } ?? ""))
+                    }
             }
         }
     }
@@ -203,7 +248,9 @@ struct CustomView: View {
         PageTitle(tag: "Ilex  /  The public loom", title: "Who answers the third loop?")
         Text("Two loops tighten around the rod. The hand hesitates before the third. Both of you have heard stories about this place.")
         if !v.encounter.lessonReceived {
-            Action("Ask for their account", "questionmark.bubble") { p.update { $0.askForLesson() } }
+            Action("Ask for their account", "questionmark.bubble", key: "askAccount") { p.update { $0.askForLesson() } }
+        } else if let claim = v.encounter.account {
+            AccountReport(claim: claim)
         }
         if !v.encounter.lessonSent {
             Aside("You may invent an account or keep a confidence. The listener may have evidence of their own.")
@@ -223,6 +270,37 @@ struct CustomView: View {
                 }
         } else {
             Aside("Your account is in the Chronicle. You can compare it with your inherited reports in the Journal.")
+        }
+    }
+}
+
+struct AccountReport: View {
+    @Environment(Pilot.self) var p
+    let claim: Account
+    @State private var concern = Petition.Concern.conflict
+    @State private var confirm = false
+    var body: some View {
+        Block("Their account · unverified") {
+            Text(claim.rawValue).font(Sea.subheading)
+            Aside("Compare with home: " + (p.game.mySide == .fleet ? p.game.mySide.inherited[1] : p.game.mySide.inherited[0]))
+            if let item = p.game.currentPetition {
+                Aside("Council · \(item.finding.rawValue). \(item.summary)").accessibilityIdentifier("accountReceipt")
+                if item.finding == .pending {
+                    Button("Withdraw report") { p.update { $0.withdrawReport(item.id) } }.frame(minHeight: 44)
+                }
+            } else {
+                Picker("Concern", selection: $concern) {
+                    ForEach(Petition.Concern.allCases, id: \.self) { reason in Text(reason.rawValue).tag(reason) }
+                }.frame(minHeight: 44)
+                Action("Report to my civilization", "building.columns", key: "reportAccount") { confirm = true }
+                    .alert("Send a sealed report home?", isPresented: $confirm) {
+                        Button("Withhold", role: .cancel) {}
+                        Button("Send to council") { p.update { $0.reportAccount(concern) } }
+                    } message: {
+                        Text("Visit \(p.game.leg + 1) · \(p.game.them.people.short) · Ilex public loom. “\(claim.rawValue)” \(concern.rawValue). The council receives only this account and concern. Your confidential source stays unnamed.")
+                    }
+                Aside("A report opens an enquiry. A later council can spend an expedition to check the claim. A mistake alone cannot prove a lie.")
+            }
         }
     }
 }

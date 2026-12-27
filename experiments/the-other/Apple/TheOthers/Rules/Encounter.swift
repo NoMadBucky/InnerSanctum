@@ -45,6 +45,7 @@ enum Sign: String, Codable, CaseIterable, Identifiable, Sendable {
 
 enum Cue: String, Codable, Sendable {
     case first, mark, trace, duet, caution, offence, protected, repaired, silent, bargain, parcel, crack, tide, order, home
+    case testimony, sample
 }
 
 enum Speaker: String, Codable, Sendable {
@@ -165,6 +166,8 @@ struct Meeting: Equatable, Codable, Sendable {
     var tested = false
     var lessonSent = false
     var lessonReceived = false
+    var account: Account?
+    var accountEvent: UUID?
     var oathBroken = false
     var expeditionUsed = false
     var inspection = ""
@@ -230,6 +233,9 @@ struct Voyage: Codable, Equatable, Sendable {
     var signal: Sign = .greet
     var nickname = ""
     var councilPromise = false
+    var petitions: [Petition]?
+    var welcome: Welcome?
+    var undertaking: Bool?
     var serviceRecord: [String] = []
     var revision = 0
     var mySide: People { me.people }
@@ -376,6 +382,14 @@ struct Voyage: Codable, Equatable, Sendable {
             if proof { add(.instrument, "Witness certified your reading for both sides.", .trace) }
             add(.other, lead + "They reproduce your count and draw a second line beside it.", .trace)
         case .long, .pair, .passage:
+            // A public warning or a broken agreement can close the invitation.
+            // A fresh proposal replaces the old one even if this one is refused.
+            if encounter.rapport < 0 || encounter.kept == false || encounter.oathBroken {
+                encounter.pledge = nil
+                encounter.pledgedReply = nil
+                add(.other, lead + "They draw a level line across the proposal. No agreement. Neither side is pledged for this window.", .silent)
+                break
+            }
             let own: Order = sign == .long ? .long : .pair
             encounter.pledge = context ? (mySide == .fleet ? .hooded : .split) : own
             let known = encounter.rivalCalibrated || encounter.readingShared || encounter.cracked
@@ -405,8 +419,11 @@ struct Voyage: Codable, Equatable, Sendable {
             let meaning = them.people == .fleet ? "Three lights wait beside an unfinished sea chart." : "They leave a space in a chord. A softer voice answers."
             add(.other, lead + meaning, .protected)
         case .sorry:
-            encounter.rapport = min(2, encounter.rapport + 1)
-            add(.other, lead + "One light comes back. The mark remains in the record.", .repaired)
+            let accepted = encounter.rapport < 0 && !encounter.oathBroken
+            if accepted { encounter.rapport += 1 }
+            let change = accepted ? "One light comes back. The mark remains in the record." :
+                "They hold the mark still. The earlier record remains."
+            add(.other, lead + change, .repaired)
         default:
             let text = them.people == .fleet ? "The return mark is an exact copy, down to the gap." : "They add a curve and leave the last beat open."
             add(.other, lead + text, .mark)

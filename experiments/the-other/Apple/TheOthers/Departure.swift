@@ -155,6 +155,14 @@ struct SettingsView: View {
             Toggle("Use Apple Intelligence when available", isOn: p.option(\.models))
                 .disabled(p.busy != nil)
             EngineInfo()
+            if p.game.phase == .welcome {
+                Aside("Try four sample requests and a silent dictation test. This leaves the microphone off and starts no voyage.")
+                Action("Check this device", "checkmark.circle", key: "deviceCheck") { p.room = .deviceCheck }
+            } else {
+                Aside("Check local English dictation with a synthetic voice. The microphone stays off.")
+                Action("Test dictation", "waveform", key: "speechCheck") { p.room = .deviceCheck }
+                    .disabled(p.busy != nil)
+            }
             Divider()
             Toggle("Glass signals", isOn: p.option(\.sounds))
             Aside("Plays a short chime when you send a sign or seal an order. All signals have a written equivalent.")
@@ -163,7 +171,7 @@ struct SettingsView: View {
             Aside("There is one independent voyage per device. This build has no accounts, cloud sync or online opponents. It saves decisions, drafts and drawings locally. You decide whether to share feedback.")
             if p.game.phase != .welcome {
                 CaptionValue("Meeting", p.game.encounter.site)
-                CaptionValue("AI turns using Apple’s model", "\(p.game.encounter.modelTurns) / \(p.game.encounter.aiCalls)")
+                CaptionValue("Scenes and orders using Apple’s model", "\(p.game.encounter.modelTurns) / \(p.game.encounter.aiCalls)")
             }
             if let result = p.lastSample { Aside("Last response: \(result.summary).") }
             Action("Test notebook · \(p.notes.count)", "square.and.pencil", key: "openNotebook") { p.bookmark() }
@@ -187,7 +195,7 @@ struct BriefingView: View {
                 .font(.headline).foregroundStyle(Sea.gold).accessibilityIdentifier("noGuide")
             Aside("Both players are unaided. Your records and the manual stay open.")
         }
-        if v.leg > 0 && v.surveySelected == nil {
+        if v.leg > 0 && v.leg != 2 && v.surveySelected == nil {
             DisclosureGroup("Difficulty · \(v.difficulty.rawValue)") {
                 DifficultyControl(selected: p.bind(\.difficulty))
             }.frame(minHeight: 44)
@@ -198,6 +206,17 @@ struct BriefingView: View {
             Aside(v.mySide.failure(v.leg))
         }
         if v.encounter.rapport < 0 { Aside("A warning from the last port has arrived ahead of you. The receiver draws back.", Sea.gold) }
+        if v.leg == 2 && v.welcome == .trusted {
+            Block("An invitation from the harbour") {
+                Text("“We kept the bell and the passage together. Shall we keep an archive for one another?”")
+                Aside("Keep a joint pledge at the thaw and win together to establish a friendship. No cargo or Lumens change hands for accepting.")
+                if v.undertaking == true { Aside("You accepted their invitation.", Sea.tide) }
+                else {
+                    Action("Accept the undertaking", "link") { p.update { $0.acceptUndertaking() } }
+                    Aside("Or continue without it. The invitation closes on contact.")
+                }
+            }
+        }
         Block("Before contact") {
             CaptionValue("Your hold", "\(v.me.total) / \(v.me.capacity) lots")
             CaptionValue("Your balance", "\(v.me.lumens) Lumens", Sea.gold)
@@ -235,14 +254,15 @@ struct SurveyView: View {
                 Text(v.mySide.personalClue(v.leg)).lineSpacing(3)
                 Aside("Seal an answer before contact. A correct target earns distinction if you win alone or together.")
                 ForEach(Array(v.mySide.targets(v.leg).enumerated()), id: \.offset) { index, target in
-                    Choice(v.encounter.crossing ? "Group \(target)" : target, icon: "scope",
+                    Choice(v.encounter.crossing ? "\(v.mySide == .fleet ? "Vessel" : "Group") \(target)" : target, icon: "scope",
                            chosen: v.surveyAnswer == target, key: "target\(index)") {
                         p.update { $0.surveyAnswer = target }
                     }
                 }
             }
             if !personal || lens {
-                Aside("Diplomatic calibration is ready. Both instrument readings will appear on contact.", Sea.tide)
+                Aside(v.encounter.crossing ? "Diplomatic calibration is ready. You’ll see how one lamp and vane pairing works." :
+                    "Diplomatic calibration is ready. Both instrument readings will appear on contact.", Sea.tide)
             }
             Action("Make contact", "antenna.radiowaves.left.and.right", key: "contact", primary: true) {
                 p.update { $0.depart(personal: personal, answer: $0.surveyAnswer) }
@@ -315,6 +335,7 @@ struct CargoView: View {
             if crew.earned < 4 {
                 Text("Next: \(Crew.titles[crew.nextRank]) at \(Crew.floors[crew.nextRank]) Lumens").font(.headline)
                 Aside(crew.next.summary)
+                if let later = crew.futureRequirements { Aside("After that: \(later)") }
                 Aside("Qualification uses cleared lots at the dock. Gifted lots count against limits immediately.")
             }
         }
